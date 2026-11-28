@@ -8,6 +8,10 @@ export function coverScene(update: Uint8Array) {
   const { widgets, kanbanStates, tags, coverFrameId } = snapshotFromUpdate(update);
   const frame = widgets.find((widget) => widget.type === "frame" && widget.id === coverFrameId);
   const scoped = frame ? scopeWidgets(widgets, [frame.id], "frame") : widgets;
+  // A cover always shows the question, even when the room is showing answers (ADR-320).
+  const coverScoped = scoped.map((widget) =>
+    widget.type === "sticky_note" ? { ...widget, side: "front" as const } : widget,
+  );
   const layouts = layoutsFor(widgets, kanbanStates);
   const box = frame ? rotatedBounds(frame) : scopeBounds(scoped, layouts);
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
@@ -39,7 +43,7 @@ export function coverScene(update: Uint8Array) {
       paintExportObjects(ctx, {
         widgets, theme, image: (widget) => images.get(imageFieldsOf(widget).fileId ?? "") ?? null,
         imageUnavailable: (widget) => !images.has(imageFieldsOf(widget).fileId ?? ""),
-      }, scoped, layouts, byId, scale);
+      }, coverScoped, layouts, byId, scale);
       ctx.restore();
     },
   };

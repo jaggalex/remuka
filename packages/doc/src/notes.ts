@@ -1,10 +1,12 @@
 import { insertNewWidget } from "@remo/model/stacking";
 import {
+  backTextKey,
   DEFAULT_LINE_PRESET,
   DEFAULT_SHAPE_PRESET,
   shapePresetStyle,
   type ConnectorSide,
   type ShapeKind,
+  type StickySide,
   type Widget,
   type WidgetStyle,
 } from "@remo/model";
@@ -258,10 +260,14 @@ export function createConnectedNote(
  * merges character-wise. A line format lives on the newline, not on the text, so it is
  * not a mark and is left alone here; `clearTextFormatting` removes both.
  */
-export function clearNoteMarks(board: BoardDocument, ids: readonly string[]): void {
+export function clearNoteMarks(
+  board: BoardDocument,
+  ids: readonly string[],
+  side: StickySide = "front",
+): void {
   for (const id of ids) {
     if (board.readWidget(id)?.locked) continue;
-    const delta = board.deltaOf(id);
+    const delta = board.deltaOf(id, side === "back" ? backTextKey(id) : id);
     if (!delta.some((op) => op.attributes && Object.keys(op.attributes).length)) continue;
     setWidgetDelta(
       board,
@@ -278,6 +284,7 @@ export function clearNoteMarks(board: BoardDocument, ids: readonly string[]): vo
           ? { insert: op.insert, attributes }
           : { insert: op.insert };
       }),
+      { side },
     );
   }
 }
@@ -289,13 +296,17 @@ export function clearNoteMarks(board: BoardDocument, ids: readonly string[]): vo
  * transaction, one undo step, and a plain note afterwards — no `lines`, no `runs`
  * (ADR-252 §5.3, §6).
  */
-export function clearTextFormatting(board: BoardDocument, ids: readonly string[]): void {
+export function clearTextFormatting(
+  board: BoardDocument,
+  ids: readonly string[],
+  side: StickySide = "front",
+): void {
   board.transact(() => {
-    clearNoteMarks(board, ids);
+    clearNoteMarks(board, ids, side);
     for (const id of ids) {
       if (board.readWidget(id)?.locked) continue;
-      const count = linesOf(board.deltaOf(id)).length;
-      for (let line = 0; line < count; line += 1) setLineFormat(board, id, line, null);
+      const count = linesOf(board.deltaOf(id, side === "back" ? backTextKey(id) : id)).length;
+      for (let line = 0; line < count; line += 1) setLineFormat(board, id, line, null, side);
     }
   });
 }

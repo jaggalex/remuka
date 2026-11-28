@@ -20,6 +20,7 @@ const VIEW_BADGE_HEIGHT = 22;
 export function SectionTitleLayer({
   board,
   widgets,
+  answersVisible,
   camera,
   viewport,
   selectedIds,
@@ -31,6 +32,8 @@ export function SectionTitleLayer({
 }: {
   board: BoardDocument;
   widgets: Widget[];
+  /** Frames whose answers are confirmed shown (ADR-320). */
+  answersVisible: readonly string[];
   camera: Camera;
   viewport: { width: number; height: number };
   selectedIds: readonly string[];
@@ -183,6 +186,11 @@ export function SectionTitleLayer({
                 >
                   {title || t("section.title.placeholder")}
                 </button>
+              )}
+              {answersVisible.includes(frame.id) && (
+                <span className="section-answers-chip" role="status">
+                  {t("section.answersShown")}
+                </span>
               )}
               {table && (
                 <button

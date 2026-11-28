@@ -50,6 +50,14 @@ export interface CanvasPalette {
   textOnPresence: string;
   /** The shadow under a sticky note's bottom edge (`sticker-cast`); paper, so one for both themes. */
   stickerCast: string;
+  /** The lower-edge shade of a sticky note (`sticker-shade`). */
+  stickerShade: string;
+  /** The plate behind the «Оборот» label (`sticker-chip`). */
+  stickerChip: string;
+  /** The start of the fold's underside gradient (`sticker-fold-shade`). */
+  stickerFoldShade: string;
+  /** The fold's cast shadow (`sticker-fold-cast`). */
+  stickerFoldCast: string;
   /** The shadow of a raised and of a floating kanban, frame or shape (ADR-245). */
   raiseCast: string;
   floatCast: string;
@@ -98,6 +106,10 @@ export const DEFAULT_PALETTE: CanvasPalette = {
   success: "#12b76a",
   textOnPresence: "#ffffff",
   stickerCast: "rgba(38,30,22,0.6)",
+  stickerShade: "rgba(120,80,20,0.07)",
+  stickerChip: "rgba(255,255,255,0.72)",
+  stickerFoldShade: "rgba(120,80,20,0.28)",
+  stickerFoldCast: "rgba(38,30,22,0.32)",
   raiseCast: "rgba(23,23,22,0.14)",
   floatCast: "rgba(23,23,22,0.2)",
   objectInk: "#1e2136",
@@ -117,8 +129,10 @@ export const DEFAULT_PALETTE: CanvasPalette = {
   },
 };
 
-/** Apply an alpha channel to a hex colour, leaving other formats alone. */
+/** Apply an alpha channel to a hex or rgb/rgba colour, leaving other formats alone. */
 export function withAlpha(color: string, alpha: number): string {
+  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(color);
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
   const match = /^#([0-9a-f]{6})$/i.exec(color);
   const hex = match?.[1];
   if (!hex) return color;

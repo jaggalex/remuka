@@ -34,6 +34,7 @@ import {
   type Widget,
 } from "@remo/model";
 import { InlineEditor } from "./InlineEditor";
+import { EditorSideTag } from "./EditorSideTag";
 import { TableHeaderLayer } from "./TableHeaderLayer";
 import { KanbanTitleEditor, measureText } from "./KanbanTitleEditor";
 import { KanbanColumnMenus, useColumnTitleMenu } from "./KanbanColumnMenus";
@@ -66,12 +67,13 @@ export { isEditable };
 import { contextTargetAt, type ContextTarget } from "./canvasTargets";
 import { editorTargetFor } from "./editorTarget";
 import { ConnectorBar, type ConnectorBarActions } from "./ConnectorBar";
-import { StickyBar, type StickyBarActions } from "./StickyBar";
+import { StickyLayer } from "./StickyLayer";
+import type { StickyBarActions } from "./StickyBar";
+import { SectionAnswersLayer } from "./SectionAnswersLayer";
 import { EdgeContinueLayer } from "./EdgeContinueLayer";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
 import { useI18n } from "./i18n";
-import { toggleMark as toggleMarkInDom } from "./richText";
-import { dispatchClearFormatting } from "./textFormatEvents";
+import { useEditorFormatting } from "./useEditorFormatting";
 import type { BoardSettings } from "./settings";
 /** Background grid style. A view preference, not a document property. */
 export type GridStyle = "off" | "lines" | "dots";
@@ -125,14 +127,14 @@ interface Props {
     point: { x: number; y: number; world: { x: number; y: number } },
   ) => void;
   /** Text of every widget, so the inline editor opens with the current value. */
-  textOf: (id: string) => string;
+  textOf: (id: string, side?: "front" | "back") => string;
   /** Formatted text of a widget, for the editor's initial content. */
-  deltaOf: (id: string) => TextDeltaOp[];
-  onSetText: (id: string, delta: TextDeltaOp[]) => void;
+  deltaOf: (id: string, side?: "front" | "back") => TextDeltaOp[];
+  onSetText: (id: string, delta: TextDeltaOp[], side?: "front" | "back") => void;
   /** Note properties shown in the floating bar, and what each control does. */
   stickyActions: StickyBarActions;
   /** Marks common to the whole note, or null when they differ. */
-  noteMarks: (id: string) => TextMarks | null;
+  noteMarks: (id: string, side?: "front" | "back") => TextMarks | null;
   /** Auto-create a connected note beside `id` and start editing it. */
   onCreateConnected: (
     id: string,
@@ -160,9 +162,16 @@ interface Props {
   focusedWaypoint: { connectorId: string; waypointId: string } | null;
   /** Widget being edited; owned by the app so a toolbar button can trigger it. */
   editingId: string | null;
-  onEdit: (id: string | null) => void;
+  /** The side the editor was opened on; a section flip must not move the caret. */
+  editingSide: "front" | "back";
+  onEdit: (id: string | null, side?: "front" | "back") => void;
   /** Changes whenever a new template is loaded; used to fit once per load. */
   fitKey: string;
+  /** Frames whose answers are confirmed shown (ADR-320). */
+  answersVisible: readonly string[];
+  onGoToSection: (frameId: string) => void;
+  /** The socket is connected; the show/hide command needs the server. */
+  connected: boolean;
   synced: boolean;
   /** Background grid: a view preference, never part of the document. */
   grid: GridStyle;
@@ -238,8 +247,9 @@ export function BoardCanvas({
   onReattachEnd,
   focusedWaypoint,
   editingId,
+  editingSide,
   onEdit,
-  fitKey, synced,
+  fitKey, answersVisible, onGoToSection, connected, synced,
   grid,
   hintAllowed, suggestSeries,
   settings,
@@ -473,7 +483,7 @@ export function BoardCanvas({
     const rect = boardRef.current?.getBoundingClientRect();
     if (!rect) return null;
     return editorTargetFor({
-      editingId, widgets, layouts, camera, settings, deltaOf, widgetById, rect, palette,
+      editingId, side: editingSide, widgets, layouts, camera, settings, deltaOf, widgetById, rect, palette,
     });
   }, [camera, deltaOf, editingId, layouts, palette, settings, widgetById, widgets]);
 
@@ -556,19 +566,7 @@ export function BoardCanvas({
     palette,
   });
 
-  /** Format the selection inside the open editor, the way its old toolbar did. */
-  const formatSelection = useCallback((mark: keyof TextMarks) => {
-    toggleMarkInDom(mark);
-    const node = document.querySelector<HTMLElement>(".inline-editor");
-    if (node) node.dispatchEvent(new Event("input", { bubbles: true }));
-  }, []);
-
-  /** Strip marks and line formats from the open editor's selection (bar "Clear"). */
-  const clearSelection = useCallback(() => {
-    // The editor owns both halves and commits them together: one undo step (§5.3, §6).
-    const node = document.querySelector<HTMLElement>(".inline-editor");
-    if (node) dispatchClearFormatting(node);
-  }, []);
+  const { formatSelection, clearSelection } = useEditorFormatting();
 
   return (
     <div className="canvas-wrap" ref={wrapRef}>
@@ -699,6 +697,7 @@ export function BoardCanvas({
       <CanvasTableLayer
         board={board}
         widgets={widgets}
+        answersVisible={answersVisible}
         camera={camera}
         viewport={viewport}
         selectedIds={selectedIds}
@@ -742,6 +741,7 @@ export function BoardCanvas({
         board={board}
         onNotice={(text) => onNotice?.(text)}
       />
+      <EditorSideTag target={presenting ? null : editorTarget} resolve={widgetById} answersVisible={answersVisible} zoom={camera.zoom} />
       <InlineEditor
         target={presenting ? null : editorTarget}
         onChange={onSetText}
@@ -750,7 +750,7 @@ export function BoardCanvas({
         onLineFormat={(id, changes) => {
           board.transact(() => {
             for (const change of changes) {
-              setLineFormat(board, id, change.line, change.format);
+              setLineFormat(board, id, change.line, change.format, editorTarget?.side ?? "front");
             }
           });
         }}
@@ -758,13 +758,13 @@ export function BoardCanvas({
         onCreateConnected={onCreateConnected}
         onClose={() => onEdit(null)}
       />
-      <StickyBar
-        target={presenting ? null : stickyBar}
-        actions={stickyActions}
-        editing={Boolean(editingId)}
-        formatSelection={formatSelection}
-        clearSelection={clearSelection}
+      <StickyLayer
+        target={presenting ? null : stickyBar} actions={stickyActions} editing={Boolean(editingId)}
+        formatSelection={formatSelection} clearSelection={clearSelection}
+        viewport={viewport} resolve={widgetById} onSelect={onSelect}
       />
+      <SectionAnswersLayer widgets={widgets} answersVisible={answersVisible} canFacilitate={canFacilitate}
+        connected={connected} camera={camera} viewport={viewport} selectedIds={selectedIds} presenting={presenting} synced={synced} onGoToSection={onGoToSection} resolve={widgetById} />
       <ArrangeBar
         target={presenting ? null : arrangeBar}
         actions={arrangeActions}

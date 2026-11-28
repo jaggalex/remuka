@@ -132,7 +132,7 @@ test("the rail is seven tools and More, and More is the same list as the search"
   await expect.poll(frames).toBe(beforeSearchTable + 1);
 });
 
-test("every selection bar has seven buttons and More opens properties", async ({
+test("selection bars expose their full control set and More opens properties", async ({
   page,
 }) => {
   await freshBoard(page, "t8-bars", { template: "empty" });
@@ -140,7 +140,8 @@ test("every selection bar has seven buttons and More opens properties", async ({
   const bar = page.getByRole("toolbar", { name: "Object properties" });
   await addSticky(page);
   await expect(bar).toBeVisible();
-  expect(await bar.getByRole("button").count()).toBe(7);
+  // The note bar gained one button: the two-sided command (ADR-320).
+  expect(await bar.getByRole("button").count()).toBe(8);
   await bar.getByRole("button", { name: "More actions" }).click();
   await expect(page.locator("aside.inspector")).toBeVisible();
   await page.keyboard.press("Escape");

@@ -12,11 +12,14 @@ export function drawClipMark(
   box: { x: number; y: number; width: number; height: number },
   zoom: number,
   palette: CanvasPalette,
+  shiftX = 0,
 ): void {
   const width = 18 / zoom;
   const height = 14 / zoom;
   const inset = 4 / zoom;
-  const x = box.x + box.width - width - inset;
+  // A two-sided note's front has its folded corner in the plate's usual place; the plate
+  // moves left by the fold, keeping the same 4-px gap (ADR-320).
+  const x = box.x + box.width - width - inset - shiftX;
   const y = box.y + box.height - height - inset;
   ctx.save();
   ctx.fillStyle = palette.markBg;

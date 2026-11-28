@@ -50,6 +50,8 @@ export interface EditorTarget {
   rect: { left: number; top: number; width: number; height: number };
   /** Formatted text the editor opens with; marks are per character. */
   delta: TextDeltaOp[];
+  /** The side of a two-sided note this editor writes; absent means the front. */
+  side?: "front" | "back";
   /** Font size in screen pixels (already scaled by zoom). */
   fontSize: number;
   /** Inner padding in screen pixels, matching what the painter draws. */
@@ -104,7 +106,7 @@ export function InlineEditor({
   markdownShortcuts = true,
 }: {
   target: EditorTarget | null;
-  onChange: (id: string, delta: TextDeltaOp[]) => void;
+  onChange: (id: string, delta: TextDeltaOp[], side?: "front" | "back") => void;
   /** Apply line formats as one command; the board wraps them in one undo step. */
   onLineFormat?: (id: string, changes: readonly LineFormatChange[]) => void;
   /** Tab / Shift+Tab / Alt+Enter / Alt+Shift+Enter grow a chain of notes. */
@@ -221,7 +223,7 @@ export function InlineEditor({
   const commit = () => {
     const node = ref.current;
     if (!node) return;
-    onChange(target.id, deltaFromDom(node));
+    onChange(target.id, deltaFromDom(node), target.side);
   };
 
   /** The caret's format may have moved: the bar re-reads it instead of guessing. */
