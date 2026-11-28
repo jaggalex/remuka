@@ -585,6 +585,7 @@ export function useBoardAppState() {
     copyIds,
     duplicateIds,
     pasteSelection,
+    addCard: onAddCard,
     setSelectedIds,
     menuPoint,
     t,

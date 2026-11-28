@@ -673,6 +673,8 @@ export const enCore = {
   "menu.moveDown": "Move down",
   "menu.deleteSwimlane": "Delete swimlane",
   "menu.card": "Card",
+  "menu.cell": "Cell “{column} · {lane}”",
+  "menu.addCard": "Add card",
   "menu.deleteCard": "Delete card",
   "menu.cardColour": "Card colour",
   "menu.likeColumn": "Same as column",

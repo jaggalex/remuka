@@ -202,6 +202,7 @@ export function buildBoardMenu({
   copyIds,
   duplicateIds,
   pasteSelection,
+  addCard,
   count,
   t,
   onNotice,
@@ -215,6 +216,8 @@ export function buildBoardMenu({
   copyIds: (ids: string[]) => Promise<boolean>;
   duplicateIds: (ids: string[]) => void;
   pasteSelection: (at?: { x: number; y: number }) => Promise<void>;
+  /** A new card in one cell, selected and in its editor (ADR-324 §4); the app owns both. */
+  addCard?: (kanbanId: string, columnId: string, swimlaneId: string) => void;
   /** Russian's three counted forms: "1 объект / 3 объекта" (ADR-265 §2). */
   count?: (key: "objects", n: number) => string;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
@@ -309,20 +312,32 @@ export function buildBoardMenu({
     return result;
   }
 
-  if (target.kind === "kanban") {
+  if (target.kind === "kanban" || target.kind === "cell") {
+    const kanbanId = target.kanbanId;
+    const canWrite = !writeBlocked && !board.readWidget(kanbanId)?.locked;
+    const row = (id: string, action: () => void, disabled = false): MenuItem => {
+      const command = KANBAN_COMMANDS.find((entry) => entry.id === id)!;
+      return { commandId: id, label: t(command.label), icon: command.icon, disabled: disabled || !canWrite, action };
+    };
+    const whole = [
+      row("kanban.column.add", () => addColumn(board, kanbanId, t("menu.newColumn"))),
+      row("kanban.lane.add", () => addSwimlane(board, kanbanId, t("menu.newSwimlane"))),
+    ];
+    if (target.kind === "kanban") {
+      menu({ x, y, title: t("menu.kanban"), groups: [whole] });
+      return result;
+    }
+    const state = kanbanStates[kanbanId];
+    const column = state?.columns.find((entry) => entry.id === target.columnId);
+    const lane = state?.swimlanes.find((entry) => entry.id === target.swimlaneId);
+    if (!column || !lane) return result;
     menu({
       x,
       y,
-      title: t("menu.kanban"),
+      title: t("menu.cell", { column: column.title, lane: lane.title }),
       groups: [
-        [
-          { label: t("menu.addColumn"), icon: "plus", action: () => addColumn(board, target.kanbanId) },
-          {
-            label: t("menu.addSwimlane"),
-            icon: "plus",
-            action: () => addSwimlane(board, target.kanbanId),
-          },
-        ],
+        [row("kanban.card.add", () => addCard?.(kanbanId, column.id, lane.id), !addCard)],
+        whole,
       ],
     });
     return result;

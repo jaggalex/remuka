@@ -21,6 +21,7 @@ export function useBoardContextMenu({
   copyIds,
   duplicateIds,
   pasteSelection,
+  addCard,
   setSelectedIds,
   menuPoint,
   t,
@@ -34,6 +35,8 @@ export function useBoardContextMenu({
   copyIds: (ids: string[]) => Promise<boolean>;
   duplicateIds: (ids: string[]) => void;
   pasteSelection: (point?: { x: number; y: number }) => Promise<void>;
+  /** A new card in one kanban cell (ADR-324 §4). */
+  addCard?: (kanbanId: string, columnId: string, swimlaneId: string) => void;
   setSelectedIds: (ids: string[]) => void;
   /** Where the last menu was opened, so a command that needs a point can use it. */
   menuPoint: MutableRefObject<{ x: number; y: number } | null>;
@@ -58,6 +61,7 @@ export function useBoardContextMenu({
         copyIds,
         duplicateIds,
         pasteSelection,
+        addCard,
         t,
         count,
         onNotice,
@@ -73,6 +77,7 @@ export function useBoardContextMenu({
       duplicateIds,
       kanbanStates,
       pasteSelection,
+      addCard,
       setSelectedIds,
       t,
       count,

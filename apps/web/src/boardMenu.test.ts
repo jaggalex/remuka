@@ -225,6 +225,37 @@ describe("the canvas menu", () => {
     expect(rows.find((row) => row.commandId === "axis.moveBack")?.disabled).toBe(true);
   });
 
+  it("adds a card to the right-clicked cell and keeps the kanban's own rows there", () => {
+    const board = boardWith([widget("kanban1", "kanban"), widget("card1", "card")]);
+    const added: string[][] = [];
+    const result = buildBoardMenu({
+      target: { kind: "cell", kanbanId: "kanban1", columnId: "col1", swimlaneId: "lane0" },
+      point: { x: 10, y: 10, world: { x: 10, y: 10 } },
+      board,
+      kanbanStates: { kanban1: kanbanState },
+      commandContext: contextFor(board, []),
+      writeBlocked: false,
+      copyIds: async () => true,
+      duplicateIds: () => undefined,
+      pasteSelection: async () => undefined,
+      addCard: (...where) => added.push(where),
+      t,
+    });
+    const menu = result.menu!;
+    expect(menu.title).toBe("menu.cell");
+    expect(idsOf(menu.groups)).toEqual([["kanban.card.add"], ["kanban.column.add", "kanban.lane.add"]]);
+    menu.groups[0]![0]!.action!();
+    expect(added).toEqual([["kanban1", "col1", "lane0"]]);
+    for (const row of menu.groups.flat()) expect(registryCommand(row.commandId!), row.label).toBeDefined();
+  });
+
+  it("gives the whole kanban's rows registry ids, and greys them out read-only", () => {
+    const board = boardWith([widget("kanban1", "kanban")]);
+    const menu = menuFor({ kind: "kanban", kanbanId: "kanban1" }, board, { writeBlocked: true });
+    expect(idsOf(menu.groups)).toEqual([["kanban.column.add", "kanban.lane.add"]]);
+    expect(menu.groups.flat().every((row) => row.disabled)).toBe(true);
+  });
+
   it("offers the palette grid on a note, a shape and a line", () => {
     const board = boardWith([
       widget("n1", "sticky_note", { style: { fillColor: "#f4e0a8" } }),

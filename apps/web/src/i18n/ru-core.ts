@@ -670,6 +670,8 @@ export const ruCore = {
   "menu.moveDown": "Сдвинуть вниз",
   "menu.deleteSwimlane": "Удалить дорожку",
   "menu.card": "Карточка",
+  "menu.cell": "Ячейка «{column} · {lane}»",
+  "menu.addCard": "Добавить карточку",
   "menu.deleteCard": "Удалить карточку",
   "menu.cardColour": "Цвет карточки",
   "menu.likeColumn": "Как у колонки",

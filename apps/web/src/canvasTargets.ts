@@ -20,6 +20,8 @@ export type ContextTarget =
   | { kind: "card"; kanbanId: string; cardId: string }
   | { kind: "column"; kanbanId: string; columnId: string; index: number }
   | { kind: "swimlane"; kanbanId: string; swimlaneId: string; index: number }
+  /** An empty place in one cell of a kanban: the menu that adds a card there (ADR-324 §4). */
+  | { kind: "cell"; kanbanId: string; columnId: string; swimlaneId: string }
   | { kind: "kanban"; kanbanId: string }
   | { kind: "selection"; ids: string[] };
 
@@ -93,6 +95,13 @@ export function contextTargetAt(args: ContextTargetArgs): ContextTarget {
         : Boolean(firstColumn) && world.x <= firstColumn!.left + 320 && world.y - lane.top <= 48;
     if (lane && overLabel) {
       return { kind: "swimlane", kanbanId, swimlaneId: lane.id, index: laneIndex };
+    }
+
+    // The menu belongs to the deepest part that was clicked (ADR-321 §1): inside a column
+    // and a lane, that is the cell.
+    const cellColumn = columnIndex >= 0 ? layout.columns[columnIndex] : undefined;
+    if (lane && cellColumn) {
+      return { kind: "cell", kanbanId, columnId: cellColumn.id, swimlaneId: lane.id };
     }
 
     return { kind: "kanban", kanbanId };

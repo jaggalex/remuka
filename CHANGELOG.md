@@ -8,6 +8,13 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**A new card in any kanban cell (T322, ADR-324 §4).** A right click in an empty place of a
+kanban cell opens that cell's menu: «Добавить карточку» puts a card in that cell, selected and in
+its editor, whether the cell is empty or not; the cell menu also keeps «Добавить колонку» and
+«Добавить дорожку». Before, the whole-kanban menu opened there and the only way into an occupied
+cell was duplicating a card. The kanban menu's rows now have registry ids, are greyed out for a
+reader, and a new column or lane gets a title in the interface language.
+
 **Table and kanban axes share one menu (T322, ADR-324).** A table column or row and a kanban
 column or swimlane open the same rows in the same order: rename, insert before, insert after,
 move back · forward on one row, the axis's own commands, delete. A kanban column can now be added
