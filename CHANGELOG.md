@@ -8,6 +8,13 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**The object bar no longer covers the "+" (T322).** Since rotation returned (0.9.0) the top "+"
+of a sticky note or shape sat 24 px further out, and the bar, placed by a fixed 84 px reserve,
+lay over it; a bar moved below an object near the top edge covered the bottom "+" the same way.
+The bar is now placed against the hit areas actually drawn around the selection — the four "+",
+the rotation handle and the resize corners — and keeps the old position where nothing is drawn
+(a locked object, free text). Above a note or shape it now sits 55 px higher.
+
 ## [0.9.0] - 2026-11-27
 
 UI redesign: paper and ink, one rail and side panel, command search, the run panel.

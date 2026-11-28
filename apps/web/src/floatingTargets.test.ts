@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as canvas from "@remo/canvas";
 import type { Widget } from "@remo/model";
 import { arrangeBarTarget, commonColour, connectorBarTarget, edgeContinueTargets, noteBarTarget, type Frame } from "./floatingTargets";
-import { BAR_ROOM, COMPACT_BAR_ROOM } from "./canvasGeometry";
+import { BAR_GAP, BAR_ROOM, COMPACT_BAR_ROOM } from "./canvasGeometry";
 import { DEFAULT_SETTINGS } from "./settings";
 
 /**
@@ -55,7 +55,20 @@ describe("the note bar", () => {
     })!;
     expect(target.rect).toMatchObject({ left: 670, top: 250, width: 100, height: 100 });
     expect(target.placement.left).toBe(720 - 172);
-    expect(target.placement.top).toBe(250 - BAR_ROOM);
+    // The bar clears the top "+": its 44 px area is centred 30 + 24 px over the note,
+    // so it starts 76 px over it; the 51 px bar ends BAR_GAP above that (T322).
+    expect(target.placement.top).toBe(250 - (30 + 24 + 22) - BAR_GAP - 51);
+  });
+
+  it("keeps the old reserve where nothing is drawn above the object", () => {
+    const wide: Frame = { ...frame, viewport: { width: 1440, height: 600 } };
+    const locked = noteBarTarget({
+      widget: note("n", 0, 0, { locked: true }),
+      frame: wide,
+      settings: DEFAULT_SETTINGS,
+      marks: null,
+    })!;
+    expect(locked.placement.top).toBe(250 - BAR_ROOM);
   });
 
   it("goes below a note that is too close to the top", () => {

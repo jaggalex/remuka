@@ -18,6 +18,7 @@ import {
   inkFor,
   isRotatable,
   kindOf,
+  scalesInBlock,
   rotatedBounds,
   routingOf,
   stickyFill,
@@ -35,7 +36,8 @@ import type { NoteDirection } from "@remo/doc";
 import { GATHERABLE_TYPES } from "@remo/doc";
 import type { BoardSettings } from "./settings";
 import type { ImageBarTarget } from "./object-panel/ImagePanel";
-import { BAR_GAP, BAR_ROOM, COMPACT_BAR_ROOM, barTop } from "./canvasGeometry";
+import { BAR_GAP, BAR_ROOM, COMPACT_BAR_ROOM, HANDLE_GAP, barTop } from "./canvasGeometry";
+import { frameCorners, rotationFrame, rotationHandle } from "./rotationGeometry";
 import { DEFAULT_FILL } from "./objectDefaults";
 
 /**
@@ -139,6 +141,84 @@ export function edgeContinueTargets(widget: Widget, frame: Frame): EdgeContinueT
   });
 }
 
+/** Painted bar heights from object-bars.css: the note and shape bars, and the text bar. */
+const OBJECT_BAR_HEIGHT = 51;
+const TEXT_BAR_HEIGHT = 40;
+/** Hit radii of the handles, as the gestures test them (`rotationHandleAt`, `frameCornerAt`). */
+const ROTATE_HIT = 12;
+const CORNER_HIT = 10;
+const EDGE_HIT = 44;
+
+/** A control's hit area in screen pixels. */
+export interface ScreenArea {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function squareAround(point: { x: number; y: number }, half: number): ScreenArea {
+  return { left: point.x - half, top: point.y - half, right: point.x + half, bottom: point.y + half };
+}
+
+/**
+ * The hit areas painted around one selected object (T322): the edge "+" (ADR-195), the
+ * rotation handle (ADR-271) and the resize corners (ADR-211). A floating bar is placed
+ * against these, not against a reserve that guesses them: the fixed 84 px reserve was
+ * right until T18 moved the top "+" out for the rotation handle, and then the bar
+ * covered that "+" on every note and shape. Nothing is drawn while the text is edited
+ * or on a locked object, so there is nothing to clear.
+ */
+export function selectionControlAreas(widget: Widget, frame: Frame, editing: boolean): ScreenArea[] {
+  if (editing || widget.locked) return [];
+  const viewport = { x: 0, y: 0, width: frame.viewport.width, height: frame.viewport.height };
+  const toScreen = (point: { x: number; y: number }) => worldToScreen(frame.camera, viewport, point);
+  const areas: ScreenArea[] = [];
+  if (widget.type === "sticky_note" || widget.type === "shape") {
+    for (const target of edgeContinueTargets(widget, frame)) {
+      areas.push({
+        left: target.left,
+        top: target.top,
+        right: target.left + EDGE_HIT,
+        bottom: target.top + EDGE_HIT,
+      });
+    }
+  }
+  const rotation = scalesInBlock(widget) ? rotationFrame([widget]) : null;
+  if (rotation) {
+    if (isRotatable(widget)) {
+      areas.push(squareAround(toScreen(rotationHandle(rotation, frame.camera.zoom).point), ROTATE_HIT));
+    }
+    for (const corner of frameCorners(rotation, HANDLE_GAP / frame.camera.zoom)) {
+      areas.push(squareAround(toScreen(corner), CORNER_HIT));
+    }
+  }
+  return areas;
+}
+
+/**
+ * `barTop` for a bar that must also clear the controls around the object (T322).
+ *
+ * Only the areas under the bar's own span count. They widen the box the bar is placed
+ * against, so "above" lands a `BAR_GAP` over the highest control and "below" a gap under
+ * the lowest one. The bar never comes closer than the old reserve, so an object with
+ * nothing around it keeps today's placement.
+ */
+export function clearBarTop(
+  box: { top: number; height: number },
+  areas: readonly ScreenArea[],
+  viewport: { height: number },
+  span: { left: number; width: number },
+  paintedHeight: number,
+  room = BAR_ROOM,
+): number {
+  const under = areas.filter((area) => area.right > span.left && area.left < span.left + span.width);
+  const top = Math.min(box.top, ...under.map((area) => area.top));
+  const bottom = Math.max(box.top + box.height, ...under.map((area) => area.bottom));
+  const reserve = Math.max(room - (box.top - top), paintedHeight + BAR_GAP);
+  return barTop({ top, height: bottom - top }, viewport, reserve, paintedHeight);
+}
+
 /** The note/shape bar: colour, text and size controls for the object itself. */
 export function noteBarTarget(args: {
   widget: Widget;
@@ -163,9 +243,17 @@ export function noteBarTarget(args: {
   else if (widget.type === "shape") barWidth = viewportWidth <= 480 ? 296 : 306;
   else if (widget.type === "sticky_note") barWidth = viewportWidth <= 480 ? 316 : 344;
   const left = compactBarLeft(centre, viewportWidth, barWidth);
+  const paintedHeight =
+    args.editing || widget.type === "text" ? TEXT_BAR_HEIGHT : OBJECT_BAR_HEIGHT;
   const placement = {
     left,
-    top: barTop(screen, frame.viewport),
+    top: clearBarTop(
+      screen,
+      selectionControlAreas(widget, frame, Boolean(args.editing)),
+      frame.viewport,
+      { left, width: Math.min(barWidth, viewportWidth - 16) },
+      paintedHeight,
+    ),
   };
 
   const runs: TextRun[] = widget.runs?.length
