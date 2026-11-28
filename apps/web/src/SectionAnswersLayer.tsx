@@ -57,6 +57,8 @@ export function SectionAnswersLayer({
       hasBackSide(widget),
   ).length;
   const shown = answersVisible.includes(frame.id);
+  // No command, no sheet: at 390 an empty section would only cover the inspector.
+  if (viewport.width <= 900 && !shown && count === 0) return null;
   const pending = answers.pending?.frameId === frame.id ? answers.pending.target : null;
   const error = answers.error?.frameId === frame.id ? answers.error.target : null;
   const placement = sectionAnswersTarget({
