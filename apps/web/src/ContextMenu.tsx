@@ -206,8 +206,8 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   }, [state]);
 
   // The menu takes focus when it opens; without it a keyboard user reaches nothing.
-  useEffect(() => {
-    if (!state || !placement) return;
+  useLayoutEffect(() => {
+    if (!state || !placement || ref.current?.contains(document.activeElement)) return;
     firstStop(ref.current)?.focus();
   }, [state, placement]);
 
@@ -270,8 +270,8 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   }, [openGrid]);
 
   // Placed and visible: only now can a swatch take focus (a hidden node cannot).
-  useEffect(() => {
-    if (openGrid == null || !gridPlacement) return;
+  useLayoutEffect(() => {
+    if (openGrid == null || !gridPlacement || gridRef.current?.contains(document.activeElement)) return;
     focusables(gridRef.current)[0]?.focus();
   }, [openGrid, gridPlacement]);
 

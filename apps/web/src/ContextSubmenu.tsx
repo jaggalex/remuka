@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@remo/ui";
 import { InlinePalette, MenuStepControl, type MenuItem } from "./ContextMenu";
 import { placeMenu } from "./selection-ui/placement";
@@ -44,8 +44,8 @@ export function ContextSubmenu({
 
   // Focus moves in once, when the panel lands; coming back from a deeper level leaves it
   // on the row that opened that level (`back` below).
-  useEffect(() => {
-    if (!placement) return;
+  useLayoutEffect(() => {
+    if (!placement || ref.current?.contains(document.activeElement)) return;
     const selected = ref.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
     const first = ref.current?.querySelector<HTMLElement>(
       '[role^="menuitem"]:not([aria-disabled="true"])',
