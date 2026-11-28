@@ -81,6 +81,11 @@ export interface MenuState {
   title: string;
   /** Separated groups in reading order (ADR-267 §3). */
   groups: MenuItem[][];
+  /**
+   * The button that opened the menu (`⋯`, ADR-321): Escape gives focus back to it. The bar
+   * keeps a click from moving focus (ObjectBar), so the focused element is not the opener.
+   */
+  returnFocus?: HTMLElement;
 }
 
 /** Rows that can take focus: disabled ones stay reachable but do nothing. */
@@ -89,6 +94,33 @@ const ROWS = '[role="menuitem"], [role="menuitemradio"]';
 function focusables(container: HTMLElement | null): HTMLElement[] {
   if (!container) return [];
   return Array.from(container.querySelectorAll<HTMLElement>(ROWS)).filter(row => !row.hasAttribute("disabled"));
+}
+
+/**
+ * Where up and down stop in the main list: every row, but a row of icon buttons once —
+ * left and right move inside it (ADR-322 §4). The first plain row is where focus lands.
+ */
+function stops(container: HTMLElement | null): HTMLElement[] {
+  return focusables(container).filter((element) => {
+    const row = element.closest(".context-menu-icon-row");
+    return !row || focusables(row as HTMLElement)[0] === element;
+  });
+}
+
+function firstStop(container: HTMLElement | null): HTMLElement | undefined {
+  const list = stops(container);
+  return list.find((element) => !element.closest(".context-menu-icon-row")) ?? list[0];
+}
+
+function moveStop(container: HTMLElement | null, step: number): void {
+  const list = stops(container);
+  if (!list.length) return;
+  const active = document.activeElement as HTMLElement | null;
+  const row = active?.closest(".context-menu-icon-row");
+  const current = row ? list.find((element) => row.contains(element)) : active;
+  const at = current ? list.indexOf(current) : -1;
+  const next = at === -1 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length;
+  list[next]?.focus();
 }
 
 function move(container: HTMLElement | null, step: number): void {
@@ -145,7 +177,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     }
     // Captured before the first row takes focus, so Escape can hand focus back to the
     // canvas (or the bar) that was active when the menu opened (T6).
-    opener.current = document.activeElement as HTMLElement | null;
+    opener.current = state.returnFocus ?? (document.activeElement as HTMLElement | null);
     setOpenGrid(null);
     setGridPlacement(null);
     const node = ref.current;
@@ -167,7 +199,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   // The menu takes focus when it opens; without it a keyboard user reaches nothing.
   useEffect(() => {
     if (!state || !placement) return;
-    focusables(ref.current)[0]?.focus();
+    firstStop(ref.current)?.focus();
   }, [state, placement]);
 
   // Escape closes the grid first, then the menu; either way focus comes back to where
@@ -249,17 +281,26 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   const onMenuKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      move(ref.current, 1);
+      moveStop(ref.current, 1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      move(ref.current, -1);
+      moveStop(ref.current, -1);
     } else if (event.key === "Home") {
       event.preventDefault();
-      focusables(ref.current)[0]?.focus();
+      stops(ref.current)[0]?.focus();
     } else if (event.key === "End") {
       event.preventDefault();
-      const list = focusables(ref.current);
+      const list = stops(ref.current);
       list[list.length - 1]?.focus();
+    } else if (
+      (event.key === "ArrowRight" || event.key === "ArrowLeft") &&
+      (event.target as HTMLElement).closest(".context-menu-icon-row")
+    ) {
+      event.preventDefault();
+      const buttons = focusables((event.target as HTMLElement).closest(".context-menu-icon-row") as HTMLElement);
+      const at = buttons.indexOf(event.target as HTMLElement);
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      buttons[(at + step + buttons.length) % buttons.length]?.focus();
     } else if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ") {
       const row = (event.target as HTMLElement).closest<HTMLElement>("[data-row]");
       const index = row ? Number(row.dataset.row) : -1;

@@ -604,7 +604,7 @@ export function useBoardAppState() {
   openObjectMenuRef.current = (at) => {
     const box = at instanceof HTMLElement ? at.getBoundingClientRect() : null;
     const point = box ? { x: box.left, y: box.bottom + 6 } : (at as { x: number; y: number });
-    openMenu({ kind: "selection", ids: selectedIds }, { ...point, world: { x: 0, y: 0 } });
+    openMenu({ kind: "selection", ids: selectedIds }, { ...point, world: { x: 0, y: 0 } }, box ? (at as HTMLElement) : undefined);
   };
   useObjectMenuKey({ selectedIds, openRef: openObjectMenuRef });
 

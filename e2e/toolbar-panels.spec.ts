@@ -243,7 +243,9 @@ test("a connector's bar is seven, and its More opens the same panel", async ({ p
     await page.keyboard.press("Escape");
     await expect(colour).toHaveAttribute("aria-expanded", "false");
   }
+  // `⋯` opens the line's menu (ADR-321); the panel is its «Properties…» row.
   await bar.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Properties…", exact: true }).click();
   await expect(page.locator("aside.inspector")).toBeVisible();
 });
 

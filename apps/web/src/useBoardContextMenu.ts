@@ -50,6 +50,8 @@ export function useBoardContextMenu({
     (
       target: ContextTarget,
       point: { x: number; y: number; world: { x: number; y: number } },
+      /** The button that opened the menu, if a button did (ADR-321): focus returns to it. */
+      returnFocus?: HTMLElement,
     ) => {
       const result = buildBoardMenu({
         target,
@@ -68,7 +70,8 @@ export function useBoardContextMenu({
       });
       if (result.select) setSelectedIds(result.select);
       if (result.point) menuPoint.current = result.point;
-      setMenu(result.menu && target.kind === "column" ? { ...result.menu, column: target } : result.menu);
+      const opened = result.menu && returnFocus ? { ...result.menu, returnFocus } : result.menu;
+      setMenu(opened && target.kind === "column" ? { ...opened, column: target } : opened);
     },
     [
       board,
