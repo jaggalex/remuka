@@ -234,4 +234,7 @@ test("Shift+F10 opens the selection's menu under ⋯, and ⋯ opens the same men
   await expect(menu.getByRole("menuitem", { name: "Свойства…", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
+  await page.keyboard.press("Alt+Enter");
+  await expect(page.locator("aside.inspector")).toBeVisible();
+  await expect(menu).toHaveCount(0);
 });

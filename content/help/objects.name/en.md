@@ -6,7 +6,7 @@ An object has an optional **Name** for search and presentation and a permanent *
 
 1. Select an object in the room.
 2. On the **Properties** panel, open the **Name and link** row, fill in **Name** and press Enter or click outside the field. An empty value removes the name.
-3. The read-only **ID** is in **⋯ → Info** (the object menu, or **⋯ More actions** on the panel). Click **Copy ID** to paste it into a link, a command or a bug report.
+3. The read-only **ID** is in **Properties… → More settings → ⋯ More actions → Info**. Click **Copy ID** to paste it into a link, a command or a bug report.
 
 ## Check
 

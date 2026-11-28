@@ -98,7 +98,8 @@ useEffect(() => {
     }
 
     // Native controls own activation even when a canvas object stays selected.
-    if ((event.key === "Enter" || event.key === " ") && target?.closest("button, a[href], summary, [role=button]")) return;
+    if (!event.altKey && (event.key === "Enter" || event.key === " ") &&
+      target?.closest("button, a[href], summary, [role=button]")) return;
 
     // A modal, an open menu or a popover owns the keyboard: a size popover must not let
     // Delete reach the section behind it, and arrows in a menu must not move a cell.
