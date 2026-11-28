@@ -34,8 +34,10 @@ export interface MenuItem {
   icon?: IconName;
   /** The keys, already formatted for display. */
   shortcut?: string;
+  keyShortcuts?: string;
   disabled?: boolean;
   checked?: boolean;
+  checkRole?: "menuitemcheckbox";
   danger?: boolean;
   action?: () => void;
   grid?: MenuGrid;
@@ -88,15 +90,19 @@ export interface MenuState {
    * keeps a click from moving focus (ObjectBar), so the focused element is not the opener.
    */
   returnFocus?: HTMLElement;
+  /** A pointer-opened part menu returns focus to its header but stays at the pointer. */
+  anchor?: HTMLElement | null;
 }
 
 /** Rows that can take focus: disabled ones stay reachable but do nothing. */
-const ROWS = '[role="menuitem"], [role="menuitemradio"]';
+const ROWS = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';
 
 function focusables(container: HTMLElement | null): HTMLElement[] {
   if (!container) return [];
-  return Array.from(container.querySelectorAll<HTMLElement>(ROWS)).filter(row => !row.hasAttribute("disabled"));
+  return Array.from(container.querySelectorAll<HTMLElement>(ROWS)).filter((row) => !row.hasAttribute("disabled"));
 }
+
+const available = (row: HTMLElement) => row.getAttribute("aria-disabled") !== "true";
 
 /**
  * Where up and down stop in the main list: every row, but a row of icon buttons once —
@@ -110,7 +116,7 @@ function stops(container: HTMLElement | null): HTMLElement[] {
 }
 
 function firstStop(container: HTMLElement | null): HTMLElement | undefined {
-  const list = stops(container);
+  const list = stops(container).filter(available);
   return list.find((element) => !element.closest(".context-menu-icon-row")) ?? list[0];
 }
 
@@ -122,7 +128,12 @@ function moveStop(container: HTMLElement | null, step: number): void {
   const current = row ? list.find((element) => row.contains(element)) : active;
   const at = current ? list.indexOf(current) : -1;
   const next = at === -1 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length;
-  list[next]?.focus();
+  for (let offset = 0; offset < list.length; offset += 1) {
+    const row = list[(next + offset * step + list.length) % list.length];
+    if (!row || !available(row)) continue;
+    row.focus();
+    return;
+  }
 }
 
 function move(container: HTMLElement | null, step: number): void {
@@ -184,7 +195,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     setGridPlacement(null);
     const node = ref.current;
     if (!node) return;
-    const anchor = state.returnFocus?.getBoundingClientRect();
+    const anchor = state.anchor === null ? undefined : (state.anchor ?? state.returnFocus)?.getBoundingClientRect();
     setPlacement(placeMenu(
       anchor ?? areaAt(state.x, state.y, 0, 0),
       node.getBoundingClientRect(),
@@ -285,10 +296,10 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
       moveStop(ref.current, -1);
     } else if (event.key === "Home") {
       event.preventDefault();
-      stops(ref.current)[0]?.focus();
+      stops(ref.current).find(available)?.focus();
     } else if (event.key === "End") {
       event.preventDefault();
-      const list = stops(ref.current);
+      const list = stops(ref.current).filter(available);
       list[list.length - 1]?.focus();
     } else if (
       (event.key === "ArrowRight" || event.key === "ArrowLeft") &&
@@ -303,9 +314,10 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
       const row = (event.target as HTMLElement).closest<HTMLElement>("[data-row]");
       const index = row ? Number(row.dataset.row) : -1;
       const item = index >= 0 ? state.groups.flat()[index] : undefined;
-      if ((item?.grid || item?.submenu) && !item.disabled) {
+      if (item && (event.key !== "ArrowRight" || item.grid || item.submenu)) {
         event.preventDefault();
-        openGridAt(index);
+        event.stopPropagation();
+        run(item, index);
       } else if (event.key === "ArrowRight") {
         // Nothing to open to the right: keep the key from scrolling the board.
         event.preventDefault();
@@ -388,13 +400,15 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
       <button
         key={`${index}-${item.label}`}
         type="button"
-        role="menuitem"
+        role={item.checkRole ?? "menuitem"}
         data-row={index}
         data-command={item.commandId}
         tabIndex={-1}
         className={item.danger ? "context-menu-item danger" : "context-menu-item"}
         aria-label={item.visibleLabel ? item.label : undefined}
         aria-disabled={item.disabled || undefined}
+        aria-checked={item.checked}
+        aria-keyshortcuts={item.keyShortcuts}
         aria-haspopup={item.grid || item.submenu ? "menu" : undefined}
         aria-expanded={item.grid || item.submenu ? openGrid === index : undefined}
         onPointerEnter={() => {
@@ -405,7 +419,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         onClick={() => run(item, index)}
       >
         {!paired && <span className="context-menu-icon" aria-hidden="true">
-          {item.icon && <Icon name={item.icon} size={16} />}
+          {item.checked ? <Icon name="check" size={16} /> : item.icon && <Icon name={item.icon} size={16} />}
         </span>}
         <span className="context-menu-label">{item.visibleLabel ?? item.label}</span>
         {item.shortcut ? (

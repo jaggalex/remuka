@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { setAxisAutoResize, setAxisSize, type BoardDocument } from "@remo/doc";
 import {
@@ -11,6 +11,7 @@ import {
 import { Button, NumberField, Popover, Segmented } from "@remo/ui";
 import { useI18n } from "./i18n";
 import { PanelWindow } from "./object-panel/PanelWindow";
+import { placeMenu } from "./selection-ui/placement";
 
 /**
  * The size of one table axis (ADR-196, ADR-201, ADR-206).
@@ -42,21 +43,16 @@ export function axisIsManual(axis: TableAxis): boolean {
   return axis.size !== undefined && axis.size !== "auto";
 }
 
-export function AxisSizePopover({
-  board,
-  frame,
-  kind,
-  axis,
-  disabled,
-  onClose,
-}: {
+interface AxisSizeProps {
   board: BoardDocument;
   frame: Widget;
   kind: AxisKind;
   axis: TableAxis;
   disabled: boolean;
   onClose: () => void;
-}) {
+}
+
+function AxisSizePopover({ board, frame, kind, axis, disabled, onClose }: AxisSizeProps) {
   const { t } = useI18n();
   const manual = axisIsManual(axis);
   const preset = typeof axis.size === "string" && axis.size !== "auto" ? axis.size : "";
@@ -132,6 +128,52 @@ export function AxisSizePopover({
   );
 }
 
+export function AnchoredAxisSize({ anchor, ...props }: AxisSizeProps & { anchor: HTMLElement }) {
+  const host = useRef<HTMLDivElement>(null);
+  const onClose = props.onClose;
+
+  useLayoutEffect(() => {
+    const node = host.current;
+    const popover = node?.querySelector<HTMLElement>(".rm-popover");
+    if (!node || !popover) return;
+    const position = () => {
+      const { left, top } = placeMenu(
+        anchor.getBoundingClientRect(),
+        popover.getBoundingClientRect(),
+        { width: window.innerWidth, height: window.innerHeight },
+        "vertical",
+        8,
+      );
+      node.style.left = `${left}px`;
+      node.style.top = `${top}px`;
+    };
+    position();
+    popover.tabIndex = -1;
+    popover.focus();
+    window.addEventListener("resize", position);
+    return () => {
+      window.removeEventListener("resize", position);
+      if (document.activeElement === document.body || node.contains(document.activeElement)) anchor.focus();
+    };
+  }, [anchor]);
+
+  useEffect(() => {
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!host.current?.contains(target) && !anchor.contains(target)) onClose();
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [anchor, onClose]);
+
+  return createPortal(
+    <div ref={host} className="axis-size-portal">
+      <PanelWindow><AxisSizePopover {...props} /></PanelWindow>
+    </div>,
+    document.body,
+  );
+}
+
 /** The panel control: one button with the current mode, the popover under it (T13, P7). */
 export function AxisSizeButton({
   board,
@@ -147,72 +189,38 @@ export function AxisSizeButton({
   disabled: boolean;
 }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
-  const anchor = useRef<HTMLSpanElement | null>(null);
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const size = axisSizeValue(board, frame, kind, axis.id);
   const label = axisIsManual(axis)
     ? `${t("section.size.manual")} · ${t("section.size.px", { n: size })}`
     : t("section.size.content");
 
-  useEffect(() => setOpen(false), [axis.id]);
-
-  useEffect(() => {
-    if (!open) return;
-    const node = document.querySelector<HTMLElement>(".axis-size-portal .rm-popover");
-    node?.setAttribute("tabindex", "-1");
-    node?.focus();
-    const onDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (document.querySelector(".axis-size-portal")?.contains(target)) return;
-      if (anchor.current?.contains(target)) return;
-      setOpen(false);
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      anchor.current?.querySelector("button")?.focus();
-    };
-  }, [open]);
+  useEffect(() => setAnchor(null), [axis.id]);
 
   return (
-    <span className="axis-size-anchor" ref={anchor}>
+    <span className="axis-size-anchor">
       <Button
         size="compact"
         variant="secondary"
         disabled={disabled}
         aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-expanded={Boolean(anchor)}
         aria-label={label}
-        onClick={() => {
-          if (open) {
-            setOpen(false);
-            return;
-          }
-          const rect = anchor.current?.getBoundingClientRect();
-          setPosition(rect ? { left: rect.left, top: rect.bottom + 8 } : null);
-          setOpen(true);
-        }}
+        onClick={(event) => setAnchor(anchor ? null : event.currentTarget)}
       >
         {label}
       </Button>
-      {open &&
-        position &&
-        createPortal(
-          <div className="axis-size-portal" style={{ left: position.left, top: position.top }}>
-            <PanelWindow>
-              <AxisSizePopover
-                board={board}
-                frame={frame}
-                kind={kind}
-                axis={axis}
-                disabled={disabled}
-                onClose={() => setOpen(false)}
-              />
-            </PanelWindow>
-          </div>,
-          document.body,
-        )}
+      {anchor && (
+        <AnchoredAxisSize
+          anchor={anchor}
+          board={board}
+          frame={frame}
+          kind={kind}
+          axis={axis}
+          disabled={disabled}
+          onClose={() => setAnchor(null)}
+        />
+      )}
     </span>
   );
 }

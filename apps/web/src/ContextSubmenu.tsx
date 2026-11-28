@@ -48,7 +48,7 @@ export function ContextSubmenu({
     if (!placement) return;
     const selected = ref.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
     const first = ref.current?.querySelector<HTMLElement>(
-      ':is([role="menuitem"], [role="menuitemradio"]):not([aria-disabled="true"])',
+      '[role^="menuitem"]:not([aria-disabled="true"])',
     );
     (selected ?? first)?.focus();
   }, [placement]);
@@ -71,7 +71,7 @@ export function ContextSubmenu({
   const onKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (open) return;
     const list = Array.from(ref.current?.querySelectorAll<HTMLElement>(
-      ':scope > div > :is([role="menuitem"], [role="menuitemradio"])',
+      ':scope > div > [role^="menuitem"]:not([aria-disabled="true"])',
     ) ?? []);
     const at = list.indexOf(document.activeElement as HTMLElement);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -124,13 +124,14 @@ export function ContextSubmenu({
               <button
                 key={`${at}-${row.label}`}
                 type="button"
-                role={row.checked === undefined ? "menuitem" : "menuitemradio"}
+                role={row.checkRole ?? (row.checked === undefined ? "menuitem" : "menuitemradio")}
                 data-subrow={at}
                 data-command={row.commandId}
                 tabIndex={-1}
                 className={row.danger ? "context-menu-item danger" : "context-menu-item"}
                 aria-disabled={row.disabled || undefined}
                 aria-checked={row.checked}
+                aria-keyshortcuts={row.keyShortcuts}
                 aria-haspopup={row.submenu ? "menu" : undefined}
                 aria-expanded={row.submenu ? open?.item === row : undefined}
                 onPointerEnter={(event) => {

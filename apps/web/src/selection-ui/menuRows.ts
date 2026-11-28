@@ -84,8 +84,6 @@ export interface MenuRowsOptions {
 
 /** The groups of one context, ready for `ContextMenu`. Empty groups are dropped. */
 export function menuGroups(contextName: string, options: MenuRowsOptions, file: MenusFile = MENUS): MenuItem[][] {
-  const spec = file.contexts[contextName];
-  if (!spec) return [];
   const { context, t, readOnly, override } = options;
 
   const row = (id: string): MenuItem | null => {
@@ -100,6 +98,18 @@ export function menuGroups(contextName: string, options: MenuRowsOptions, file: 
     return base ? { ...base, ...override?.[id] } : null;
   };
 
+  return configuredMenuGroups(contextName, row, t, file);
+}
+
+/** Build the same menu structure for commands that bind to a table or kanban part. */
+export function configuredMenuGroups(
+  contextName: string,
+  row: (id: string) => MenuItem | null,
+  t: T,
+  file: MenusFile = MENUS,
+): MenuItem[][] {
+  const spec = file.contexts[contextName];
+  if (!spec) return [];
   const entries = (list: MenuEntry[], depth: number): MenuItem[] =>
     list.flatMap((entry): MenuItem[] => {
       if (typeof entry !== "string") {

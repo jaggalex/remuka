@@ -566,7 +566,7 @@ test("a column is renamed on the kanban, by double click and from its menu (ADR-
 
   // The menu opens the same field on the kanban, not one of its own.
   await page.mouse.click(first.at.x, first.at.y, { button: "right" });
-  await page.getByRole("menuitem", { name: "Rename column" }).click();
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
   await expect(field).toBeFocused();
   await field.fill("Later");
   await field.press("Enter");

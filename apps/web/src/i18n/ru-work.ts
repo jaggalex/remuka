@@ -11,6 +11,7 @@ export const ruWork = {
   "menu.group.order": "Порядок",
   "menu.group.rotate": "Поворот",
   "menu.group.style": "Стиль",
+  "menu.group.axisMore": "Ещё",
   "menu.group.text": "Текст",
   "text.sizeValue": "{size} пкс",
   "menu.group.group": "Группа",

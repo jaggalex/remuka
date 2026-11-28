@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import {
   deleteAxis,
@@ -18,12 +18,13 @@ import {
 } from "@remo/canvas";
 import { ink as inkOn } from "@remo/model";
 import type { Rect, TableAxis, Widget } from "@remo/model";
-import { Menu, type MenuItem } from "@remo/ui";
+import { ContextMenu, type MenuItem, type MenuState as ContextMenuState } from "./ContextMenu";
+import { AnchoredAxisSize } from "./AxisSizeControl";
 import { AxisDeleteDialog, type AxisDeleteTarget } from "./AxisDeleteDialog";
 import { duplicateAxisNear, insertAxisNear } from "./tableActions";
 import { TableAxisControls } from "./TableAxisControls";
 import { AXIS_COMMANDS, type AxisTarget } from "./commandsAxis";
-import { partGroups } from "./selection-ui/menus";
+import { configuredMenuGroups } from "./selection-ui/menuRows";
 import { TableMirror } from "./TableGrid";
 import { useI18n } from "./i18n";
 import { setTableAxisSelection, useTableAxisSelection } from "./tableSelection";
@@ -39,8 +40,7 @@ interface HeaderEntry {
 
 interface MenuState {
   entry: HeaderEntry;
-  x: number;
-  y: number;
+  surface: ContextMenuState;
 }
 
 interface EditState {
@@ -102,15 +102,14 @@ export function TableHeaderLayer({
   const [editing, setEditing] = useState<EditState | null>(null);
   const [draft, setDraft] = useState("");
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [sizeTarget, setSizeTarget] = useState<EditState | null>(null);
   const [pendingDelete, setPendingDelete] = useState<
     (AxisDeleteTarget & { neighbourId?: string }) | null
   >(null);
   const deletedInSpan = useRef(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const editingRef = useRef<EditState | null>(null);
   const menuTimer = useRef<number | null>(null);
-  const [placement, setPlacement] = useState<{ left: number; top: number } | null>(null);
 
   const headers = useMemo(() => {
     const found: HeaderEntry[] = [];
@@ -139,47 +138,6 @@ export function TableHeaderLayer({
     );
     if (!exists) setTableAxisSelection(null);
   }, [headers, selection]);
-
-  useLayoutEffect(() => {
-    if (!menu) {
-      setPlacement(null);
-      return;
-    }
-    const node = menuRef.current;
-    if (!node) return;
-    const margin = 8;
-    const { width, height } = node.getBoundingClientRect();
-    const maxLeft = Math.max(margin, window.innerWidth - width - margin);
-    const maxTop = Math.max(margin, window.innerHeight - height - margin);
-    const left = Math.min(Math.max(margin, menu.x), maxLeft);
-    const top =
-      menu.y + height + margin > window.innerHeight
-        ? Math.min(Math.max(margin, menu.y - height), maxTop)
-        : Math.min(Math.max(margin, menu.y), maxTop);
-    setPlacement({ left, top });
-  }, [menu]);
-
-  useEffect(() => {
-    if (!menu) return;
-    const frame = window.requestAnimationFrame(() => {
-      menuRef.current
-        ?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
-        ?.focus();
-    });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenu(null);
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenu(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("pointerdown", onPointerDown, true);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-    };
-  }, [menu]);
 
   useEffect(() => {
     if (!editing) {
@@ -352,33 +310,35 @@ export function TableHeaderLayer({
     setMenu(null);
   };
 
-  const menuItems = (entry: HeaderEntry): MenuItem[] => {
+  const menuGroups = (entry: HeaderEntry): MenuItem[][] => {
     const layout = tableLayoutOf(board, entry.frame.id);
     if (!layout) return [];
     const axes = entry.kind === "column" ? layout.columns : layout.rows;
     const index = axes.findIndex((axis) => axis.id === entry.axis.id);
     // The rows come from the shared axis list (ADR-324 §1); only the writes are here.
-    type Row = Exclude<MenuItem, { separator: true } | { heading: string } | { pair: unknown }>;
-    const bind: Record<string, Partial<Row>> = {
-      "axis.rename": { shortcut: ["Enter"], onSelect: () => startEditing(entry) },
-      "axis.insertBefore": { onSelect: () => insert(entry, "before") },
-      "axis.insertAfter": { onSelect: () => insert(entry, "after") },
+    const bind: Record<string, Partial<MenuItem>> = {
+      "axis.rename": { shortcut: "F2", action: () => startEditing(entry) },
+      "axis.insertBefore": { action: () => insert(entry, "before") },
+      "axis.insertAfter": { action: () => insert(entry, "after") },
       "axis.moveBack": {
         disabled: index <= 0,
-        onSelect: () => {
+        action: () => {
           moveAxis(board, entry.frame.id, entry.axis.id, -1);
           closeMenu(entry);
         },
       },
       "axis.moveForward": {
         disabled: index < 0 || index >= axes.length - 1,
-        onSelect: () => {
+        action: () => {
           moveAxis(board, entry.frame.id, entry.axis.id, 1);
           closeMenu(entry);
         },
       },
+      "axis.size": {
+        action: () => setSizeTarget({ frameId: entry.frame.id, axisId: entry.axis.id, kind: entry.kind }),
+      },
       "axis.duplicate": {
-        onSelect: () => {
+        action: () => {
           duplicateAxisNear(
             board,
             entry.frame.id,
@@ -391,21 +351,22 @@ export function TableHeaderLayer({
       },
       "axis.vertical": {
         checked: Boolean(entry.axis.vertical),
-        onSelect: () => {
+        checkRole: "menuitemcheckbox",
+        action: () => {
           setAxisVertical(board, entry.frame.id, entry.axis.id, !entry.axis.vertical);
           closeMenu(entry);
         },
       },
       "axis.delete": {
-        shortcut: ["Del"],
+        shortcut: "Del",
         keyShortcuts: "Delete",
         danger: true,
-        onSelect: () => removeAxis(entry),
+        action: () => removeAxis(entry),
       },
     };
     // Rows, order and groups from `menus.json` (T322 C4); the words from the axis list.
     const axis: AxisTarget = entry.kind === "column" ? "table.column" : "table.row";
-    const row = (id: string): Row | null => {
+    return configuredMenuGroups(axis, (id): MenuItem | null => {
       const command = AXIS_COMMANDS.find((candidate) => candidate.id === id);
       const words = command?.label[axis];
       if (!command || !words || !bind[id]) return null;
@@ -417,23 +378,24 @@ export function TableHeaderLayer({
         label: t(words) + (id === "axis.delete" && axisHasObjects(entry) ? "…" : ""),
         visibleLabel: visible ? t(visible) : undefined,
       };
-    };
-    const items: MenuItem[] = [{ heading: axisMenuTitle(entry) }];
-    partGroups(axis).forEach((group, groupIndex) => {
-      const rows = group.flatMap((part): MenuItem[] => {
-        if (typeof part === "string") {
-          const one = row(part);
-          return one ? [one] : [];
-        }
-        const [first, second] = part.map(row);
-        return first && second ? [{ pair: [first, second] }] : [];
-      });
-      if (!rows.length) return;
-      if (groupIndex > 0 && items.length > 1) items.push({ separator: true });
-      items.push(...rows);
-    });
-    return items;
+    }, t);
   };
+
+  const openAxisMenu = (entry: HeaderEntry, x: number, y: number, anchor: HTMLElement | null) => {
+    setSizeTarget(null);
+    setMenu({
+      entry,
+      surface: {
+        x, y, title: axisMenuTitle(entry), groups: menuGroups(entry), anchor,
+        returnFocus: buttons.current.get(keyOf(entry.frame.id, entry.axis.id)),
+      },
+    });
+  };
+
+  const sizeEntry = sizeTarget
+    ? headers.find((entry) => entry.frame.id === sizeTarget.frameId && entry.axis.id === sizeTarget.axisId)
+    : undefined;
+  const sizeAnchor = sizeEntry && buttons.current.get(keyOf(sizeEntry.frame.id, sizeEntry.axis.id));
 
   const dropRect = (() => {
     if (!drop) return null;
@@ -444,7 +406,7 @@ export function TableHeaderLayer({
     return rect ? screenRect(rect) : null;
   })();
 
-  if (presenting || headers.length === 0) return null;
+  if (presenting) return null;
 
   return (
     <>
@@ -500,10 +462,11 @@ export function TableHeaderLayer({
                 // second click to turn the gesture into one (ADR-196).
                 if (event.detail > 1 || !canWrite(entry)) return;
                 clearMenuTimer();
-                const box = event.currentTarget.getBoundingClientRect();
+                const header = event.currentTarget;
+                const box = header.getBoundingClientRect();
                 menuTimer.current = window.setTimeout(() => {
                   menuTimer.current = null;
-                  setMenu({ entry, x: box.left, y: box.bottom });
+                  openAxisMenu(entry, box.left, box.bottom, header);
                 }, 220);
               }}
               onDoubleClick={(event) => {
@@ -516,7 +479,7 @@ export function TableHeaderLayer({
                 if (!canWrite(entry)) return;
                 clearMenuTimer();
                 select(entry);
-                setMenu({ entry, x: event.clientX, y: event.clientY });
+                openAxisMenu(entry, event.clientX, event.clientY, null);
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === "F2") {
@@ -527,7 +490,7 @@ export function TableHeaderLayer({
                   if (!canWrite(entry)) return;
                   select(entry);
                   const box = event.currentTarget.getBoundingClientRect();
-                  setMenu({ entry, x: box.left, y: box.bottom });
+                  openAxisMenu(entry, box.left, box.bottom, event.currentTarget);
                 }
               }}
             />
@@ -545,10 +508,11 @@ export function TableHeaderLayer({
         readOnly={readOnly}
         activeFrameIds={
           new Set([
-            ...selectedIds.filter((id) => headers.some((entry) => entry.frame.id === id)),
+            ...selectedIds,
             ...(selection ? [selection.frameId] : []),
           ])
         }
+        selectedAxis={selection}
         onCreated={(frameId, axisId) => {
           setTableAxisSelection({ frameId, axisId });
           onSelect([frameId]);
@@ -615,27 +579,26 @@ export function TableHeaderLayer({
         })()}
 
       {menu && (
-        <div
-          ref={menuRef}
-          className="table-axis-menu"
-          onKeyDown={(event) => {
-            if (event.key !== "Delete" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            event.preventDefault();
-            event.stopPropagation();
-            if (!event.repeat) removeAxis(menu.entry);
-          }}
-          style={{
-            left: (placement ?? { left: menu.x, top: menu.y }).left,
-            top: (placement ?? { left: menu.x, top: menu.y }).top,
-            visibility: placement ? undefined : "hidden",
-          }}
-        >
-          <Menu
-            label={axisMenuTitle(menu.entry)}
-            items={menuItems(menu.entry)}
-            onClose={() => closeMenu(menu.entry)}
-          />
+        <div onKeyDown={(event) => {
+          if (event.key !== "Delete" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) removeAxis(menu.entry);
+        }}>
+          <ContextMenu state={menu.surface} onClose={() => setMenu(null)} />
         </div>
+      )}
+
+      {sizeEntry && sizeAnchor && (
+        <AnchoredAxisSize
+          anchor={sizeAnchor}
+          board={board}
+          frame={sizeEntry.frame}
+          kind={sizeEntry.kind}
+          axis={sizeEntry.axis}
+          disabled={!canWrite(sizeEntry)}
+          onClose={() => setSizeTarget(null)}
+        />
       )}
 
       {dropRect && (

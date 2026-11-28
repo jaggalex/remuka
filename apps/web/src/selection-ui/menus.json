@@ -57,6 +57,16 @@
         "ungroup"
       ]
     },
+    "tableColumnMore": {
+      "label": "menu.group.axisMore",
+      "icon": "more",
+      "items": ["axis.duplicate", "axis.vertical"]
+    },
+    "tableRowMore": {
+      "label": "menu.group.axisMore",
+      "icon": "more",
+      "items": ["axis.duplicate"]
+    },
     "frameSection": {
       "label": "menu.group.section",
       "icon": "frame",
@@ -417,8 +427,8 @@
           }
         ],
         [
-          "axis.duplicate",
-          "axis.vertical"
+          "axis.size",
+          "@tableColumnMore"
         ],
         [
           "axis.delete"
@@ -440,12 +450,25 @@
           }
         ],
         [
-          "axis.duplicate",
-          "axis.vertical"
+          "axis.size",
+          "@tableRowMore"
         ],
         [
           "axis.delete"
         ]
+      ]
+    },
+    "table.cell": {
+      "scope": "table.cell",
+      "menu": [
+        [
+          "table.cell.insertAbove",
+          "table.cell.insertBelow",
+          "table.cell.insertLeft",
+          "table.cell.insertRight"
+        ],
+        ["table.cell.duplicateRow", "table.cell.duplicateColumn"],
+        ["table.cell.merge", "table.cell.split"]
       ]
     },
     "kanban.column": {

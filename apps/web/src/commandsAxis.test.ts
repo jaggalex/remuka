@@ -17,8 +17,8 @@ describe("the axis commands", () => {
   });
 
   it("puts each container's own commands between the shared ones and delete", () => {
-    expect(ids("table.column")).toEqual([...SHARED, "axis.duplicate", "axis.vertical", "axis.delete"]);
-    expect(ids("table.row")).toEqual([...SHARED, "axis.duplicate", "axis.vertical", "axis.delete"]);
+    expect(ids("table.column")).toEqual([...SHARED, "axis.size", "axis.duplicate", "axis.vertical", "axis.delete"]);
+    expect(ids("table.row")).toEqual([...SHARED, "axis.size", "axis.duplicate", "axis.delete"]);
     expect(ids("kanban.column")).toEqual([...SHARED, "kanban.column.color", "kanban.column.wip", "axis.delete"]);
     expect(ids("kanban.lane")).toEqual([...SHARED, "axis.delete"]);
   });

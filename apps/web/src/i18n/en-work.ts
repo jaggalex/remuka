@@ -11,6 +11,7 @@ export const enWork = {
   "menu.group.order": "Order",
   "menu.group.rotate": "Rotate",
   "menu.group.style": "Style",
+  "menu.group.axisMore": "More",
   "menu.group.text": "Text",
   "text.sizeValue": "{size} px",
   "menu.group.group": "Grouping",

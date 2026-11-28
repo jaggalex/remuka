@@ -140,6 +140,14 @@ async function fillColumnTwo(page: Page, noteId: string, frameId: string) {
     .toBe(true);
 }
 
+async function appendAxis(page: Page, kind: "column" | "row") {
+  const column = kind === "column";
+  const header = page.getByRole("button", { name: column ? /^Columns:/ : /^Rows:/ }).last();
+  await header.press("Shift+F10");
+  const menu = page.getByRole("menu", { name: column ? /^Column “/ : /^Row “/ });
+  await menu.getByRole("menuitem", { name: column ? "Insert column right" : "Insert row below", exact: true }).click();
+}
+
 test("turns a section into a table and deletes it without its objects", async ({ page }) => {
   const account = await register(page, "table-panel");
   const frameId = await seedObject(page, account.boardId, {
@@ -173,7 +181,7 @@ test("turns a section into a table and deletes it without its objects", async ({
   await expect(columnGroup.locator(".section-axis-row")).toHaveCount(2);
   await expect(rowGroup.locator(".section-axis-row")).toHaveCount(1);
 
-  await panel.getByRole("button", { name: "Column", exact: true }).click();
+  await appendAxis(page, "column");
   await expect(columnGroup.locator(".section-axis-row")).toHaveCount(3);
 
   await panel.getByRole("button", { name: "Delete section", exact: true }).click();
@@ -281,7 +289,7 @@ test("a table header edits its title and opens the axis menu", async ({ page }) 
   await nowHeader.click();
   const menu = page.getByRole("menu", { name: "Column “Now”", exact: true });
   await expect(menu).toBeVisible();
-  await expect(menu.locator(".rm-menu-heading")).toHaveText("Column “Now”");
+  await expect(menu.locator(".context-menu-title")).toHaveText("Column “Now”");
   await expect(menu.getByRole("menuitem", { name: /^Rename/ })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(editor).toHaveValue("Now");
@@ -305,21 +313,31 @@ test("a table header edits its title and opens the axis menu", async ({ page }) 
   await expect(columnGroup.locator(".section-axis-row").nth(1)).toContainText("Now");
 
   await nowHeader.press("Shift+F10");
-  await expect(menu.getByRole("menuitem", { name: /^Size/ })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: /^Rename/ })).toBeFocused();
+  const sizeItem = menu.getByRole("menuitem", { name: "Size…", exact: true });
+  await sizeItem.focus();
+  await page.keyboard.press("Enter");
+  const sizeDialog = page.getByRole("dialog").filter({ hasText: "Width of column" });
+  await expect(sizeDialog).toBeVisible();
+  const width = sizeDialog.getByLabel("Width", { exact: true });
+  await width.fill("480");
+  await width.press("Enter");
+  await expect.poll(async () =>
+    (await widgets(page)).find((widget) => widget.id === frameId)?.layout?.columns?.find((axis) => axis.title === "Now")?.size,
+  ).toBe(480);
   await page.keyboard.press("Escape");
   await expect(nowHeader).toBeFocused();
   await expect(panel.getByLabel("Axis name")).toHaveValue("Now");
   await panel.locator(".axis-size-anchor").getByRole("button").click();
-  const sizeDialog = page.getByRole("dialog").filter({ hasText: "Width of column" });
   await expect(sizeDialog).toBeVisible();
   await sizeDialog.getByRole("radio", { name: "Wide", exact: true }).click();
   await expect(panel.locator(".axis-size-anchor").getByRole("button")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await nowHeader.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "More", exact: true }).click();
   await page
-    .getByRole("menu", { name: "Column “Now”", exact: true })
+    .getByRole("menu", { name: "More", exact: true })
     .getByRole("menuitemcheckbox", { name: "Vertical header", exact: true })
     .click();
   await expect(panel.getByRole("checkbox", { name: "Vertical header" })).toBeChecked();
@@ -542,7 +560,7 @@ test("deletes an empty axis without asking about zero objects", async ({ page })
   const rowGroup = panel.locator(".section-axis-group").nth(1);
   await expect(rowGroup.locator(".section-axis-row")).toHaveCount(1);
 
-  await panel.getByRole("button", { name: "Row", exact: true }).click();
+  await appendAxis(page, "row");
   await expect(rowGroup.locator(".section-axis-row")).toHaveCount(2);
 
   const rowHeader = page.getByRole("button", { name: "Rows: Row 2" });
@@ -623,11 +641,8 @@ async function cellPoint(page: Page, frameId: string, row: number, column: numbe
 }
 
 test("selects a range, merges it and splits it again", async ({ page }) => {
-  const { frameId, panel } = await openTable(page, "table-merge");
-  await panel
-    .locator(".section-axis-add")
-    .getByRole("button", { name: "Row", exact: true })
-    .click();
+  const { frameId } = await openTable(page, "table-merge");
+  await appendAxis(page, "row");
 
   const first = await cellPoint(page, frameId, 1, 0);
   await page.mouse.click(first.x, first.y);
@@ -683,11 +698,8 @@ test("an object inside a cell keeps its own selection", async ({ page }) => {
 });
 
 test("merge is one undo step", async ({ page }) => {
-  const { frameId, panel } = await openTable(page, "table-merge-undo");
-  await panel
-    .locator(".section-axis-add")
-    .getByRole("button", { name: "Row", exact: true })
-    .click();
+  const { frameId } = await openTable(page, "table-merge-undo");
+  await appendAxis(page, "row");
   const first = await cellPoint(page, frameId, 1, 0);
   const second = await cellPoint(page, frameId, 1, 1);
   await page.mouse.click(first.x, first.y);
@@ -712,10 +724,7 @@ test("merge is one undo step", async ({ page }) => {
 
 test("the block size switch freezes and releases every axis", async ({ page }) => {
   const { frameId, panel } = await openTable(page, "table-block-size");
-  await panel
-    .locator(".section-axis-add")
-    .getByRole("button", { name: "Row", exact: true })
-    .click();
+  await appendAxis(page, "row");
   const first = await cellPoint(page, frameId, 1, 0);
   const second = await cellPoint(page, frameId, 1, 1);
   await page.mouse.click(first.x, first.y);
@@ -988,11 +997,7 @@ test("header lines, vertical rows and manual header size", async ({ page }) => {
 
   const rowHeader = page.getByRole("button", { name: "Rows: Row 1" });
   if ((await rowHeader.getAttribute("aria-pressed")) !== "true") await rowHeader.click();
-  await rowHeader.click();
-  await page
-    .getByRole("menu", { name: "Row “Row 1”", exact: true })
-    .getByRole("menuitemcheckbox", { name: "Vertical header", exact: true })
-    .click();
+  await panel.getByRole("checkbox", { name: "Vertical header", exact: true }).check();
   await expect
     .poll(async () => {
       const layout = (await widgets(page)).find((widget) => widget.id === frameId)!.layout!;
@@ -1051,10 +1056,7 @@ test("a locked table disables the title and the view badge", async ({ page }) =>
 
 test("the block size switch is one undo step", async ({ page }) => {
   const { frameId, panel } = await openTable(page, "table-block-undo");
-  await panel
-    .locator(".section-axis-add")
-    .getByRole("button", { name: "Row", exact: true })
-    .click();
+  await appendAxis(page, "row");
   const first = await cellPoint(page, frameId, 1, 0);
   const second = await cellPoint(page, frameId, 1, 1);
   await page.mouse.click(first.x, first.y);

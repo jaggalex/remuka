@@ -41,11 +41,6 @@
   padding: 0 var(--space-2);
 }
 
-.section-axis-add {
-  display: flex;
-  gap: var(--space-1);
-}
-
 .section-axis-group {
   margin-top: var(--space-2);
 }
@@ -368,7 +363,7 @@
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
-  opacity: 0.72;
+  opacity: 0;
   transition: opacity var(--dur-1) var(--ease);
 }
 
@@ -376,6 +371,7 @@
   justify-content: flex-start;
 }
 
+.table-edge-add[data-reveal],
 .table-edge-add:hover,
 .table-edge-add:focus-visible {
   border-style: solid;
@@ -395,10 +391,10 @@
   position: absolute;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-left: -10px;
-  margin-top: -10px;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin-left: calc(var(--space-8) / -2);
+  margin-top: calc(var(--space-8) / -2);
   padding: 0;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
@@ -406,7 +402,7 @@
   color: var(--text-secondary);
   cursor: pointer;
   pointer-events: auto;
-  opacity: 0.6;
+  opacity: 0;
   transition: opacity var(--dur-1) var(--ease);
 }
 
@@ -415,6 +411,11 @@
   border-color: var(--border-focus);
   color: var(--accent);
   opacity: 1;
+}
+
+@media (hover: none) {
+  .table-edge-add,
+  .table-insert { opacity: 1; }
 }
 
 .table-resize {
@@ -559,12 +560,6 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   font: var(--type-caption);
-}
-
-/* The cell menu opens at the pointer, above the canvas and the selection layer. */
-.table-cell-menu {
-  position: fixed;
-  z-index: var(--z-popover);
 }
 
 /* ------------------------------------------------ section title strip --- */

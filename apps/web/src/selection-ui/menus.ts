@@ -2,6 +2,7 @@ import type { IconName } from "@remo/ui";
 import { AXIS_COMMANDS, type AxisTarget } from "../commandsAxis";
 import { COMMANDS, type Command, type MenuSubject } from "../commands";
 import { KANBAN_COMMANDS } from "../commandsKanban";
+import { TABLE_CELL_COMMANDS } from "../commandsTableCell";
 import type { TranslationKey } from "../i18n";
 import { BAR_BUTTON_LIMIT, BAR_CONTROLS, type BarContext, type BarControlId } from "./barControls";
 import raw from "./menus.json";
@@ -25,6 +26,7 @@ export type MenuScope =
   | "object"
   | "canvas"
   | AxisTarget
+  | "table.cell"
   | "kanban.card"
   | "kanban.cell"
   | "kanban.body";
@@ -75,6 +77,7 @@ export function idFitsScope(id: string, scope: MenuScope): boolean {
   if (scope === "object" || scope === "canvas") {
     return id === SEARCH_ID || COMMANDS.some((command) => command.id === id && command.surfaces.includes("menu"));
   }
+  if (scope === "table.cell") return TABLE_CELL_COMMANDS.some((command) => command.id === id);
   const kanbanTargets = KANBAN_TARGETS[scope];
   if (kanbanTargets) return KANBAN_COMMANDS.some((command) => command.id === id && kanbanTargets.includes(command.target));
   return AXIS_COMMANDS.some((command) => command.id === id && Boolean(command.label[scope as AxisTarget]));
@@ -192,7 +195,9 @@ export function menuProblems(file: MenusFile): string[] {
       for (const entry of groupEntries(group)) {
         for (const id of entryIds(entry)) {
           if (id.startsWith("@")) {
-            if (!isObject) problems.push(`${name}: submenu ${id} in a part's menu`);
+            if (!isObject && spec.scope !== "table.column" && spec.scope !== "table.row") {
+              problems.push(`${name}: submenu ${id} in a part's menu`);
+            }
             else if (!file.submenus[id.slice(1)]) problems.push(`${name}: unknown submenu ${id}`);
           }
         }

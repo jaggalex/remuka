@@ -3,6 +3,7 @@ import type { Widget } from "@remo/model";
 import { axisCommandsFor, type AxisTarget } from "../commandsAxis";
 import { COMMANDS, type MenuSubject } from "../commands";
 import { KANBAN_COMMANDS } from "../commandsKanban";
+import { TABLE_CELL_COMMANDS } from "../commandsTableCell";
 import { enWork } from "../i18n/en-work";
 import { ruWork } from "../i18n/ru-work";
 import {
@@ -84,7 +85,7 @@ describe("menus.json", () => {
 
   it("has a menu for every object subject, every axis and every kanban part", () => {
     const names = Object.keys(MENUS.contexts).sort();
-    expect(names).toEqual([...Object.keys(SUBJECTS), ...AXES, ...KANBAN_PARTS].sort());
+    expect(names).toEqual([...Object.keys(SUBJECTS), ...AXES, ...KANBAN_PARTS, "table.cell"].sort());
   });
 
   it("reaches every command that applies to an object menu, and nothing that does not", () => {
@@ -105,6 +106,11 @@ describe("menus.json", () => {
       const expected = KANBAN_COMMANDS.filter((command) => targets.includes(command.target)).map((command) => command.id);
       expect([...registryIds(context)].sort(), context).toEqual([...expected].sort());
     }
+  });
+
+  it("reaches every table cell command within the part limit", () => {
+    expect(registryIds("table.cell")).toEqual(TABLE_CELL_COMMANDS.map((command) => command.id));
+    expect(topLevelRows(MENUS.contexts["table.cell"]!)).toBeLessThanOrEqual(PART_ROW_LIMIT);
   });
 
   it("keeps the find-an-action row in every object menu", () => {

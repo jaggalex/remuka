@@ -38,7 +38,7 @@
         "required": ["scope", "menu"],
         "properties": {
           "scope": {
-            "enum": ["object", "canvas", "table.column", "table.row", "kanban.column", "kanban.lane", "kanban.card", "kanban.cell", "kanban.body"]
+            "enum": ["object", "canvas", "table.column", "table.row", "table.cell", "kanban.column", "kanban.lane", "kanban.card", "kanban.cell", "kanban.body"]
           },
           "bar": { "$ref": "#/$defs/bar" },
           "menu": {

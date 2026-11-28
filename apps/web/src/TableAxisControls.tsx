@@ -42,6 +42,7 @@ export function TableAxisControls({
   viewport,
   readOnly,
   activeFrameIds,
+  selectedAxis,
   onCreated,
   onNotice,
 }: {
@@ -52,6 +53,7 @@ export function TableAxisControls({
   readOnly: boolean;
   /** Tables whose section or axis is selected show their insert controls. */
   activeFrameIds: ReadonlySet<string>;
+  selectedAxis: { frameId: string; axisId: string } | null;
   onCreated: (frameId: string, axisId: string) => void;
   onNotice?: (text: string) => void;
 }) {
@@ -74,7 +76,7 @@ export function TableAxisControls({
     if (!layout) return;
     const axes = kind === "column" ? layout.columns : layout.rows;
     const created = addAxis(board, frameId, kind, {
-      title: placeholder(kind, axes.length + 1),
+      title: placeholder(kind, axes.length === 0 ? 2 : axes.length + 1),
       firstTitle: placeholder(kind, 1),
       oppositeTitle: placeholder(kind === "column" ? "row" : "column", 1),
       ...(beforeId ? { beforeId } : {}),
@@ -111,6 +113,8 @@ export function TableAxisControls({
         const bottom = grid.origin.y + grid.height;
         const columnPill = toScreen(right, grid.origin.y);
         const rowPill = toScreen(grid.origin.x, bottom);
+        const lastAxis = selectedAxis?.frameId === frame.id ? selectedAxis.axisId : null;
+        const empty = grid.rows.length === 0 || grid.columns.length === 0;
         return (
           <div key={frame.id}>
             {grid.columns.map((column) => {
@@ -293,6 +297,7 @@ export function TableAxisControls({
                 <button
                   type="button"
                   className="table-edge-add is-column"
+                  data-reveal={empty || lastAxis === grid.columns.at(-1)?.axis.id || undefined}
                   style={{
                     left: columnPill.left + EDGE_GAP,
                     top: columnPill.top,
@@ -311,6 +316,7 @@ export function TableAxisControls({
                 <button
                   type="button"
                   className="table-edge-add is-row"
+                  data-reveal={empty || lastAxis === grid.rows.at(-1)?.axis.id || undefined}
                   style={{
                     left: rowPill.left,
                     top: rowPill.top + EDGE_GAP,

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import {
-  addAxis,
   deleteAxis,
   setAxisAutoResize,
   setAxisSize,
@@ -222,22 +221,6 @@ export function SectionPanel({
     setFillOpen(null);
   }, [axisId]);
 
-  const add = (kind: AxisKind) => {
-    if (readOnly) return;
-    const ownName =
-      kind === "column" ? "section.axis.placeholderColumn" : "section.axis.placeholderRow";
-    const oppositeName =
-      kind === "column" ? "section.axis.placeholderRow" : "section.axis.placeholderColumn";
-    const axes = axesOf(layout, kind);
-    const id = addAxis(board, frame.id, kind, {
-      // The first axis creates a content axis beside it, so the empty one is second.
-      title: t(ownName, { n: axes.length === 0 ? 2 : axes.length + 1 }),
-      firstTitle: t(ownName, { n: 1 }),
-      oppositeTitle: t(oppositeName, { n: 1 }),
-    });
-    if (id) selectAxis(id);
-  };
-
   const switchView = (next: string) => {
     if (readOnly) return;
     if (next === "table" && !layout) {
@@ -405,26 +388,6 @@ export function SectionPanel({
       <div className="section-group section-axes">
         <div className="section-group-head">
           <h3>{t("section.axes")}</h3>
-          <div className="section-axis-add">
-            <Button
-              size="compact"
-              variant="secondary"
-              icon="plus"
-              disabled={readOnly || Boolean(layout && !active)}
-              onClick={() => add("column")}
-            >
-              {t("section.axes.addColumn")}
-            </Button>
-            <Button
-              size="compact"
-              variant="secondary"
-              icon="plus"
-              disabled={readOnly || Boolean(layout && !active)}
-              onClick={() => add("row")}
-            >
-              {t("section.axes.addRow")}
-            </Button>
-          </div>
         </div>
 
         {layout && !active && <p className="muted">{t("section.axis.inactive")}</p>}

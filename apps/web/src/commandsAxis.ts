@@ -10,8 +10,7 @@ import type { TranslationKey } from "./i18n";
  * container, so the menus bind each id to its own document write; what the person sees
  * (which rows, in which order, with which icon) is decided here, once.
  *
- * Labels are per target for now: the table and the kanban keep the words people and the
- * browser scenarios already know. Making the words the same is a separate step (T322 F/H).
+ * Shared actions use the same words across the table and the kanban.
  */
 export type AxisTarget = "table.column" | "table.row" | "kanban.column" | "kanban.lane";
 
@@ -39,8 +38,8 @@ export const AXIS_COMMANDS: readonly AxisCommand[] = [
     label: {
       "table.column": "section.axis.rename",
       "table.row": "section.axis.rename",
-      "kanban.column": "menu.renameColumn",
-      "kanban.lane": "menu.renameSwimlane",
+      "kanban.column": "section.axis.rename",
+      "kanban.lane": "section.axis.rename",
     },
   },
   {
@@ -50,8 +49,8 @@ export const AXIS_COMMANDS: readonly AxisCommand[] = [
     label: {
       "table.column": "section.axis.insertLeft",
       "table.row": "section.axis.insertAbove",
-      "kanban.column": "menu.addColumnLeft",
-      "kanban.lane": "menu.addSwimlaneAbove",
+      "kanban.column": "section.axis.insertLeft",
+      "kanban.lane": "section.axis.insertLaneAbove",
     },
   },
   {
@@ -61,8 +60,8 @@ export const AXIS_COMMANDS: readonly AxisCommand[] = [
     label: {
       "table.column": "section.axis.insertRight",
       "table.row": "section.axis.insertBelow",
-      "kanban.column": "menu.addColumnRight",
-      "kanban.lane": "menu.addSwimlaneBelow",
+      "kanban.column": "section.axis.insertRight",
+      "kanban.lane": "section.axis.insertLaneBelow",
     },
   },
   {
@@ -73,8 +72,14 @@ export const AXIS_COMMANDS: readonly AxisCommand[] = [
     label: {
       "table.column": "section.axis.moveLeft",
       "table.row": "section.axis.moveUp",
-      "kanban.column": "menu.moveLeft",
-      "kanban.lane": "menu.moveUp",
+      "kanban.column": "section.axis.moveLeft",
+      "kanban.lane": "section.axis.moveUp",
+    },
+    visibleLabel: {
+      "table.column": "section.axis.left",
+      "table.row": "section.axis.up",
+      "kanban.column": "section.axis.left",
+      "kanban.lane": "section.axis.up",
     },
   },
   {
@@ -84,14 +89,23 @@ export const AXIS_COMMANDS: readonly AxisCommand[] = [
     label: {
       "table.column": "section.axis.moveRight",
       "table.row": "section.axis.moveDown",
-      "kanban.column": "menu.moveRight",
-      "kanban.lane": "menu.moveDown",
+      "kanban.column": "section.axis.moveRight",
+      "kanban.lane": "section.axis.moveDown",
     },
     visibleLabel: {
       "table.column": "section.axis.right",
       "table.row": "section.axis.down",
       "kanban.column": "section.axis.right",
       "kanban.lane": "section.axis.down",
+    },
+  },
+  {
+    id: "axis.size",
+    group: "own",
+    icon: "frame",
+    label: {
+      "table.column": "section.size.menu",
+      "table.row": "section.size.menu",
     },
   },
   {
@@ -109,7 +123,6 @@ export const AXIS_COMMANDS: readonly AxisCommand[] = [
     icon: "text-size",
     label: {
       "table.column": "section.axis.rotate",
-      "table.row": "section.axis.rotate",
     },
   },
   {
@@ -131,7 +144,7 @@ export const AXIS_COMMANDS: readonly AxisCommand[] = [
     label: {
       "table.column": "section.axis.deleteColumn",
       "table.row": "section.axis.deleteRow",
-      "kanban.column": "menu.deleteColumn",
+      "kanban.column": "section.axis.deleteColumn",
       "kanban.lane": "menu.deleteSwimlane",
     },
   },
