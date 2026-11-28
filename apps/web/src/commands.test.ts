@@ -116,6 +116,9 @@ describe("the command list", () => {
       "image.downloadOriginal",
       "properties",
       "delete",
+      "text.size",
+      "text.align",
+      "text.colour",
     ]);
   });
 

@@ -186,7 +186,7 @@ describe("the canvas menu", () => {
     ] as const;
     const labels: Record<string, string> = {
       column: "section.axis.deleteColumn",
-      swimlane: "menu.deleteSwimlane",
+      swimlane: "menu.deleteSwimlane…",
       card: "menu.deleteCard",
     };
     for (const [name, target] of targets) {
