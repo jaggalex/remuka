@@ -174,7 +174,14 @@ test("the arrow keys and Enter pick a colour from the grid", async ({ page }) =>
   await expect(page.locator(":focus")).toHaveAccessibleName("Править текст");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
-  await expect(page.locator(":focus")).toHaveAccessibleName("Очистить содержимое");
+  const text = menu.getByRole("menuitem", { name: "Текст", exact: true });
+  await expect(text).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  const textMenu = page.getByRole("menu", { name: "Текст", exact: true });
+  await expect(textMenu.getByRole("menuitem", { name: "Очистить содержимое" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(textMenu).toHaveCount(0);
+  await expect(text).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 });
