@@ -1,0 +1,144 @@
+/* The section answer command and the reader's status (ADR-320). */
+
+/* The group beside a section title: the name is the title layer's button, the chip is
+   the confirmed result every participant can read without opening anything. */
+.section-answers-chip {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--warning-soft);
+  color: var(--state-warning);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
+/* The facilitator's bar: the action keeps its slot through every state, the scope and
+   the confirmed status grow to its right. The width is capped by the viewport edge, so
+   a long section name never pushes the bar off-screen. */
+.section-answers-bar {
+  width: min(908px, calc(100vw - var(--object-anchor-left) - var(--space-4)));
+  min-height: 39px;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-2);
+  gap: var(--space-2);
+  border: var(--panel-border-width) solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-bar);
+}
+
+.section-answers-bar > .rm-btn:first-child {
+  min-width: 208px;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.section-answers-scope {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.section-answers-name {
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font: var(--type-label);
+}
+
+.section-answers-count {
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+
+.section-answers-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 340px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.section-answers-notice > .rm-icon {
+  flex: 0 0 auto;
+}
+
+.section-answers-notice.is-error {
+  color: var(--text-danger);
+}
+
+/* Up to 900 px the command is a bottom sheet, not a floating bar (the design's 390
+   rule; 1024 and up keep the bar). The sheet is the section's own head and action. */
+.section-answers-sheet {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: var(--z-bar);
+  box-sizing: border-box;
+  width: min(560px, 100vw);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  border: var(--panel-border-width) solid var(--border-ink);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-bar);
+}
+
+.section-answers-sheet .rm-btn {
+  order: 3;
+  width: 100%;
+  min-width: 0;
+}
+
+.section-answers-sheet .sb-divider {
+  display: none;
+}
+
+.section-answers-sheet .section-answers-scope {
+  order: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.section-answers-sheet .section-answers-name {
+  max-width: 100%;
+}
+
+.section-answers-sheet .section-answers-count {
+  max-width: 100%;
+}
+
+.section-answers-sheet .section-answers-chip {
+  order: 2;
+  align-self: flex-start;
+}
+
+.section-answers-sheet .section-answers-notice {
+  order: 4;
+  max-width: 100%;
+}

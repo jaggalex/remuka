@@ -94,6 +94,7 @@ export function BoardApp() {
     canImport,
     canAskAgents,
     canFacilitate,
+    answersVisible,
     canManage,
     canTransfer,
     denied,
@@ -570,6 +571,8 @@ export function BoardApp() {
           focusedWaypoint={focusedWaypoint}
           editingId={editingId}
           onEdit={editWidget}
+          answersVisible={answersVisible}
+          connected={status === "connected"}
           synced={synced} fitKey={`${active}#${cameraEpoch}`}
           grid={settings.grid.style}
           hintAllowed={hintAllowed && !writeBlocked}

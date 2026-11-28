@@ -22,5 +22,6 @@ export const enFlip = {
   "section.offline": "No connection to the server",
   "section.offlineFull": "No connection to the server. You can show answers once it’s back",
   "section.rejected": "Answers weren’t shown: the server didn’t accept the request",
+  "section.rejectedHide": "Answers weren’t hidden: the server didn’t accept the request",
   "section.retry": "Try again",
 };

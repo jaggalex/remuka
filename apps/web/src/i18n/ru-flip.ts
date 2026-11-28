@@ -22,5 +22,6 @@ export const ruFlip = {
   "section.offline": "Нет связи с сервером",
   "section.offlineFull": "Нет связи с сервером. Показать ответы можно будет, когда связь вернётся",
   "section.rejected": "Ответы не показаны: сервер не принял команду",
+  "section.rejectedHide": "Ответы не скрыты: сервер не принял команду",
   "section.retry": "Повторить",
 };

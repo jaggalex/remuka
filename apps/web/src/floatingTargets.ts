@@ -231,6 +231,20 @@ export function noteBarTarget(args: {
  * appears for a pair of connectors, where there is nothing to align but the shared line
  * colour and Delete apply (ADR-120); `canArrange` says whether Align and Distribute do.
  */
+/** Where the section's answer command goes: above the selected section. */
+export function sectionAnswersTarget(args: {
+  widget: Widget;
+  frame: Frame;
+}): { left: number; top: number } | null {
+  const { widget, frame } = args;
+  if (widget.type !== "frame") return null;
+  const screen = screenBox(widget, frame);
+  return {
+    left: Math.max(8, Math.min(screen.left, frame.viewport.width - 24)),
+    top: barTop(screen, frame.viewport, BAR_ROOM, 39),
+  };
+}
+
 export function arrangeBarTarget(args: {
   selectedIds: readonly string[];
   frame: Frame;

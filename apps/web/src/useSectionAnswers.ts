@@ -1,0 +1,48 @@
+import { useCallback, useState } from "react";
+import { api } from "./api";
+import { currentRoom } from "./identity";
+import { newIdempotencyKey } from "./idempotency";
+
+/** The two confirmed sides of a section (ADR-320). */
+export type AnswersTarget = "answers" | "questions";
+
+export interface AnswersRequest {
+  frameId: string;
+  target: AnswersTarget;
+}
+
+/**
+ * The facilitator's show/hide command, with the one state the document cannot carry:
+ * a request that has not been confirmed yet, and a refusal that can be retried.
+ *
+ * The confirmed side stays in the document (`answers:<frameId>`); the snapshot is the
+ * only source of truth for what the room sees. This hook never writes the document
+ * itself: the server command does, and the sync update flips the side.
+ */
+export function useSectionAnswers({ connected }: { connected: boolean }) {
+  const [pending, setPending] = useState<AnswersRequest | null>(null);
+  const [error, setError] = useState<AnswersRequest | null>(null);
+
+  const run = useCallback(
+    async (frameId: string, target: AnswersTarget) => {
+      if (!connected) return;
+      const request = { frameId, target };
+      setError(null);
+      setPending(request);
+      try {
+        await api.runCommand(
+          currentRoom(),
+          { command: "board.frame.answers", input: { frameId, target } },
+          newIdempotencyKey(),
+        );
+      } catch {
+        setError(request);
+      } finally {
+        setPending(null);
+      }
+    },
+    [connected],
+  );
+
+  return { pending, error, run };
+}

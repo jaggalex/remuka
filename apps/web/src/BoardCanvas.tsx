@@ -67,11 +67,11 @@ import { contextTargetAt, type ContextTarget } from "./canvasTargets";
 import { editorTargetFor } from "./editorTarget";
 import { ConnectorBar, type ConnectorBarActions } from "./ConnectorBar";
 import { StickyBar, type StickyBarActions } from "./StickyBar";
+import { SectionAnswersLayer } from "./SectionAnswersLayer";
 import { EdgeContinueLayer } from "./EdgeContinueLayer";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
 import { useI18n } from "./i18n";
-import { toggleMark as toggleMarkInDom } from "./richText";
-import { dispatchClearFormatting } from "./textFormatEvents";
+import { useEditorFormatting } from "./useEditorFormatting";
 import type { BoardSettings } from "./settings";
 /** Background grid style. A view preference, not a document property. */
 export type GridStyle = "off" | "lines" | "dots";
@@ -163,6 +163,10 @@ interface Props {
   onEdit: (id: string | null) => void;
   /** Changes whenever a new template is loaded; used to fit once per load. */
   fitKey: string;
+  /** Frames whose answers are confirmed shown (ADR-320). */
+  answersVisible: readonly string[];
+  /** The socket is connected; the show/hide command needs the server. */
+  connected: boolean;
   synced: boolean;
   /** Background grid: a view preference, never part of the document. */
   grid: GridStyle;
@@ -239,7 +243,7 @@ export function BoardCanvas({
   focusedWaypoint,
   editingId,
   onEdit,
-  fitKey, synced,
+  fitKey, answersVisible, connected, synced,
   grid,
   hintAllowed, suggestSeries,
   settings,
@@ -556,19 +560,7 @@ export function BoardCanvas({
     palette,
   });
 
-  /** Format the selection inside the open editor, the way its old toolbar did. */
-  const formatSelection = useCallback((mark: keyof TextMarks) => {
-    toggleMarkInDom(mark);
-    const node = document.querySelector<HTMLElement>(".inline-editor");
-    if (node) node.dispatchEvent(new Event("input", { bubbles: true }));
-  }, []);
-
-  /** Strip marks and line formats from the open editor's selection (bar "Clear"). */
-  const clearSelection = useCallback(() => {
-    // The editor owns both halves and commits them together: one undo step (§5.3, §6).
-    const node = document.querySelector<HTMLElement>(".inline-editor");
-    if (node) dispatchClearFormatting(node);
-  }, []);
+  const { formatSelection, clearSelection } = useEditorFormatting();
 
   return (
     <div className="canvas-wrap" ref={wrapRef}>
@@ -699,6 +691,7 @@ export function BoardCanvas({
       <CanvasTableLayer
         board={board}
         widgets={widgets}
+        answersVisible={answersVisible}
         camera={camera}
         viewport={viewport}
         selectedIds={selectedIds}
@@ -764,6 +757,11 @@ export function BoardCanvas({
         editing={Boolean(editingId)}
         formatSelection={formatSelection}
         clearSelection={clearSelection}
+      />
+      <SectionAnswersLayer
+        widgets={widgets} answersVisible={answersVisible} canFacilitate={canFacilitate}
+        connected={connected} camera={camera} viewport={viewport}
+        selectedIds={selectedIds} presenting={presenting} resolve={widgetById}
       />
       <ArrangeBar
         target={presenting ? null : arrangeBar}

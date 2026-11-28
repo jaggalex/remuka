@@ -114,7 +114,7 @@ export function useBoardAppState() {
     denied,
   } = useBoardAccess();
   const board = useRoomDocument(roomId, access, me?.id ?? null);
-  const { widgets, kanbanStates, title, groupNames, tags, allowBringEveryone } = useBoard(board);
+  const { widgets, kanbanStates, title, groupNames, tags, allowBringEveryone, answersVisible } = useBoard(board);
   const { renameSelf, forgetAccountName } = useCursorIdentity({ accountName: me?.name, setIdentity });
   const { openBoard, copyObjectLink, revealWidget } = useBoardNavigation({
     widgets,
@@ -604,6 +604,7 @@ export function useBoardAppState() {
     groupNames,
     tags,
     allowBringEveryone,
+    answersVisible,
     t,
     selectedIds,
     setSelectedIds,

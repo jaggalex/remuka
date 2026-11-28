@@ -23,6 +23,7 @@ import { tableCellSelection } from "./tableCellSelection";
 export function CanvasTableLayer({
   board,
   widgets,
+  answersVisible,
   camera,
   viewport,
   selectedIds,
@@ -35,6 +36,8 @@ export function CanvasTableLayer({
 }: {
   board: BoardDocument;
   widgets: Widget[];
+  /** Frames whose answers are confirmed shown (ADR-320). */
+  answersVisible: readonly string[];
   camera: Camera;
   viewport: { width: number; height: number };
   selectedIds: readonly string[];
@@ -78,6 +81,7 @@ export function CanvasTableLayer({
       <SectionTitleLayer
         board={board}
         widgets={widgets}
+        answersVisible={answersVisible}
         camera={camera}
         viewport={viewport}
         selectedIds={selectedIds}
