@@ -32,6 +32,7 @@ export function CanvasTableLayer({
   presenting,
   menu,
   palette,
+  fontFamily,
 }: {
   board: BoardDocument;
   widgets: Widget[];
@@ -45,6 +46,8 @@ export function CanvasTableLayer({
   menu: TableCellMenuState;
   /** The canvas palette, for the ink of the section title (ADR-273). */
   palette: CanvasPalette;
+  /** The board's text font, which the frame's painted name plate is measured in. */
+  fontFamily: string;
 }) {
   const { t } = useI18n();
   const selection = menu.point ? tableCellSelection() : null;
@@ -86,6 +89,7 @@ export function CanvasTableLayer({
         onSelect={onSelect}
         onNotice={onNotice}
         palette={palette}
+        fontFamily={fontFamily}
       />
       <TableSelectionLayer
         board={board}

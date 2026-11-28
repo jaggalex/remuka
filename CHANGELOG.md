@@ -8,6 +8,17 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**A long object menu shows that it scrolls (T322).** The canvas menu of a note or shape holds
+about 25 rows and scrolled on a laptop screen with nothing to say so, which read as a menu cut
+off at the edge. A soft shade now marks an edge with more rows past it, and on a phone the menu
+is limited to the height the browser actually shows (`dvh`). Shortening the menu is a separate
+step.
+
+**A selected section's name no longer reads doubled, and the "Table" badge no longer covers it
+(T322).** The invisible rename button over the painted name showed its own text when the section
+was selected, and it was narrower than the painted plate, so the view badge next to it started on
+the name. The button now stays transparent and takes the plate's width.
+
 **The object bar no longer covers the "+" (T322).** Since rotation returned (0.9.0) the top "+"
 of a sticky note or shape sat 24 px further out, and the bar, placed by a fixed 84 px reserve,
 lay over it; a bar moved below an object near the top edge covered the bottom "+" the same way.

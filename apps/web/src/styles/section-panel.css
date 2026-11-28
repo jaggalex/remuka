@@ -607,7 +607,10 @@
   color: transparent;
 }
 
-.section-title-strip.is-selected .section-title {
+/* The placeholder shows when its section is selected. A painted name keeps its button
+   transparent (T322): this rule outranked `.is-inked` and laid the button's own text
+   over the plate, so a selected section's name read doubled. */
+.section-title-strip.is-selected .section-title:not(.is-inked) {
   color: var(--ink, var(--sticker-ink));
 }
 

@@ -707,7 +707,7 @@ export function BoardCanvas({
         readOnly={Boolean(readOnly)}
         presenting={presenting}
         menu={cellMenu}
-        palette={palette}
+        palette={palette} fontFamily={settings.text.fontFamily}
       />
       {!presenting && !creationTool && <KanbanColumnMenus layouts={layouts} camera={camera} viewport={viewport}
         open={onContextMenu} openColumn={openColumn} resolve={widgetById} palette={palette}
