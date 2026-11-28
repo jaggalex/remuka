@@ -186,6 +186,14 @@ export interface Widget extends Rect {
   backRuns?: TextRun[];
   backLines?: TextLine[];
 
+  /**
+   * The side a two-sided sticker draws, materialised by the snapshot (ADR-320).
+   *
+   * Never stored on the widget; `readWidget` drops it and the snapshot calls `sideOf`
+   * with the frame state. Absent on one-sided stickers and every other kind.
+   */
+  side?: "front" | "back";
+
   /** Short caption under a sticker, or the title of a vertical lane label. */
   label?: string;
 

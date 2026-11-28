@@ -31,15 +31,8 @@ import {
   setConnectorRouting,
   setFillColor,
   setNoteFontSize,
-  setNoteTextAlign,
-  setNoteTextVAlign,
-  setShapeStyle,
   setShapeKind,
-  setElevation,
-  setStickySize,
   setTextColor,
-  clearTextFormatting,
-  toggleNoteMark,
   ungroupWidgets,
   LOCAL_ORIGIN,
   setWidgetDelta,
@@ -54,17 +47,14 @@ import {
   transformSelection,
 } from "@remo/doc";
 import {
+  backTextKey,
   newId,
   linePresetStyle,
-  shapePresetStyle,
   stickyFill,
-  type Elevation,
   type LinePreset,
-  type ShapePreset,
-  type StickySize,
+  type StickySide,
   type TextDeltaOp,
   type ConnectorSide,
-  type TextMarks,
   type TurnOptions,
   type Widget,
 } from "@remo/model";
@@ -87,6 +77,7 @@ import type { BoardCommandDeps } from "./boardCommandDeps";
 import { rememberRouting } from "./toolDefaults";
 import { DEFAULT_FILL } from "./objectDefaults";
 import { useTextFormatCommands } from "./useTextFormatCommands";
+import { useStickyActions } from "./useStickyActions";
 
 /**
  * Everything the UI can do to the board, in one hook (ADR-060).
@@ -145,8 +136,18 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     lang: deps.lang,
   });
 
-  const textOf = useCallback((id: string) => board.textOf(id), [board]);
-  const deltaOf = useCallback((id: string) => board.deltaOf(id), [board]);
+  const keyOf = useCallback(
+    (id: string, side: StickySide = "front") => (side === "back" ? backTextKey(id) : id),
+    [],
+  );
+  const textOf = useCallback(
+    (id: string, side: StickySide = "front") => board.textOf(id, keyOf(id, side)),
+    [board, keyOf],
+  );
+  const deltaOf = useCallback(
+    (id: string, side: StickySide = "front") => board.deltaOf(id, keyOf(id, side)),
+    [board, keyOf],
+  );
 
   /**
    * Typing streams into the document; the editing session is one undo step.
@@ -158,8 +159,10 @@ export function useBoardCommands(deps: BoardCommandDeps) {
    * editing session, so the growth and the edit are one undo step (ADR-215).
    */
   const onSetText = useCallback(
-    (id: string, delta: TextDeltaOp[]) => {
-      setWidgetDelta(board, id, delta);
+    (id: string, delta: TextDeltaOp[], side: StickySide = "front") => {
+      setWidgetDelta(board, id, delta, { side });
+      // The back has no growth: the box is fixed and its text shrinks or clips.
+      if (side !== "front") return;
       // The editor streams a delta on every keystroke; the shared text settles a moment
       // later. Measuring immediately reads a partial text, so the check waits for a
       // pause and then grows until the painter's own check says it fits (ADR-215).
@@ -498,59 +501,23 @@ export function useBoardCommands(deps: BoardCommandDeps) {
 
   const { applyLineBlock, applyLineIndent } = useTextFormatCommands(board, selectedIds);
 
-  /** Everything the floating note bar can do, bound to the current selection. */
-  const stickyActions = useMemo(
-    () => ({
-      setColor: (name: string) => setFillColor(board, selectedIds, name),
-      setInk: (color: string | null) => setTextColor(board, selectedIds, color),
-      setStroke: (color: string | null) => setShapeStyle(board, selectedIds, { strokeColor: color }),
-      setStrokeWidth: (width: number) => setShapeStyle(board, selectedIds, { strokeWidth: width }),
-      setStrokeStyle: (strokeStyle: "normal" | "dashed") =>
-        setShapeStyle(board, selectedIds, { strokeStyle }),
-      setShapeKind: (kind: ShapeKind) => setShapeKind(board, selectedIds, kind),
-      setElevation: (level: Elevation | null) => setElevation(board, selectedIds, level),
-      setSize: (size: StickySize) => setStickySize(board, selectedIds, size),
-      setFont: (size: number | null) => setNoteFontSize(board, selectedIds, size),
-      toggleMark: (mark: keyof TextMarks) => toggleNoteMark(board, selectedIds, mark),
-      setLineBlock: applyLineBlock,
-      setLineIndent: applyLineIndent,
-      clearFormatting: () => clearTextFormatting(board, selectedIds),
-      setAlign: (align: "left" | "center" | "right") =>
-        setNoteTextAlign(board, selectedIds, align),
-      setVAlign: (vAlign: "top" | "middle" | "bottom") =>
-        setNoteTextVAlign(board, selectedIds, vAlign),
-      applyShapePreset: (preset: ShapePreset) =>
-        // One `transact` for fill, outline and width: one chip, one undo step. A preset
-        // is a complete look, so it also makes the border solid again (ADR-120).
-        setShapeStyle(board, selectedIds, {
-          ...shapePresetStyle(preset),
-          strokeStyle: "normal",
-        }),
-      remove: () => requestDelete(selectedIds),
-      edit: () => {
-        const id = selectedIds[0];
-        if (id) setEditingId(id);
-      },
-      connect: connectSelection,
-      canConnect: canJoinSelection,
-      openMenu: deps.openObjectMenu,
-      openProperties: deps.openProperties,
-    }),
-    [
-      applyLineBlock,
-      applyLineIndent,
-      board,
-      canJoinSelection,
-      connectSelection,
-      deps.openObjectMenu,
-      deps.openProperties,
-      requestDelete,
-      selectedIds,
-      setEditingId,
-    ],
-  );
+  const stickyActions = useStickyActions({
+    board,
+    selectedIds,
+    requestDelete,
+    connectSelection,
+    canJoinSelection,
+    openProperties: deps.openProperties,
+    openMenu: deps.openObjectMenu,
+    applyLineBlock,
+    applyLineIndent,
+    setEditingId,
+  });
 
-  const noteMarks = useCallback((id: string) => noteMarksOf(board, id), [board]);
+  const noteMarks = useCallback(
+    (id: string, side: StickySide = "front") => noteMarksOf(board, id, side),
+    [board],
+  );
 
   /** Everything the connector bar can do, bound to the selected line. */
   const connectorActions = useMemo<ConnectorBarActions>(

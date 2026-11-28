@@ -37,6 +37,7 @@ describe("two-sided sticky notes in the document (ADR-320)", () => {
     expect(before.widgets.find((widget) => widget.id === id)).toMatchObject({
       content: "question",
       backContent: "answer",
+      side: "front",
     });
     expect(before.answersVisible).toEqual([]);
 
@@ -44,6 +45,7 @@ describe("two-sided sticky notes in the document (ADR-320)", () => {
     const shown = board.snapshot();
     expect(shown.answersVisible).toEqual(["f1"]);
     const note = shown.widgets.find((widget) => widget.id === id)!;
+    expect(note.side).toBe("back");
     expect(sideOf(note, true, new Set(shown.answersVisible))).toBe("back");
   });
 

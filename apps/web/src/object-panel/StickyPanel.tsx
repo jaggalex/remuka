@@ -352,6 +352,37 @@ export function StickyPanel({
         </Tooltip>
       </span>
 
+      {note && (
+        <Tooltip
+          label={
+            !target.hasBack
+              ? t("sticky.addBack")
+              : target.side === "back"
+                ? t("sticky.editFront")
+                : t("sticky.editBack")
+          }
+        >
+          <IconButton
+            icon="sticky-back"
+            size="compact"
+            label={
+              !target.hasBack
+                ? t("sticky.addBack")
+                : target.side === "back"
+                  ? t("sticky.editFront")
+                  : t("sticky.editBack")
+            }
+            onClick={
+              !target.hasBack
+                ? actions.addBack
+                : target.side === "back"
+                  ? actions.editFront
+                  : actions.editBack
+            }
+          />
+        </Tooltip>
+      )}
+
       <Tooltip label={t("inspector.moreActions")}>
         <IconButton
           icon="more"

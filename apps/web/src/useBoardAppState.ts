@@ -7,7 +7,8 @@ import {
   type ConnectorOptions,
   type StyleSnapshot,
 } from "@remo/doc";
-import { rigidWaypoints } from "@remo/model";
+import { rigidWaypoints, type StickySide } from "@remo/model";
+import { useBoardEditing } from "./useBoardEditing";
 import { downloadOriginal } from "./apiFiles";
 import { useBoardContextMenu } from "./useBoardContextMenu";
 import { useObjectMenuKey } from "./useObjectMenuKey";
@@ -116,7 +117,7 @@ export function useBoardAppState() {
     denied,
   } = useBoardAccess();
   const board = useRoomDocument(roomId, access, me?.id ?? null);
-  const { widgets, kanbanStates, title, groupNames, tags, allowBringEveryone } = useBoard(board);
+  const { widgets, kanbanStates, title, groupNames, tags, allowBringEveryone, answersVisible } = useBoard(board);
   const { renameSelf, forgetAccountName } = useCursorIdentity({ accountName: me?.name, setIdentity });
   const { openBoard, copyObjectLink, revealWidget } = useBoardNavigation({
     widgets,
@@ -219,9 +220,7 @@ export function useBoardAppState() {
       strokeWidth: settings.connectors.width,
     };
   }, [settings.connectors]);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  /** Set once `useBoardChrome` is read: bars can ask for the properties panel earlier. */
-  const openPropertiesRef = useRef<() => void>(() => {});
+  const { editingId, editingSide, setEditingId, setEditingSide, editWithSide } = useBoardEditing(board);
   /** `⋯` on a bar opens the selection's menu; the menu is set up further down (ADR-321). */
   const openObjectMenuRef = useRef<(at: HTMLElement | { x: number; y: number }) => void>(() => {});
 
@@ -323,7 +322,6 @@ export function useBoardAppState() {
     roomAgent.panelProps.onClose();
     openInspector();
   }, [openInspector, roomAgent.panelProps, setCommentsOpen]);
-  openPropertiesRef.current = openProperties;
   const closeProperties = useCallback(() => {
     closeInspector();
   }, [closeInspector]);
@@ -393,7 +391,7 @@ export function useBoardAppState() {
     lastConnector,
     styleClipboard: copiedStyle,
     setSelectedIds,
-    setEditingId,
+    setEditingId: editWithSide,
     openInfo,
     menuPoint,
     requestDelete,
@@ -405,7 +403,7 @@ export function useBoardAppState() {
     onTidy: tidy.start,
     t,
     lang,
-    openProperties: () => openPropertiesRef.current(),
+    openProperties,
     openObjectMenu: (anchor) => openObjectMenuRef.current(anchor),
     notice: showNotice,
     downloadOriginal: canExport ? (fileId) => downloadOriginal(fileId) : undefined,
@@ -462,7 +460,7 @@ export function useBoardAppState() {
     addSticky,
     addText,
     addShape,
-    setEditingId,
+    setEditingId: editWithSide,
   });
 
   const { rail, run: runTool, cancelArmed, creationTool, suggestSeries } = useBoardTools({
@@ -494,11 +492,14 @@ export function useBoardAppState() {
 
   /** A double-click opens; closing goes through the empty-sticky rule. */
   const editWidget = useCallback(
-    (id: string | null) => {
-      if (id) setEditingId(id);
-      else finishEditing();
+    (id: string | null, side?: StickySide) => {
+      if (id) editWithSide(id, side);
+      else {
+        setEditingSide("front");
+        finishEditing();
+      }
     },
-    [finishEditing],
+    [editWithSide, finishEditing],
   );
 
   // An existing inline editor would keep writing past the offline limit; close it
@@ -620,6 +621,7 @@ export function useBoardAppState() {
     groupNames,
     tags,
     allowBringEveryone,
+    answersVisible,
     t,
     selectedIds,
     setSelectedIds,
@@ -693,6 +695,7 @@ export function useBoardAppState() {
     withdraw,
     hintAllowed,
     editingId,
+    editingSide,
     setEditingId,
     follow,
     dispatchFollow,

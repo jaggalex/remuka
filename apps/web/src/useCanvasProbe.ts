@@ -67,7 +67,7 @@ export function useCanvasProbe({
   selectedIds: readonly string[];
   connectDraft: Gestures["connectDraft"];
   widgets: Widget[];
-  textOf: (id: string) => string;
+  textOf: (id: string, side?: "front" | "back") => string;
   isCardOfKanban: (widget: Widget) => boolean;
   /** The gesture in flight, so a line can be read while an endpoint turns (T18). */
   preview: ReadonlyMap<string, Partial<Widget>>;
@@ -142,6 +142,8 @@ export function useCanvasProbe({
         start: w.start?.item ?? null,
         end: w.end?.item ?? null,
         text: textOf(w.id),
+        side: w.side ?? "front",
+        backText: textOf(w.id, "back"),
         link: w.link ?? null,
         status: w.status ?? null,
         assigneeId: w.assigneeId ?? null,

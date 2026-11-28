@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { kindOf } from "@remo/model";
+import { backTextKey, kindOf, type StickySide } from "@remo/model";
 import { linesOf, setLineFormat, type BoardDocument } from "@remo/doc";
 import { isListBlock, type BarBlock } from "./textFormatBar";
 import { lineFormatFor } from "./richText";
@@ -18,11 +18,12 @@ export function useTextFormatCommands(
 ) {
   /** The objects that take block formats, with their lines read once per command. */
   const textLineTargets = useCallback(
-    (ids: readonly string[]) =>
+    (ids: readonly string[], side: StickySide = "front") =>
       ids.flatMap((id) => {
         const widget = board.readWidget(id);
         if (!widget || widget.locked || !kindOf(widget.type).richBlocks) return [];
-        return [{ id, lines: linesOf(board.deltaOf(id)) }];
+        const key = side === "back" ? backTextKey(id) : id;
+        return [{ id, lines: linesOf(board.deltaOf(id, key)) }];
       }),
     [board],
   );
@@ -35,8 +36,8 @@ export function useTextFormatCommands(
    * line of every selected object, so this is one undo step whatever the selection is.
    */
   const applyLineBlock = useCallback(
-    (block: BarBlock) => {
-      const targets = textLineTargets(selectedIds);
+    (block: BarBlock, side: StickySide = "front") => {
+      const targets = textLineTargets(selectedIds, side);
       if (!targets.length) return;
       const clear = targets.every(
         (target) => target.lines.length > 0 && target.lines.every((line) => line.block === block),
@@ -50,7 +51,7 @@ export function useTextFormatCommands(
                   block: line.block,
                   indent: line.indent === 1 || line.indent === 2 ? line.indent : 0,
                 });
-            setLineFormat(board, target.id, index, format);
+            setLineFormat(board, target.id, index, format, side);
           }
         }
       });
@@ -60,8 +61,8 @@ export function useTextFormatCommands(
 
   /** Level of every list line one step deeper or shallower; headings stay as they are. */
   const applyLineIndent = useCallback(
-    (direction: 1 | -1) => {
-      const targets = textLineTargets(selectedIds);
+    (direction: 1 | -1, side: StickySide = "front") => {
+      const targets = textLineTargets(selectedIds, side);
       if (!targets.length) return;
       board.transact(() => {
         for (const target of targets) {
@@ -69,10 +70,16 @@ export function useTextFormatCommands(
             if (!isListBlock(line.block)) continue;
             const indent = Math.max(0, Math.min(2, line.indent + direction));
             if (indent === line.indent) continue;
-            setLineFormat(board, target.id, index, {
-              block: line.block,
-              ...(indent ? { indent: indent as 1 | 2 } : {}),
-            });
+            setLineFormat(
+              board,
+              target.id,
+              index,
+              {
+                block: line.block,
+                ...(indent ? { indent: indent as 1 | 2 } : {}),
+              },
+              side,
+            );
           }
         }
       });

@@ -1,4 +1,5 @@
 import {
+  BACK_TEXT_TOP,
   CARD_RADIUS,
   DEFAULT_PALETTE,
   groundOfWidget,
@@ -46,6 +47,7 @@ function columnAccent(layouts: Map<string, KanbanLayout>, cardId: string): strin
 
 export function editorTargetFor({
   editingId,
+  side: requestedSide,
   widgets,
   layouts,
   camera,
@@ -56,11 +58,12 @@ export function editorTargetFor({
   palette,
 }: {
   editingId: string | null;
+  side?: "front" | "back";
   widgets: Widget[];
   layouts: Map<string, KanbanLayout>;
   camera: Camera;
   settings: BoardSettings;
-  deltaOf: (id: string) => TextDeltaOp[];
+  deltaOf: (id: string, side?: "front" | "back") => TextDeltaOp[];
   widgetById: (id: string) => Widget | undefined;
   rect: DOMRect;
   /** The canvas palette, so the editor opens in the ink the painter would use. */
@@ -99,7 +102,10 @@ export function editorTargetFor({
   const topLeft = toScreen(centerX - width / 2, centerY - height / 2);
 
   const isCard = widget.type === "card";
-  const delta = deltaOf(widget.id);
+  const side = widget.type === "sticky_note" ? (requestedSide ?? "front") : "front";
+  const textTop = side === "back" ? BACK_TEXT_TOP : 0;
+  const textHeight = height - textTop;
+  const delta = deltaOf(widget.id, side);
   const runs: TextRun[] = delta
     .filter((op) => op.insert)
     .map((op) => ({ text: op.insert!, ...op.attributes }));
@@ -111,14 +117,14 @@ export function editorTargetFor({
     : (noteFontSizeFor(
         runs,
         width,
-        height,
+        textHeight,
         textCapFor(widget, settings.notes.fontCap),
         widget.style?.fontSize,
         textFloorFor(widget),
         settings.text.fontFamily,
         // A heading or a marker makes the block taller: the editor has to open at the
         // size the painter chose for that block, or its caret sits at another scale.
-        widget.lines,
+        side === "back" ? widget.backLines : widget.lines,
       ) ?? 16);
 
   // The note's own fill and the ink that goes with it, so the editor shows the
@@ -147,11 +153,12 @@ export function editorTargetFor({
     id: widget.id,
     rect: {
       left: topLeft.left,
-      top: topLeft.top,
+      top: topLeft.top + textTop * camera.zoom,
       width: width * camera.zoom,
-      height: height * camera.zoom,
+      height: textHeight * camera.zoom,
     },
     delta,
+    side,
     // No screen-space floor: the editor must be the same size as the painted text,
     // even when the note is zoomed far out.
     fontSize: Math.max(0.5, textSize * camera.zoom),

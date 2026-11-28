@@ -50,6 +50,10 @@ export interface StickyBarTarget {
   richBlocks: boolean;
   /** Read-only note (a card) gets no property controls. */
   editable: boolean;
+  /** Which side the note draws; the bar's formatting and edit command follow it. */
+  side: "front" | "back";
+  /** The note has a non-empty back side (ADR-320). */
+  hasBack: boolean;
 }
 
 export interface StickyBarActions {
@@ -91,6 +95,12 @@ export interface StickyBarActions {
   canConnect: boolean;
   /** Open the inline editor on the selected object. */
   edit: () => void;
+  /** «Добавить оборот»: open an empty back editor; a non-empty text creates it. */
+  addBack: () => void;
+  /** «Редактировать оборот»: open the existing back side. */
+  editBack: () => void;
+  /** «Редактировать лицевую сторону»: open the front side from a shown back. */
+  editFront: () => void;
   /** «⋯»: the one properties panel, not a second menu (ADR-266 §5, §10a). */
   /** `⋯`: the object's menu beside the button (ADR-321); the panel is a row of it. */
   openMenu: (anchor: HTMLElement) => void;

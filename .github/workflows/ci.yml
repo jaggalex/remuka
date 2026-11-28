@@ -40,8 +40,6 @@ jobs:
     env:
       REMO_TEST_POSTGRES_URL: postgres://remo_test:remo_test@127.0.0.1:5432/remo_test_control
       REMO_METRICS: "off"
-      # Pinned so the browser cache key and the installed browser cannot disagree.
-      PLAYWRIGHT_VERSION: "1.64.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -60,9 +58,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-
+            playwright-${{ runner.os }}-
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
@@ -82,8 +80,10 @@ jobs:
         run: node scripts/dependency-audit.mjs
 
       # The visual baselines are compared in Chromium from the Playwright image (ADR-222).
+      # The tag comes from the installed @playwright/test through the same helper the runner
+      # uses, so a bump changes the image with the lockfile and needs no workflow edit.
       - name: Linux browser image
-        run: docker pull --platform linux/amd64 "mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble"
+        run: docker pull --platform linux/amd64 "$(node --input-type=module -e 'import { linuxBrowserImage } from "./scripts/linux-browser.mjs"; console.log(linuxBrowserImage())')"
 
       # One gate: empty-database migration, file sizes, generated state, typecheck, all
       # tests (DB included), browser acceptance, guide audit, build, docs, design system

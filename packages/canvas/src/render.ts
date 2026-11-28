@@ -203,6 +203,8 @@ export interface PaintTheme {
   kanbanTitle: string;
   /** Copy shown on a finished shared timer; the app passes its translation. */
   timerExpired: string;
+  /** The word on a two-sided note's «Оборот» label; the app passes its translation. */
+  stickerBackLabel?: string;
   /** Copy on an image that could not be loaded; the app passes its translation. */
   imageUnavailable?: string;
   /** Card status labels, passed by the app so the canvas stays language-neutral. */
@@ -222,6 +224,7 @@ export const DEFAULT_THEME: PaintTheme = {
   cardPlaceholder: "Type something",
   kanbanTitle: "Kanban",
   timerExpired: "Time is up",
+  stickerBackLabel: "Back side",
   imageUnavailable: "Image unavailable",
   cardStatus: { todo: "To do", in_progress: "In progress", done: "Done" },
   palette: DEFAULT_PALETTE,
@@ -415,6 +418,7 @@ function paintWidget(
         straight: options.straight === true || selected,
         editing,
         shadowBoost: options.shadowBoost === true,
+        backLabel: theme.stickerBackLabel ?? "Back side",
       });
       break;
     }
