@@ -37,7 +37,7 @@ export function StickyLayer({
         }
       : null;
 
-  if (viewport.width <= 900 && target && !editing) {
+  if (viewport.width <= 900 && target?.kind === "note" && !editing) {
     return <StickySheet target={target} actions={actions} backTo={backTo} />;
   }
   return (
