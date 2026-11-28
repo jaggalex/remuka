@@ -6,7 +6,7 @@ import { useI18n } from "../i18n";
 import { IMAGE_ACCEPT, ImageUploadError, uploadImage } from "../apiFiles";
 import { currentRoom } from "../identity";
 import { openImageViewer } from "../imageViewer";
-import { ObjectBar } from "./ObjectBar";
+import { BarControl, ObjectBar } from "./ObjectBar";
 import { usePopover } from "../usePopover";
 import { ImageAltWindow } from "./ImageAltWindow";
 
@@ -96,7 +96,7 @@ export function ImagePanel({
   };
 
   return (
-    <ObjectBar ref={ref} className="image-selection-bar" placement={target.placement} label={t("tool.image")}>
+    <ObjectBar bar="image" ref={ref} className="image-selection-bar" placement={target.placement} label={t("tool.image")}>
       <input
         ref={input}
         type="file"
@@ -111,45 +111,58 @@ export function ImagePanel({
           if (file) void replace(file);
         }}
       />
+
       <strong className="image-bar-title">{t("tool.image")}</strong>
-      <span className="sb-anchor" ref={descriptionAnchor}>
-        <Button
-          size="compact"
-          variant="ghost"
-          disabled={target.locked}
-          selected={open === "alt"}
-          aria-expanded={open === "alt"}
-          onClick={() => setOpen(open === "alt" ? null : "alt")}
-        >
-          {t("image.description")}
-        </Button>
-        {open === "alt" && (
-          <ImageAltWindow
-            alt={target.alt ?? ""}
-            onSave={(value) => setImageAlt(board, target.id, value)}
-            onClose={() => setOpen(null)}
-          />
+
+      <BarControl id="image.description">
+        <span className="sb-anchor" ref={descriptionAnchor}>
+          <Button
+            size="compact"
+            variant="ghost"
+            disabled={target.locked}
+            selected={open === "alt"}
+            aria-expanded={open === "alt"}
+            onClick={() => setOpen(open === "alt" ? null : "alt")}
+          >
+            {t("image.description")}
+          </Button>
+          {open === "alt" && (
+            <ImageAltWindow
+              alt={target.alt ?? ""}
+              onSave={(value) => setImageAlt(board, target.id, value)}
+              onClose={() => setOpen(null)}
+            />
+          )}
+        </span>
+      </BarControl>
+
+      <BarControl id="image.replace">
+        {/* A locked picture has no Replace at all: the lock is the answer, not a greyed
+            button that would explain itself on hover (§9.5). */}
+        {!target.locked && (
+          <Button size="compact" variant="ghost" loading={busy} onClick={() => input.current?.click()}>
+            {t("image.replace")}
+          </Button>
         )}
-      </span>
-      {/* A locked picture has no Replace at all: the lock is the answer, not a greyed
-          button that would explain itself on hover (§9.5). */}
-      {!target.locked && (
-        <Button size="compact" variant="ghost" loading={busy} onClick={() => input.current?.click()}>
-          {t("image.replace")}
+      </BarControl>
+
+      <BarControl id="image.open">
+        <Button size="compact" variant="ghost" onClick={() => openImageViewer(target.id)}>
+          {t("image.open")}
         </Button>
-      )}
-      <Button size="compact" variant="ghost" onClick={() => openImageViewer(target.id)}>
-        {t("image.open")}
-      </Button>
-      <IconButton
-        icon="more"
-        size="compact"
-        label={t("sticky.more")}
-        aria-haspopup="menu"
-        // The picture's menu (ADR-321): natural size and the original are rows of it now.
-        data-object-menu=""
-        onClick={(event) => onMore(event.currentTarget)}
-      />
+      </BarControl>
+
+      <BarControl id="more">
+        <IconButton
+          icon="more"
+          size="compact"
+          label={t("sticky.more")}
+          aria-haspopup="menu"
+          // The picture's menu (ADR-321): natural size and the original are rows of it now.
+          data-object-menu=""
+          onClick={(event) => onMore(event.currentTarget)}
+        />
+      </BarControl>
     </ObjectBar>
   );
 }

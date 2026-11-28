@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { IconButton, Tooltip } from "@remo/ui";
 import type { TextMarks } from "@remo/model";
 import { useI18n } from "./i18n";
-import { ObjectBar } from "./object-panel/ObjectBar";
+import { BarControl, ObjectBar } from "./object-panel/ObjectBar";
 import {
   applyEditorHref,
   editorFormat,
@@ -112,19 +112,19 @@ export function TextBar({
     if (root) dispatchLinkOpen(root);
   };
 
-  const marks: Array<{ mark: keyof TextMarks; icon: "text-bold" | "text-italic" | "text-strike"; key: "sticky.bold" | "sticky.italic" | "sticky.strike" }> = [
+  const marks: Array<{ mark: "bold" | "italic" | "strike"; icon: "text-bold" | "text-italic" | "text-strike"; key: "sticky.bold" | "sticky.italic" | "sticky.strike" }> = [
     { mark: "bold", icon: "text-bold", key: "sticky.bold" },
     { mark: "italic", icon: "text-italic", key: "sticky.italic" },
     { mark: "strike", icon: "text-strike", key: "sticky.strike" },
   ];
 
   return (
-    <ObjectBar placement={placement} label={t("sticky.properties")} className="text-selection-bar">
-      <div className="sb-group" role="group" aria-label={t("sticky.styles")}>
-        {marks.map(({ mark, icon, key }) => {
-          const label = t(key);
-          return (
-            <Tooltip key={mark} label={label}>
+    <ObjectBar bar="textEditor" placement={placement} label={t("sticky.properties")} className="text-selection-bar">
+      {marks.map(({ mark, icon, key }) => {
+        const label = t(key);
+        return (
+          <BarControl id={`text.${mark}`} key={mark}>
+            <Tooltip label={label}>
               <IconButton
                 icon={icon}
                 size="compact"
@@ -132,13 +132,12 @@ export function TextBar({
                 onClick={() => formatSelection(mark)}
               />
             </Tooltip>
-          );
-        })}
-      </div>
+          </BarControl>
+        );
+      })}
 
-      <span className="sb-divider" aria-hidden="true" />
-
-      <div className="sb-group" role="group" aria-label={t("sticky.format")}>
+      <BarControl id="text.bullet">
+        <span className="sb-divider" aria-hidden="true" />
         <Tooltip label={t("sticky.bulletList")}>
           <IconButton
             icon="list-bullet"
@@ -148,6 +147,9 @@ export function TextBar({
             onClick={() => block("bullet")}
           />
         </Tooltip>
+      </BarControl>
+
+      <BarControl id="text.checklist">
         <Tooltip label={t("sticky.checklist")}>
           <IconButton
             icon="list-check"
@@ -157,42 +159,46 @@ export function TextBar({
             onClick={() => block("check")}
           />
         </Tooltip>
-      </div>
+      </BarControl>
 
-      <span className="sb-anchor">
-        <Tooltip label={t("sticky.link")}>
+      <BarControl id="text.link">
+        <span className="sb-anchor">
+          <Tooltip label={t("sticky.link")}>
+            <IconButton
+              icon="link"
+              iconSize={18}
+              size="compact"
+              label={t("sticky.link")}
+              selected={Boolean(caret.href)}
+              aria-expanded={linkOpen}
+              onClick={link}
+            />
+          </Tooltip>
+          {linkOpen && (
+            <PanelWindow>
+              <LinkWindow
+                href={linkHref}
+                canApply={Boolean(savedRange.current && (!savedRange.current.range.collapsed || linkHref))}
+                onApply={applyLink}
+                onRemove={removeLink}
+                onClose={closeLink}
+              />
+            </PanelWindow>
+          )}
+        </span>
+      </BarControl>
+
+      <BarControl id="more">
+        <Tooltip label={t("inspector.moreActions")}>
           <IconButton
-            icon="link"
-            iconSize={18}
+            icon="more"
             size="compact"
-            label={t("sticky.link")}
-            selected={Boolean(caret.href)}
-            aria-expanded={linkOpen}
-            onClick={link}
+            label={t("inspector.moreActions")}
+            aria-haspopup="menu"
+            onClick={(event) => onMore(event.currentTarget)}
           />
         </Tooltip>
-        {linkOpen && (
-          <PanelWindow>
-            <LinkWindow
-              href={linkHref}
-              canApply={Boolean(savedRange.current && (!savedRange.current.range.collapsed || linkHref))}
-              onApply={applyLink}
-              onRemove={removeLink}
-              onClose={closeLink}
-            />
-          </PanelWindow>
-        )}
-      </span>
-
-      <Tooltip label={t("inspector.moreActions")}>
-        <IconButton
-          icon="more"
-          size="compact"
-          label={t("inspector.moreActions")}
-          aria-haspopup="menu"
-          onClick={(event) => onMore(event.currentTarget)}
-        />
-      </Tooltip>
+      </BarControl>
     </ObjectBar>
   );
 }

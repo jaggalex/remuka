@@ -6,6 +6,7 @@ import { KANBAN_COMMANDS } from "../commandsKanban";
 import { enWork } from "../i18n/en-work";
 import { ruWork } from "../i18n/ru-work";
 import {
+  barOrder,
   commandApplies,
   KANBAN_TARGETS,
   MENUS,
@@ -71,6 +72,14 @@ const registryIds = (context: string) => reachableIds(MENUS, context).filter((id
 describe("menus.json", () => {
   it("has no structural problem", () => {
     expect(menuProblems(MENUS)).toEqual([]);
+  });
+
+  it("reads the toolbar order and keeps More as the last slot", () => {
+    expect(barOrder("shape")).toEqual([
+      "colour", "shape.border", "shape.borderWidth", "shape.kind", "editText", "connect", "more",
+    ]);
+    expect(barOrder("sticky_note").at(-1)).toBe("more");
+    expect(barOrder("stickerSheet").at(-1)).toBe("more");
   });
 
   it("has a menu for every object subject, every axis and every kanban part", () => {
@@ -142,6 +151,16 @@ describe("the checks themselves", () => {
     while (topLevelRows(spec) <= PART_ROW_LIMIT) (spec.menu[0] as string[]).push("axis.rename");
     expect(menuProblems(file).join("\n")).toContain(`kanban.lane: ${PART_ROW_LIMIT + 1} rows, limit ${PART_ROW_LIMIT}`);
     expect(OBJECT_ROW_LIMIT).toBe(12);
+  });
+
+  it("rejects invalid toolbar controls and a toolbar over the limit", () => {
+    const file = copy();
+    file.contexts.shape!.bar!.push("text.link");
+    expect(menuProblems(file)).toEqual([
+      "shape: bar has 8 buttons, limit 7",
+      "shape: bar must end with more",
+      "shape: unknown bar control text.link",
+    ]);
   });
 
   it("counts a value command's choices toward the submenu depth", () => {

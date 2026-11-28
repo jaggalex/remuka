@@ -3,7 +3,7 @@ import type { AlignEdge, DistributeAxis } from "@remo/doc";
 import { useI18n } from "./i18n";
 import { useMenuFocus } from "./useMenuFocus";
 import { usePopover } from "./usePopover";
-import { ObjectBar } from "./object-panel/ObjectBar";
+import { BarControl, ObjectBar } from "./object-panel/ObjectBar";
 import { ColorGridSection, ColorWindow } from "./object-panel/ColorWindow";
 import { SHAPE_KIND_LABEL, ShapeKindGrid, shapeSelection } from "./object-panel/ShapeKindPicker";
 import { colorName, isTransparent } from "./object-panel/colorWindowData";
@@ -114,198 +114,210 @@ export function ArrangeBar({
   const shapeName = shape?.kind ? t(SHAPE_KIND_LABEL[shape.kind]) : t("shape.kindMixed");
 
   return (
-    <ObjectBar
+    <ObjectBar bar="multi"
       ref={ref}
       placement={target.placement}
       label={t("canvas.selected", { count: target.objects })}
       className={shape ? "arrange-bar arrange-shapes" : "arrange-bar"}
     >
-      <span className="sb-anchor" ref={typesRef}>
-        <Button
-          variant="ghost"
-          size="compact"
-          aria-label={`${t("arrange.types")}: ${summary}`}
-          aria-haspopup="menu"
-          aria-expanded={open === "types"}
-          onClick={() => setOpen(open === "types" ? null : "types")}
-        >
-          {count("objects", target.objects)}
-        </Button>
-        {open === "types" && (
-          <PanelWindow>
-            <Menu
-              label={t("arrange.types")}
-              width={240}
-              onClose={() => setOpen(null)}
-              items={[
-                ...target.types.map((entry) => ({
-                  label: typeCount(entry.type, entry.count),
-                  onSelect: () => {
-                    actions.selectType(entry.type);
-                    setOpen(null);
-                  },
-                })),
-                { separator: true as const },
-                {
-                  label: t("arrange.all"),
-                  onSelect: () => {
-                    actions.selectType(null);
-                    setOpen(null);
-                  },
-                },
-              ]}
-            />
-          </PanelWindow>
-        )}
-      </span>
-
-      <span className="sb-divider" aria-hidden="true" />
-
-
-      {shape && (
-        <span className="sb-anchor">
+      <BarControl id="selection.types">
+        <span className="sb-anchor" ref={typesRef}>
           <Button
             variant="ghost"
             size="compact"
-            iconEnd="chevron-down"
-            aria-label={`${t("shape.kind")}: ${shapeName}`}
-            aria-expanded={open === "kind"}
-            selected={open === "kind"}
-            onClick={() => setOpen(open === "kind" ? null : "kind")}
+            aria-label={`${t("arrange.types")}: ${summary}`}
+            aria-haspopup="menu"
+            aria-expanded={open === "types"}
+            onClick={() => setOpen(open === "types" ? null : "types")}
           >
-            {t("shape.kind")}
+            {count("objects", target.objects)}
           </Button>
-          {open === "kind" && (
+          {open === "types" && (
             <PanelWindow>
-              <Popover title={t("shape.kindTitle")} width={240} onClose={() => setOpen(null)}>
-                <ShapeKindGrid
-                  value={shape.kind}
-                  ariaLabel={t("shape.kindTitle")}
-                  onPick={(kind) => {
-                    actions.setShapeKind(kind);
-                    setOpen(null);
-                  }}
-                />
+              <Menu
+                label={t("arrange.types")}
+                width={240}
+                onClose={() => setOpen(null)}
+                items={[
+                  ...target.types.map((entry) => ({
+                    label: typeCount(entry.type, entry.count),
+                    onSelect: () => {
+                      actions.selectType(entry.type);
+                      setOpen(null);
+                    },
+                  })),
+                  { separator: true as const },
+                  {
+                    label: t("arrange.all"),
+                    onSelect: () => {
+                      actions.selectType(null);
+                      setOpen(null);
+                    },
+                  },
+                ]}
+              />
+            </PanelWindow>
+          )}
+        </span>
+        <span className="sb-divider" aria-hidden="true" />
+      </BarControl>
+
+      <BarControl id="shape.kind">
+        {shape && (
+          <span className="sb-anchor">
+            <Button
+              variant="ghost"
+              size="compact"
+              iconEnd="chevron-down"
+              aria-label={`${t("shape.kind")}: ${shapeName}`}
+              aria-expanded={open === "kind"}
+              selected={open === "kind"}
+              onClick={() => setOpen(open === "kind" ? null : "kind")}
+            >
+              {t("shape.kind")}
+            </Button>
+            {open === "kind" && (
+              <PanelWindow>
+                <Popover title={t("shape.kindTitle")} width={240} onClose={() => setOpen(null)}>
+                  <ShapeKindGrid
+                    value={shape.kind}
+                    ariaLabel={t("shape.kindTitle")}
+                    onPick={(kind) => {
+                      actions.setShapeKind(kind);
+                      setOpen(null);
+                    }}
+                  />
+                </Popover>
+              </PanelWindow>
+            )}
+          </span>
+        )}
+      </BarControl>
+
+      <BarControl id="selection.align">
+        <span className="sb-anchor">
+          <IconButton
+            variant="ghost"
+            size="compact"
+            icon="align-objects"
+            label={t("arrange.title")}
+            aria-haspopup="dialog"
+            aria-expanded={open === "align"}
+            disabled={!target.canArrange}
+            onClick={() => setOpen(open === "align" ? null : "align")}
+          />
+          {open === "align" && (
+            <PanelWindow>
+              <Popover title={t("arrange.title")} width={240} onClose={() => setOpen(null)}>
+                <div className="arrange-grid" role="group" aria-label={t("arrange.alignment")}>
+                  {ALIGN.map(({ edge, key }) => (
+                    <Button
+                      key={edge}
+                      variant="ghost"
+                      size="compact"
+                      className="arrange-button"
+                      aria-label={t(key)}
+                      title={t(key)}
+                      onClick={() => actions.align(edge)}
+                    >
+                      <AlignGlyph edge={edge} />
+                    </Button>
+                  ))}
+                </div>
+                <div className="arrange-grid" role="group" aria-label={t("arrange.distribution")}>
+                  {DISTRIBUTE.map(({ axis, key }) => (
+                    <Button
+                      key={axis}
+                      variant="ghost"
+                      size="compact"
+                      className="arrange-button"
+                      aria-label={t(key)}
+                      title={t(key)}
+                      disabled={target.units < 3}
+                      onClick={() => actions.distribute(axis)}
+                    >
+                      <DistributeGlyph axis={axis} />
+                    </Button>
+                  ))}
+                </div>
               </Popover>
             </PanelWindow>
           )}
         </span>
-      )}
+      </BarControl>
 
-      <span className="sb-anchor">
-        <IconButton
-          variant="ghost"
-          size="compact"
-          icon="align-objects"
-          label={t("arrange.title")}
-          aria-haspopup="dialog"
-          aria-expanded={open === "align"}
-          disabled={!target.canArrange}
-          onClick={() => setOpen(open === "align" ? null : "align")}
-        />
-        {open === "align" && (
-          <PanelWindow>
-            <Popover title={t("arrange.title")} width={240} onClose={() => setOpen(null)}>
-              <div className="arrange-grid" role="group" aria-label={t("arrange.alignment")}>
-                {ALIGN.map(({ edge, key }) => (
-                  <Button
-                    key={edge}
-                    variant="ghost"
-                    size="compact"
-                    className="arrange-button"
-                    aria-label={t(key)}
-                    title={t(key)}
-                    onClick={() => actions.align(edge)}
-                  >
-                    <AlignGlyph edge={edge} />
-                  </Button>
-                ))}
-              </div>
-              <div className="arrange-grid" role="group" aria-label={t("arrange.distribution")}>
-                {DISTRIBUTE.map(({ axis, key }) => (
-                  <Button
-                    key={axis}
-                    variant="ghost"
-                    size="compact"
-                    className="arrange-button"
-                    aria-label={t(key)}
-                    title={t(key)}
-                    disabled={target.units < 3}
-                    onClick={() => actions.distribute(axis)}
-                  >
-                    <DistributeGlyph axis={axis} />
-                  </Button>
-                ))}
-              </div>
-            </Popover>
-          </PanelWindow>
+      <BarControl id="tidy">
+        <IconButton variant="ghost" size="compact" icon="tidy" label={t("tidy.action")} onClick={actions.tidy} />
+      </BarControl>
+
+      <BarControl id="selection.group">
+        {(actions.canGroup || actions.canUngroup) && (
+          <IconButton variant="ghost" size="compact" icon={actions.canUngroup ? "group-break" : "group-make"}
+            label={actions.canUngroup ? t("menu.ungroup") : t("menu.group")}
+            onClick={actions.canUngroup ? actions.ungroup : actions.group} />
         )}
-      </span>
+      </BarControl>
 
-      <IconButton variant="ghost" size="compact" icon="tidy" label={t("tidy.action")} onClick={actions.tidy} />
-      {(actions.canGroup || actions.canUngroup) && (
-        <IconButton variant="ghost" size="compact" icon={actions.canUngroup ? "group-break" : "group-make"}
-          label={actions.canUngroup ? t("menu.ungroup") : t("menu.group")}
-          onClick={actions.canUngroup ? actions.ungroup : actions.group} />
-      )}
-
-      {target.colour && (
-        <span className="sb-anchor">
-          <Button
-            variant="ghost"
-            size="compact"
-            className="sb-colour sb-multi-colour"
-            aria-label={`${colourRole}: ${colourValue}`}
-            aria-haspopup="dialog"
-            aria-expanded={open === "colour"}
-            selected={open === "colour"}
-            onClick={() => setOpen(open === "colour" ? null : "colour")}
-          >
-            <span
-              className={
-                target.colour.mixed
-                  ? "sb-multi-swatch is-mixed"
-                  : isTransparent(target.colour.value)
-                    ? "sb-multi-swatch checkerboard"
-                    : target.colour.value
-                      ? "sb-multi-swatch"
-                      : "sb-multi-swatch is-auto"
-              }
-              style={
-                target.colour.mixed || isTransparent(target.colour.value) || !target.colour.value
-                  ? undefined
-                  : { background: target.colour.value }
-              }
-              aria-hidden="true"
+      <BarControl id="colour">
+        {target.colour && (
+          <span className="sb-anchor">
+            <Button
+              variant="ghost"
+              size="compact"
+              className="sb-colour sb-multi-colour"
+              aria-label={`${colourRole}: ${colourValue}`}
+              aria-haspopup="dialog"
+              aria-expanded={open === "colour"}
+              selected={open === "colour"}
+              onClick={() => setOpen(open === "colour" ? null : "colour")}
             >
-              {target.colour.mixed ? "≠" : null}
-            </span>
-          </Button>
-          {open === "colour" && (
-            <ColorWindow title={colourRole} onClose={() => setOpen(null)}>
-              <ColorGridSection
-                ariaLabel={colourRole}
-                levels={target.colour.role === "fill" ? [100, 300] : [600]}
-                value={target.colour.value}
-                mixed={target.colour.mixed}
-                role={colourRoleKind}
-                onPick={actions.setColour}
-                showKeys
-              />
-            </ColorWindow>
-          )}
-        </span>
-      )}
+              <span
+                className={
+                  target.colour.mixed
+                    ? "sb-multi-swatch is-mixed"
+                    : isTransparent(target.colour.value)
+                      ? "sb-multi-swatch checkerboard"
+                      : target.colour.value
+                        ? "sb-multi-swatch"
+                        : "sb-multi-swatch is-auto"
+                }
+                style={
+                  target.colour.mixed || isTransparent(target.colour.value) || !target.colour.value
+                    ? undefined
+                    : { background: target.colour.value }
+                }
+                aria-hidden="true"
+              >
+                {target.colour.mixed ? "≠" : null}
+              </span>
+            </Button>
+            {open === "colour" && (
+              <ColorWindow title={colourRole} onClose={() => setOpen(null)}>
+                <ColorGridSection
+                  ariaLabel={colourRole}
+                  levels={target.colour.role === "fill" ? [100, 300] : [600]}
+                  value={target.colour.value}
+                  mixed={target.colour.mixed}
+                  role={colourRoleKind}
+                  onPick={actions.setColour}
+                  showKeys
+                />
+              </ColorWindow>
+            )}
+          </span>
+        )}
+      </BarControl>
 
-
-      <IconButton
-        icon="more"
-        size="compact"
-        label={t("inspector.moreActions")}
-        aria-haspopup="menu"
-        data-object-menu=""
-        onClick={(event) => actions.openMenu(event.currentTarget)}
-      />
+      <BarControl id="more">
+        <IconButton
+          icon="more"
+          size="compact"
+          label={t("inspector.moreActions")}
+          aria-haspopup="menu"
+          data-object-menu=""
+          onClick={(event) => actions.openMenu(event.currentTarget)}
+        />
+      </BarControl>
     </ObjectBar>
   );
 }

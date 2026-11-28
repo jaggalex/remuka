@@ -87,6 +87,7 @@ describe("rows from menus.json", () => {
   it("applies a per-id change and joins a pair onto one row", () => {
     const file: MenusFile = {
       submenus: {},
+      auxiliaryBars: MENUS.auxiliaryBars,
       contexts: {
         canvas: { scope: "canvas", menu: [[{ pair: ["paste", "unlockAll"] }]] },
       },

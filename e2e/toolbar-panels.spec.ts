@@ -140,8 +140,10 @@ test("selection bars expose their full control set and More opens properties", a
   const bar = page.getByRole("toolbar", { name: "Object properties" });
   await addSticky(page);
   await expect(bar).toBeVisible();
-  // The note bar gained one button: the two-sided command (ADR-320).
-  expect(await bar.getByRole("button").count()).toBe(8);
+  // The link is in the text editor. The side command stays on the seven-button bar.
+  await expect(bar.getByRole("button")).toHaveCount(7);
+  await expect(bar.getByRole("button", { name: "Add back side", exact: true })).toBeVisible();
+  await expect(bar.getByRole("button").last()).toHaveAccessibleName("More actions");
   // `⋯` opens the object's menu (ADR-321); the panel is its «Properties…» row.
   await bar.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Properties…", exact: true }).click();

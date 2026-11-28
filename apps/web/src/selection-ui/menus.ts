@@ -3,6 +3,7 @@ import { AXIS_COMMANDS, type AxisTarget } from "../commandsAxis";
 import { COMMANDS, type Command, type MenuSubject } from "../commands";
 import { KANBAN_COMMANDS } from "../commandsKanban";
 import type { TranslationKey } from "../i18n";
+import { BAR_BUTTON_LIMIT, BAR_CONTROLS, type BarContext, type BarControlId } from "./barControls";
 import raw from "./menus.json";
 
 /**
@@ -30,6 +31,7 @@ export type MenuScope =
 
 export interface MenuContextSpec {
   scope: MenuScope;
+  bar?: BarControlId[];
   menu: MenuGroup[];
 }
 
@@ -42,9 +44,15 @@ export interface SubmenuSpec {
 export interface MenusFile {
   submenus: Record<string, SubmenuSpec>;
   contexts: Record<string, MenuContextSpec>;
+  auxiliaryBars: Pick<Record<BarContext, BarControlId[]>, "textEditor" | "stickerSheet">;
 }
 
 export const MENUS = raw as unknown as MenusFile;
+
+export function barOrder(context: BarContext, file: MenusFile = MENUS): readonly BarControlId[] {
+  if (context === "textEditor" || context === "stickerSheet") return file.auxiliaryBars[context];
+  return file.contexts[context]?.bar ?? [];
+}
 
 /** Rows above the fold (ADR-322 §3): an object's menu, and a part's (axis, cell, card). */
 export const OBJECT_ROW_LIMIT = 12;
@@ -152,7 +160,16 @@ function isDanger(id: string): boolean {
 export function menuProblems(file: MenusFile): string[] {
   const problems: string[] = [];
   for (const key of Object.keys(file)) {
-    if (!["$schema", "$comment", "submenus", "contexts"].includes(key)) problems.push(`unknown key ${key}`);
+    if (!["$schema", "$comment", "submenus", "contexts", "auxiliaryBars"].includes(key)) problems.push(`unknown key ${key}`);
+  }
+  for (const [name, ids] of Object.entries(BAR_CONTROLS)) {
+    const bar = barOrder(name as BarContext, file);
+    if (bar.length > BAR_BUTTON_LIMIT) problems.push(`${name}: bar has ${bar.length} buttons, limit ${BAR_BUTTON_LIMIT}`);
+    if (bar.at(-1) !== "more") problems.push(`${name}: bar must end with more`);
+    if (new Set(bar).size !== bar.length) problems.push(`${name}: duplicate bar control`);
+    for (const id of bar) {
+      if (!(ids as readonly BarControlId[]).includes(id)) problems.push(`${name}: unknown bar control ${id}`);
+    }
   }
   for (const [name, sub] of Object.entries(file.submenus)) {
     if (!sub.items.length) problems.push(`submenu ${name}: empty`);

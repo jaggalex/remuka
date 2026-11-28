@@ -1,6 +1,10 @@
 {
   "$schema": "./menus.schema.json",
   "$comment": "Composition and order of every object menu (ADR-322 §5, spec/selection-ui-build.md B). Edited by the owner; checked by menus.test.ts. A string is a registry command id, \"@name\" opens a submenu below, {\"icons\": [...]} is one row of icon buttons, {\"pair\": [a, b]} is two commands on one row.",
+  "auxiliaryBars": {
+    "textEditor": ["text.bold", "text.italic", "text.strike", "text.bullet", "text.checklist", "text.link", "more"],
+    "stickerSheet": ["section.back", "sticky.front", "sticky.back", "more"]
+  },
   "submenus": {
     "order": {
       "label": "menu.group.order",
@@ -73,6 +77,7 @@
   "contexts": {
     "sticky_note": {
       "scope": "object",
+      "bar": ["colour", "text.size", "text.bold", "text.checklist", "connect", "sticky.back", "more"],
       "menu": [
         {
           "icons": [
@@ -102,6 +107,7 @@
     },
     "shape": {
       "scope": "object",
+      "bar": ["colour", "shape.border", "shape.borderWidth", "shape.kind", "editText", "connect", "more"],
       "menu": [
         {
           "icons": [
@@ -132,6 +138,7 @@
     },
     "text": {
       "scope": "object",
+      "bar": ["text.colour", "text.size", "text.bold", "text.italic", "text.link", "connect", "more"],
       "menu": [
         {
           "icons": [
@@ -160,6 +167,7 @@
     },
     "connector": {
       "scope": "object",
+      "bar": ["line.routing", "line.width", "line.dash", "line.ends", "colour", "editText", "more"],
       "menu": [
         {
           "icons": [
@@ -188,6 +196,7 @@
     },
     "image": {
       "scope": "object",
+      "bar": ["image.description", "image.replace", "image.open", "more"],
       "menu": [
         {
           "icons": [
@@ -328,6 +337,7 @@
     },
     "multi": {
       "scope": "object",
+      "bar": ["selection.types", "shape.kind", "selection.align", "tidy", "selection.group", "colour", "more"],
       "menu": [
         {
           "icons": [

@@ -4,10 +4,19 @@
   "description": "Composition and order of every object menu. Ids are registry commands; the build checks them (menus.test.ts).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["submenus", "contexts"],
+  "required": ["submenus", "contexts", "auxiliaryBars"],
   "properties": {
     "$schema": { "type": "string" },
     "$comment": { "type": "string" },
+    "auxiliaryBars": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["textEditor", "stickerSheet"],
+      "properties": {
+        "textEditor": { "$ref": "#/$defs/bar" },
+        "stickerSheet": { "$ref": "#/$defs/bar" }
+      }
+    },
     "submenus": {
       "type": "object",
       "additionalProperties": {
@@ -31,6 +40,7 @@
           "scope": {
             "enum": ["object", "canvas", "table.column", "table.row", "kanban.column", "kanban.lane", "kanban.card", "kanban.cell", "kanban.body"]
           },
+          "bar": { "$ref": "#/$defs/bar" },
           "menu": {
             "type": "array",
             "minItems": 1,
@@ -51,6 +61,13 @@
     }
   },
   "$defs": {
+    "bar": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": { "type": "string" }
+    },
     "entry": {
       "oneOf": [
         { "type": "string", "description": "A command id, or @name for a submenu" },
