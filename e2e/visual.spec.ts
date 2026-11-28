@@ -1032,7 +1032,9 @@ test("the section panel shows the table and its axes", async ({ page }) => {
   const chosenCamera = await currentCamera();
   await page.getByRole("button", { name: "Hide the panel" }).click();
   await expect(panel).toBeHidden();
-  await ensureProperties(page);
+  await page.keyboard.press("Alt+Enter");
+  await expect(page.locator("aside.inspector")).toBeVisible();
+  await openFold(page, "More settings");
   await expect(panel).toBeVisible();
   expect(await currentCamera()).toEqual(chosenCamera);
   await page.setViewportSize({width: 1440, height: 600});
