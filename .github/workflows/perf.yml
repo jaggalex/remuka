@@ -43,7 +43,6 @@ jobs:
     env:
       REMO_TEST_POSTGRES_URL: postgres://remo_test:remo_test@127.0.0.1:5432/remo_test_control
       REMO_METRICS: "off"
-      PLAYWRIGHT_VERSION: "1.64.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -58,9 +57,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-
+            playwright-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
