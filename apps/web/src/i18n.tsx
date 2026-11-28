@@ -36,6 +36,7 @@ import { enChrome } from "./i18n/en-chrome";
 import { enCollab } from "./i18n/en-collab";
 import { enWork } from "./i18n/en-work";
 import { enSection } from "./i18n/en-section";
+import { enFlip } from "./i18n/en-flip";
 import { enMail } from "./i18n/en-mail";
 import { enBilling } from "./i18n/en-billing";
 import { enImage } from "./i18n/en-image";
@@ -51,6 +52,7 @@ import { ruChrome } from "./i18n/ru-chrome";
 import { ruCollab } from "./i18n/ru-collab";
 import { ruWork } from "./i18n/ru-work";
 import { ruSection } from "./i18n/ru-section";
+import { ruFlip } from "./i18n/ru-flip";
 import { ruMail } from "./i18n/ru-mail";
 import { ruBilling } from "./i18n/ru-billing";
 import { ruImage } from "./i18n/ru-image";
@@ -72,6 +74,7 @@ const en = {
   ...enCollab,
   ...enWork,
   ...enSection,
+  ...enFlip,
   ...enMail,
   ...enBilling,
   ...enImage,
@@ -96,6 +99,7 @@ const ru: Record<Key, string> = {
   ...ruCollab,
   ...ruWork,
   ...ruSection,
+  ...ruFlip,
   ...ruMail,
   ...ruBilling,
   ...ruImage,

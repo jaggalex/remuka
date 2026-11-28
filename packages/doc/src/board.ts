@@ -1,5 +1,11 @@
 import { creationLayers, withLayer } from "@remo/model/stacking";
-import { backTextKey, frameIdOfAnswersKey, paintOrder } from "@remo/model";
+import {
+  backTextKey,
+  frameIdOfAnswersKey,
+  hasBackSide,
+  paintOrder,
+  sideOf,
+} from "@remo/model";
 import * as Y from "yjs";
 import {
   deltaOf,
@@ -193,6 +199,17 @@ export class BoardDocument {
       return { text: capped, runs: capped === plain ? runsOf(text) : undefined, lines };
     };
 
+    // The frame state is read once, before the widgets, so each sticker can materialise
+    // its side without a second pass (ADR-320).
+    const answersVisible: string[] = [];
+    this.meta.forEach((value, key) => {
+      if (value !== "1") return;
+      const frameId = frameIdOfAnswersKey(key);
+      if (frameId) answersVisible.push(frameId);
+    });
+    answersVisible.sort();
+    const answered = new Set(answersVisible);
+
     const widgets: Widget[] = [];
     this.widgets.forEach((raw, id) => {
       const widget = readWidget(raw, id);
@@ -212,17 +229,10 @@ export class BoardDocument {
         next = value
           ? withMaterializedBack(next, value.text, value.runs, value.lines)
           : withMaterializedBack(next, "", undefined, undefined);
+        next = { ...next, side: sideOf(next, hasBackSide(next), answered) };
       }
       widgets.push(next);
     });
-
-    const answersVisible: string[] = [];
-    this.meta.forEach((value, key) => {
-      if (value !== "1") return;
-      const frameId = frameIdOfAnswersKey(key);
-      if (frameId) answersVisible.push(frameId);
-    });
-    answersVisible.sort();
 
     const kanbanStates: Record<string, KanbanState> = {};
     this.kanbans.forEach((kanban, kanbanId) => {

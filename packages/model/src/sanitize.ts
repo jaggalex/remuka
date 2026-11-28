@@ -644,7 +644,7 @@ export function readWidget(raw: unknown, id: string): Widget | null {
 
   // The back side is materialised from `texts[`${id}#back`]` (ADR-320); a client that
   // writes these fields into the widget record is repaired, not believed.
-  for (const key of ["backContent", "backRuns", "backLines"] as const) {
+  for (const key of ["backContent", "backRuns", "backLines", "side"] as const) {
     if (key in raw) repair.drop(key);
   }
 

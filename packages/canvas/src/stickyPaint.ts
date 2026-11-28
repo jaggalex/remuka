@@ -1,7 +1,16 @@
-import { ink as inkOn, inkFor, shade, stickyFill, type Widget } from "@remo/model";
+import {
+  hasBackSide,
+  ink as inkOn,
+  inkFor,
+  mix,
+  PAPER_LADDER,
+  shade,
+  stickyFill,
+  type Widget,
+} from "@remo/model";
 import { drawClipMark } from "./clipMark";
 import { deviceScale, roundRect } from "./path";
-import type { CanvasPalette } from "./palette";
+import { withAlpha, type CanvasPalette } from "./palette";
 import { STICKER_HOVER, stickerShadow } from "./stickerMotion";
 import { drawTextInBox } from "./textPaint";
 import { textCapFor } from "./textLayout";
@@ -11,7 +20,8 @@ import { textCapFor } from "./textLayout";
  *
  * Lifted out of the widget switch so `render.ts` stays inside its line budget; the
  * painter is the same code, and the note still owns its tilt, its cast shadow and its
- * text block.
+ * text block. A two-sided note adds the folded corner and, on the back, the side label
+ * and its text (ADR-320).
  */
 
 /** The sticky sheet in world units: radius, and the shadow under the bottom edge. */
@@ -19,6 +29,10 @@ export const STICKY_RADIUS = 2;
 export const STICKY_SHADOW = { offset: 12, blur: 14, inset: 6, dx: 2 } as const;
 /** How much lighter the upper-left corner is and how much darker the lower-right one. */
 export const STICKY_SHEEN = { light: 0.3, dark: -0.03 } as const;
+/** The back label: a 20-unit row with a 14-unit glyph and 13-unit word. */
+const BACK_LABEL = { height: 20, icon: 14, gap: 6, pad: 6, font: 13, inset: 12 } as const;
+/** How far the back text starts below the top edge, leaving the label row. */
+export const BACK_TEXT_TOP = 28;
 
 /** The six tilts a sticky note can have, in degrees (ADR-265 §3.2; same set as the mockups). */
 export const STICKY_TILTS = [-1.6, 1.2, -0.6, 1.8, -1.1, 0.7] as const;
@@ -33,6 +47,123 @@ export function stickyTilt(id: string): number {
   return STICKY_TILTS[(hash >>> 0) % STICKY_TILTS.length]!;
 }
 
+/**
+ * The folded corner in world units (ADR-320).
+ *
+ * 13 % of the smaller side, growing with the object, clamped to 10–48 screen pixels so
+ * the fold stays recognisable at 50 % and does not dominate at 200 %.
+ */
+export function stickyFoldSize(width: number, height: number, zoom: number): number {
+  const natural = Math.min(width, height) * 0.13;
+  return Math.min(Math.max(natural, 10 / zoom), 48 / zoom);
+}
+
+/** The sheet with the corner cut away, in the same directions as the old roundRect. */
+function sheetPath(
+  ctx: CanvasRenderingContext2D,
+  box: { x: number; y: number; width: number; height: number },
+  fold: number,
+): void {
+  const { x: left, y: top, width, height } = box;
+  const right = left + width;
+  const bottom = top + height;
+  const radius = STICKY_RADIUS;
+  ctx.beginPath();
+  ctx.moveTo(left + radius, top);
+  ctx.lineTo(right - radius, top);
+  ctx.quadraticCurveTo(right, top, right, top + radius);
+  if (fold > 0) {
+    ctx.lineTo(right, bottom - fold);
+    // The fold line from (S,0) to (0,S), scaled from the 18-unit drawing.
+    ctx.bezierCurveTo(
+      right - (3.5 * fold) / 18,
+      bottom - fold + (5.5 * fold) / 18,
+      right - (12 * fold) / 18,
+      bottom - fold + (14 * fold) / 18,
+      right - fold,
+      bottom,
+    );
+  } else {
+    ctx.lineTo(right, bottom - radius);
+    ctx.quadraticCurveTo(right, bottom, right - radius, bottom);
+  }
+  ctx.lineTo(left + radius, bottom);
+  ctx.quadraticCurveTo(left, bottom, left, bottom - radius);
+  ctx.lineTo(left, top + radius);
+  ctx.quadraticCurveTo(left, top, left + radius, top);
+  ctx.closePath();
+}
+
+/** The folded-over flap: the area between the fold line and the curled outer edge. */
+function flapPath(
+  ctx: CanvasRenderingContext2D,
+  box: { x: number; y: number; width: number; height: number },
+  fold: number,
+): void {
+  const right = box.x + box.width;
+  const bottom = box.y + box.height;
+  const x = right - fold;
+  const y = bottom - fold;
+  const s = fold;
+  ctx.beginPath();
+  ctx.moveTo(x + s, y);
+  ctx.bezierCurveTo(
+    x + (14.5 * s) / 18,
+    y + (5.5 * s) / 18,
+    x + (6 * s) / 18,
+    y + (14 * s) / 18,
+    x,
+    y + s,
+  );
+  ctx.bezierCurveTo(
+    x + (0.4 * s) / 18,
+    y + (12.5 * s) / 18,
+    x + (1.4 * s) / 18,
+    y + (7 * s) / 18,
+    x + (3.8 * s) / 18,
+    y + (4.2 * s) / 18,
+  );
+  ctx.bezierCurveTo(
+    x + (6.6 * s) / 18,
+    y + (1.6 * s) / 18,
+    x + (12 * s) / 18,
+    y + (0.4 * s) / 18,
+    x + s,
+    y,
+  );
+  ctx.closePath();
+}
+
+/** The little sheet-with-a-folded-corner glyph inside the «Оборот» chip. */
+function backGlyph(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  colour: string,
+): void {
+  const u = size / 24;
+  ctx.save();
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 2.25 * u;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x + 4.5 * u, y + 5.5 * u);
+  ctx.lineTo(x + 4.5 * u, y + 18.5 * u);
+  ctx.lineTo(x + 14 * u, y + 19.5 * u);
+  ctx.lineTo(x + 19.5 * u, y + 14 * u);
+  ctx.lineTo(x + 19.5 * u, y + 5.5 * u);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + 14 * u, y + 19.5 * u);
+  ctx.lineTo(x + 14 * u, y + 14 * u);
+  ctx.lineTo(x + 19.5 * u, y + 14 * u);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export interface StickyPaint {
   palette: CanvasPalette;
   fontFamily: string;
@@ -43,6 +174,8 @@ export interface StickyPaint {
   straight: boolean;
   editing: boolean;
   shadowBoost: boolean;
+  /** The word on a two-sided note's back label; the app passes its translation. */
+  backLabel: string;
 }
 
 export function paintSticky(
@@ -55,13 +188,13 @@ export function paintSticky(
   const left = widget.x - widget.width / 2;
   const top = widget.y - widget.height / 2;
   const fill = stickyFill(widget.style?.fillColor);
+  const side = widget.side === "back" ? "back" : "front";
+  const twoSided = hasBackSide(widget);
+  const fold = twoSided ? stickyFoldSize(widget.width, widget.height, zoom) : 0;
+
   // Paper is never laid perfectly straight (ADR-265 §3.2): each note keeps a small tilt
-  // of its own, derived from its id, so every participant and every reload sees the same
-  // one. A note being selected or edited straightens up: handles and the editor are square.
-  //
-  // Under the hand (§4.2) the sheet lifts, grows a little and straightens; released, a
-  // spring drops it back to its own tilt with one small settle. `hand` is 0 at rest and
-  // can go slightly below zero as the paper presses in.
+  // of its own, so every participant and every reload sees the same one. A note being
+  // selected or edited straightens up: handles and the editor are square.
   const hand = paint.hand;
   const tilt =
     paint.editing || paint.straight ? 0 : stickyTilt(widget.id) * (1 - hand);
@@ -71,28 +204,37 @@ export function paintSticky(
   ctx.scale(grown, grown);
   if (tilt) ctx.rotate((tilt * Math.PI) / 180);
   ctx.translate(-widget.x, -widget.y);
-  // A paper sheet (ADR-181): the shadow sits only under the bottom edge. Canvas has no
-  // shadow spread, so a narrower sheet hidden behind the note casts it; the shadow is in
-  // device pixels, so it is scaled with the note to stay the same paper at any zoom.
+
+  // The sheet itself, lighter where the light falls (upper left) than at the far corner.
+  // The back is the same sheet mirrored: its cut corner is bottom-left. The shadow is
+  // mirrored with it, so the shadow plate leaves the cut corner out on both sides.
   const scale = deviceScale(ctx, zoom) * stickerShadow(hand, paint.shadowBoost);
   const inset = Math.min(STICKY_SHADOW.inset, widget.width / 4);
+  ctx.save();
+  if (side === "back") {
+    ctx.translate(2 * left + widget.width, 0);
+    ctx.scale(-1, 1);
+  }
   ctx.save();
   ctx.shadowColor = palette.stickerCast;
   ctx.shadowBlur = STICKY_SHADOW.blur * scale;
   ctx.shadowOffsetX = STICKY_SHADOW.dx * scale;
   ctx.shadowOffsetY = STICKY_SHADOW.offset * scale;
   ctx.fillStyle = fill;
-  ctx.fillRect(left + inset, top + widget.height / 2, widget.width - inset * 2, widget.height / 2);
+  ctx.fillRect(
+    left + inset,
+    top + widget.height / 2,
+    Math.max(widget.width - inset * 2 - fold, 1),
+    widget.height / 2,
+  );
   ctx.restore();
-
-  // The sheet itself, lighter where the light falls (upper left) than at the far corner.
   const sheen = ctx.createLinearGradient(left, top, left + widget.width, top + widget.height);
   if (sheen) {
     sheen.addColorStop(0, shade(fill, STICKY_SHEEN.light));
     sheen.addColorStop(1, shade(fill, STICKY_SHEEN.dark));
   }
+  sheetPath(ctx, { x: left, y: top, width: widget.width, height: widget.height }, fold);
   ctx.fillStyle = sheen ?? fill;
-  roundRect(ctx, left, top, widget.width, widget.height, STICKY_RADIUS);
   ctx.fill();
 
   // A note has an edge: without one a pale note on the board's pale background is
@@ -100,28 +242,72 @@ export function paintSticky(
   // own fill (ADR-273), so it reads on every colour in both themes.
   ctx.strokeStyle = inkOn(fill, "line");
   ctx.lineWidth = 1 / zoom;
-  roundRect(
-    ctx,
-    left + 0.5 / zoom,
-    top + 0.5 / zoom,
-    widget.width - 1 / zoom,
-    widget.height - 1 / zoom,
-    STICKY_RADIUS,
-  );
   ctx.stroke();
+
+  if (fold > 0) {
+    // The turned-over corner: a warm underside, a diagonal shade and its own hard shadow.
+    // The mix is derived from the paper; no literal colour and no theme token (ADR-273).
+    const underside = mix(fill, 0.55, PAPER_LADDER[0]);
+    ctx.save();
+    flapPath(ctx, { x: left, y: top, width: widget.width, height: widget.height }, fold);
+    ctx.shadowColor = palette.stickerFoldCast;
+    ctx.shadowBlur = 3 * scale;
+    ctx.shadowOffsetX = -1.5 * scale;
+    ctx.shadowOffsetY = -1.5 * scale;
+    ctx.fillStyle = underside;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    flapPath(ctx, { x: left, y: top, width: widget.width, height: widget.height }, fold);
+    ctx.clip();
+    const foldShade = ctx.createLinearGradient(
+      left + widget.width - fold,
+      top + widget.height,
+      left + widget.width,
+      top + widget.height - fold,
+    );
+    foldShade.addColorStop(0, palette.stickerFoldShade);
+    foldShade.addColorStop(0.45, palette.stickerShade);
+    foldShade.addColorStop(1, withAlpha(palette.stickerFoldShade, 0));
+    ctx.fillStyle = foldShade;
+    ctx.fillRect(left, top, widget.width, widget.height);
+    ctx.restore();
+  }
+  ctx.restore();
 
   // The text colour follows the fill unless a person chose one: a deep note with dark
   // text is a note whose content nobody can read (ADR-038, ADR-273 §2.3).
   const ink = inkFor(fill, widget.style?.textColor);
   ctx.fillStyle = ink.color;
 
+  if (side === "back") {
+    drawBackLabel(ctx, widget, left, top, zoom, paint, ink.color);
+  }
+
   // Notes and shapes share one text block: same Auto sizing, same alignment,
-  // same runs. Two implementations would drift (ADR-033).
+  // same runs. Two implementations would drift (ADR-033). The back starts below the
+  // label row; its own runs and lines come from the shared back text.
   if (!paint.editing) {
+    const textTop = side === "back" ? BACK_TEXT_TOP : 0;
+    const textWidget =
+      side === "back"
+        ? {
+            ...widget,
+            content: widget.backContent ?? "",
+            runs: widget.backRuns,
+            lines: widget.backLines,
+          }
+        : widget;
     const clipped = drawTextInBox(
       ctx,
-      widget,
-      { x: left, y: top, width: widget.width, height: widget.height },
+      textWidget,
+      {
+        x: left,
+        y: top + textTop,
+        width: widget.width,
+        height: widget.height - textTop,
+      },
       paint.fontFamily,
       {
         cap: textCapFor(widget, paint.fontCap),
@@ -135,8 +321,46 @@ export function paintSticky(
       },
     );
     if (clipped) {
-      drawClipMark(ctx, { x: left, y: top, width: widget.width, height: widget.height }, zoom, palette);
+      drawClipMark(
+        ctx,
+        { x: left, y: top, width: widget.width, height: widget.height },
+        zoom,
+        palette,
+        side === "front" && twoSided ? fold : 0,
+      );
     }
+  }
+  ctx.restore();
+}
+
+/** The «Оборот» chip: glyph plus word, or only the glyph when the note is narrow. */
+function drawBackLabel(
+  ctx: CanvasRenderingContext2D,
+  widget: Widget,
+  left: number,
+  top: number,
+  zoom: number,
+  paint: StickyPaint,
+  colour: string,
+): void {
+  const compact = widget.width * zoom < 120;
+  const { height, icon, gap, pad, font, inset } = BACK_LABEL;
+  ctx.save();
+  ctx.font = `600 ${font}px ${paint.fontFamily}`;
+  const word = compact ? "" : paint.backLabel;
+  const wordWidth = word ? ctx.measureText(word).width : 0;
+  const width = pad * 2 + icon + (word ? gap + wordWidth : 0);
+  const x = left + inset;
+  const y = top + inset;
+  roundRect(ctx, x, y, width, height, height / 2);
+  ctx.fillStyle = paint.palette.stickerChip;
+  ctx.fill();
+  backGlyph(ctx, x + pad, y + (height - icon) / 2, icon, colour);
+  if (word) {
+    ctx.fillStyle = colour;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillText(word, x + pad + icon + gap, y + height / 2);
   }
   ctx.restore();
 }

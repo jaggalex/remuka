@@ -182,6 +182,7 @@ export function useCanvasPainting({
       cardPlaceholder: t("kanban.cardPlaceholder"),
       kanbanTitle: t("canvas.kanbanPlate"),
       timerExpired: t("facilitation.timer.timeUp"),
+      stickerBackLabel: t("sticky.backSide"),
       imageUnavailable: t("canvas.imageUnavailable"),
       cardStatus: {
         todo: t("card.status.todo"),
