@@ -355,7 +355,9 @@ export function buildBoardMenu({
       commandId === "copy" ||
       commandId === "copyLink" ||
       commandId === "copyStyle" ||
-      commandId === "info";
+      commandId === "info" ||
+      // A reader sees an object's details in the properties panel too (ADR-321).
+      commandId === "properties";
 
     // Keep registry order inside a group, and "Delete" last inside the danger group, so a
     // future dangerous action never pushes the familiar one off the bottom (Task T6).

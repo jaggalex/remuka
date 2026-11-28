@@ -303,7 +303,7 @@ describe("the canvas menu", () => {
     });
     const ids = idsOf(menu.groups).flat();
     expect(ids).toContain("copy");
-    expect(ids).toContain("info");
+    expect(ids).toContain("properties");
     expect(ids).not.toContain("colour");
     expect(ids).not.toContain("delete");
   });
