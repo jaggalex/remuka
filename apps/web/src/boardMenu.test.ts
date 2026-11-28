@@ -207,6 +207,24 @@ describe("the canvas menu", () => {
     }
   });
 
+  it("builds a kanban column and lane menu from the axis list, inserting on either side", () => {
+    const board = boardWith([widget("kanban1", "kanban"), widget("card1", "card")]);
+    const column = menuFor({ kind: "column", kanbanId: "kanban1", columnId: "col0", index: 0 }, board);
+    expect(idsOf(column.groups)).toEqual([
+      ["axis.rename", "axis.insertBefore", "axis.insertAfter", "axis.moveBack", "axis.moveForward"],
+      ["kanban.column.color", "kanban.column.wip"],
+      ["axis.delete"],
+    ]);
+    const lane = menuFor({ kind: "swimlane", kanbanId: "kanban1", swimlaneId: "lane0", index: 0 }, board);
+    expect(idsOf(lane.groups)).toEqual([
+      ["axis.rename", "axis.insertBefore", "axis.insertAfter", "axis.moveBack", "axis.moveForward"],
+      ["axis.delete"],
+    ]);
+    const rows = column.groups.flat();
+    expect(rows.find((row) => row.commandId === "axis.moveBack")?.pairedWithNext).toBe(true);
+    expect(rows.find((row) => row.commandId === "axis.moveBack")?.disabled).toBe(true);
+  });
+
   it("offers the palette grid on a note, a shape and a line", () => {
     const board = boardWith([
       widget("n1", "sticky_note", { style: { fillColor: "#f4e0a8" } }),

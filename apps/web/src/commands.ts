@@ -9,6 +9,7 @@ import type { IconName } from "@remo/ui";
 import type { TranslationKey } from "./i18n";
 import { CHROME_COMMANDS } from "./commandsChrome";
 import { KANBAN_COMMANDS, type KanbanCommand } from "./commandsKanban";
+import { AXIS_COMMANDS, type AxisCommand } from "./commandsAxis";
 import { colorName } from "./object-panel/colorWindowData";
 
 // The chrome list lives in its own module for the size ratchet; this file remains the
@@ -426,8 +427,8 @@ export function reactionCommands(): ChromeCommand[] {
 }
 
 /** One registry entry by id, object or chrome. */
-export function registryCommand(id: string): Command | ChromeCommand | KanbanCommand | undefined {
-  return commandById(id) ?? CHROME_COMMANDS.find((command) => command.id === id) ?? KANBAN_COMMANDS.find(command => command.id === id);
+export function registryCommand(id: string): Command | ChromeCommand | KanbanCommand | AxisCommand | undefined {
+  return commandById(id) ?? CHROME_COMMANDS.find((command) => command.id === id) ?? KANBAN_COMMANDS.find(command => command.id === id) ?? AXIS_COMMANDS.find(command => command.id === id);
 }
 
 /** The command that owns this key press, or null. */

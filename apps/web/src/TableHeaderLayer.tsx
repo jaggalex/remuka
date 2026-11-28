@@ -22,6 +22,7 @@ import { Menu, type MenuItem } from "@remo/ui";
 import { AxisDeleteDialog, type AxisDeleteTarget } from "./AxisDeleteDialog";
 import { duplicateAxisNear, insertAxisNear } from "./tableActions";
 import { TableAxisControls } from "./TableAxisControls";
+import { axisCommandsFor } from "./commandsAxis";
 import { TableMirror } from "./TableGrid";
 import { useI18n } from "./i18n";
 import { setTableAxisSelection, useTableAxisSelection } from "./tableSelection";
@@ -355,56 +356,27 @@ export function TableHeaderLayer({
     if (!layout) return [];
     const axes = entry.kind === "column" ? layout.columns : layout.rows;
     const index = axes.findIndex((axis) => axis.id === entry.axis.id);
-    const items: MenuItem[] = [
-      { heading: axisMenuTitle(entry) },
-      {
-        label: t("section.axis.rename"),
-        shortcut: ["Enter"],
-        onSelect: () => startEditing(entry),
+    // The rows come from the shared axis list (ADR-324 §1); only the writes are here.
+    type Row = Exclude<MenuItem, { separator: true } | { heading: string } | { pair: unknown }>;
+    const bind: Record<string, Partial<Row>> = {
+      "axis.rename": { shortcut: ["Enter"], onSelect: () => startEditing(entry) },
+      "axis.insertBefore": { onSelect: () => insert(entry, "before") },
+      "axis.insertAfter": { onSelect: () => insert(entry, "after") },
+      "axis.moveBack": {
+        disabled: index <= 0,
+        onSelect: () => {
+          moveAxis(board, entry.frame.id, entry.axis.id, -1);
+          closeMenu(entry);
+        },
       },
-      {
-        label: t(
-          entry.kind === "column"
-            ? "section.axis.insertLeft"
-            : "section.axis.insertAbove",
-        ),
-        onSelect: () => insert(entry, "before"),
+      "axis.moveForward": {
+        disabled: index < 0 || index >= axes.length - 1,
+        onSelect: () => {
+          moveAxis(board, entry.frame.id, entry.axis.id, 1);
+          closeMenu(entry);
+        },
       },
-      {
-        label: t(
-          entry.kind === "column"
-            ? "section.axis.insertRight"
-            : "section.axis.insertBelow",
-        ),
-        onSelect: () => insert(entry, "after"),
-      },
-      {
-        pair: [
-          {
-            label: t(entry.kind === "column" ? "section.axis.moveLeft" : "section.axis.moveUp"),
-            disabled: index <= 0,
-            onSelect: () => {
-              moveAxis(board, entry.frame.id, entry.axis.id, -1);
-              closeMenu(entry);
-            },
-          },
-          {
-            label: t(entry.kind === "column" ? "section.axis.moveRight" : "section.axis.moveDown"),
-            visibleLabel: t(entry.kind === "column" ? "section.axis.right" : "section.axis.down"),
-            disabled: index < 0 || index >= axes.length - 1,
-            onSelect: () => {
-              moveAxis(board, entry.frame.id, entry.axis.id, 1);
-              closeMenu(entry);
-            },
-          },
-        ],
-      },
-      {
-        label: t(
-          entry.kind === "column"
-            ? "section.axis.duplicateColumn"
-            : "section.axis.duplicateRow",
-        ),
+      "axis.duplicate": {
         onSelect: () => {
           duplicateAxisNear(
             board,
@@ -416,24 +388,41 @@ export function TableHeaderLayer({
           closeMenu(entry);
         },
       },
-      {
-        label: t("section.axis.rotate"),
+      "axis.vertical": {
         checked: Boolean(entry.axis.vertical),
         onSelect: () => {
           setAxisVertical(board, entry.frame.id, entry.axis.id, !entry.axis.vertical);
           closeMenu(entry);
         },
       },
-      { separator: true },
-      {
-        label: t(entry.kind === "column" ? "section.axis.deleteColumn" : "section.axis.deleteRow")
-          + (axisHasObjects(entry) ? "…" : ""),
+      "axis.delete": {
         shortcut: ["Del"],
         keyShortcuts: "Delete",
         danger: true,
         onSelect: () => removeAxis(entry),
       },
-    ];
+    };
+    const commands = axisCommandsFor(entry.kind === "column" ? "table.column" : "table.row");
+    const items: MenuItem[] = [{ heading: axisMenuTitle(entry) }];
+    for (let at = 0; at < commands.length; at += 1) {
+      const command = commands[at]!;
+      if (command.group === "danger" && commands[at - 1]?.group !== "danger") items.push({ separator: true });
+      const row = (from: typeof command): Row => ({
+        ...bind[from.id],
+        commandId: from.id,
+        icon: from.icon,
+        label:
+          t(from.text) + (from.id === "axis.delete" && axisHasObjects(entry) ? "…" : ""),
+        visibleLabel: from.visible ? t(from.visible) : undefined,
+      });
+      const next = commands[at + 1];
+      if (command.pairedWithNext && next) {
+        items.push({ pair: [row(command), row(next)] });
+        at += 1;
+      } else {
+        items.push(row(command));
+      }
+    }
     return items;
   };
 

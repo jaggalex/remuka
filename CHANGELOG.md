@@ -8,6 +8,12 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**Table and kanban axes share one menu (T322, ADR-324).** A table column or row and a kanban
+column or swimlane open the same rows in the same order: rename, insert before, insert after,
+move back · forward on one row, the axis's own commands, delete. A kanban column can now be added
+to the left and a swimlane above. Table axis rows gain the icons the kanban rows had. The words
+stay as they were; making them the same is a later step (T322 F).
+
 **«Тень» is in the object menu and the search (T322, ADR-322).** A shape, frame or kanban
 has «Тень ›» / "Shadow ›" in its menu: a list of the four levels with the current one checked;
 a mixed selection checks none, and a choice sets one level for all in one undo step. The command

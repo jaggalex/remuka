@@ -36,6 +36,7 @@ import {
   type CommandContext,
 } from "./commands";
 import { KANBAN_COMMANDS, type KanbanCommand } from "./commandsKanban";
+import { AXIS_GROUPS, axisCommandsFor, type AxisGroup, type AxisTarget } from "./commandsAxis";
 import type { TranslationKey } from "./i18n";
 
 export interface BoardMenuResult {
@@ -239,7 +240,7 @@ export function buildBoardMenu({
       const column = state.columns[index];
       if (!column) return result;
       title = t("menu.column", { title: column.title });
-      bindings["kanban.column.rename"] = {action: () => openKanbanTitleEdit({kanbanId: id, kind: "column", id: column.id})};
+      bindings["axis.rename"] = {action: () => openKanbanTitleEdit({kanbanId: id, kind: "column", id: column.id})};
       bindings["kanban.column.color"] = paletteRow({
         title: "menu.columnColor", caption: "menu.columnColorCaption", levels: [300,600], current: column.accent ?? "",
         inline: { subscribe: board.subscribe, read: () => board.snapshot().kanbanStates[id]?.columns
@@ -251,24 +252,22 @@ export function buildBoardMenu({
         write: n => setColumnWip(board, id, column.id, n || null),
         lower: t("menu.wipLess"), higher: t("menu.wipMore"), empty: t("menu.wipNone"), hint: t("inspector.wipHint"),
       }};
-      bindings["kanban.column.add"] = {action: () => addColumn(board, id, t("menu.newColumn"), index + 1)};
-      bindings["kanban.column.left"] = {pairedWithNext: true, disabled: index === 0, action: () => moveColumn(board, id, column.id, index - 1)};
-      bindings["kanban.column.right"] = {
-        visibleLabel: t("section.axis.right"),
-        disabled: index === state.columns.length - 1,
-        action: () => moveColumn(board, id, column.id, index + 1),
-      };
-      bindings["kanban.column.delete"] = {disabled: state.columns.length <= 1, action: () => deleteColumn(board, id, column.id)};
+      bindings["axis.insertBefore"] = {action: () => addColumn(board, id, t("menu.newColumn"), index)};
+      bindings["axis.insertAfter"] = {action: () => addColumn(board, id, t("menu.newColumn"), index + 1)};
+      bindings["axis.moveBack"] = {disabled: index === 0, action: () => moveColumn(board, id, column.id, index - 1)};
+      bindings["axis.moveForward"] = {disabled: index === state.columns.length - 1, action: () => moveColumn(board, id, column.id, index + 1)};
+      bindings["axis.delete"] = {disabled: state.columns.length <= 1, action: () => deleteColumn(board, id, column.id)};
     } else if (target.kind === "swimlane") {
       const index = state.swimlanes.findIndex(lane => lane.id === target.swimlaneId);
       const lane = state.swimlanes[index];
       if (!lane) return result;
       title = t("menu.swimlane", { title: lane.title });
-      bindings["kanban.lane.rename"] = {action: () => openKanbanTitleEdit({kanbanId: id, kind: "lane", id: lane.id})};
-      bindings["kanban.lane.add"] = {action: () => addSwimlane(board, id, t("menu.newSwimlane"), index + 1)};
-      bindings["kanban.lane.up"] = {disabled: index === 0, action: () => moveSwimlane(board, id, lane.id, index - 1)};
-      bindings["kanban.lane.down"] = {disabled: index === state.swimlanes.length - 1, action: () => moveSwimlane(board, id, lane.id, index + 1)};
-      bindings["kanban.lane.delete"] = {disabled: state.swimlanes.length <= 1, action: () => deleteSwimlane(board, id, lane.id)};
+      bindings["axis.rename"] = {action: () => openKanbanTitleEdit({kanbanId: id, kind: "lane", id: lane.id})};
+      bindings["axis.insertBefore"] = {action: () => addSwimlane(board, id, t("menu.newSwimlane"), index)};
+      bindings["axis.insertAfter"] = {action: () => addSwimlane(board, id, t("menu.newSwimlane"), index + 1)};
+      bindings["axis.moveBack"] = {disabled: index === 0, action: () => moveSwimlane(board, id, lane.id, index - 1)};
+      bindings["axis.moveForward"] = {disabled: index === state.swimlanes.length - 1, action: () => moveSwimlane(board, id, lane.id, index + 1)};
+      bindings["axis.delete"] = {disabled: state.swimlanes.length <= 1, action: () => deleteSwimlane(board, id, lane.id)};
     } else {
       title = t("menu.card");
       const card = target.cardId;
@@ -292,7 +291,21 @@ export function buildBoardMenu({
         return { ...binding, commandId: command.id, icon: command.icon, label: t(command.label),
           danger: group === "danger", disabled: binding.disabled || (!canWrite && command.id !== "kanban.card.copy") };
       });
-    menu({ x, y, title, groups: [rowsFor("main"), rowsFor("edit"), rowsFor("danger")].filter(rows => rows.length) });
+    // A column or a lane is an axis: the same rows as a table axis, in the same order
+    // (ADR-324 §1); a card keeps its own short list.
+    const axisRows = (axis: AxisTarget, group: AxisGroup): MenuItem[] => axisCommandsFor(axis)
+      .filter(command => command.group === group)
+      .map(command => {
+        const binding = bindings[command.id]!;
+        return { ...binding, commandId: command.id, icon: command.icon, label: t(command.text),
+          pairedWithNext: command.pairedWithNext, visibleLabel: command.visible && t(command.visible),
+          danger: group === "danger", disabled: binding.disabled || !canWrite };
+      });
+    const axis: AxisTarget | null = target.kind === "column" ? "kanban.column" : target.kind === "swimlane" ? "kanban.lane" : null;
+    const groups = axis
+      ? AXIS_GROUPS.map(group => axisRows(axis, group))
+      : [rowsFor("main"), rowsFor("edit"), rowsFor("danger")];
+    menu({ x, y, title, groups: groups.filter(rows => rows.length) });
     return result;
   }
 
