@@ -17,6 +17,7 @@ import {
 import {
   canElevate,
   canUnlock,
+  ELEVATIONS,
   elevationOf,
   FILL_LEVELS,
   isRotatable,
@@ -29,7 +30,7 @@ import type { Command, CommandContext, CommandGrid, MenuSubject } from "./comman
 import { paletteChoices } from "./commands";
 import { commonColour } from "./floatingTargets";
 import { isEditable } from "./editable";
-import { ELEVATION_LABEL_KEY, ELEVATION_LEVELS } from "./elevationMenu";
+import type { TranslationKey } from "./i18n";
 import { openSectionLayout } from "./sectionLayoutStore";
 import { setSectionView } from "./sectionView";
 
@@ -127,6 +128,18 @@ function isTableView(widget: Widget): boolean {
 /** A command of the empty canvas: it acts on the room or on a point, not on a selection. */
 const onCanvas = (subject: MenuSubject) => subject.kind === "canvas";
 
+const SHADOW_LABELS = {
+  none: "inspector.elevation.none",
+  raised: "inspector.elevation.raised",
+  cardboard: "inspector.elevation.cardboard",
+  floating: "inspector.elevation.floating",
+} satisfies Record<"none" | (typeof ELEVATIONS)[number], TranslationKey>;
+
+const SHADOW_CHOICES = (["none", ...ELEVATIONS] as const).map((value) => ({
+  value,
+  label: SHADOW_LABELS[value],
+}));
+
 /* --------------------------------------------------------------- commands --- */
 
 export const COMMANDS: readonly Command[] = [
@@ -191,7 +204,7 @@ export const COMMANDS: readonly Command[] = [
       en: ["shadow", "lift", "elevation", "raise", "cardboard", "floating"],
     },
     icon: "layer-up",
-    surfaces: ["menu", "palette"],
+    surfaces: ["menu", "palette", "panel"],
     enabled: (ctx) => {
       const selected = selectedWidgets(ctx);
       return selected.length > 0 && selected.every(canElevate) && !selected.every((widget) => widget.locked);
@@ -205,17 +218,12 @@ export const COMMANDS: readonly Command[] = [
       return {
         title: "inspector.elevation",
         layout: "list",
-        choices: ELEVATION_LEVELS.map((level) => ({
-          value: level ?? "none",
-          label: ELEVATION_LABEL_KEY[level ?? "none"]!,
-        })),
+        choices: SHADOW_CHOICES,
         current: levels.size === 1 ? [...levels][0]! : "",
-        pick: (value) =>
-          setElevation(
-            ctx.board,
-            ctx.ids,
-            ELEVATION_LEVELS.find((level) => (level ?? "none") === value) ?? null,
-          ),
+        pick: (value) => {
+          const level = ELEVATIONS.find((entry) => entry === value);
+          if (level || value === "none") setElevation(ctx.board, ctx.ids, level ?? null);
+        },
       };
     },
   },

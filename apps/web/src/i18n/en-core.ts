@@ -226,7 +226,6 @@ export const enCore = {
   "inspector.kindTable": "{kind} · table",
   "inspector.nameAndLink": "Name and link",
   "inspector.none": "none",
-  "inspector.shapeLift": "Lift",
   "inspector.elevation": "Shadow",
   "inspector.elevation.none": "None",
   "inspector.elevation.raised": "Raised",

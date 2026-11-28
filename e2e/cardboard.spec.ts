@@ -27,7 +27,7 @@ const widgets = (page: Page) =>
 /** The line is added from the product's own shadow menu, not written into the document. */
 async function chooseCardboard(page: Page): Promise<void> {
   await ensureProperties(page);
-  await page.getByRole("combobox", { name: "Lift", exact: true }).selectOption("cardboard");
+  await page.getByRole("combobox", { name: "Shadow", exact: true }).selectOption("cardboard");
   await page.keyboard.press("Escape");
 }
 

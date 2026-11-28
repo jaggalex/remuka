@@ -1,4 +1,4 @@
-import type { Elevation, LineFormat, ShapeKind, ShapePreset, StickySize, TextLine, TextMarks } from "@remo/model";
+import type { LineFormat, ShapeKind, ShapePreset, StickySize, TextLine, TextMarks } from "@remo/model";
 
 /** One line format of the object, ready for the bar (ADR-252 §2.2). */
 export type TextLineBlock = NonNullable<LineFormat["block"]>;
@@ -66,8 +66,6 @@ export interface StickyBarActions {
   setStrokeStyle: (style: "normal" | "dashed") => void;
   /** Switch a shape's kind, keeping its text, size, style and connectors (ADR-271). */
   setShapeKind: (kind: ShapeKind) => void;
-  /** The shape's lift level (ADR-245, ADR-267); set through the properties opened by More. */
-  setElevation: (level: Elevation | null) => void;
   setSize: (size: StickySize) => void;
   setFont: (size: number | null) => void;
   toggleMark: (mark: keyof TextMarks) => void;

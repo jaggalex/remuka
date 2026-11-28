@@ -239,6 +239,7 @@ function InspectorBody(props: BoardInspectorProps) {
                 <PropertiesFrequent
                   widget={selectedWidget}
                   actions={stickyActions}
+                  commandContext={commandContext}
                   autoSize={autoSize}
                   disabled={writeBlocked}
                 />
@@ -253,7 +254,6 @@ function InspectorBody(props: BoardInspectorProps) {
                   open={Boolean(selectedWidget) && ((!card && !frequentSubject) || inTable)}
                 >
                   <SelectionActions
-                    showElevation={selectedWidget.type !== "shape"}
                     commandContext={commandContext}
                     widgets={widgets}
                     selectedIds={selectedIds}

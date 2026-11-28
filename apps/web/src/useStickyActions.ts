@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from "react";
 import {
   shapePresetStyle,
-  type Elevation,
   type ShapeKind,
   type ShapePreset,
   type StickySize,
@@ -10,7 +9,6 @@ import {
 } from "@remo/model";
 import {
   clearTextFormatting,
-  setElevation,
   setFillColor,
   setNoteFontSize,
   setNoteTextAlign,
@@ -70,7 +68,6 @@ export function useStickyActions({
       setStrokeStyle: (strokeStyle: "normal" | "dashed") =>
         setShapeStyle(board, selectedIds, { strokeStyle }),
       setShapeKind: (kind: ShapeKind) => setShapeKind(board, selectedIds, kind),
-      setElevation: (level: Elevation | null) => setElevation(board, selectedIds, level),
       setSize: (size: StickySize) => setStickySize(board, selectedIds, size),
       setFont: (size: number | null) => setNoteFontSize(board, selectedIds, size),
       toggleMark: (mark: keyof TextMarks) =>

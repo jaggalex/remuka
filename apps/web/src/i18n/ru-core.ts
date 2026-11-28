@@ -225,7 +225,6 @@ export const ruCore = {
   "inspector.kindTable": "{kind} · таблица",
   "inspector.nameAndLink": "Имя и ссылка",
   "inspector.none": "нет",
-  "inspector.shapeLift": "Подъём",
   "inspector.elevation": "Тень",
   "inspector.elevation.none": "Нет",
   "inspector.elevation.raised": "Приподнят",

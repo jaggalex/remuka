@@ -496,17 +496,20 @@ test("a multi-selection shows the shared role, mixes with ≠ and narrows to a t
   );
 });
 
-test("a shape is lifted off the board from More actions, one level for the selection (ADR-245)", async ({
+test("the object menu and properties change the same shadow in one undo step (ADR-322)", async ({
   page,
 }) => {
   await freshBoard(page, "object-panel-elevation", { template: "empty" });
   await createShape(page, "Rectangle");
   const shape = (await widgets(page)).find((widget) => widget.type === "shape")!;
   await ensureProperties(page);
-  const level = page.getByRole("combobox", { name: "Lift", exact: true });
+  const level = page.getByRole("combobox", { name: "Shadow", exact: true });
   await expect(level).toHaveValue("none");
-  await level.selectOption("floating");
+  await page.locator(".shape-selection-bar [data-object-menu]").click();
+  await page.getByRole("menuitem", { name: "Shadow", exact: true }).click();
+  await page.getByRole("menu", { name: "Shadow", exact: true }).getByRole("menuitemradio", { name: "Floating", exact: true }).click();
   await expect.poll(async () => (await styleOf(page, shape.id)).elevation).toBe("floating");
+  await expect(level).toHaveValue("floating");
   await page.getByRole("button", { name: /^Undo/ }).first().click();
   await expect.poll(async () => (await styleOf(page, shape.id)).elevation).toBeUndefined();
   await expect(level).toHaveValue("none");

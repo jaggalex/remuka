@@ -1297,7 +1297,7 @@ test("cardboard casts a hard shadow in light and falls back to floating in dark"
   await expect(page.locator(".inline-editor")).toHaveCount(0);
 
   await ensureProperties(page);
-  await page.getByRole("combobox", { name: "Lift", exact: true }).selectOption("cardboard");
+  await page.getByRole("combobox", { name: "Shadow", exact: true }).selectOption("cardboard");
   await page.keyboard.press("Escape");
   await zoomInToReadable(page);
   await page.keyboard.press("Escape");
