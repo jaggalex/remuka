@@ -1089,10 +1089,9 @@ test("the context menu switches the view and reports it", async ({ page }) => {
   const { frameId } = await openTable(page, "table-context-view");
   const empty = await cellPoint(page, frameId, 0, 1);
   await page.mouse.click(empty.x, empty.y, { button: "right" });
-  await page
-    .getByRole("menu")
-    .getByRole("menuitem", { name: "Show as section", exact: true })
-    .click();
+  // The section's own rows sit in «Section ›» (T322 C).
+  await page.getByRole("menu").getByRole("menuitem", { name: "Section", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Show as section", exact: true }).click();
   await expect(page.getByText("Table removed, cells kept", { exact: true })).toBeVisible();
   await expect
     .poll(async () => {

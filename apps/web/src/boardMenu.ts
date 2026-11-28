@@ -24,18 +24,9 @@ import {
 } from "@remo/model";
 import type { ContextTarget } from "./BoardCanvas";
 import type { MenuGrid, MenuItem, MenuState } from "./ContextMenu";
-import {
-  COMMAND_GROUPS,
-  SEARCH_IN_CONTEXT_MENU,
-  commandsFor,
-  paletteChoices,
-  registryCommand,
-  runCommand,
-  shortcutLabel,
-  type Command,
-  type CommandContext,
-} from "./commands";
+import { paletteChoices, type CommandContext } from "./commands";
 import { KANBAN_COMMANDS, type KanbanCommand } from "./commandsKanban";
+import { menuContextFor, menuGroups } from "./selection-ui/menuRows";
 import { AXIS_GROUPS, axisCommandsFor, type AxisGroup, type AxisTarget } from "./commandsAxis";
 import type { TranslationKey } from "./i18n";
 
@@ -111,74 +102,6 @@ function paletteRow({
       inline,
       reset,
     },
-  };
-}
-
-/**
- * One registry command as a menu row (ADR-050, ADR-267 §3).
- *
- * The row reads `group`, `icon`, `shortcut` and `grid` from the command; nothing here
- * knows which action it is. A grid command with no grid for this target (a text object
- * has no fill) is left out rather than shown dead.
- */
-function commandRow(
-  command: Command,
-  context: CommandContext,
-  t: (key: TranslationKey) => string,
-): MenuItem | null {
-  const grid = command.grid?.(context) ?? null;
-  if (command.grid && !grid) return null;
-  return {
-    commandId: command.id,
-    label: t(command.menuTitle ?? command.label(context) as TranslationKey),
-    icon: command.icon,
-    shortcut: command.shortcut ? shortcutLabel(command.shortcut) : undefined,
-    danger: command.danger,
-    disabled: !command.enabled(context),
-    action: grid
-      ? undefined
-      : () => {
-          runCommand(command, context);
-        },
-    grid: grid
-      ? {
-          title: t(grid.title),
-          layout: grid.layout,
-          choices: grid.choices.map((choice) => ({
-            value: choice.value,
-            label: t(choice.label),
-          })),
-          current: grid.current,
-          pick: grid.pick,
-          reset: grid.reset
-            ? {
-                label: t(grid.reset.label),
-                active: grid.reset.active,
-                pick: grid.reset.pick,
-              }
-            : undefined,
-        }
-      : undefined,
-  };
-}
-
-/**
- * "Find an action ⌘K" — the row that opens the search (T6, T7).
- *
- * It is a chrome command: the account menu offers the same id. The row is built here
- * because the canvas menu is not a chrome menu, and the action ignores this context.
- */
-function searchMenuItem(t: (key: TranslationKey) => string): MenuItem | null {
-  if (!SEARCH_IN_CONTEXT_MENU) return null;
-  const search = registryCommand("search.open");
-  const chrome = search && "title" in search ? search : null;
-  if (!chrome) return null;
-  return {
-    commandId: chrome.id,
-    label: t(chrome.title),
-    icon: chrome.icon,
-    shortcut: chrome.shortcut,
-    action: () => chrome.run({ can: {}, run: () => undefined }),
   };
 }
 
@@ -359,20 +282,6 @@ export function buildBoardMenu({
       // A reader sees an object's details in the properties panel too (ADR-321).
       commandId === "properties";
 
-    // Keep registry order inside a group, and "Delete" last inside the danger group, so a
-    // future dangerous action never pushes the familiar one off the bottom (Task T6).
-    const ordered: MenuItem[][] = [];
-    for (const group of COMMAND_GROUPS) {
-      const groupCommands = commandsFor("menu", context).filter(
-        (command) => command.group === group && (!writeBlocked || readOnly(command.id)),
-      );
-      const items = groupCommands
-        .sort((a, b) => Number(a.id === "delete") - Number(b.id === "delete"))
-        .map((command) => commandRow(command, context, t))
-        .filter((row): row is MenuItem => row !== null);
-      if (items.length) ordered.push(items);
-    }
-
     const sectionItems: MenuItem[] = [];
     if (frame?.type === "frame" && !writeBlocked) {
       const locked = Boolean(frame.locked);
@@ -410,21 +319,26 @@ export function buildBoardMenu({
         },
       );
     }
-    // "To table" and "To free" belong to what the object is for, so they open the main
-    // group rather than forming a group of their own above it.
+    // The rows, their groups and submenus come from `menus.json` (ADR-322 §5). A frame's
+    // own rows (cover, table view) are not registry commands yet, so they arrive as one
+    // «Раздел ›» submenu at the head of the first group of rows (T322 C4 moves them).
+    const widgets = target.ids
+      .map((id) => board.readWidget(id))
+      .filter((widget): widget is NonNullable<typeof widget> => Boolean(widget));
+    const groups = menuGroups(menuContextFor(widgets), {
+      context,
+      t,
+      readOnly: writeBlocked ? readOnly : undefined,
+    });
     if (sectionItems.length) {
-      if (ordered.length) ordered[0]!.unshift(...sectionItems);
-      else ordered.push(sectionItems);
-    }
-
-    // The search row is its own last group before the danger group (T6, T7).
-    const search = searchMenuItem(t);
-    if (search) ordered.splice(Math.max(0, ordered.length - 1), 0, [search]);
-
-    // Split after the section-specific rows so they share the same seven-row cap.
-    const groups: MenuItem[][] = [];
-    for (const rows of ordered) {
-      for (let start = 0; start < rows.length; start += 7) groups.push(rows.slice(start, start + 7));
+      const section: MenuItem = {
+        label: t("menu.group.section"),
+        icon: "frame",
+        submenu: { groups: [sectionItems] },
+      };
+      const first = groups.find((group) => !group[0]?.iconRow);
+      if (first) first.unshift(section);
+      else groups.push([section]);
     }
     menu({
       x,
@@ -443,24 +357,17 @@ export function buildBoardMenu({
   }
 
   // Empty canvas: the menu is about the board itself, and paste lands where the
-  // click was rather than wherever the cascade happens to be. The search row follows,
-  // as it does over a selection (spec/canvas-character.md §3).
-  const search = searchMenuItem(t);
+  // click was rather than wherever the cascade happens to be (`menus.json` "canvas").
   menu({
     x,
     y,
     title: t("menu.canvas"),
-    groups: [
-      [
-        {
-          label: t("menu.paste"),
-          icon: "plus",
-          shortcut: "⌘V",
-          action: () => void pasteSelection(point.world),
-        },
-      ],
-      ...(search ? [[search]] : []),
-    ],
+    groups: menuGroups("canvas", {
+      context: { ...commandContext, ids: [] },
+      t,
+      readOnly: writeBlocked ? (id) => id === "search.open" : undefined,
+      override: { paste: { disabled: false, action: () => void pasteSelection(point.world) } },
+    }),
   });
 
   return result;

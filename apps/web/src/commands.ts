@@ -199,8 +199,19 @@ export interface ChromeCommand {
   run: (ctx: ChromeContext) => void;
 }
 
+/**
+ * What a menu is about (ADR-322 §2): selected objects, or the empty canvas. A command's
+ * `applies` answers "could this ever be done here" — not "can it be done right now",
+ * which is `enabled` — so `menus.json` can be checked against it without a live board.
+ */
+export type MenuSubject =
+  | { kind: "objects"; widgets: readonly Widget[] }
+  | { kind: "canvas" };
+
 export interface Command {
   id: string;
+  /** Where the command belongs in a menu at all; absent means "any selected objects". */
+  applies?: (subject: MenuSubject) => boolean;
   /**
    * What running it means (ADR-322 §1): an action (the default), or a choice of one of
    * several values — a value command has a `grid` instead of a `run`, and the search

@@ -342,3 +342,14 @@
     }
   }
 }
+
+/* T322 C: the clipboard row of icon buttons at the top of an object menu (ADR-322 §4),
+   and the host of a submenu, which only exists so the outside-click check can find it. */
+.context-menu-icon-row {
+  display: flex;
+  gap: 2px;
+  padding: 0 var(--space-1) var(--space-1);
+}
+.context-menu-sub-host {
+  display: contents;
+}

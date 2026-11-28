@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Remuka object menus (ADR-322 §5)",
+  "description": "Composition and order of every object menu. Ids are registry commands; the build checks them (menus.test.ts).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["submenus", "contexts"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "submenus": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "icon", "items"],
+        "properties": {
+          "label": { "type": "string", "description": "Translation key of the row, e.g. menu.group.order" },
+          "icon": { "type": "string", "description": "Icon name from @remo/ui" },
+          "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } }
+        }
+      }
+    },
+    "contexts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scope", "menu"],
+        "properties": {
+          "scope": {
+            "enum": ["object", "canvas", "table.column", "table.row", "kanban.column", "kanban.lane", "kanban.card", "kanban.cell", "kanban.body"]
+          },
+          "menu": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "oneOf": [
+                { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["icons"],
+                  "properties": { "icons": { "type": "array", "minItems": 1, "items": { "type": "string" } } }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "oneOf": [
+        { "type": "string", "description": "A command id, or @name for a submenu" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pair"],
+          "properties": { "pair": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string" } } }
+        }
+      ]
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon, IconButton, type IconName } from "@remo/ui";
+import { ContextSubmenu } from "./ContextSubmenu";
 
 /** One swatch of a colour grid. */
 export interface MenuGridChoice {
@@ -38,6 +39,10 @@ export interface MenuItem {
   grid?: MenuGrid;
   stepper?: MenuStepper;
   pairedWithNext?: boolean;
+  /** Rows this row opens beside it (ADR-322 §3); a submenu may hold one more level. */
+  submenu?: { groups: MenuItem[][] };
+  /** One row of icon buttons — the clipboard row (ADR-322 §4); `label` names the group. */
+  iconRow?: MenuItem[];
 }
 
 interface MenuStepper {
@@ -233,7 +238,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
 
   const run = (item: MenuItem, index: number) => {
     if (item.disabled) return;
-    if (item.grid) {
+    if (item.grid || item.submenu) {
       openGridAt(index);
       return;
     }
@@ -259,7 +264,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
       const row = (event.target as HTMLElement).closest<HTMLElement>("[data-row]");
       const index = row ? Number(row.dataset.row) : -1;
       const item = index >= 0 ? state.groups.flat()[index] : undefined;
-      if (item?.grid && !item.disabled) {
+      if ((item?.grid || item?.submenu) && !item.disabled) {
         event.preventDefault();
         openGridAt(index);
       } else if (event.key === "ArrowRight") {
@@ -316,6 +321,30 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     const index = indexOf(item);
     if (item.stepper) return <MenuStepControl key={item.commandId} item={item} control={item.stepper} />;
     if (item.grid?.inline) return <InlinePalette key={item.commandId} grid={item.grid} disabled={item.disabled} />;
+    if (item.iconRow) {
+      return (
+        <div key={`icons-${item.label}`} className="context-menu-icon-row" role="group" aria-label={item.label}>
+          {item.iconRow.map((button) => (
+            <IconButton
+              key={button.commandId}
+              role="menuitem"
+              tabIndex={-1}
+              data-command={button.commandId}
+              label={button.shortcut ? `${button.label} (${button.shortcut})` : button.label}
+              title={button.shortcut ? `${button.label} ${button.shortcut}` : button.label}
+              icon={button.icon ?? "more"}
+              variant="ghost"
+              disabled={button.disabled}
+              onClick={() => {
+                if (button.disabled) return;
+                button.action?.();
+                onClose();
+              }}
+            />
+          ))}
+        </div>
+      );
+    }
     return (
       <button
         key={`${index}-${item.label}`}
@@ -327,8 +356,13 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         className={item.danger ? "context-menu-item danger" : "context-menu-item"}
         aria-label={item.visibleLabel ? item.label : undefined}
         aria-disabled={item.disabled || undefined}
-        aria-haspopup={item.grid ? "menu" : undefined}
-        aria-expanded={item.grid ? openGrid === index : undefined}
+        aria-haspopup={item.grid || item.submenu ? "menu" : undefined}
+        aria-expanded={item.grid || item.submenu ? openGrid === index : undefined}
+        onPointerEnter={() => {
+          // A submenu opens on hover, as desktop menus do; a colour grid waits for a click.
+          if (item.submenu && !item.disabled) openGridAt(index);
+          else if (openGrid != null && flat[openGrid]?.submenu) setOpenGrid(null);
+        }}
         onClick={() => run(item, index)}
       >
         {!paired && <span className="context-menu-icon" aria-hidden="true">
@@ -339,7 +373,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
           <span className="context-menu-key" aria-hidden="true">
             {item.shortcut}
           </span>
-        ) : item.grid ? (
+        ) : item.grid || item.submenu ? (
           <span className="context-menu-icon" aria-hidden="true">
             <Icon name="chevron-right" size={16} />
           </span>
@@ -347,6 +381,10 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
       </button>
     );
   };
+  const submenuAnchor =
+    gridItem?.submenu && openGrid != null
+      ? ref.current?.querySelector<HTMLElement>(`[data-row="${openGrid}"]`) ?? null
+      : null;
 
   return (
     <>
@@ -384,6 +422,12 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
           </div>
         ))}
       </div>
+      {gridItem?.submenu && submenuAnchor && (
+        // A wrapper the outside-click check can ask "is it mine?" (display: contents).
+        <div ref={gridRef} className="context-menu-sub-host">
+          <ContextSubmenu key={openGrid} item={gridItem} anchor={submenuAnchor} onDone={onClose} onBack={closeGrid} />
+        </div>
+      )}
       {gridItem?.grid && (
         <div
           ref={gridRef}

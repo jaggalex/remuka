@@ -183,12 +183,15 @@ test("the handle turns a shape, Shift steps by 15°, the keys too, and one undo 
   // The registry is the menu: rotate 90 and reset are not hand-written items.
   const centre = { x: 0, y: 0 };
   const point = toClient(await view(page), centre);
+  // Both live in the «Rotate ›» submenu of the object menu (menus.json, ADR-322 §3).
   await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Rotate", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Rotate 90°", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Reset rotation", exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Rotate 90°", exact: true }).click();
   await expect.poll(async () => Math.round((await widget(page, id)).rotation)).toBe(60);
   await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Rotate", exact: true }).click();
   await page.getByRole("menuitem", { name: "Reset rotation", exact: true }).click();
   await expect.poll(async () => (await widget(page, id)).rotation).toBe(0);
 });

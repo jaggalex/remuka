@@ -24,7 +24,7 @@ import {
   type ColorLevel,
   type Widget,
 } from "@remo/model";
-import type { Command, CommandContext, CommandGrid } from "./commands";
+import type { Command, CommandContext, CommandGrid, MenuSubject } from "./commands";
 import { paletteChoices } from "./commands";
 import { commonColour } from "./floatingTargets";
 import { isEditable } from "./editable";
@@ -109,11 +109,22 @@ function hasTurned(ctx: CommandContext): boolean {
   return selectedWidgets(ctx).some((widget) => isRotatable(widget) && !widget.locked && (widget.rotation ?? 0) !== 0);
 }
 
+/* ------------------------------------------------------------ applicability --- */
+
+/** A command for selected objects that fit a shape of selection (ADR-322 §2). */
+function objectsWhere(test: (widgets: readonly Widget[]) => boolean) {
+  return (subject: MenuSubject) => subject.kind === "objects" && subject.widgets.length > 0 && test(subject.widgets);
+}
+
+/** A command of the empty canvas: it acts on the room or on a point, not on a selection. */
+const onCanvas = (subject: MenuSubject) => subject.kind === "canvas";
+
 /* --------------------------------------------------------------- commands --- */
 
 export const COMMANDS: readonly Command[] = [
   {
     id: "editText",
+    applies: objectsWhere((w) => w.length === 1 && kindOf(w[0]!.type).editable),
     label: () => "inspector.editText",
     menuTitle: "menu.editText",
     group: "main",
@@ -132,6 +143,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "colour",
+    applies: objectsWhere((w) => commonColour(w) != null),
     label: () => "menu.colour",
     group: "main",
     synonyms: { ru: ["цвет", "заливка", "палитра"], en: ["colour", "color", "fill", "palette"] },
@@ -161,6 +173,7 @@ export const COMMANDS: readonly Command[] = [
     // «Тень» everywhere (ADR-322 §1): the one name for the lift of a shape, a frame or a
     // kanban (ADR-245). A value command: its levels are the submenu and the search rows.
     id: "shadow",
+    applies: objectsWhere((w) => w.every(canElevate)),
     kind: "value",
     label: () => "inspector.elevation",
     menuTitle: "inspector.elevation",
@@ -212,6 +225,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "paste",
+    applies: onCanvas,
     label: () => "menu.paste",
     group: "clipboard",
     synonyms: { ru: ["вставить", "вставка"], en: ["paste"] },
@@ -247,6 +261,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "copyLink",
+    applies: objectsWhere((w) => w.length === 1),
     label: () => "menu.copyLink",
     group: "clipboard",
     synonyms: { ru: ["ссылка", "скопировать ссылку", "объект"], en: ["link", "copy link"] },
@@ -292,6 +307,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "clearContent",
+    applies: objectsWhere((w) => w.some((widget) => kindOf(widget.type).editable)),
     label: () => "menu.clearContent",
     group: "main",
     synonyms: { ru: ["очистить", "содержимое", "текст"], en: ["clear", "content", "text"] },
@@ -303,6 +319,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "rotate90",
+    applies: objectsWhere((w) => w.some(isRotatable)),
     label: () => "menu.rotate90",
     group: "main",
     synonyms: { ru: ["повернуть", "поворот", "90"], en: ["rotate", "turn", "90"] },
@@ -314,6 +331,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "resetRotation",
+    applies: objectsWhere((w) => w.some(isRotatable)),
     label: () => "menu.resetRotation",
     group: "main",
     synonyms: { ru: ["поворот", "сбросить", "выровнять"], en: ["rotation", "reset", "straighten"] },
@@ -347,6 +365,9 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "info",
+    // A menu row only on a frame (T322 B): its card opens the agent's task, which the
+    // properties panel does not; for every other object «Свойства…» shows the id.
+    applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "frame"),
     label: () => "menu.info",
     group: "main",
     synonyms: { ru: ["информация", "сведения", "id"], en: ["info", "details", "id"] },
@@ -436,6 +457,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "unlockAll",
+    applies: onCanvas,
     label: () => "lock.unlockAll",
     group: "main",
     synonyms: { ru: ["открепить", "снять блокировку", "все"], en: ["unlock", "release", "all"] },
@@ -456,6 +478,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "tidy",
+    applies: objectsWhere((w) => w.length > 1 || w[0]?.type === "frame"),
     label: () => "tidy.action",
     group: "main",
     synonyms: { ru: ["упорядочить", "прибрать", "порядок"], en: ["tidy", "arrange", "order"] },
@@ -467,6 +490,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "group",
+    applies: objectsWhere((w) => w.length > 1),
     label: () => "menu.group",
     group: "arrange",
     synonyms: { ru: ["сгруппировать", "группа", "объединить"], en: ["group", "combine"] },
@@ -488,6 +512,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "ungroup",
+    applies: objectsWhere((w) => w.length > 1),
     label: () => "menu.ungroup",
     group: "arrange",
     synonyms: { ru: ["разгруппировать", "разъединить"], en: ["ungroup", "separate"] },

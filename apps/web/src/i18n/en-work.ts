@@ -7,6 +7,13 @@
 export const enWork = {
   // The canvas context menu (ADR-267).
   "menu.colour": "Colour",
+  "menu.clipboard": "Clipboard",
+  "menu.group.order": "Order",
+  "menu.group.rotate": "Rotate",
+  "menu.group.style": "Style",
+  "menu.group.text": "Text",
+  "menu.group.group": "Grouping",
+  "menu.group.section": "Section",
   "menu.editText": "Edit text",
   "shape.kind": "Kind",
   "shape.kindTitle": "Shape kind",

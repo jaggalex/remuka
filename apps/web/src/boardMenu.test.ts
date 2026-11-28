@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BoardDocument, createWidget, type StyleSnapshot } from "@remo/doc";
 import type { KanbanState, Widget, WidgetType } from "@remo/model";
 import { buildBoardMenu } from "./boardMenu";
-import { COMMAND_GROUPS, COMMANDS, registryCommand, type CommandContext } from "./commands";
+import { registryCommand, type CommandContext } from "./commands";
 import type { MenuItem } from "./ContextMenu";
 
 /**
@@ -92,6 +92,12 @@ function menuFor(
   }).menu!;
 }
 
+/** Every command a menu reaches, icon rows and submenus opened. */
+const deepIds = (groups: MenuItem[][]): string[] =>
+  groups.flat().flatMap((row) =>
+    row.iconRow ? deepIds([row.iconRow]) : row.submenu ? deepIds(row.submenu.groups) : row.commandId ? [row.commandId] : [],
+  );
+
 /** Bodies of the groups as command ids, so the shape of the menu is readable. */
 const idsOf = (groups: MenuItem[][]) => groups.map((group) => group.map((item) => item.commandId));
 
@@ -137,7 +143,7 @@ describe("the canvas menu", () => {
     expect(menuFor({ kind: "selection", ids: [] }, empty).title).toBe("menu.canvas");
   });
 
-  it("groups rows main → clipboard → arrange → danger for every object", () => {
+  it("builds every object menu from menus.json: icons first, delete alone last (ADR-322)", () => {
     const cases: Array<[string, Widget[]]> = [
       ["a note", [widget("n1", "sticky_note")]],
       ["a shape", [widget("s1", "shape")]],
@@ -145,42 +151,30 @@ describe("the canvas menu", () => {
       ["a picture", [widget("i1", "image")]],
       ["a frame", [widget("f1", "frame")]],
       ["a line", [widget("c1", "connector", { start: { item: "n1" }, end: { item: "n2" } })]],
-      [
-        "two notes",
-        [widget("n1", "sticky_note"), widget("n2", "sticky_note")],
-      ],
+      ["two notes", [widget("n1", "sticky_note"), widget("n2", "sticky_note")]],
     ];
     for (const [name, widgets] of cases) {
       const board = boardWith(widgets);
       const ids = widgets.map((entry) => entry.id);
       const menu = menuFor({ kind: "selection", ids }, board, { ids });
-      expect(menu.groups.every((group) => group.length <= 7), name).toBe(true);
-      // The search row is its own last group before the danger group (T7); it is not a
-      // canvas command, so the group-order check reads the registry groups only.
-      const groups = menu.groups.filter(
-        (group) => !group.some((row) => row.commandId === "search.open"),
-      );
-      const order = groups.map((group) => {
-        const first = group.find((row) => row.commandId);
-        const command = COMMANDS.find((entry) => entry.id === first?.commandId);
-        expect(command, first?.label).toBeTruthy();
-        return COMMAND_GROUPS.indexOf(command!.group);
-      });
-      const sorted = [...order].sort((a, b) => a - b);
-      expect(order, name).toEqual(sorted);
-      const last = groups[groups.length - 1]!;
-      expect(last[last.length - 1]!.commandId, name).toBe("delete");
-      expect(last[last.length - 1]!.danger, name).toBe(true);
-      expect(last[last.length - 1]!.label, name).toBe("menu.delete");
+      expect(menu.groups.flat().length, name).toBeLessThanOrEqual(12);
+      const icons = menu.groups[0]![0]!;
+      expect(icons.iconRow?.map((row) => row.commandId).slice(0, 3), name).toEqual(["copy", "cut", "duplicate"]);
+      const last = menu.groups[menu.groups.length - 1]!;
+      expect(last.map((row) => row.commandId), name).toEqual(["delete"]);
+      expect(last[0]!.danger, name).toBe(true);
+      expect(menu.groups[menu.groups.length - 2]!.map((row) => row.commandId), name).toEqual(["search.open"]);
     }
   });
 
-  it("opens the sticky note menu with text editing and colour", () => {
+  it("opens the sticky note menu with text editing, colour and submenus", () => {
     const board = boardWith([widget("n1", "sticky_note")]);
-    const menu = menuFor({ kind: "selection", ids: ["n1"] }, board);
-    expect(idsOf(menu.groups)[0]?.slice(0, 2)).toEqual(["editText", "colour"]);
-    expect(menu.groups[0]?.[0]?.label).toBe("menu.editText");
-    expect(idsOf(menu.groups).flat()).toContain("tidy");
+    const menu = menuFor({ kind: "selection", ids: ["n1"] }, board, { ids: ["n1"] });
+    expect(idsOf(menu.groups)[1]?.slice(0, 2)).toEqual(["editText", "colour"]);
+    expect(menu.groups[1]?.[0]?.label).toBe("menu.editText");
+    const order = menu.groups[1]!.find((row) => row.label === "menu.group.order")!;
+    expect(order.submenu?.groups[0]?.map((row) => row.commandId)).toEqual(["front", "forward", "backward", "back"]);
+    expect(deepIds(menu.groups)).not.toContain("tidy");
   });
 
   it("keeps Delete last on the kanban's own menus", () => {
@@ -301,7 +295,7 @@ describe("the canvas menu", () => {
       ids: ["n1"],
       writeBlocked: true,
     });
-    const ids = idsOf(menu.groups).flat();
+    const ids = deepIds(menu.groups);
     expect(ids).toContain("copy");
     expect(ids).toContain("properties");
     expect(ids).not.toContain("colour");

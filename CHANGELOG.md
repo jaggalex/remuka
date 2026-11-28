@@ -8,6 +8,16 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**Object menus are short and come from `menus.json` (T322, ADR-322).** The menu of a note,
+shape, text, line, picture, frame, table, kanban, card or several objects is built from one file
+the owner edits: the clipboard is one row of icons (copy, cut, duplicate, copy link), related
+commands sit in submenus — «Порядок ›», «Поворот ›», «Стиль ›», «Текст ›», «Группа ›» — that
+open on hover, → or Enter and close with ← or Escape, and «Удалить» is alone at the end. A note's
+menu is 11 rows instead of about 25. A frame's cover and table-view rows are in «Раздел ›». The
+empty canvas menu has «Вставить», «Снять все замки» and the search. «Инфо» stays only on a
+frame, whose card opens the agent's task; elsewhere «Свойства…» shows the id. A build check
+fails when a command that applies to an object is missing from its menu.
+
 **A new card in any kanban cell (T322, ADR-324 §4).** A right click in an empty place of a
 kanban cell opens that cell's menu: «Добавить карточку» puts a card in that cell, selected and in
 its editor, whether the cell is empty or not; the cell menu also keeps «Добавить колонку» and

@@ -88,10 +88,14 @@ test("the sticker menu has a title, a colour grid and gives focus back on Escape
   // The title names the object, not the action.
   const menu = page.getByRole("menu", { name: "Стикер" });
   await expect(menu).toBeVisible();
-  // Groups in the mockup's order: the object's own action, clipboard, arrange, danger.
+  // The menu comes from menus.json (ADR-322): the clipboard as a row of icons first, the
+  // object's own rows, the layer commands in «Порядок ›».
   await expect(menu.getByRole("menuitem", { name: "Цвет", exact: true })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Копировать", exact: true })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "На передний план", exact: true })).toBeVisible();
+  await expect(menu.getByRole("group", { name: "Буфер обмена" }).getByRole("menuitem", { name: "Копировать (⌘C)", exact: true })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Порядок", exact: true }).click();
+  await expect(page.getByRole("menu", { name: "Порядок" }).getByRole("menuitem", { name: "На передний план", exact: true })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(menu.getByRole("menuitem", { name: "Порядок", exact: true })).toBeFocused();
   // Delete is last and reads as danger.
   const rows = menu.getByRole("menuitem");
   await expect(rows.last()).toHaveText(/Удалить/);

@@ -7,6 +7,13 @@
 export const ruWork = {
   // The canvas context menu (ADR-267).
   "menu.colour": "Цвет",
+  "menu.clipboard": "Буфер обмена",
+  "menu.group.order": "Порядок",
+  "menu.group.rotate": "Поворот",
+  "menu.group.style": "Стиль",
+  "menu.group.text": "Текст",
+  "menu.group.group": "Группа",
+  "menu.group.section": "Раздел",
   "menu.editText": "Править текст",
   "shape.kind": "Вид",
   "shape.kindTitle": "Вид фигуры",
