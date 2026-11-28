@@ -1,16 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
-import { fitImageToNaturalSize, setImageAlt } from "@remo/doc";
-import { Button, IconButton, Menu } from "@remo/ui";
+import { setImageAlt } from "@remo/doc";
+import { Button, IconButton } from "@remo/ui";
 import { useI18n } from "../i18n";
-import { IMAGE_ACCEPT, ImageUploadError, downloadOriginal, uploadImage } from "../apiFiles";
+import { IMAGE_ACCEPT, ImageUploadError, uploadImage } from "../apiFiles";
 import { currentRoom } from "../identity";
-import { useBoardCapability } from "../accessSnapshot";
 import { openImageViewer } from "../imageViewer";
 import { ObjectBar } from "./ObjectBar";
 import { usePopover } from "../usePopover";
-import { useMenuFocus } from "../useMenuFocus";
-import { PanelWindow } from "./PanelWindow";
 import { ImageAltWindow } from "./ImageAltWindow";
 
 /**
@@ -39,21 +36,22 @@ export interface ImageBarTarget {
   locked: boolean;
 }
 
-type PopoverName = "alt" | "more" | null;
+type PopoverName = "alt" | null;
 
 export function ImagePanel({
   target,
   board,
   onNotice,
+  onMore,
 }: {
   target: ImageBarTarget | null;
   board: BoardDocument;
   onNotice: (text: string) => void;
+  /** `⋯`: the picture's menu beside the button (ADR-321). */
+  onMore: (anchor: HTMLElement) => void;
 }) {
   const { t } = useI18n();
-  const canExport = useBoardCapability("board.export");
   const { open, setOpen, ref } = usePopover<PopoverName>(target?.id);
-  const moreRef = useMenuFocus(open, "more");
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
   const descriptionAnchor = useRef<HTMLSpanElement>(null);
@@ -143,47 +141,14 @@ export function ImagePanel({
       <Button size="compact" variant="ghost" onClick={() => openImageViewer(target.id)}>
         {t("image.open")}
       </Button>
-      <span className="sb-more" ref={moreRef}>
-        <IconButton
-          icon="more"
-          size="compact"
-          label={t("sticky.more")}
-          aria-expanded={open === "more"}
-          selected={open === "more"}
-          onClick={() => setOpen(open === "more" ? null : "more")}
-        />
-        {open === "more" && (
-          <PanelWindow>
-            <Menu
-              label={t("sticky.more")}
-              onClose={() => setOpen(null)}
-              items={[
-                ...(canExport && target.fileId
-                  ? [
-                      {
-                        label: t("image.downloadOriginal"),
-                        icon: "download" as const,
-                        onSelect: () => {
-                          downloadOriginal(target.fileId!);
-                          setOpen(null);
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  label: t("image.naturalSize"),
-                  icon: "fit" as const,
-                  disabled: target.locked,
-                  onSelect: () => {
-                    fitImageToNaturalSize(board, target.id);
-                    setOpen(null);
-                  },
-                },
-              ]}
-            />
-          </PanelWindow>
-        )}
-      </span>
+      <IconButton
+        icon="more"
+        size="compact"
+        label={t("sticky.more")}
+        aria-haspopup="menu"
+        // The picture's menu (ADR-321): natural size and the original are rows of it now.
+        onClick={(event) => onMore(event.currentTarget)}
+      />
     </ObjectBar>
   );
 }

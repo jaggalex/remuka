@@ -739,7 +739,7 @@ export function BoardCanvas({
       <ImagePanel
         key={imageBar?.id ?? "no-image"}
         target={presenting ? null : imageBar}
-        board={board}
+        board={board} onMore={stickyActions.openMenu}
         onNotice={(text) => onNotice?.(text)}
       />
       <InlineEditor

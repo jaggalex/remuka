@@ -141,7 +141,9 @@ test("every selection bar has seven buttons and More opens properties", async ({
   await addSticky(page);
   await expect(bar).toBeVisible();
   expect(await bar.getByRole("button").count()).toBe(7);
+  // `⋯` opens the object's menu (ADR-321); the panel is its «Properties…» row.
   await bar.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Properties…", exact: true }).click();
   await expect(page.locator("aside.inspector")).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -294,7 +296,9 @@ test("one panel at a time: comments close properties, and a pin opens its thread
   await page.mouse.click(view.x, view.y);
   const bar = page.getByRole("toolbar", { name: "Object properties" });
   await expect(bar).toBeVisible();
+  // `⋯` opens the object's menu (ADR-321); the panel is its «Properties…» row.
   await bar.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Properties…", exact: true }).click();
   await expect(page.locator("aside.inspector")).toBeVisible();
   await expect(page.locator(".comments-panel")).toBeHidden();
 });

@@ -40,7 +40,8 @@ export function TextBar({
   placement: { left: number; top: number };
   /** Apply one mark to the editor's selection (the canvas owns the DOM selection). */
   formatSelection: (mark: keyof TextMarks) => void;
-  onMore: () => void;
+  /** `⋯`: the object's menu beside the button (ADR-321). */
+  onMore: (anchor: HTMLElement) => void;
 }) {
   const { t } = useI18n();
   const [caret, setCaret] = useState<EditorFormat>(NO_FORMAT);
@@ -188,8 +189,8 @@ export function TextBar({
           icon="more"
           size="compact"
           label={t("inspector.moreActions")}
-          aria-haspopup="dialog"
-          onClick={onMore}
+          aria-haspopup="menu"
+          onClick={(event) => onMore(event.currentTarget)}
         />
       </Tooltip>
     </ObjectBar>

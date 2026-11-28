@@ -7,7 +7,6 @@ import {
   textClipped,
 } from "@remo/canvas";
 import type { Rect, ShapeKind } from "@remo/model";
-import type { MutableRefObject } from "react";
 import {
   addConnectorWaypoint,
   alignWidgets,
@@ -46,14 +45,10 @@ import {
   setWidgetDelta,
   setWidgetText,
   swapConnectorEnds,
-  type BoardDocument,
-  type BoardFragment,
   type AlignEdge,
-  type ConnectorOptions,
   type ConnectorPatch,
   type DistributeAxis,
   type NoteDirection,
-  type StyleSnapshot,
   type WidgetPosition,
   type WidgetRect,
   transformSelection,
@@ -64,7 +59,6 @@ import {
   shapePresetStyle,
   stickyFill,
   type Elevation,
-  type KanbanState,
   type LinePreset,
   type ShapePreset,
   type StickySize,
@@ -89,8 +83,8 @@ import { hoveredPoint, startImageUploads } from "./imageIntake";
 import { canEditNow } from "./accessSnapshot";
 import { isGroupable, selectionHasGroup, type CommandContext } from "./commands";
 import { useBoardCreation } from "./useBoardCreation";
+import type { BoardCommandDeps } from "./boardCommandDeps";
 import { rememberRouting } from "./toolDefaults";
-import type { BoardSettings } from "./settings";
 import { DEFAULT_FILL } from "./objectDefaults";
 import { useTextFormatCommands } from "./useTextFormatCommands";
 
@@ -102,43 +96,7 @@ import { useTextFormatCommands } from "./useTextFormatCommands";
  * leaves the app with state, effects, the menu and the JSX.
  */
 
-export interface BoardCommandDeps {
-  board: BoardDocument;
-  widgets: Widget[];
-  selectedIds: string[];
-  /** Kanban matrices, so a card can be created into a real cell from the rail. */
-  kanbanStates: Record<string, KanbanState>;
-  settings: BoardSettings;
-  /** This tab's last copied fragment, for paste on plain HTTP. */
-  clipboardFragment: MutableRefObject<BoardFragment | null>;
-  /** The last line style the person used; new lines inherit it. */
-  lastConnector: MutableRefObject<ConnectorOptions>;
-  /** Copy style / paste style. */
-  styleClipboard: MutableRefObject<StyleSnapshot | null>;
-  setSelectedIds: (ids: string[]) => void;
-  setEditingId: (id: string | null) => void;
-  /** Opens the Info card; the app owns that state. */
-  openInfo: (widget: Widget, x: number, y: number) => void;
-  /** Ask before a delete that may take connectors with it. */
-  requestDelete: (ids: readonly string[]) => void;
-  /** Where the last context menu was opened, so Info can be anchored there. */
-  menuPoint: MutableRefObject<{ x: number; y: number } | null>;
-  /** Copy a board deep link to one object (ADR-103); the app owns the URL. */
-  copyLink: (id: string) => void;
-  /** The signed-in person, for the author lock (ADR-107). */
-  actor: { id: string | null; name: string };
-  /** `board.manage` on this board: the escape hatch for somebody else's lock. */
-  canManage: boolean;
-  /** Show why a lock could not be released; the app owns the notice. */
-  refuseUnlock: (authorName: string) => void;
-  /** Open the tidy dialog; the app owns the dialog, the preview and the plan. */
-  onTidy: (ids: readonly string[]) => void;
-  /** Words a new section needs (its title, the table's placeholder axes). */
-  t: (key: import("./i18n").TranslationKey, vars?: Record<string, string | number>) => string;
-  lang: "en" | "ru";
-  /** Open the one side panel on the selection's properties (T8). */
-  openProperties: () => void;
-}
+export type { BoardCommandDeps } from "./boardCommandDeps";
 
 export function useBoardCommands(deps: BoardCommandDeps) {
   const {
@@ -493,6 +451,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
         setEditingId(id);
       },
       openProperties: deps.openProperties,
+      downloadOriginal: deps.downloadOriginal,
     }),
     [
       actor,
@@ -510,6 +469,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       setEditingId,
       widgets,
       deps.openProperties,
+      deps.downloadOriginal,
     ],
   );
 
@@ -569,6 +529,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       },
       connect: connectSelection,
       canConnect: canJoinSelection,
+      openMenu: deps.openObjectMenu,
       openProperties: deps.openProperties,
     }),
     [
@@ -577,6 +538,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       board,
       canJoinSelection,
       connectSelection,
+      deps.openObjectMenu,
       deps.openProperties,
       requestDelete,
       selectedIds,
@@ -627,9 +589,9 @@ export function useBoardCommands(deps: BoardCommandDeps) {
         setConnectorProps(board, selectedIds, { ...linePresetStyle(preset), arrow: preset.arrow });
       },
       remove: () => requestDelete(selectedIds),
-      openProperties: deps.openProperties,
+      openMenu: deps.openObjectMenu,
     }),
-    [board, deps.openProperties, selectedIds],
+    [board, deps.openObjectMenu, selectedIds],
   );
 
   /**
@@ -674,7 +636,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       canUngroup: selectionHasGroup(commandContext),
       selectType,
       setShapeKind: (kind: ShapeKind) => setShapeKind(board, selectedIds, kind),
-      openProperties: deps.openProperties,
+      openMenu: deps.openObjectMenu,
       setColour: (color) => {
         const allConnectors =
           selectedIds.length > 0 &&
@@ -696,6 +658,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       selectType,
       selectedIds,
       widgets,
+      deps.openObjectMenu,
     ],
   );
 

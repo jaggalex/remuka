@@ -172,6 +172,8 @@
           ]
         },
         [
+          "image.naturalSize",
+          "image.downloadOriginal",
           "@rotate",
           "@order",
           "@style",

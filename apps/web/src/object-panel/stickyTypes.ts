@@ -92,5 +92,11 @@ export interface StickyBarActions {
   /** Open the inline editor on the selected object. */
   edit: () => void;
   /** «⋯»: the one properties panel, not a second menu (ADR-266 §5, §10a). */
+  /** `⋯`: the object's menu beside the button (ADR-321); the panel is a row of it. */
+  openMenu: (anchor: HTMLElement) => void;
+  /**
+   * `⋯` while the text is open for typing: the rarer formats in the panel (T8, ADR-292).
+   * It continues the editing, so it is not the object menu (T322 C2, a question to the owner).
+   */
   openProperties: () => void;
 }

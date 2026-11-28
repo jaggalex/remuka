@@ -8,6 +8,13 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**`⋯` on an object bar opens the object's menu (T322, ADR-321).** On a note, shape, line,
+picture or several objects `⋯` opens the same menu as a right click, under the button; Escape
+returns focus to `⋯`. The properties panel is its «Свойства…» row (or `⌥↵`). A picture's
+«Исходный размер» and «Скачать оригинал» are rows of that menu now and can be found with ⌘K;
+the download still needs export rights. While a note's text is open for typing, `⋯` on the
+text bar still opens the panel with the rarer formats.
+
 **Object menus are short and come from `menus.json` (T322, ADR-322).** The menu of a note,
 shape, text, line, picture, frame, table, kanban, card or several objects is built from one file
 the owner edits: the clipboard is one row of icons (copy, cut, duplicate, copy link), related

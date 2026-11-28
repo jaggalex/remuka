@@ -64,6 +64,8 @@ export interface CommandContext {
   editText?: (id: string) => void;
   /** Open the side panel on the selection's properties (ADR-321): the explicit way in. */
   openProperties?: () => void;
+  /** Download an image's original; absent without `board.export` (ADR-275). */
+  downloadOriginal?: (fileId: string) => void;
 }
 
 /** A key combination, in the shape the keydown handler can match. */

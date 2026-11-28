@@ -49,7 +49,8 @@ export interface ConnectorBarActions {
   applyPreset: (preset: LinePreset) => void;
   remove: () => void;
   /** «⋯»: the one properties panel (T8). */
-  openProperties: () => void;
+  /** `⋯`: the line's menu beside the button (ADR-321). */
+  openMenu: (anchor: HTMLElement) => void;
 }
 
 type Open = "type" | "colour" | "width" | "dash" | "ends" | null;
@@ -354,8 +355,8 @@ export function ConnectorBar({
         icon="more"
         size="compact"
         label={t("line.more")}
-        aria-haspopup="dialog"
-        onClick={actions.openProperties}
+        aria-haspopup="menu"
+        onClick={(event) => actions.openMenu(event.currentTarget)}
       />
     </ObjectBar>
   );

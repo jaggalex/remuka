@@ -48,7 +48,8 @@ export interface ArrangeBarActions {
   /** Switch every selected shape to one kind; one transaction, one undo step. */
   setShapeKind: (kind: import("@remo/model").ShapeKind) => void;
   /** «⋯»: the one properties panel (T8). */
-  openProperties: () => void;
+  /** `⋯`: the selection's menu beside the button (ADR-321). */
+  openMenu: (anchor: HTMLElement) => void;
 }
 
 const ALIGN = [
@@ -301,8 +302,8 @@ export function ArrangeBar({
         icon="more"
         size="compact"
         label={t("inspector.moreActions")}
-        aria-haspopup="dialog"
-        onClick={actions.openProperties}
+        aria-haspopup="menu"
+        onClick={(event) => actions.openMenu(event.currentTarget)}
       />
     </ObjectBar>
   );

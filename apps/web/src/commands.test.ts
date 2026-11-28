@@ -109,6 +109,8 @@ describe("the command list", () => {
       "tidy",
       "group",
       "ungroup",
+      "image.naturalSize",
+      "image.downloadOriginal",
       "properties",
       "delete",
     ]);

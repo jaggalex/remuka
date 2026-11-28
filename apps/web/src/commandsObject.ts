@@ -2,6 +2,7 @@ import {
   applyStyleSnapshot,
   clearContent,
   deleteWidgets,
+  fitImageToNaturalSize,
   groupWidgets,
   reorderWidgets,
   rotateWidgets,
@@ -522,6 +523,39 @@ export const COMMANDS: readonly Command[] = [
     enabled: selectionHasGroup,
     unavailable: "search.notGrouped",
     run: (ctx) => ungroupWidgets(ctx.board, [...ctx.ids]),
+  },
+  {
+    // A picture's own rows (T322 C2): they were a small `⋯` list of the image bar.
+    id: "image.naturalSize",
+    applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "image"),
+    label: () => "image.naturalSize",
+    group: "main",
+    synonyms: { ru: ["исходный размер", "оригинальный размер", "размер"], en: ["natural size", "original size", "size"] },
+    icon: "fit",
+    surfaces: ["menu", "palette"],
+    enabled: (ctx) => singleSelected(ctx) && selectedWidgets(ctx).some((widget) => widget.type === "image" && !widget.locked),
+    unavailable: "search.oneObject",
+    run: (ctx) => {
+      const id = ctx.ids[0];
+      if (id) fitImageToNaturalSize(ctx.board, id);
+    },
+  },
+  {
+    id: "image.downloadOriginal",
+    applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "image"),
+    label: () => "image.downloadOriginal",
+    group: "main",
+    synonyms: { ru: ["скачать", "оригинал", "файл"], en: ["download", "original", "file"] },
+    icon: "download",
+    surfaces: ["menu", "palette"],
+    // Only with `board.export` (ADR-275): without it the app gives no download function.
+    enabled: (ctx) =>
+      Boolean(ctx.downloadOriginal) && singleSelected(ctx) && selectedWidgets(ctx).some((widget) => Boolean(widget.fileId)),
+    unavailable: "search.oneObject",
+    run: (ctx) => {
+      const file = selectedWidgets(ctx)[0]?.fileId;
+      if (file) ctx.downloadOriginal?.(file);
+    },
   },
   {
     // The explicit way into the properties panel (ADR-321): `⋯` opens this menu, and the
