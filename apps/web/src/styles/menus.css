@@ -126,6 +126,7 @@
   transform-origin: top left;
   transform: scale(var(--kanban-add-scale));
   min-width: 0;
+  min-height: var(--space-8);
   overflow: hidden;
   pointer-events: auto;
   background: var(--bg-raised);
@@ -377,6 +378,7 @@
 }
 
 .context-menu-back { display: none; }
+.context-menu-back svg { transform: rotate(180deg); }
 
 /* On narrow screens one menu fits comfortably. Each submenu can return to its opener. */
 @media (max-width: 600px) {

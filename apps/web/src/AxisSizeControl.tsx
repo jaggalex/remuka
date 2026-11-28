@@ -10,7 +10,6 @@ import {
 } from "@remo/model";
 import { Button, NumberField, Popover, Segmented } from "@remo/ui";
 import { useI18n } from "./i18n";
-import { PanelWindow } from "./object-panel/PanelWindow";
 import { placeMenu } from "./selection-ui/placement";
 
 /**

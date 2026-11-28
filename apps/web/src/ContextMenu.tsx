@@ -502,7 +502,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         >
           <div className="context-menu-title" role="presentation">
             <IconButton className="context-menu-back" variant="ghost" size="compact"
-              icon="chevron-left" label={t("menu.backToParent")} onClick={closeGrid} />
+              icon="chevron-right" label={t("menu.backToParent")} onClick={closeGrid} />
             {gridItem.grid.title}
           </div>
           {gridItem.grid.layout === "list" ? (

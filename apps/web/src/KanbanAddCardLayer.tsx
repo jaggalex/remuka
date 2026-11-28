@@ -22,11 +22,11 @@ export function KanbanAddCardLayer({
   onMenu: (target: ContextTarget, point: { x: number; y: number; world: { x: number; y: number } }) => void;
 }) {
   const { t } = useI18n();
-  const scale = Math.min(1, camera.zoom);
   return (
     <div className="kanban-add-cards">
       {[...layouts].map(([id, layout]) => {
-        if (resolve(id)?.locked) return null;
+        const widget = resolve(id);
+        if (!widget || widget.locked) return null;
         const hover = pointer ? cellAt(layout, pointer) : null;
         const selected = selectedIds.includes(id);
         return kanbanAddCardRows(layout).map(({ rect, column, lane, empty }) => {
@@ -34,6 +34,8 @@ export function KanbanAddCardLayer({
           const top = (rect.y - camera.y) * camera.zoom + viewport.height / 2;
           if (rect.width <= 0 || left + rect.width * camera.zoom < 0 || left > viewport.width ||
               top + rect.height * camera.zoom < 0 || top > viewport.height) return null;
+          const availableHeight = (lane.top + lane.height - rect.y) * camera.zoom;
+          const scale = Math.min(1, Math.max(camera.zoom, Math.min(availableHeight, rect.width * camera.zoom) / 32));
           const cell = { kanbanId: id, columnId: column.id, swimlaneId: lane.id };
           const hovered = hover?.columnId === cell.columnId && hover.swimlaneId === cell.swimlaneId;
           const location = lane.title.trim()
