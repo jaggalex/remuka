@@ -1022,6 +1022,10 @@ test("duplicates a column from the header menu", async ({ page }) => {
   await header.click();
   await page
     .getByRole("menu", { name: "Column “Column 1”", exact: true })
+    .getByRole("menuitem", { name: "More", exact: true })
+    .click();
+  await page
+    .getByRole("menu", { name: "More", exact: true })
     .getByRole("menuitem", { name: "Duplicate column", exact: true })
     .click();
   await expect
