@@ -142,6 +142,7 @@ function commandRow(
     grid: grid
       ? {
           title: t(grid.title),
+          layout: grid.layout,
           choices: grid.choices.map((choice) => ({
             value: choice.value,
             label: t(choice.label),

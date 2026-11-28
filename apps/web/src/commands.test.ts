@@ -88,6 +88,7 @@ describe("the command list", () => {
     expect(ids).toEqual([
       "editText",
       "colour",
+      "shadow",
       "copy",
       "paste",
       "cut",
@@ -464,6 +465,54 @@ describe("the properties panel is an explicit command (ADR-321)", () => {
     expect(commandForShortcut(key("]", { mod: true, alt: true }), ctx)).toBeNull();
     expect(commandForShortcut(key("Delete", { alt: true }), ctx)).toBeNull();
   });
+});
+
+describe("«Тень» is one value command (ADR-322 §1)", () => {
+  const shapes = (patches: Partial<Widget>[]) => {
+    const board = new BoardDocument();
+    patches.forEach((patch, index) =>
+      createWidget(board, {
+        id: `s${index}`,
+        type: "shape",
+        parentId: null,
+        x: index * 200,
+        y: 0,
+        width: 100,
+        height: 100,
+        style: {},
+        ...patch,
+      } as Widget),
+    );
+    return board;
+  };
+
+  it("lists four levels with the current one checked and writes one undo step", () => {
+    const board = shapes([{ style: { elevation: "raised" } }, { style: { elevation: "raised" } }]);
+    const ctx = contextFor(board);
+    const grid = commandById("shadow")!.grid!(ctx)!;
+    expect(grid.layout).toBe("list");
+    expect(grid.choices.map((choice) => choice.value)).toEqual(["none", "raised", "cardboard", "floating"]);
+    expect(grid.current).toBe("raised");
+    grid.pick("floating");
+    expect(board.readWidget("s0")!.style?.elevation).toBe("floating");
+    expect(board.readWidget("s1")!.style?.elevation).toBe("floating");
+    grid.pick("none");
+    expect(board.readWidget("s0")!.style?.elevation).toBeUndefined();
+  });
+
+  it("checks nothing for a mixed selection", () => {
+    const board = shapes([{ style: { elevation: "raised" } }, {}]);
+    expect(commandById("shadow")!.grid!(contextFor(board))!.current).toBe("");
+  });
+
+  it("is not offered for a sticky note, and is off for a locked shape", () => {
+    const notes = boardWith(["sticky_note"]);
+    expect(commandById("shadow")!.grid!(contextFor(notes))).toBeNull();
+    expect(commandById("shadow")!.enabled(contextFor(notes))).toBe(false);
+    const locked = shapes([{ locked: true }]);
+    expect(commandById("shadow")!.enabled(contextFor(locked))).toBe(false);
+  });
+
 });
 
 describe("grouping", () => {

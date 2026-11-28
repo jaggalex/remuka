@@ -7,13 +7,16 @@ import {
   rotateWidgets,
   setConnectorProps,
   setFillColor,
+  setElevation,
   setLocked,
   setWidgetRotation,
   styleSnapshotOf,
   ungroupWidgets,
 } from "@remo/doc";
 import {
+  canElevate,
   canUnlock,
+  elevationOf,
   FILL_LEVELS,
   isRotatable,
   kindOf,
@@ -25,6 +28,7 @@ import type { Command, CommandContext, CommandGrid } from "./commands";
 import { paletteChoices } from "./commands";
 import { commonColour } from "./floatingTargets";
 import { isEditable } from "./editable";
+import { ELEVATION_LABEL_KEY, ELEVATION_LEVELS } from "./elevationMenu";
 
 /**
  * The object half of the command registry (ADR-050).
@@ -151,6 +155,47 @@ export const COMMANDS: readonly Command[] = [
       return paletteGrid([600], current, (value) =>
         setConnectorProps(ctx.board, ctx.ids, { strokeColor: value }),
       );
+    },
+  },
+  {
+    // «Тень» everywhere (ADR-322 §1): the one name for the lift of a shape, a frame or a
+    // kanban (ADR-245). A value command: its levels are the submenu and the search rows.
+    id: "shadow",
+    kind: "value",
+    label: () => "inspector.elevation",
+    menuTitle: "inspector.elevation",
+    group: "main",
+    synonyms: {
+      ru: ["тень", "подъём", "приподнять", "картон", "парит", "объём"],
+      en: ["shadow", "lift", "elevation", "raise", "cardboard", "floating"],
+    },
+    icon: "layer-up",
+    surfaces: ["menu", "palette"],
+    enabled: (ctx) => {
+      const selected = selectedWidgets(ctx);
+      return selected.length > 0 && selected.every(canElevate) && !selected.every((widget) => widget.locked);
+    },
+    unavailable: "search.noShadow",
+    grid: (ctx) => {
+      const selected = selectedWidgets(ctx);
+      if (selected.length === 0 || !selected.every(canElevate)) return null;
+      // A mixed selection checks nothing; a choice sets one level for all (ADR-245).
+      const levels = new Set(selected.map((widget) => elevationOf(widget) ?? "none"));
+      return {
+        title: "inspector.elevation",
+        layout: "list",
+        choices: ELEVATION_LEVELS.map((level) => ({
+          value: level ?? "none",
+          label: ELEVATION_LABEL_KEY[level ?? "none"]!,
+        })),
+        current: levels.size === 1 ? [...levels][0]! : "",
+        pick: (value) =>
+          setElevation(
+            ctx.board,
+            ctx.ids,
+            ELEVATION_LEVELS.find((level) => (level ?? "none") === value) ?? null,
+          ),
+      };
     },
   },
   {

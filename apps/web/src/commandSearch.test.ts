@@ -8,6 +8,7 @@ import {
   readRecentCommands,
   recentRows,
   rememberCommand,
+  searchRowTitle,
   suggestionRows,
   RECENT_LIMIT,
   RECENT_STORAGE_KEY,
@@ -104,6 +105,49 @@ function memoryStorage(seed: string[] = []): CommandStorage & { value: () => str
     value: () => (value ? (JSON.parse(value) as string[]) : []),
   };
 }
+
+function shapeContext(ids: string[], extra: Partial<Widget>[] = [{}]): CommandContext {
+  const board = new BoardDocument();
+  extra.forEach((patch, index) =>
+    createWidget(board, {
+      id: `s${index}`,
+      type: "shape",
+      parentId: null,
+      x: index * 200,
+      y: 0,
+      width: 100,
+      height: 100,
+      style: {},
+      ...patch,
+    } as Widget),
+  );
+  return { ...objectContext(ids), board, widgets: [...board.widgets.values()] };
+}
+
+describe("a value command is one search row per value (ADR-322 §1)", () => {
+  it("offers «Тень: …» for each level and sets it at once", () => {
+    const ctx = shapeContext(["s0"]);
+    const rows = buildSearchRows(ctx, allAllowed).filter((row) => row.id.startsWith("shadow"));
+    expect(rows.map((row) => row.id)).toEqual([
+      "shadow:none",
+      "shadow:raised",
+      "shadow:cardboard",
+      "shadow:floating",
+    ]);
+    const t = (key: string) => (key === "inspector.elevation" ? "Тень" : key === "inspector.elevation.cardboard" ? "Картон" : key);
+    expect(searchRowTitle(rows[2]!, t as never)).toBe("Тень: Картон");
+    rows[2]!.run();
+    expect(ctx.board.readWidget("s0")!.style?.elevation).toBe("cardboard");
+  });
+
+  it("is one refused row with its reason when nothing selected can have a shadow", () => {
+    const rows = buildSearchRows(objectContext(["w0"]), allAllowed).filter((row) =>
+      row.id.startsWith("shadow"),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.reason).toBe("search.noShadow");
+  });
+});
 
 describe("the search walks the whole registry", () => {
   it("gives every command RU and EN synonyms, and one id each", () => {

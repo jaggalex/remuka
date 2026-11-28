@@ -29,6 +29,7 @@ export const enChrome = {
   "search.roomOnly": "Search lives in a room",
   "search.needSelection": "Select an object first",
   "search.oneObject": "Select one object",
+  "search.noShadow": "Shapes, frames and kanbans have a shadow",
   "search.copyStyleFirst": "Copy a style first",
   "search.notRotatable": "These objects do not turn",
   "search.notEditable": "This object has no text to edit",

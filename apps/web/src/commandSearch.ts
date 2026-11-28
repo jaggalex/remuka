@@ -22,6 +22,8 @@ export interface SearchRow {
   id: string;
   /** The title key, resolved by the dialog in the reader's language. */
   title: TranslationKey;
+  /** The value a value command's row sets («Тень: Картон»), shown after the title. */
+  choice?: TranslationKey;
   /** The menu the command lives in, shown under the title ("Run", "Room menu"). */
   where: TranslationKey;
   synonyms: CommandSynonyms;
@@ -60,8 +62,10 @@ const SELF = "search.open";
  */
 export function buildSearchRows(object: CommandContext, chrome: ChromeContext): SearchRow[] {
   const objectRows = COMMANDS.filter(
-    (command) => command.surfaces.includes("palette") && command.run,
-  ).map((command) => objectRow(command, object));
+    (command) => command.surfaces.includes("palette") && (command.run || command.kind === "value"),
+  ).flatMap((command) =>
+    command.kind === "value" ? valueRows(command, object) : [objectRow(command, object)],
+  );
   const chromeRows = CHROME_COMMANDS.filter(
     (command) =>
       command.surfaces.includes("palette") &&
@@ -85,6 +89,29 @@ function objectRow(command: Command, ctx: CommandContext): SearchRow {
     intent: "canvas",
     run: () => runCommand(command, ctx),
   };
+}
+
+/**
+ * A value command is one row per value (ADR-322 §1): «Тень: Картон» runs at once, as the
+ * submenu row does. With nothing it applies to, it is one row that says why.
+ */
+function valueRows(command: Command, ctx: CommandContext): SearchRow[] {
+  const grid = command.enabled(ctx) ? command.grid?.(ctx) : null;
+  if (!grid) return [{ ...objectRow(command, ctx), run: () => undefined }];
+  return grid.choices.map((choice) => ({
+    ...objectRow(command, ctx),
+    id: `${command.id}:${choice.value}`,
+    choice: choice.label,
+    run: () => grid.pick(choice.value),
+  }));
+}
+
+/** What the dialog shows and matches: the title, and the value after a colon. */
+export function searchRowTitle(
+  row: Pick<SearchRow, "title" | "choice">,
+  t: (key: TranslationKey) => string,
+): string {
+  return row.choice ? `${t(row.title)}: ${t(row.choice)}` : t(row.title);
 }
 
 function chromeRow(command: ChromeCommand, ctx: ChromeContext): SearchRow {

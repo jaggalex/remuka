@@ -124,6 +124,11 @@ export interface CommandGridChoice {
  */
 export interface CommandGrid {
   title: TranslationKey;
+  /**
+   * Colour swatches (the default), or a list of named values with the current one
+   * checked — a shadow level, a text size (ADR-322 §1). One submenu, two looks.
+   */
+  layout?: "swatches" | "list";
   choices: readonly CommandGridChoice[];
   /** The current value as lower-case hex, or "" when the selection disagrees. */
   current: string;
@@ -195,6 +200,12 @@ export interface ChromeCommand {
 
 export interface Command {
   id: string;
+  /**
+   * What running it means (ADR-322 §1): an action (the default), or a choice of one of
+   * several values — a value command has a `grid` instead of a `run`, and the search
+   * offers each value as its own row.
+   */
+  kind?: "command" | "value";
   /** i18n key, resolved by the caller (a lock reads Lock or Unlock). */
   label: (ctx: CommandContext) => string;
   /** Which canvas-menu group the row sits in (ADR-267 §3). */

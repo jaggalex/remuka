@@ -95,6 +95,21 @@ function menuFor(
 /** Bodies of the groups as command ids, so the shape of the menu is readable. */
 const idsOf = (groups: MenuItem[][]) => groups.map((group) => group.map((item) => item.commandId));
 
+describe("a value command in the canvas menu (ADR-322 §1)", () => {
+  it("opens «Тень» as a list of levels on a shape and leaves it out on a note", () => {
+    const shape = boardWith([widget("s1", "shape")]);
+    const rows = menuFor({ kind: "selection", ids: ["s1"] }, shape, { ids: ["s1"] }).groups.flat();
+    const shadow = rows.find((row) => row.commandId === "shadow")!;
+    expect(shadow.grid?.layout).toBe("list");
+    expect(shadow.grid?.choices.map((choice) => choice.value)).toEqual(["none", "raised", "cardboard", "floating"]);
+    expect(shadow.action).toBeUndefined();
+
+    const note = boardWith([widget("n1", "sticky_note")]);
+    const noteRows = menuFor({ kind: "selection", ids: ["n1"] }, note, { ids: ["n1"] }).groups.flat();
+    expect(noteRows.some((row) => row.commandId === "shadow")).toBe(false);
+  });
+});
+
 describe("the canvas menu", () => {
   it("names what was right-clicked", () => {
     const board = boardWith([widget("n1", "sticky_note")]);

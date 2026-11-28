@@ -10,6 +10,8 @@ export interface MenuGridChoice {
 /** The palette grid a row opens instead of acting (ADR-267 §3). */
 export interface MenuGrid {
   title: string;
+  /** Swatches (default) or a list of named values with the current one checked. */
+  layout?: "swatches" | "list";
   caption?: string;
   choices: MenuGridChoice[];
   /** The current value as lower-case hex, or "" when the selection disagrees. */
@@ -276,6 +278,21 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   };
 
   const onGridKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // A list submenu reads like a menu: up and down step one row, left goes back.
+    const open = openGrid != null ? state.groups.flat()[openGrid] : undefined;
+    if (open?.grid?.layout === "list") {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        move(gridRef.current, event.key === "ArrowDown" ? 1 : -1);
+        return;
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeGrid();
+        return;
+      }
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowRight") {
       event.preventDefault();
       move(gridRef.current, event.key === "ArrowDown" ? 7 : 1);
@@ -383,6 +400,32 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
           <div className="context-menu-title" role="presentation">
             {gridItem.grid.title}
           </div>
+          {gridItem.grid.layout === "list" ? (
+            <div className="context-menu-group" role="presentation">
+              {gridItem.grid.choices.map((choice) => {
+                const checked = choice.value.toLowerCase() === gridItem.grid!.current;
+                return (
+                  <button
+                    key={choice.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={checked}
+                    tabIndex={-1}
+                    className="context-menu-item"
+                    onClick={() => {
+                      gridItem.grid!.pick(choice.value);
+                      onClose();
+                    }}
+                  >
+                    <span className="context-menu-icon" aria-hidden="true">
+                      {checked && <Icon name="check" size={16} />}
+                    </span>
+                    <span className="context-menu-label">{choice.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
           <div className="context-menu-swatch-grid" role="presentation">
             {gridItem.grid.choices.map((choice) => (
               <button
@@ -403,6 +446,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
               />
             ))}
           </div>
+          )}
           {gridItem.grid.reset && (
             <button
               type="button"

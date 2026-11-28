@@ -29,6 +29,7 @@ export const ruChrome = {
   "search.roomOnly": "Поиск есть в комнате",
   "search.needSelection": "Сначала выделите объект",
   "search.oneObject": "Нужен один объект",
+  "search.noShadow": "Тень есть у фигуры, фрейма и канбана",
   "search.copyStyleFirst": "Сначала скопируйте стиль",
   "search.notRotatable": "Эти объекты не поворачиваются",
   "search.notEditable": "У этого объекта нет текста для правки",

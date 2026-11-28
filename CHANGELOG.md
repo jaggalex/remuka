@@ -8,6 +8,13 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**«Тень» is in the object menu and the search (T322, ADR-322).** A shape, frame or kanban
+has «Тень ›» / "Shadow ›" in its menu: a list of the four levels with the current one checked;
+a mixed selection checks none, and a choice sets one level for all in one undo step. The command
+search offers each level as its own row («Тень: Картон»). Value commands are a new kind in the
+registry; the shadow is the first of them. The properties panel still calls the shape's control
+«Подъём» until the bar and the panel move to the registry (T322 D).
+
 **Properties is a command (T322, ADR-321).** The object menu and the command search have
 «Свойства…» / "Properties…", and `⌥↵` opens the properties panel for the selection. A key
 without ⌥ of its own no longer fires with ⌥ held, so `⌥⌘]` is not "Bring forward" any more.

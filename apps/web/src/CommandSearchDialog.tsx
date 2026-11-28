@@ -9,6 +9,7 @@ import {
   readRecentCommands,
   recentRows,
   rememberCommand,
+  searchRowTitle,
   suggestionRows,
   type SearchRow,
 } from "./commandSearch";
@@ -95,7 +96,7 @@ function CommandSearchDialog({
       return { rows: [...shownRecent, ...suggestions], empty: false };
     }
     const matched: Entry[] = rankSearchRows(trimmed, registryRows, (row) => ({
-      title: t(row.title),
+      title: searchRowTitle(row, t),
       synonyms: row.synonyms,
     }));
     const empty = matched.length === 0;
@@ -195,7 +196,9 @@ function CommandSearchDialog({
           aria-label={t("search.title")}
         >
           {entries.rows.map((entry, index) => {
-            const title = t(entry.title, entry.agent ? { query: trimmed } : undefined);
+            const title = entry.agent
+              ? t(entry.title, { query: trimmed })
+              : searchRowTitle(entry, t);
             return (
               <div
                 key={`${entry.id}-${index}`}
