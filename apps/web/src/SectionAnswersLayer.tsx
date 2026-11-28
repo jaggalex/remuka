@@ -3,6 +3,7 @@ import type { Camera } from "@remo/canvas";
 import { SectionAnswersBar } from "./SectionAnswersBar";
 import { useSectionAnswers } from "./useSectionAnswers";
 import { sectionAnswersTarget } from "./floatingTargets";
+import { useAnswersAttention } from "./useAnswersAttention";
 
 /**
  * The section answer command, bound to the one selected section (ADR-320).
@@ -20,6 +21,8 @@ export function SectionAnswersLayer({
   viewport,
   selectedIds,
   presenting,
+  synced,
+  onGoToSection,
   resolve,
 }: {
   widgets: Widget[];
@@ -30,9 +33,19 @@ export function SectionAnswersLayer({
   viewport: { width: number; height: number };
   selectedIds: readonly string[];
   presenting: boolean;
+  synced: boolean;
+  onGoToSection: (frameId: string) => void;
   resolve: (id: string) => Widget | undefined;
 }) {
   const answers = useSectionAnswers({ connected });
+  useAnswersAttention({
+    answersVisible,
+    synced,
+    camera,
+    viewport,
+    widgets,
+    onGoToSection,
+  });
   if (presenting || !canFacilitate || selectedIds.length !== 1) return null;
   const frame = resolve(selectedIds[0]!);
   if (!frame || frame.type !== "frame") return null;

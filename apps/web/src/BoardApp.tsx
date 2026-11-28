@@ -574,6 +574,7 @@ export function BoardApp() {
           editingSide={editingSide}
           onEdit={editWidget}
           answersVisible={answersVisible}
+          onGoToSection={revealWidget}
           connected={status === "connected"}
           synced={synced} fitKey={`${active}#${cameraEpoch}`}
           grid={settings.grid.style}

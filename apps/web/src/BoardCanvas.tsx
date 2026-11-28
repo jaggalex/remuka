@@ -167,6 +167,7 @@ interface Props {
   fitKey: string;
   /** Frames whose answers are confirmed shown (ADR-320). */
   answersVisible: readonly string[];
+  onGoToSection: (frameId: string) => void;
   /** The socket is connected; the show/hide command needs the server. */
   connected: boolean;
   synced: boolean;
@@ -246,7 +247,7 @@ export function BoardCanvas({
   editingId,
   editingSide,
   onEdit,
-  fitKey, answersVisible, connected, synced,
+  fitKey, answersVisible, onGoToSection, connected, synced,
   grid,
   hintAllowed, suggestSeries,
   settings,
@@ -762,8 +763,8 @@ export function BoardCanvas({
         clearSelection={clearSelection}
       />
       <SectionAnswersLayer widgets={widgets} answersVisible={answersVisible} canFacilitate={canFacilitate}
-        connected={connected} camera={camera} viewport={viewport}
-        selectedIds={selectedIds} presenting={presenting} resolve={widgetById} />
+        connected={connected} camera={camera} viewport={viewport} selectedIds={selectedIds}
+        presenting={presenting} synced={synced} onGoToSection={onGoToSection} resolve={widgetById} />
       <ArrangeBar
         target={presenting ? null : arrangeBar}
         actions={arrangeActions}
