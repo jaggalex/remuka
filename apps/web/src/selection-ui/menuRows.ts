@@ -47,7 +47,7 @@ export function commandRow(command: Command, context: CommandContext, t: T): Men
       ? {
           title: t(grid.title),
           layout: grid.layout,
-          choices: grid.choices.map((choice) => ({ value: choice.value, label: t(choice.label) })),
+          choices: grid.choices.map((choice) => ({ value: choice.value, label: t(choice.label, choice.vars) })),
           current: grid.current,
           pick: grid.pick,
           reset: grid.reset
@@ -109,6 +109,18 @@ export function menuGroups(contextName: string, options: MenuRowsOptions, file: 
       }
       if (!entry.startsWith("@")) {
         const item = row(entry);
+        if (item?.grid && depth > 0) {
+          const grid = item.grid;
+          const choices: MenuItem[] = grid.choices.map((choice) => ({
+            label: choice.label,
+            checked: choice.value === grid.current,
+            action: () => grid.pick(choice.value),
+          }));
+          if (grid.reset) {
+            choices.push({ label: grid.reset.label, checked: grid.reset.active, action: grid.reset.pick });
+          }
+          return [{ ...item, grid: undefined, submenu: { groups: [choices] } }];
+        }
         return item ? [item] : [];
       }
       const sub = file.submenus[entry.slice(1)];

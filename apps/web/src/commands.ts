@@ -120,6 +120,7 @@ export interface CommandGridChoice {
   value: string;
   /** The colour's word — the same key the colour window uses (ADR-127). */
   label: TranslationKey;
+  vars?: Record<string, string | number>;
 }
 
 /**

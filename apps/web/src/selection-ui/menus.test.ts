@@ -144,10 +144,11 @@ describe("the checks themselves", () => {
     expect(OBJECT_ROW_LIMIT).toBe(12);
   });
 
-  it("refuses a value command inside a submenu", () => {
+  it("counts a value command's choices toward the submenu depth", () => {
     const file = copy();
-    file.submenus.order!.items.push("shadow");
-    expect(menuProblems(file).join("\n")).toContain("submenu order: shadow opens a choice");
+    file.submenus.extra = { label: "menu.group.order", icon: "plus", items: ["text.size"] };
+    file.submenus.textStyle!.items = ["@extra"];
+    expect(menuProblems(file).join("\n")).toContain("sticky_note: submenus 3 deep, limit 2");
   });
 
   it("refuses a third level of submenus and a delete that is not last", () => {

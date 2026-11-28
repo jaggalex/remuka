@@ -34,6 +34,7 @@ export interface MenuItem {
   /** The keys, already formatted for display. */
   shortcut?: string;
   disabled?: boolean;
+  checked?: boolean;
   danger?: boolean;
   action?: () => void;
   grid?: MenuGrid;

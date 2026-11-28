@@ -35,6 +35,16 @@
         "clearContent"
       ]
     },
+    "textStyle": {
+      "label": "menu.group.text",
+      "icon": "text-size",
+      "items": [
+        "text.size",
+        "text.align",
+        "text.colour",
+        "clearContent"
+      ]
+    },
     "group": {
       "label": "menu.group.group",
       "icon": "group",
@@ -75,7 +85,7 @@
         [
           "editText",
           "colour",
-          "@text",
+          "@textStyle",
           "@rotate",
           "@order",
           "@style",
@@ -105,7 +115,7 @@
           "editText",
           "colour",
           "shadow",
-          "@text",
+          "@textStyle",
           "@rotate",
           "@order",
           "@style",
@@ -133,7 +143,7 @@
         },
         [
           "editText",
-          "@text",
+          "@textStyle",
           "@rotate",
           "@order",
           "@style",
@@ -328,7 +338,7 @@
         },
         [
           "colour",
-          "@text",
+          "@textStyle",
           "@rotate",
           "tidy",
           "@group",

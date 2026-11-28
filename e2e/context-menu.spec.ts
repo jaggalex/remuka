@@ -21,7 +21,7 @@ interface ProbeWidget {
   y: number;
   width: number;
   height: number;
-  style?: { fillColor?: string } | null;
+  style?: { fillColor?: string; fontSize?: number } | null;
 }
 
 async function clientPoint(page: Page, id: string): Promise<{ x: number; y: number }> {
@@ -178,12 +178,32 @@ test("the arrow keys and Enter pick a colour from the grid", async ({ page }) =>
   await expect(text).toBeFocused();
   await page.keyboard.press("ArrowRight");
   const textMenu = page.getByRole("menu", { name: "Текст", exact: true });
+  const size = textMenu.getByRole("menuitem", { name: "Размер текста", exact: true });
+  await expect(size).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  const sizes = page.getByRole("menu", { name: "Размер текста", exact: true });
+  await expect(sizes.getByRole("menuitemradio", { name: "Авто", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sizes).toHaveCount(0);
+  await expect(size).toBeFocused();
+  await page.keyboard.press("End");
   await expect(textMenu.getByRole("menuitem", { name: "Очистить содержимое" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(textMenu).toHaveCount(0);
   await expect(text).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
+
+  // The second level writes an object-wide value in one command.
+  await openMenuOn(page, "context-menu-keys-note");
+  await text.click();
+  await size.click();
+  await sizes.getByRole("menuitemradio", { name: "24 пкс", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => {
+    const probe = (window as unknown as { __remo: { widgets: ProbeWidget[] } }).__remo;
+    return probe.widgets.find((widget) => widget.id === "context-menu-keys-note")?.style?.fontSize;
+  })).toBe(24);
 });
 
 test("Shift+F10 opens the selection's menu under ⋯, and ⋯ opens the same menu (ADR-321)", async ({

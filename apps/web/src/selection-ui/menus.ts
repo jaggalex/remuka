@@ -119,7 +119,12 @@ function depthOf(file: MenusFile, entries: MenuEntry[], seen: Set<string>): numb
   let deepest = 0;
   for (const entry of entries) {
     for (const id of entryIds(entry)) {
-      if (!id.startsWith("@")) continue;
+      if (!id.startsWith("@")) {
+        if (COMMANDS.some((command) => command.id === id && command.grid)) {
+          deepest = Math.max(deepest, 1);
+        }
+        continue;
+      }
       const name = id.slice(1);
       const sub = file.submenus[name];
       if (!sub || seen.has(name)) continue;
@@ -154,8 +159,6 @@ export function menuProblems(file: MenusFile): string[] {
     for (const entry of sub.items) {
       for (const id of entryIds(entry)) {
         if (id.startsWith("@") && !file.submenus[id.slice(1)]) problems.push(`submenu ${name}: unknown submenu ${id}`);
-        // A value command opens its own list (ADR-322 §1); a submenu holds plain rows.
-        if (COMMANDS.find((command) => command.id === id)?.grid) problems.push(`submenu ${name}: ${id} opens a choice, keep it on the top level`);
       }
     }
   }

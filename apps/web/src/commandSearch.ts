@@ -24,6 +24,7 @@ export interface SearchRow {
   title: TranslationKey;
   /** The value a value command's row sets («Тень: Картон»), shown after the title. */
   choice?: TranslationKey;
+  choiceVars?: Record<string, string | number>;
   /** The menu the command lives in, shown under the title ("Run", "Room menu"). */
   where: TranslationKey;
   synonyms: CommandSynonyms;
@@ -102,16 +103,17 @@ function valueRows(command: Command, ctx: CommandContext): SearchRow[] {
     ...objectRow(command, ctx),
     id: `${command.id}:${choice.value}`,
     choice: choice.label,
+    choiceVars: choice.vars,
     run: () => grid.pick(choice.value),
   }));
 }
 
 /** What the dialog shows and matches: the title, and the value after a colon. */
 export function searchRowTitle(
-  row: Pick<SearchRow, "title" | "choice">,
-  t: (key: TranslationKey) => string,
+  row: Pick<SearchRow, "title" | "choice" | "choiceVars">,
+  t: (key: TranslationKey, vars?: Record<string, string | number>) => string,
 ): string {
-  return row.choice ? `${t(row.title)}: ${t(row.choice)}` : t(row.title);
+  return row.choice ? `${t(row.title)}: ${t(row.choice, row.choiceVars)}` : t(row.title);
 }
 
 function chromeRow(command: ChromeCommand, ctx: ChromeContext): SearchRow {

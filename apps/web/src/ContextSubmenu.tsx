@@ -6,9 +6,8 @@ import type { MenuItem } from "./ContextMenu";
  * A submenu of command rows beside the row that opened it (ADR-322 §3, T322 C).
  *
  * It can open one more submenu of its own — two levels at most, which `menus.json` is
- * checked against. Its rows are plain commands: a value command (a grid) stays on the
- * top level, where the menu already knows how to show it. Keys read as in any desktop
- * menu: up and down move, right or Enter opens, left or Escape goes back one level and
+ * checked against. Value choices render as radio rows. Up and down move, right or Enter
+ * opens, left or Escape goes back one level and
  * returns focus to the opening row, Tab leaves the whole menu.
  */
 export function ContextSubmenu({
@@ -46,7 +45,11 @@ export function ContextSubmenu({
   // on the row that opened that level (`back` below).
   useEffect(() => {
     if (!placement) return;
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
+    const selected = ref.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
+    const first = ref.current?.querySelector<HTMLElement>(
+      ':is([role="menuitem"], [role="menuitemradio"]):not([aria-disabled="true"])',
+    );
+    (selected ?? first)?.focus();
   }, [placement]);
 
   const back = () => {
@@ -66,13 +69,19 @@ export function ContextSubmenu({
 
   const onKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (open) return;
-    const list = Array.from(ref.current?.querySelectorAll<HTMLElement>(':scope > div > [role="menuitem"]') ?? []);
+    const list = Array.from(ref.current?.querySelectorAll<HTMLElement>(
+      ':scope > div > :is([role="menuitem"], [role="menuitemradio"])',
+    ) ?? []);
     const at = list.indexOf(document.activeElement as HTMLElement);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       event.stopPropagation();
       const step = event.key === "ArrowDown" ? 1 : -1;
       list[(at + step + list.length) % list.length]?.focus();
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      event.stopPropagation();
+      (event.key === "Home" ? list[0] : list.at(-1))?.focus();
     } else if (event.key === "ArrowLeft" || event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -114,12 +123,13 @@ export function ContextSubmenu({
               <button
                 key={`${at}-${row.label}`}
                 type="button"
-                role="menuitem"
+                role={row.checked === undefined ? "menuitem" : "menuitemradio"}
                 data-subrow={at}
                 data-command={row.commandId}
                 tabIndex={-1}
                 className={row.danger ? "context-menu-item danger" : "context-menu-item"}
                 aria-disabled={row.disabled || undefined}
+                aria-checked={row.checked}
                 aria-haspopup={row.submenu ? "menu" : undefined}
                 aria-expanded={row.submenu ? open?.item === row : undefined}
                 onPointerEnter={(event) => {
@@ -129,7 +139,7 @@ export function ContextSubmenu({
                 onClick={(event) => enter(row, event.currentTarget)}
               >
                 <span className="context-menu-icon" aria-hidden="true">
-                  {row.icon && <Icon name={row.icon} size={16} />}
+                  {row.checked ? <Icon name="check" size={16} /> : row.icon && <Icon name={row.icon} size={16} />}
                 </span>
                 <span className="context-menu-label">{row.label}</span>
                 {row.shortcut ? (

@@ -12,6 +12,7 @@ export const enWork = {
   "menu.group.rotate": "Rotate",
   "menu.group.style": "Style",
   "menu.group.text": "Text",
+  "text.sizeValue": "{size} px",
   "menu.group.group": "Grouping",
   "menu.group.section": "Section",
   "menu.editText": "Edit text",

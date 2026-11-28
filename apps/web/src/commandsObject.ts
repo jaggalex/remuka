@@ -33,6 +33,7 @@ import { isEditable } from "./editable";
 import type { TranslationKey } from "./i18n";
 import { openSectionLayout } from "./sectionLayoutStore";
 import { setSectionView } from "./sectionView";
+import { TEXT_STYLE_COMMANDS } from "./commandsTextStyle";
 
 /**
  * The object half of the command registry (ADR-050).
@@ -670,5 +671,6 @@ export const COMMANDS: readonly Command[] = [
       }
     },
   },
+  ...TEXT_STYLE_COMMANDS,
 ];
 
