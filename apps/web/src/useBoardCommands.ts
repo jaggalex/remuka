@@ -492,6 +492,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
         setSelectedIds([id]);
         setEditingId(id);
       },
+      openProperties: deps.openProperties,
     }),
     [
       actor,
@@ -508,6 +509,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       selectedIds,
       setEditingId,
       widgets,
+      deps.openProperties,
     ],
   );
 

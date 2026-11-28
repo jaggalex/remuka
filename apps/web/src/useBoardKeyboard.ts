@@ -178,7 +178,7 @@ useEffect(() => {
 
     // Enter on a selected picture opens the viewer, and a reader may look: this answer
     // sits before the write gate for the same reason the double click does (§9.7).
-    if (event.key === "Enter" && !editingId && selectedIds.length === 1) {
+    if (event.key === "Enter" && !event.altKey && !editingId && selectedIds.length === 1) {
       const only = widgets.find((widget) => widget.id === selectedIds[0]);
       if (only?.type === "image") {
         event.preventDefault();

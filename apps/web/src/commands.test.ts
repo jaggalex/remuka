@@ -15,7 +15,9 @@ import {
   menuCommands,
   reactionCommands,
   registryCommand,
+  runCommand,
   selectionHasGroup,
+  shortcutLabel,
   type ChromeContext,
   type CommandContext,
   type CommandIntent,
@@ -71,11 +73,12 @@ function contextFor(board: BoardDocument, ids?: string[]): CommandContext {
   };
 }
 
-const key = (k: string, options: { mod?: boolean; shift?: boolean } = {}) => ({
+const key = (k: string, options: { mod?: boolean; shift?: boolean; alt?: boolean } = {}) => ({
   key: k,
   metaKey: Boolean(options.mod),
   ctrlKey: false,
   shiftKey: Boolean(options.shift),
+  altKey: Boolean(options.alt),
 });
 
 describe("the command list", () => {
@@ -105,6 +108,7 @@ describe("the command list", () => {
       "tidy",
       "group",
       "ungroup",
+      "properties",
       "delete",
     ]);
   });
@@ -431,6 +435,34 @@ describe("the chrome registry", () => {
     expect(ids({ docs: true })).toContain("account.docs");
     // `docs.origin: null` is a self-host without documentation: no row, not a dead one.
     expect(ids({})).not.toContain("account.docs");
+  });
+});
+
+describe("the properties panel is an explicit command (ADR-321)", () => {
+  it("opens on ⌥↵ and from the menu row, for any selection", () => {
+    const board = boardWith(["sticky_note"]);
+    const openProperties = vi.fn();
+    const ctx = { ...contextFor(board), openProperties };
+    const command = commandForShortcut(key("Enter", { alt: true }), ctx);
+    expect(command?.id).toBe("properties");
+    runCommand(command!, ctx);
+    expect(openProperties).toHaveBeenCalledOnce();
+    expect(commandById("properties")!.surfaces).toEqual(["menu", "palette"]);
+    expect(shortcutLabel(commandById("properties")!.shortcut!)).toBe("⌥↵");
+  });
+
+  it("is not offered with nothing selected, and plain ↵ stays with the canvas", () => {
+    const board = boardWith(["sticky_note"]);
+    const empty = { ...contextFor(board, []), openProperties: vi.fn() };
+    expect(commandForShortcut(key("Enter", { alt: true }), empty)).toBeNull();
+    expect(commandForShortcut(key("Enter"), contextFor(board))).toBeNull();
+  });
+
+  it("does not let ⌥ change a key that has no ⌥ of its own", () => {
+    const board = boardWith(["sticky_note", "sticky_note"]);
+    const ctx = contextFor(board);
+    expect(commandForShortcut(key("]", { mod: true, alt: true }), ctx)).toBeNull();
+    expect(commandForShortcut(key("Delete", { alt: true }), ctx)).toBeNull();
   });
 });
 

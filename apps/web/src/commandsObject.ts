@@ -454,6 +454,23 @@ export const COMMANDS: readonly Command[] = [
     run: (ctx) => ungroupWidgets(ctx.board, [...ctx.ids]),
   },
   {
+    // The explicit way into the properties panel (ADR-321): `⋯` opens this menu, and the
+    // panel is a row of it, a key and a search result, never a side effect of selecting.
+    id: "properties",
+    label: () => "menu.properties",
+    group: "arrange",
+    synonyms: {
+      ru: ["свойства", "настройки объекта", "панель свойств", "параметры"],
+      en: ["properties", "object settings", "inspector", "details panel"],
+    },
+    icon: "panel",
+    shortcut: { key: "enter", alt: true },
+    surfaces: ["menu", "palette"],
+    enabled: hasSelection,
+    unavailable: "search.needSelection",
+    run: (ctx) => ctx.openProperties?.(),
+  },
+  {
     id: "delete",
     label: () => "menu.delete",
     group: "danger",

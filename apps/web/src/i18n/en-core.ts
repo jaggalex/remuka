@@ -708,6 +708,7 @@ export const enCore = {
   "info.lockedPlain": "Locked (no author recorded)",
   "menu.lock": "Lock",
   "menu.info": "Info",
+  "menu.properties": "Properties…",
   "menu.rotate90": "Rotate 90°",
   "menu.resetRotation": "Reset rotation",
   "menu.rotateLeft15": "Rotate 15° left",

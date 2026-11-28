@@ -8,6 +8,11 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**Properties is a command (T322, ADR-321).** The object menu and the command search have
+«Свойства…» / "Properties…", and `⌥↵` opens the properties panel for the selection. A key
+without ⌥ of its own no longer fires with ⌥ held, so `⌥⌘]` is not "Bring forward" any more.
+`⌥↵` on a selected picture opens properties, not the viewer.
+
 **A long object menu shows that it scrolls (T322).** The canvas menu of a note or shape holds
 about 25 rows and scrolled on a laptop screen with nothing to say so, which read as a menu cut
 off at the edge. A soft shade now marks an edge with more rows past it, and on a phone the menu

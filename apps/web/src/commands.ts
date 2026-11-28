@@ -61,6 +61,8 @@ export interface CommandContext {
   tidy?: (ids: readonly string[]) => void;
   /** Open the inline editor for one object; editing is the canvas's business. */
   editText?: (id: string) => void;
+  /** Open the side panel on the selection's properties (ADR-321): the explicit way in. */
+  openProperties?: () => void;
 }
 
 /** A key combination, in the shape the keydown handler can match. */
@@ -70,6 +72,8 @@ export interface Shortcut {
   /** ⌘ on macOS, Ctrl elsewhere. */
   mod?: boolean;
   shift?: boolean;
+  /** ⌥ (Alt). A key without it does not fire with ⌥ held, so ⌥↵ is not ↵ (ADR-321). */
+  alt?: boolean;
   /**
    * Claim the key even when the command would do nothing.
    *
@@ -259,11 +263,11 @@ export function shortcutLabel(shortcut: Shortcut): string {
     arrowdown: "↓",
     backspace: "Del",
     delete: "Del",
-    enter: "Enter",
+    enter: "↵",
     " ": "Space",
   };
   const name = named[key] ?? (key.length === 1 ? key.toUpperCase() : key);
-  return `${shortcut.shift ? "⇧" : ""}${shortcut.mod ? "⌘" : ""}${name}`;
+  return `${shortcut.alt ? "⌥" : ""}${shortcut.shift ? "⇧" : ""}${shortcut.mod ? "⌘" : ""}${name}`;
 }
 
 /**
@@ -417,7 +421,7 @@ export function registryCommand(id: string): Command | ChromeCommand | KanbanCom
 
 /** The command that owns this key press, or null. */
 export function commandForShortcut(
-  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey">,
+  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey"> & { altKey?: boolean },
   ctx: CommandContext,
 ): Command | null {
   const key = event.key.toLowerCase();
@@ -428,6 +432,7 @@ export function commandForShortcut(
     if (!shortcut) continue;
     if (Boolean(shortcut.mod) !== mod) continue;
     if (Boolean(shortcut.shift) !== event.shiftKey) continue;
+    if (Boolean(shortcut.alt) !== Boolean(event.altKey)) continue;
     const keys = typeof shortcut.key === "string" ? [shortcut.key] : shortcut.key;
     if (!keys.includes(key)) continue;
     if (!shortcut.always && !command.enabled(ctx)) continue;

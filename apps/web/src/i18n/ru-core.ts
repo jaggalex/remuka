@@ -705,6 +705,7 @@ export const ruCore = {
   "info.lockedPlain": "Заблокировано (автор не записан)",
   "menu.lock": "Заблокировать",
   "menu.info": "Инфо",
+  "menu.properties": "Свойства…",
   "menu.rotate90": "Повернуть на 90°",
   "menu.resetRotation": "Сбросить поворот",
   "menu.rotateLeft15": "Повернуть на 15° влево",
