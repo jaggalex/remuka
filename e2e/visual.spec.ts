@@ -1235,14 +1235,23 @@ test("shapes: five kinds, the kind switch and connectors on the outline", async 
   const diamond = await draw("diamond", { x: 320, y: -240 }, { width: 200, height: 140 });
   const triangle = await draw("triangle", { x: -620, y: 40 }, { width: 220, height: 160 });
 
-  const labels: Array<[string, string, { x: number; y: number }]> = [
-    [rounded, "Заявка", { x: -620, y: -240 }],
-    [rectangle, "Правило", { x: -280, y: -240 }],
-    [ellipse, "Проверка", { x: 20, y: -240 }],
-    [diamond, "Вопрос", { x: 320, y: -240 }],
-    [triangle, "Риск", { x: -620, y: 40 }],
+  const labels: Array<[string, string]> = [
+    [rounded, "Заявка"],
+    [rectangle, "Правило"],
+    [ellipse, "Проверка"],
+    [diamond, "Вопрос"],
+    [triangle, "Риск"],
   ];
-  for (const [, text, at] of labels) {
+  for (const [id, text] of labels) {
+    // Deselect the previous shape so its bar cannot cover the next label's entry point.
+    await page.keyboard.press("Escape");
+    // Corners of a bounding box can be outside the actual shape.
+    const at = await page.evaluate((wanted) => {
+      const widget = window.__remo.widgets.find((entry) => entry.id === wanted);
+      return widget ? { x: widget.x, y: widget.y } : null;
+    }, id);
+    expect(at).not.toBeNull();
+    if (!at) throw new Error(`The drawn shape ${id} is missing`);
     const point = clientPoint(await canvasView(page), at);
     await page.mouse.dblclick(point.x, point.y);
     const editor = page.locator(".inline-editor");

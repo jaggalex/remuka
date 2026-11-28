@@ -81,8 +81,7 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
     !readOnly && event.button === 0 && resizeMembers.some(scalesInBlock)
       ? rotationFrame(resizeMembers)
       : null;
-  // The round handle sits above the frame and is tried before the corners: it is a
-  // separate affordance with its own gesture (ADR-271, T18).
+  // The round handle outside the lower-right corner starts a rotation (ADR-323).
   if (resizeFrame) {
     const turnableMembers = rotationMembers(resizeMembers, widgets);
     if (turnableMembers.length && rotationHandleAt(resizeFrame, world, camera.zoom)) {

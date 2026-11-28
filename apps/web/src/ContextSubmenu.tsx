@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@remo/ui";
 import type { MenuItem } from "./ContextMenu";
+import { placeMenu } from "./selection-ui/placement";
 
 /**
  * A submenu of command rows beside the row that opened it (ADR-322 §3, T322 C).
@@ -32,13 +33,13 @@ export function ContextSubmenu({
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const box = anchor.getBoundingClientRect();
-    const { width, height } = node.getBoundingClientRect();
-    const margin = 8;
-    let left = box.right + 4;
-    if (left + width > window.innerWidth - margin) left = box.left - width - 4;
-    const top = Math.min(Math.max(margin, box.top - 6), window.innerHeight - height - margin);
-    setPlacement({ left: Math.max(margin, left), top });
+    setPlacement(placeMenu(
+      anchor.getBoundingClientRect(),
+      node.getBoundingClientRect(),
+      { width: window.innerWidth, height: window.innerHeight },
+      "horizontal",
+      4,
+    ));
   }, [anchor]);
 
   // Focus moves in once, when the panel lands; coming back from a deeper level leaves it

@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from "react";
+import { clampPosition } from "../selection-ui/placement";
 
 /**
  * Where a panel window may sit, and where it ends up (ADR-129).
@@ -50,19 +51,12 @@ export const RAIL_GAP = 12;
  */
 export function placeWindow(rect: WindowRect, bounds: WindowBounds): WindowPlacement {
   const width = Math.min(rect.width, Math.max(0, bounds.right - bounds.left));
-  let dx = 0;
-  if (rect.left < bounds.left) dx = bounds.left - rect.left;
-  else if (rect.left + width > bounds.right) dx = bounds.right - (rect.left + width);
-
   const available = Math.max(0, bounds.bottom - bounds.top);
   const height = Math.min(rect.height, available);
-  let dy = 0;
-  if (rect.top + height > bounds.bottom) dy = bounds.bottom - (rect.top + height);
-  if (rect.top + dy < bounds.top) dy = bounds.top - rect.top;
 
   return {
-    dx: Math.round(dx),
-    dy: Math.round(dy),
+    dx: Math.round(clampPosition(rect.left, width, bounds.left, bounds.right) - rect.left),
+    dy: Math.round(clampPosition(rect.top, height, bounds.top, bounds.bottom) - rect.top),
     maxHeight: rect.height > available ? Math.round(available) : null,
   };
 }

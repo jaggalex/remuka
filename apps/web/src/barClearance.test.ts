@@ -49,6 +49,20 @@ function overlaps(a: Area, b: Area): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
+function circlesOverlap(a: Area, b: Area): boolean {
+  return Math.hypot((a.left + a.right - b.left - b.right) / 2, (a.top + a.bottom - b.top - b.bottom) / 2)
+    < (a.right - a.left + b.right - b.left) / 2;
+}
+
+function circleTouchesBox(circle: Area, box: Area): boolean {
+  const x = (circle.left + circle.right) / 2;
+  const y = (circle.top + circle.bottom) / 2;
+  return Math.hypot(
+    x - Math.max(box.left, Math.min(x, box.right)),
+    y - Math.max(box.top, Math.min(y, box.bottom)),
+  ) < (circle.right - circle.left) / 2;
+}
+
 const object = (type: Widget["type"], extra: Partial<Widget> = {}): Widget => ({
   id: type,
   type,
@@ -82,7 +96,7 @@ describe("the object bar and the controls around the selection", () => {
   for (const [name, widget, frame] of cases) {
     it(`does not cover a control of ${name}`, () => {
       const target = noteBarTarget({ widget, frame, settings: DEFAULT_SETTINGS, marks: null })!;
-      const width = widget.type === "shape" ? 306 : widget.type === "sticky_note" ? 344 : 352;
+      const width = widget.type === "shape" ? 306 : widget.type === "sticky_note" ? 382 : 352;
       const bar: Area = {
         left: target.placement.left,
         top: target.placement.top,
@@ -95,5 +109,38 @@ describe("the object bar and the controls around the selection", () => {
       expect(bar.top).toBeGreaterThanOrEqual(8);
       expect(bar.bottom).toBeLessThanOrEqual(frame.viewport.height - 8);
     });
+  }
+
+  for (const [width, height] of [[60, 60], [180, 170], [600, 400]] as const) {
+    for (const zoom of [0.5, 1, 2]) {
+      for (const rotation of [0, 45, 90, 180]) {
+        it(`clears every hit area for ${width}×${height} at ${zoom} zoom and ${rotation}°`, () => {
+          const note = object("sticky_note", { width, height, rotation });
+          const viewport = { width: 1440, height: 900 };
+          const edge = 70;
+          const centres = [
+            { x: edge, y: viewport.height / 2 },
+            { x: viewport.width - edge, y: viewport.height / 2 },
+            { x: viewport.width / 2, y: edge },
+            { x: viewport.width / 2, y: viewport.height - edge },
+          ];
+          for (const centre of centres) {
+            const frame = { viewport, camera: { zoom, x: (viewport.width / 2 - centre.x) / zoom, y: (viewport.height / 2 - centre.y) / zoom } };
+            const areas = controlAreas(note, frame);
+            const [pluses, handles] = [areas.slice(0, 4), areas.slice(4)];
+            expect(pluses.some((a, i) => pluses.slice(i + 1).some((b) => overlaps(a, b)))).toBe(false);
+            expect(handles.some((a, i) => handles.slice(i + 1).some((b) => circlesOverlap(a, b)))).toBe(false);
+            expect(handles.some((handle) => pluses.some((plus) => circleTouchesBox(handle, plus)))).toBe(false);
+            const { placement } = noteBarTarget({ widget: note, frame, settings: DEFAULT_SETTINGS, marks: null })!;
+            const bar = { ...placement, right: placement.left + 382, bottom: placement.top + BAR_HEIGHT.note! };
+            expect(bar.top).toBeGreaterThanOrEqual(8);
+            expect(bar.bottom).toBeLessThanOrEqual(viewport.height - 8);
+            expect(bar.right).toBeLessThanOrEqual(viewport.width - 8);
+            expect(pluses.some((plus) => overlaps(bar, plus))).toBe(false);
+            expect(handles.some((handle) => circleTouchesBox(handle, bar))).toBe(false);
+          }
+        });
+      }
+    }
   }
 });

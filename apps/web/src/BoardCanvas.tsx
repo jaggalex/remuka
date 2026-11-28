@@ -548,18 +548,14 @@ export function BoardCanvas({
   const edgeBusy =
     gestures.dragIds.length > 0 || (edgeSource ? gestures.preview.has(edgeSource.id) : false);
 
-  /**
-   * The note toolbar's target: one note, in screen coordinates.
-   *
-   * It hides while the inline editor is open — the formatting toolbar of the editor
-   * is already there, and two rows of controls above the same note would fight.
-   */
+  // Selection bars hide through a move, resize or turn (ADR-323).
   const { stickyBar, arrangeBar, connectorBar, imageBar } = useFloatingBars({
     camera,
     viewport,
     settings,
     selectedIds: visibleSelection,
-    readOnly,
+    hidden: readOnly || gestures.dragIds.length > 0 || gestures.preview.size > 0 ||
+      gestures.rotationDraft !== null || gestures.dragPreview !== null,
     noteMarks,
     editingId,
     resolve: widgetById,

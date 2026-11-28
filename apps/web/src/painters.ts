@@ -560,17 +560,9 @@ export function paintOverlayLayer(input: OverlayPaintInput): void {
       ctx.stroke();
     }
 
-    // The round rotation handle: a 14 px stem and a white 10 px circle with an ink
-    // edge. It turns with the object, so it always sits over the top side the person
-    // sees (ADR-271, T18).
+    // The 10 px rotation circle turns with the object's lower-right corner (ADR-323).
     if (resizeMembers.some(isRotatable)) {
       const handle = rotationHandle(frame, camera.zoom);
-      ctx.strokeStyle = palette.objectInk;
-      ctx.lineWidth = 1.5 / camera.zoom;
-      ctx.beginPath();
-      ctx.moveTo(handle.stemFrom.x, handle.stemFrom.y);
-      ctx.lineTo(handle.stemTo.x, handle.stemTo.y);
-      ctx.stroke();
       ctx.beginPath();
       ctx.arc(handle.point.x, handle.point.y, ROTATE_RADIUS / camera.zoom, 0, Math.PI * 2);
       ctx.fillStyle = palette.objectPaper;

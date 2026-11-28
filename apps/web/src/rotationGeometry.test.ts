@@ -53,13 +53,11 @@ describe("the selection frame of a turned object (T18)", () => {
     expect(frame.box).toMatchObject({ x: -180, y: -50, width: 360, height: 100 });
   });
 
-  it("puts the round handle 14 + 5 screen pixels above the top side", () => {
+  it("puts the round handle 26 screen pixels past both edges of the lower-right corner", () => {
     const frame = rotationFrame([shape()])!;
     const handle = rotationHandle(frame, 2);
-    expect(handle.point.x).toBeCloseTo(0);
-    expect(handle.point.y).toBeCloseTo(-50 - 19 / 2);
-    expect(handle.stemFrom.y).toBeCloseTo(-50);
-    expect(handle.stemTo.y).toBeCloseTo(-50 - 14 / 2);
+    expect(handle.point.x).toBeCloseTo(80 + 26 / 2);
+    expect(handle.point.y).toBeCloseTo(50 + 26 / 2);
   });
 
   it("keeps the opposite corner in the object's axes while resizing", () => {

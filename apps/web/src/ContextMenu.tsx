@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon, IconButton, type IconName } from "@remo/ui";
 import { ContextSubmenu } from "./ContextSubmenu";
+import { areaAt, placeMenu } from "./selection-ui/placement";
 
 /** One swatch of a colour grid. */
 export interface MenuGridChoice {
@@ -183,18 +184,14 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     setGridPlacement(null);
     const node = ref.current;
     if (!node) return;
-    const margin = 8;
-    const { width, height } = node.getBoundingClientRect();
-    const maxLeft = Math.max(margin, window.innerWidth - width - margin);
-    const maxTop = Math.max(margin, window.innerHeight - height - margin);
-    const left = Math.min(Math.max(margin, state.x), maxLeft);
-    // Prefer opening downwards from the click; flip above it when there is no room,
-    // which is what keeps the first items visible instead of just the last ones.
-    const top =
-      state.y + height + margin > window.innerHeight
-        ? Math.min(Math.max(margin, state.y - height), maxTop)
-        : Math.min(Math.max(margin, state.y), maxTop);
-    setPlacement({ left, top });
+    const anchor = state.returnFocus?.getBoundingClientRect();
+    setPlacement(placeMenu(
+      anchor ?? areaAt(state.x, state.y, 0, 0),
+      node.getBoundingClientRect(),
+      { width: window.innerWidth, height: window.innerHeight },
+      "vertical",
+      anchor ? 6 : 0,
+    ));
   }, [state]);
 
   // The menu takes focus when it opens; without it a keyboard user reaches nothing.
@@ -252,13 +249,13 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     if (openGrid == null || !gridRef.current) return;
     const row = ref.current?.querySelector<HTMLElement>(`[data-row="${openGrid}"]`);
     if (!row) return;
-    const anchor = row.getBoundingClientRect();
-    const { width, height } = gridRef.current.getBoundingClientRect();
-    const margin = 8;
-    let left = anchor.right + 4;
-    if (left + width > window.innerWidth - margin) left = anchor.left - width - 4;
-    const top = Math.min(Math.max(margin, anchor.top - 6), window.innerHeight - height - margin);
-    setGridPlacement({ left: Math.max(margin, left), top });
+    setGridPlacement(placeMenu(
+      row.getBoundingClientRect(),
+      gridRef.current.getBoundingClientRect(),
+      { width: window.innerWidth, height: window.innerHeight },
+      "horizontal",
+      4,
+    ));
   }, [openGrid]);
 
   // Placed and visible: only now can a swatch take focus (a hidden node cannot).
