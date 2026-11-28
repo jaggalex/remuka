@@ -12298,7 +12298,7 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 
 ## ADR-321: `⋯` and right click open one object menu; the properties panel opens only on an explicit action (amends ADR-292, ADR-300)
 
-**Status:** proposed (2026-11-28), T322. The decisions below are the owner's, quoted from the T322 session of 2026-11-28; this record awaits the owner's acceptance of its wording. Spec: `spec/selection-ui.md` (П1); build: `spec/selection-ui-build.md`; mockups: Figma page «Selection · T322», frame T322-1.
+**Status:** accepted (2026-11-28, owner), T322. The decisions below are the owner's, quoted from the T322 session of 2026-11-28. Owner on the records and the build spec: «ок»; on the properties key: «Клавиша для «Свойств…» — `⌥↵`». Spec: `spec/selection-ui.md` (П1); build: `spec/selection-ui-build.md`; mockups: Figma page «Selection · T322», frame T322-1.
 
 **Context.** ADR-292 made `⋯` on an object bar open the properties panel, and ADR-300 moved shape lift there. Right click opens the command menu. One button therefore led to the screen edge and the other to a menu beside the pointer, and a person could not predict which. The owner, 2026-11-28: «если мы хотим открыть панель свойств и там менять свойства — то это должно быть явным действием».
 
@@ -12311,7 +12311,7 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 
 ## ADR-322: Every action on a selection is one registry command; menus are short and composed from `menus.json` (extends ADR-050)
 
-**Status:** proposed (2026-11-28), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П2–П5).
+**Status:** accepted (2026-11-28, owner: «ок»), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П2–П5).
 
 **Context.** Shape lift was renamed, moved out of the bar (ADR-300) and was never in the right-click menu or ⌘K, because it was a control drawn by each surface rather than a command. The object menu reached about 25 rows, five of them disabled, and did not fit a laptop screen. ADR-050 left paste, nudge, connect and edit-text outside the registry until commands could take an argument.
 
@@ -12327,7 +12327,7 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 
 ## ADR-323: Canvas controls are placed by their hit areas; the rotation handle sits outside the bottom-right corner (amends ADR-271)
 
-**Status:** proposed (2026-11-28), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П6); mockup frame T322-2.
+**Status:** accepted (2026-11-28, owner: «ок»), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П6); mockup frame T322-2.
 
 **Context.** Controls around a selection were placed by constants. When rotation returned (ADR-271) the round handle took the middle of the top side; the top "+" (ADR-195) was pushed 24 px further out and the object bar's fixed 84 px reserve stopped clearing it, so the bar covered that "+" on every note and shape. T322 stage 1 places the bar against the real hit areas, which moved it 55 px higher. The spec proposed the handle under the bottom side; the mockup showed the conflict moving there, onto the bottom "+".
 
@@ -12339,7 +12339,7 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 
 ## ADR-324: Table and kanban axes share one mechanism; insertion hints appear on intent; every kanban cell accepts a new card (amends ADR-311, ADR-195)
 
-**Status:** proposed (2026-11-28), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П7, П8); mockup frames T322-3 and T322-4.
+**Status:** accepted (2026-11-28, owner: «ок»), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П7, П8); mockup frames T322-3 and T322-4.
 
 **Context.** A table column was added with a "+" on a boundary or «+ Колонка» at the end; a kanban column only with «Добавить колонку справа» in its header menu or a button in the properties panel. The same move was called «Переместить» and «Перенести». «+ Колонка», «+ Строка» and the boundary "+" stayed visible while the table was selected. An occupied kanban cell had no "+", so a second card came only from duplication or the card tool.
 
