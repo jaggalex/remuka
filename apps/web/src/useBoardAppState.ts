@@ -7,7 +7,7 @@ import {
   type ConnectorOptions,
   type StyleSnapshot,
 } from "@remo/doc";
-import { rigidWaypoints } from "@remo/model";
+import { rigidWaypoints, type StickySide } from "@remo/model";
 import { useBoardContextMenu } from "./useBoardContextMenu";
 import { recordChromeUse } from "./chromeUse";
 import { useBoardHeader } from "./useBoardHeader";
@@ -218,6 +218,19 @@ export function useBoardAppState() {
     };
   }, [settings.connectors]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingSide, setEditingSide] = useState<StickySide>("front");
+  /** Open the editor on a chosen side; the visible side is the default. */
+  const editWithSide = useCallback(
+    (id: string | null, side?: StickySide) => {
+      if (!id) {
+        setEditingId(null);
+        return;
+      }
+      setEditingSide(side ?? board.readWidget(id)?.side ?? "front");
+      setEditingId(id);
+    },
+    [board],
+  );
   /** Set once `useBoardChrome` is read: bars can ask for the properties panel earlier. */
   const openPropertiesRef = useRef<() => void>(() => {});
 
@@ -389,7 +402,7 @@ export function useBoardAppState() {
     lastConnector,
     styleClipboard: copiedStyle,
     setSelectedIds,
-    setEditingId,
+    setEditingId: editWithSide,
     openInfo,
     menuPoint,
     requestDelete,
@@ -455,7 +468,7 @@ export function useBoardAppState() {
     addSticky,
     addText,
     addShape,
-    setEditingId,
+    setEditingId: editWithSide,
   });
 
   const { rail, run: runTool, cancelArmed, creationTool, suggestSeries } = useBoardTools({
@@ -487,11 +500,14 @@ export function useBoardAppState() {
 
   /** A double-click opens; closing goes through the empty-sticky rule. */
   const editWidget = useCallback(
-    (id: string | null) => {
-      if (id) setEditingId(id);
-      else finishEditing();
+    (id: string | null, side?: StickySide) => {
+      if (id) editWithSide(id, side);
+      else {
+        setEditingSide("front");
+        finishEditing();
+      }
     },
-    [finishEditing],
+    [editWithSide, finishEditing],
   );
 
   // An existing inline editor would keep writing past the offline limit; close it
@@ -678,6 +694,7 @@ export function useBoardAppState() {
     withdraw,
     hintAllowed,
     editingId,
+    editingSide,
     setEditingId,
     follow,
     dispatchFollow,

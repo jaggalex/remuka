@@ -125,14 +125,14 @@ interface Props {
     point: { x: number; y: number; world: { x: number; y: number } },
   ) => void;
   /** Text of every widget, so the inline editor opens with the current value. */
-  textOf: (id: string) => string;
+  textOf: (id: string, side?: "front" | "back") => string;
   /** Formatted text of a widget, for the editor's initial content. */
-  deltaOf: (id: string) => TextDeltaOp[];
-  onSetText: (id: string, delta: TextDeltaOp[]) => void;
+  deltaOf: (id: string, side?: "front" | "back") => TextDeltaOp[];
+  onSetText: (id: string, delta: TextDeltaOp[], side?: "front" | "back") => void;
   /** Note properties shown in the floating bar, and what each control does. */
   stickyActions: StickyBarActions;
   /** Marks common to the whole note, or null when they differ. */
-  noteMarks: (id: string) => TextMarks | null;
+  noteMarks: (id: string, side?: "front" | "back") => TextMarks | null;
   /** Auto-create a connected note beside `id` and start editing it. */
   onCreateConnected: (
     id: string,
@@ -160,7 +160,9 @@ interface Props {
   focusedWaypoint: { connectorId: string; waypointId: string } | null;
   /** Widget being edited; owned by the app so a toolbar button can trigger it. */
   editingId: string | null;
-  onEdit: (id: string | null) => void;
+  /** The side the editor was opened on; a section flip must not move the caret. */
+  editingSide: "front" | "back";
+  onEdit: (id: string | null, side?: "front" | "back") => void;
   /** Changes whenever a new template is loaded; used to fit once per load. */
   fitKey: string;
   /** Frames whose answers are confirmed shown (ADR-320). */
@@ -242,6 +244,7 @@ export function BoardCanvas({
   onReattachEnd,
   focusedWaypoint,
   editingId,
+  editingSide,
   onEdit,
   fitKey, answersVisible, connected, synced,
   grid,
@@ -477,7 +480,7 @@ export function BoardCanvas({
     const rect = boardRef.current?.getBoundingClientRect();
     if (!rect) return null;
     return editorTargetFor({
-      editingId, widgets, layouts, camera, settings, deltaOf, widgetById, rect, palette,
+      editingId, side: editingSide, widgets, layouts, camera, settings, deltaOf, widgetById, rect, palette,
     });
   }, [camera, deltaOf, editingId, layouts, palette, settings, widgetById, widgets]);
 
@@ -743,7 +746,7 @@ export function BoardCanvas({
         onLineFormat={(id, changes) => {
           board.transact(() => {
             for (const change of changes) {
-              setLineFormat(board, id, change.line, change.format);
+              setLineFormat(board, id, change.line, change.format, editorTarget?.side ?? "front");
             }
           });
         }}
@@ -758,11 +761,9 @@ export function BoardCanvas({
         formatSelection={formatSelection}
         clearSelection={clearSelection}
       />
-      <SectionAnswersLayer
-        widgets={widgets} answersVisible={answersVisible} canFacilitate={canFacilitate}
+      <SectionAnswersLayer widgets={widgets} answersVisible={answersVisible} canFacilitate={canFacilitate}
         connected={connected} camera={camera} viewport={viewport}
-        selectedIds={selectedIds} presenting={presenting} resolve={widgetById}
-      />
+        selectedIds={selectedIds} presenting={presenting} resolve={widgetById} />
       <ArrangeBar
         target={presenting ? null : arrangeBar}
         actions={arrangeActions}

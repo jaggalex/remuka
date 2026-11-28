@@ -16,6 +16,7 @@ import {
 } from "@remo/canvas";
 import {
   inkFor,
+  hasBackSide,
   isRotatable,
   kindOf,
   rotatedBounds,
@@ -191,6 +192,7 @@ export function noteBarTarget(args: {
   const palette = args.palette ?? DEFAULT_PALETTE;
   const ground = groundOfWidget(widget, palette, { resolve: args.resolve });
 
+  const side = widget.side ?? "front";
   return {
     id: widget.id,
     kind:
@@ -218,9 +220,17 @@ export function noteBarTarget(args: {
     align: widget.style?.textAlign ?? "center",
     vAlign: widget.style?.textVAlign ?? "middle",
     marks,
-    ...(widget.lines?.length ? { lines: widget.lines } : {}),
+    ...(side === "back"
+      ? widget.backLines?.length
+        ? { lines: widget.backLines }
+        : {}
+      : widget.lines?.length
+        ? { lines: widget.lines }
+        : {}),
     richBlocks: kindOf(widget.type).richBlocks,
     editable: !widget.locked,
+    side,
+    hasBack: hasBackSide(widget),
   };
 }
 

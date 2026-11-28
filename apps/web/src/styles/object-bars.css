@@ -35,7 +35,7 @@
 .note-selection-bar, .arrange-bar:not(.arrange-shapes) {
   justify-content: space-between;
 }
-.note-selection-bar { width: min(344px, calc(100vw - var(--space-4))); }
+.note-selection-bar { width: min(382px, calc(100vw - var(--space-4))); }
 .arrange-bar:not(.arrange-shapes) { width: min(304px, calc(100vw - var(--space-4))); }
 .arrange-bar:not(.arrange-shapes) > .sb-anchor:first-child > .rm-btn {
   padding-inline: calc(var(--space-5) / 2);

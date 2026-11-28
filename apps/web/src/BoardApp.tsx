@@ -118,6 +118,7 @@ export function BoardApp() {
     withdraw,
     hintAllowed,
     editingId,
+    editingSide,
     setEditingId,
     follow,
     dispatchFollow,
@@ -570,6 +571,7 @@ export function BoardApp() {
           onReattachEnd={onReattachEnd}
           focusedWaypoint={focusedWaypoint}
           editingId={editingId}
+          editingSide={editingSide}
           onEdit={editWidget}
           answersVisible={answersVisible}
           connected={status === "connected"}

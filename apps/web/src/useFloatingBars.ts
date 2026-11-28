@@ -32,7 +32,7 @@ export function useFloatingBars({
   selectedIds: readonly string[];
   readOnly: boolean;
   editingId: string | null;
-  noteMarks: (id: string) => TextMarks | null;
+  noteMarks: (id: string, side?: "front" | "back") => TextMarks | null;
   resolve: (id: string) => Widget | undefined;
   /** The canvas palette: a caption's ground, and the colour window's warning (ADR-273). */
   palette: CanvasPalette;
@@ -50,7 +50,7 @@ export function useFloatingBars({
     if (selectedIds.length !== 1) return null;
     const widget = resolve(selectedIds[0]!);
     if (!widget) return null;
-    const marks = noteMarks(widget.id);
+    const marks = noteMarks(widget.id, widget.side ?? "front");
     return floating.noteBarTarget({ widget, frame, settings, marks, editing: editingId === widget.id, palette, resolve });
   }, [frame, editingId, noteMarks, readOnly, selectedIds, settings, resolve, palette]);
 
