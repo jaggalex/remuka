@@ -83,6 +83,16 @@ test("the sticker menu has a title, a colour grid and gives focus back on Escape
     timeout: 20_000,
   });
 
+  const metricEvents: { name: string; props: Record<string, unknown> }[] = [];
+  await page.route("**/api/selection/used?org=*", async route => {
+    metricEvents.push(route.request().postDataJSON());
+    await route.fulfill({ status: 202, json: { ok: true } });
+  });
+  await page.mouse.click(10, 75);
+  const note = await clientPoint(page, "context-menu-note");
+  await page.mouse.click(note.x, note.y);
+  await expect.poll(() => metricEvents.some(event => event.name === "command.selection")).toBe(true);
+
   await openMenuOn(page, "context-menu-note");
 
   // The title names the object, not the action.
@@ -116,6 +126,15 @@ test("the sticker menu has a title, a colour grid and gives focus back on Escape
   await expect(grid).toHaveCount(0);
   await expect(menu).toHaveCount(0);
   await expect.poll(() => fillOf(page, "context-menu-note")).toBe("#f9d3cd");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+  const target = { objectType: "sticky_note", scope: "object", selectionCount: 1 };
+  const command = { ...target, commandId: "colour", surface: "menu" };
+  await expect.poll(() => metricEvents).toEqual(expect.arrayContaining([
+    { name: "command.selection", props: target },
+    { name: "command.run", props: { ...command, selectionMs: expect.any(Number) } },
+    { name: "command.undo", props: { ...command, undoMs: expect.any(Number) } },
+  ]));
+
 
   // Escape closes the menu and puts focus back on the canvas that opened it.
   await page.evaluate(() => {
