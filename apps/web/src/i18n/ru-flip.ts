@@ -4,6 +4,7 @@ export const ruFlip = {
   "sticky.addBack": "Добавить оборот",
   "sticky.editBack": "Редактировать оборот",
   "sticky.editFront": "Редактировать лицевую сторону",
+  "sticky.backToSection": "← Раздел «{name}»",
   "sticky.frontSide": "Лицевая сторона",
   "sticky.backDraft": "Введите ответ",
   "sticky.backHint": "Esc — готово · пустой оборот не сохранится",

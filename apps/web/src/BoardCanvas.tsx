@@ -66,7 +66,8 @@ export { isEditable };
 import { contextTargetAt, type ContextTarget } from "./canvasTargets";
 import { editorTargetFor } from "./editorTarget";
 import { ConnectorBar, type ConnectorBarActions } from "./ConnectorBar";
-import { StickyBar, type StickyBarActions } from "./StickyBar";
+import { StickyLayer } from "./StickyLayer";
+import type { StickyBarActions } from "./StickyBar";
 import { SectionAnswersLayer } from "./SectionAnswersLayer";
 import { EdgeContinueLayer } from "./EdgeContinueLayer";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
@@ -755,12 +756,10 @@ export function BoardCanvas({
         onCreateConnected={onCreateConnected}
         onClose={() => onEdit(null)}
       />
-      <StickyBar
-        target={presenting ? null : stickyBar}
-        actions={stickyActions}
-        editing={Boolean(editingId)}
-        formatSelection={formatSelection}
-        clearSelection={clearSelection}
+      <StickyLayer
+        target={presenting ? null : stickyBar} actions={stickyActions} editing={Boolean(editingId)}
+        formatSelection={formatSelection} clearSelection={clearSelection}
+        viewport={viewport} resolve={widgetById} onSelect={onSelect}
       />
       <SectionAnswersLayer widgets={widgets} answersVisible={answersVisible} canFacilitate={canFacilitate}
         connected={connected} camera={camera} viewport={viewport} selectedIds={selectedIds}

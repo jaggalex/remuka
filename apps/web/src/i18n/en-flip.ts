@@ -4,6 +4,7 @@ export const enFlip = {
   "sticky.addBack": "Add back side",
   "sticky.editBack": "Edit back side",
   "sticky.editFront": "Edit front side",
+  "sticky.backToSection": "← Section “{name}”",
   "sticky.frontSide": "Front side",
   "sticky.backDraft": "Type the answer",
   "sticky.backHint": "Esc — done · an empty back side isn’t saved",
