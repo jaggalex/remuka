@@ -35,6 +35,7 @@ export function StickyBar({
       <TextBar
         placement={target.placement}
         formatSelection={formatSelection}
+        run={actions.run}
         onMore={() => actions.openProperties()}
       />
     );

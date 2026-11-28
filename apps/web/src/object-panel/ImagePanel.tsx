@@ -1,3 +1,4 @@
+import { useSelectedCommand } from "../selection-ui/commandExecution";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import { setImageAlt } from "@remo/doc";
@@ -51,6 +52,7 @@ export function ImagePanel({
   onMore: (anchor: HTMLElement) => void;
 }) {
   const { t } = useI18n();
+  const run = useSelectedCommand(board, target ? [target.id] : []);
   const { open, setOpen, ref } = usePopover<PopoverName>(target?.id);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
@@ -108,7 +110,7 @@ export function ImagePanel({
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
-          if (file) void replace(file);
+          if (file) void run("image.replace", () => replace(file));
         }}
       />
 
@@ -129,7 +131,7 @@ export function ImagePanel({
           {open === "alt" && (
             <ImageAltWindow
               alt={target.alt ?? ""}
-              onSave={(value) => setImageAlt(board, target.id, value)}
+              onSave={(value) => run("image.description", () => setImageAlt(board, target.id, value))}
               onClose={() => setOpen(null)}
             />
           )}
@@ -147,7 +149,7 @@ export function ImagePanel({
       </BarControl>
 
       <BarControl id="image.open">
-        <Button size="compact" variant="ghost" onClick={() => openImageViewer(target.id)}>
+        <Button size="compact" variant="ghost" onClick={() => run("image.open", () => openImageViewer(target.id))}>
           {t("image.open")}
         </Button>
       </BarControl>

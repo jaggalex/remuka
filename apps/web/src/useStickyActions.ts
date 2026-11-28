@@ -61,6 +61,7 @@ export function useStickyActions({
 
   return useMemo(
     () => ({
+      run,
       setColor: (name, surface) => run("colour", () => setFillColor(board, selectedIds, name), surface),
       setInk: (color, surface) => run("text.colour", () => setTextColor(board, selectedIds, color), surface),
       setStroke: (color, surface) => run("shape.border", () => setShapeStyle(board, selectedIds, { strokeColor: color }), surface),
@@ -72,7 +73,10 @@ export function useStickyActions({
       setFont: (size, surface) => run("text.size", () => setNoteFontSize(board, selectedIds, size), surface),
       toggleMark: (mark, surface) =>
         run(`text.${mark}`, () => toggleNoteMark(board, selectedIds, mark, selectedSide()), surface),
-      setLineBlock: (block) => applyLineBlock(block, selectedSide()),
+      setLineBlock: (block) => run(
+        block === "check" ? "text.checklist" : block === "bullet" ? "text.bullet" : "text.block",
+        () => applyLineBlock(block, selectedSide()),
+      ),
       setLineIndent: (direction) => applyLineIndent(direction, selectedSide()),
       clearFormatting: () => clearTextFormatting(board, selectedIds, selectedSide()),
       setAlign: (align, surface) =>
@@ -91,22 +95,22 @@ export function useStickyActions({
         const id = selectedIds[0];
         if (id) setEditingId(id, selectedSide());
       }, surface),
-      addBack: () => {
+      addBack: () => run("sticky.back", () => {
         const id = selectedIds[0];
         if (id) setEditingId(id, "back");
-      },
-      editBack: () => {
+      }),
+      editBack: () => run("sticky.back", () => {
         const id = selectedIds[0];
         if (id) setEditingId(id, "back");
-      },
-      editFront: () => {
+      }),
+      editFront: () => run("sticky.front", () => {
         const id = selectedIds[0];
         if (id) setEditingId(id, "front");
-      },
+      }),
       connect: () => run("connect", connectSelection),
       canConnect: canJoinSelection,
       openMenu,
-      openProperties,
+      openProperties: () => run("properties", openProperties),
     }),
     [
       applyLineBlock,

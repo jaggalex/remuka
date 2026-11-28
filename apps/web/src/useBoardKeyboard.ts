@@ -8,7 +8,7 @@ import {
   tableCellSelection,
 } from "./tableCellSelection";
 import { isEditable } from "./BoardCanvas";
-import { commandForShortcut, runCommand, type CommandContext } from "./commands";
+import { commandForShortcut, runCommand, runCommandAction, type CommandContext } from "./commands";
 import { openCommandSearch } from "./commandSearchStore";
 import type { RailTool } from "./ToolRail";
 import { openImageViewer } from "./imageViewer";
@@ -183,7 +183,7 @@ useEffect(() => {
       const only = widgets.find((widget) => widget.id === selectedIds[0]);
       if (only?.type === "image") {
         event.preventDefault();
-        openImageViewer(only.id);
+        runCommandAction("image.open", commandContext, "key", () => openImageViewer(only.id));
         return;
       }
     }
@@ -229,7 +229,8 @@ useEffect(() => {
           : undefined;
       if (block) {
         event.preventDefault();
-        onLineBlock(block);
+        const id = block === "check" ? "text.checklist" : block === "bullet" ? "text.bullet" : "text.block";
+        runCommandAction(id, commandContext, "key", () => onLineBlock(block));
         return;
       }
     }
@@ -324,7 +325,7 @@ useEffect(() => {
       const only = widgets.find((w) => w.id === selectedIds[0]);
       if (only && (only.type === "sticky_note" || only.type === "text")) {
         event.preventDefault();
-        addConnectedNote(only.id, event.shiftKey ? "left" : "right");
+        runCommandAction("connect", commandContext, "key", () => addConnectedNote(only.id, event.shiftKey ? "left" : "right"));
       }
       return;
     }
@@ -333,7 +334,7 @@ useEffect(() => {
       const target = widgets.find((w) => w.id === selectedIds[0]);
       if (target && isEditable(target)) {
         event.preventDefault();
-        setEditingId(target.id);
+        runCommandAction("editText", commandContext, "key", () => setEditingId(target.id));
       }
       return;
     }

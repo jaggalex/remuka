@@ -36,12 +36,14 @@ export function TextBar({
   placement,
   formatSelection,
   onMore,
+  run,
 }: {
   placement: { left: number; top: number };
   /** Apply one mark to the editor's selection (the canvas owns the DOM selection). */
   formatSelection: (mark: keyof TextMarks) => void;
   /** `⋯`: the object's menu beside the button (ADR-321). */
   onMore: (anchor: HTMLElement) => void;
+  run: (id: string, action: () => void) => void;
 }) {
   const { t } = useI18n();
   const [caret, setCaret] = useState<EditorFormat>(NO_FORMAT);
@@ -78,13 +80,13 @@ export function TextBar({
 
   const applyLink = (href: string) => {
     const saved = savedRange.current;
-    if (saved) applyEditorHref(saved, href);
+    if (saved) run("text.link", () => applyEditorHref(saved, href));
     closeLink();
   };
 
   const removeLink = () => {
     const saved = savedRange.current;
-    if (saved) applyEditorHref(saved, null);
+    if (saved) run("text.link", () => applyEditorHref(saved, null));
     closeLink();
   };
 
@@ -104,7 +106,7 @@ export function TextBar({
   const block = (next: BarBlock) => {
     const root = editorRoot();
     if (!root) return;
-    dispatchLineBlock(root, caret.block === next ? null : next);
+    run(next === "check" ? "text.checklist" : "text.bullet", () => dispatchLineBlock(root, caret.block === next ? null : next));
   };
 
   const link = () => {
@@ -129,7 +131,7 @@ export function TextBar({
                 icon={icon}
                 size="compact"
                 label={label}
-                onClick={() => formatSelection(mark)}
+                onClick={() => run(`text.${mark}`, () => formatSelection(mark))}
               />
             </Tooltip>
           </BarControl>

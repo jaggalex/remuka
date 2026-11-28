@@ -10,6 +10,7 @@ const COMMAND_IDS = new Set([
   "shape.border", "shape.borderWidth", "shape.kind", "line.routing", "line.width", "line.dash",
   "line.ends", "image.description", "image.replace", "image.open", "section.back",
   "axis.rename", "axis.insertBefore", "axis.insertAfter", "axis.moveBack", "axis.moveForward",
+  "selection.align", "selection.distribute", "selection.types", "text.block",
   "axis.size", "axis.duplicate", "axis.vertical", "axis.delete", "kanban.column.color",
   "kanban.column.wip", "kanban.card.add", "kanban.column.add", "kanban.lane.add",
   "kanban.card.copy", "kanban.card.duplicate", "kanban.card.color", "kanban.card.delete",

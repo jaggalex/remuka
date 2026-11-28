@@ -58,6 +58,7 @@ export interface StickyBarTarget {
 }
 
 export interface StickyBarActions {
+  run: (id: string, action: () => void) => void;
   setColor: (name: string, surface?: SelectionCommandSurface) => void;
   /** `null` restores the automatic colour that follows the fill. */
   setInk: (color: string | null, surface?: SelectionCommandSurface) => void;

@@ -601,18 +601,18 @@ export function useBoardCommands(deps: BoardCommandDeps) {
    */
   const arrangeActions = useMemo<ArrangeBarActions>(
     () => ({
-      align: alignSelection,
-      distribute: distributeSelection,
-      group: () => groupIds([...selectedIds]),
-      ungroup: () => ungroupWidgets(board, [...selectedIds]),
+      align: (edge) => runSelected("selection.align", () => alignSelection(edge)),
+      distribute: (axis) => runSelected("selection.distribute", () => distributeSelection(axis)),
+      group: () => runSelected("group", () => groupIds([...selectedIds])),
+      ungroup: () => runSelected("ungroup", () => ungroupWidgets(board, [...selectedIds])),
       remove: () => requestDelete(selectedIds),
-      tidy: () => onTidy(selectedIds),
+      tidy: () => runSelected("tidy", () => onTidy(selectedIds)),
       canGroup: isGroupable(commandContext),
       canUngroup: selectionHasGroup(commandContext),
-      selectType,
-      setShapeKind: (kind: ShapeKind) => setShapeKind(board, selectedIds, kind),
+      selectType: (type) => runSelected("selection.types", () => selectType(type)),
+      setShapeKind: (kind: ShapeKind) => runSelected("shape.kind", () => setShapeKind(board, selectedIds, kind)),
       openMenu: deps.openObjectMenu,
-      setColour: (color) => {
+      setColour: (color) => runSelected("colour", () => {
         const allConnectors =
           selectedIds.length > 0 &&
           selectedIds.every(
@@ -620,7 +620,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
           );
         if (allConnectors) setConnectorProps(board, selectedIds, { strokeColor: color });
         else setFillColor(board, selectedIds, color);
-      },
+      }),
     }),
     [
       alignSelection,
@@ -628,8 +628,9 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       commandContext,
       distributeSelection,
       groupIds,
-        onTidy,
+      onTidy,
       requestDelete,
+      runSelected,
       selectType,
       selectedIds,
       widgets,
@@ -653,12 +654,12 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       if (!selected.length) return;
       if (selected.every((widget) => widget.type === "connector")) {
         const hex = toneColor(toneIndex, mainLevel("line", selected[0]!.style?.strokeColor));
-        if (hex) setConnectorProps(board, selectedIds, { strokeColor: hex });
+        if (hex) runSelected("colour", () => setConnectorProps(board, selectedIds, { strokeColor: hex }), "key");
         return;
       }
       if (selected.every((widget) => widget.type === "text")) {
         const hex = toneColor(toneIndex, mainLevel("text", selected[0]!.style?.color));
-        if (hex) setTextColor(board, selectedIds, hex);
+        if (hex) runSelected("text.colour", () => setTextColor(board, selectedIds, hex), "key");
         return;
       }
       if (!selected.every((widget) => widget.type === "sticky_note" || widget.type === "shape")) {
@@ -672,9 +673,9 @@ export function useBoardCommands(deps: BoardCommandDeps) {
           : (widget.style?.fillColor ?? DEFAULT_FILL),
       );
       const hex = toneColor(toneIndex, sharedFillLevel(fills));
-      if (hex) setFillColor(board, selectedIds, hex);
+      if (hex) runSelected("colour", () => setFillColor(board, selectedIds, hex), "key");
     },
-    [board, selectedIds, widgets],
+    [board, runSelected, selectedIds, widgets],
   );
 
   return {

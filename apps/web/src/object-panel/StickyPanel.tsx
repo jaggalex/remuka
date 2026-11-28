@@ -237,7 +237,7 @@ export function StickyPanel({
             icon="text"
             size="compact"
             label={t("inspector.editText")}
-            onClick={() => actions.edit("panel")}
+            onClick={() => actions.edit()}
           />
         </Tooltip>
       </BarControl>
@@ -345,7 +345,7 @@ export function StickyPanel({
               iconSize={note ? 18 : undefined}
               size="compact"
               label={t("sticky.linkNeedsEdit")}
-              onClick={() => actions.edit("panel")}
+              onClick={() => actions.edit()}
             />
           </Tooltip>
         )}

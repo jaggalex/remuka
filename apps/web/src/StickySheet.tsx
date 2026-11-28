@@ -25,7 +25,7 @@ export function StickySheet({
       {barContent("stickerSheet", <>
         {backTo && (
           <BarControl id="section.back">
-            <Button variant="ghost" size="compact" className="sticker-sheet-back" onClick={backTo.onClick}>
+            <Button variant="ghost" size="compact" className="sticker-sheet-back" onClick={() => actions.run("section.back", backTo.onClick)}>
               {t("sticky.backToSection", { name: backTo.name })}
             </Button>
           </BarControl>
