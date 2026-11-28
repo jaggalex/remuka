@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Icon } from "@remo/ui";
+import { Icon, IconButton } from "@remo/ui";
 import { InlinePalette, MenuStepControl, type MenuItem } from "./ContextMenu";
+import { useI18n } from "./i18n";
 import { placeMenu } from "./selection-ui/placement";
 
 /**
@@ -25,6 +26,7 @@ export function ContextSubmenu({
   /** Left or Escape: this level closes and focus returns to `anchor`. */
   onBack: () => void;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement | null>(null);
   const [placement, setPlacement] = useState<{ left: number; top: number } | null>(null);
   const [open, setOpen] = useState<{ item: MenuItem; anchor: HTMLElement } | null>(null);
@@ -56,6 +58,7 @@ export function ContextSubmenu({
   const back = () => {
     onBack();
     anchor.focus();
+    if (document.activeElement !== anchor) requestAnimationFrame(() => anchor.focus());
   };
 
   const enter = (row: MenuItem, element: HTMLElement) => {
@@ -115,8 +118,11 @@ export function ContextSubmenu({
       }}
       role="menu"
       aria-label={item.label}
+      data-has-child={open ? "" : undefined}
       onKeyDown={onKey}
     >
+      <IconButton className="context-menu-back" variant="ghost" size="compact"
+        icon="chevron-left" label={t("menu.backToParent")} onClick={back} />
       {rows.map((group, groupIndex) => (
         <div className="context-menu-group" key={groupIndex} role="presentation">
           {group.map((row) => {
@@ -139,6 +145,7 @@ export function ContextSubmenu({
                 aria-haspopup={row.submenu ? "menu" : undefined}
                 aria-expanded={row.submenu ? open?.item === row : undefined}
                 onPointerEnter={(event) => {
+                  if (window.matchMedia("(max-width: 600px), (hover: none)").matches) return;
                   if (row.submenu && !row.disabled) setOpen({ item: row, anchor: event.currentTarget });
                   else if (open) setOpen(null);
                 }}

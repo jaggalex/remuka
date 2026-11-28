@@ -168,7 +168,7 @@ export function AnchoredAxisSize({ anchor, ...props }: AxisSizeProps & { anchor:
 
   return createPortal(
     <div ref={host} className="axis-size-portal">
-      <PanelWindow><AxisSizePopover {...props} /></PanelWindow>
+      <AxisSizePopover {...props} />
     </div>,
     document.body,
   );

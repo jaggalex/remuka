@@ -322,6 +322,9 @@ export function buildBoardMenu({
     // The menu is the command list: same rows, same enablement, same run as the keyboard
     // and the panel (ADR-050). Info needs the click point, which is what `menuPoint` is for.
     result.point = { x, y };
+    if (!target.ids.every(id => commandContext.ids.includes(id)) || target.ids.length !== commandContext.ids.length) {
+      result.select = [...target.ids];
+    }
     const context: CommandContext = { ...commandContext, ids: target.ids };
     const frame = target.ids.length === 1 ? board.readWidget(target.ids[0]!) : undefined;
     const readOnly = (commandId: string) =>

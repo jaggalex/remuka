@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon, IconButton, type IconName } from "@remo/ui";
 import { ContextSubmenu } from "./ContextSubmenu";
+import { useI18n } from "./i18n";
 import { areaAt, placeMenu } from "./selection-ui/placement";
 
 /** One swatch of a colour grid. */
@@ -173,6 +174,7 @@ export function InlinePalette({ grid, disabled }: { grid: MenuGrid; disabled?: b
  * title, grouped rows 36 px high, the dangerous row last — is ADR-267 §3.
  */
 export function ContextMenu({ state, onClose }: { state: MenuState | null; onClose: () => void }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   /** What held focus before the menu opened; Escape gives it back (T6). */
@@ -245,7 +247,9 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     setOpenGrid(null);
     setGridPlacement(null);
     if (at != null) {
-      ref.current?.querySelector<HTMLElement>(`[data-row="${at}"]`)?.focus();
+      const row = ref.current?.querySelector<HTMLElement>(`[data-row="${at}"]`);
+      row?.focus();
+      if (row && document.activeElement !== row) requestAnimationFrame(() => row.focus());
     }
   }, [openGrid]);
 
@@ -413,6 +417,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         aria-expanded={item.grid || item.submenu ? openGrid === index : undefined}
         onPointerEnter={() => {
           // A submenu opens on hover, as desktop menus do; a colour grid waits for a click.
+          if (window.matchMedia("(max-width: 600px), (hover: none)").matches) return;
           if (item.submenu && !item.disabled) openGridAt(index);
           else if (openGrid != null && flat[openGrid]?.submenu) setOpenGrid(null);
         }}
@@ -453,6 +458,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         }}
         role="menu"
         aria-label={state.title}
+        data-has-child={gridItem ? "" : undefined}
         onKeyDown={onMenuKey}
       >
         <div className="context-menu-title" role="presentation">
@@ -495,6 +501,8 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
           onKeyDown={onGridKey}
         >
           <div className="context-menu-title" role="presentation">
+            <IconButton className="context-menu-back" variant="ghost" size="compact"
+              icon="chevron-left" label={t("menu.backToParent")} onClick={closeGrid} />
             {gridItem.grid.title}
           </div>
           {gridItem.grid.layout === "list" ? (

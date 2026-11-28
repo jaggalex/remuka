@@ -222,7 +222,7 @@
 
 .context-menu-swatch-grid {
   display: grid;
-  grid-template-columns: repeat(7, var(--space-7));
+  grid-template-columns: repeat(7, var(--space-8));
   gap: var(--space-2);
 }
 
@@ -247,14 +247,14 @@
   color: var(--text-column-menu-heading);
 }
 .context-menu-inline-palette .context-menu-swatch-grid {
-  grid-template-columns: repeat(7, minmax(0, var(--space-7)));
+  grid-template-columns: repeat(7, minmax(0, var(--space-8)));
   gap: calc(var(--space-2) - 1px);
 }
 .context-menu-inline-palette .context-menu-swatch { max-width: 100%; }
 
 .context-menu-swatch {
-  width: var(--space-7);
-  height: var(--space-7);
+  width: var(--space-8);
+  height: var(--space-8);
   padding: 0;
   border: var(--panel-border-width) solid var(--border-ink);
   border-radius: var(--radius-sm);
@@ -330,14 +330,12 @@
     }
 
     & .context-menu-swatch-grid {
-      grid-template-columns: repeat(7, var(--space-5));
+      grid-template-columns: repeat(7, var(--space-8));
       gap: calc(var(--space-3) / 2);
     }
 
     & .context-menu-swatch {
       box-sizing: border-box;
-      width: var(--space-5);
-      height: var(--space-5);
       border-width: thin;
     }
 
@@ -377,3 +375,16 @@
 .context-menu-sub-host {
   display: contents;
 }
+
+.context-menu-back { display: none; }
+
+/* On narrow screens one menu fits comfortably. Each submenu can return to its opener. */
+@media (max-width: 600px) {
+  .context-menu[data-has-child] { visibility: hidden; }
+  .context-menu-sub:not([data-has-child]) { visibility: visible; }
+  .context-menu-back { display: inline-flex; margin-inline-end: var(--space-2); }
+  .context-menu-sub > .context-menu-back { margin: var(--space-1); }
+}
+
+.context-menu-icon-row .rm-icon-btn,
+.context-menu-back { min-width: var(--space-8); min-height: var(--space-8); }

@@ -396,7 +396,12 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
     return;
   }
 
-  if (readOnly) return;
+  if (readOnly) {
+    const layout = hit && layouts.get(hit.id);
+    const card = layout ? placementAt(layout, world) : null;
+    onSelect(card ? [card.cardId] : hit ? expandGroups(widgets, [hit.id]) : []);
+    return;
+  }
   if (hit && layouts.has(hit.id)) {
     const layout = layouts.get(hit.id)!;
     const placement = placementAt(layout, world);

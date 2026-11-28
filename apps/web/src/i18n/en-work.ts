@@ -6,6 +6,7 @@
  */
 export const enWork = {
   // The canvas context menu (ADR-267).
+  "menu.backToParent": "Back to previous menu",
   "menu.colour": "Colour",
   "menu.clipboard": "Clipboard",
   "menu.group.order": "Order",

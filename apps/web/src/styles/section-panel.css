@@ -353,7 +353,8 @@
   justify-content: center;
   gap: var(--space-1);
   box-sizing: border-box;
-  min-height: 28px;
+  min-height: var(--space-8);
+  min-width: var(--space-8);
   padding: 0 var(--space-2);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-sm);
@@ -406,6 +407,7 @@
   transition: opacity var(--dur-1) var(--ease);
 }
 
+.table-insert[data-reveal],
 .table-insert:hover,
 .table-insert:focus-visible {
   border-color: var(--border-focus);
@@ -494,6 +496,7 @@
 
 .axis-size-portal {
   position: fixed;
+  inset: 0 auto auto 0;
   z-index: var(--z-popover);
 }
 

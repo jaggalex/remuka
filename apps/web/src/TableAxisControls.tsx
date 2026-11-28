@@ -5,6 +5,7 @@ import { layoutTable, type Camera, type TableGrid } from "@remo/canvas";
 import { clampAxisSize, type Widget } from "@remo/model";
 import { Icon } from "@remo/ui";
 import { useI18n } from "./i18n";
+import { executePartCommand } from "./selection-ui/commandExecution";
 import { TableBandCorner } from "./TableBandCorner";
 
 type AxisKind = "column" | "row";
@@ -58,6 +59,7 @@ export function TableAxisControls({
   onNotice?: (text: string) => void;
 }) {
   const { t } = useI18n();
+  const [nearAxis, setNearAxis] = useState<{ frameId: string; axisId: string } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
@@ -75,12 +77,12 @@ export function TableAxisControls({
     const layout = tableLayoutOf(board, frameId);
     if (!layout) return;
     const axes = kind === "column" ? layout.columns : layout.rows;
-    const created = addAxis(board, frameId, kind, {
+    const created = executePartCommand(board, `table.${kind}`, beforeId ? "axis.insertBefore" : "axis.insertAfter", () => addAxis(board, frameId, kind, {
       title: placeholder(kind, axes.length === 0 ? 2 : axes.length + 1),
       firstTitle: placeholder(kind, 1),
       oppositeTitle: placeholder(kind === "column" ? "row" : "column", 1),
       ...(beforeId ? { beforeId } : {}),
-    });
+    }), "bar");
     if (created) onCreated(frameId, created);
   };
 
@@ -91,7 +93,7 @@ export function TableAxisControls({
         ? layout?.columns.find((entry) => entry.id === axisId)
         : layout?.rows.find((entry) => entry.id === axisId);
     const wasAuto = !axis?.size || axis.size === "auto";
-    setAxisSize(board, frameId, axisId, clampAxisSize(kind, px));
+    executePartCommand(board, `table.${kind}`, "axis.size", () => setAxisSize(board, frameId, axisId, clampAxisSize(kind, px)), "bar");
     if (wasAuto) onNotice?.(t("section.size.autoResize.offToast"));
   };
 
@@ -115,6 +117,8 @@ export function TableAxisControls({
         const rowPill = toScreen(grid.origin.x, bottom);
         const lastAxis = selectedAxis?.frameId === frame.id ? selectedAxis.axisId : null;
         const empty = grid.rows.length === 0 || grid.columns.length === 0;
+        const near = (axisId: string | undefined) => nearAxis?.frameId === frame.id && nearAxis.axisId === axisId;
+        const hoverAxis = (axisId: string, hovered: boolean) => setNearAxis(hovered ? { frameId: frame.id, axisId } : null);
         return (
           <div key={frame.id}>
             {grid.columns.map((column) => {
@@ -135,6 +139,7 @@ export function TableAxisControls({
                   label={t("section.size.handleColumn", { name })}
                   hint={t("section.size.handleHint")}
                   preview={live ? t("section.size.px", { n: live.size }) : null}
+                  onHover={hovered => hoverAxis(column.axis.id, hovered)}
                   onStart={(clientX) => {
                     const next: Drag = {
                       frameId: frame.id,
@@ -188,6 +193,7 @@ export function TableAxisControls({
                   label={t("section.size.handleRow", { name })}
                   hint={t("section.size.handleHint")}
                   preview={live ? t("section.size.px", { n: live.size }) : null}
+                  onHover={hovered => hoverAxis(row.axis.id, hovered)}
                   onStart={(clientY) => {
                     const next: Drag = {
                       frameId: frame.id,
@@ -250,6 +256,7 @@ export function TableAxisControls({
                       key={`ic:${column.axis.id}`}
                       type="button"
                       className="table-insert"
+                      data-reveal={near(previous.axis.id) || undefined}
                       style={{ left: at.left, top: at.top - EDGE_GAP - 10 }}
                       aria-label={t("section.edge.insertColumn", {
                         a: previous.axis.title || t("section.axis.untitled"),
@@ -276,6 +283,7 @@ export function TableAxisControls({
                       key={`ir:${row.axis.id}`}
                       type="button"
                       className="table-insert"
+                      data-reveal={near(previous.axis.id) || undefined}
                       style={{ left: at.left - EDGE_GAP - 10, top: at.top }}
                       aria-label={t("section.edge.insertRow", {
                         a: previous.axis.title || t("section.axis.untitled"),
@@ -297,7 +305,7 @@ export function TableAxisControls({
                 <button
                   type="button"
                   className="table-edge-add is-column"
-                  data-reveal={empty || lastAxis === grid.columns.at(-1)?.axis.id || undefined}
+                  data-reveal={empty || lastAxis === grid.columns.at(-1)?.axis.id || near(grid.columns.at(-1)?.axis.id) || undefined}
                   style={{
                     left: columnPill.left + EDGE_GAP,
                     top: columnPill.top,
@@ -316,7 +324,7 @@ export function TableAxisControls({
                 <button
                   type="button"
                   className="table-edge-add is-row"
-                  data-reveal={empty || lastAxis === grid.rows.at(-1)?.axis.id || undefined}
+                  data-reveal={empty || lastAxis === grid.rows.at(-1)?.axis.id || near(grid.rows.at(-1)?.axis.id) || undefined}
                   style={{
                     left: rowPill.left,
                     top: rowPill.top + EDGE_GAP,
@@ -360,6 +368,7 @@ function ResizeHandle({
   label,
   hint,
   preview,
+  onHover,
   onStart,
   onMove,
   onEnd,
@@ -374,6 +383,7 @@ function ResizeHandle({
   label: string;
   hint: string;
   preview: string | null;
+  onHover: (hovered: boolean) => void;
   onStart: (at: number) => void;
   onMove: (at: number) => void;
   onEnd: () => void;
@@ -397,6 +407,8 @@ function ResizeHandle({
           ? { left, top, width: HANDLE_HALF * 2, height: length }
           : { left, top, height: HANDLE_HALF * 2, width: length }
       }
+      onPointerEnter={() => onHover(true)}
+      onPointerLeave={() => onHover(false)}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.preventDefault();

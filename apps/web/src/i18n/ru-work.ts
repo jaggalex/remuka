@@ -6,6 +6,7 @@
  */
 export const ruWork = {
   // The canvas context menu (ADR-267).
+  "menu.backToParent": "Назад в предыдущее меню",
   "menu.colour": "Цвет",
   "menu.clipboard": "Буфер обмена",
   "menu.group.order": "Порядок",
