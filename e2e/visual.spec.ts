@@ -25,6 +25,7 @@ import {
   setAccountTheme,
   watchSave,
 } from "./helpers";
+import { surfaceViolations } from "./invariants";
 
 /**
  * Visual evidence and screen contracts (roadmap Q2.1).
@@ -758,6 +759,7 @@ test("a kanban room and its export show the same picture", async ({ page }, test
   await freshBoard(page, "visual-kanban");
   await capture(page, page.locator(".app"), "board-kanban");
   await exportRoom(page, testInfo, "board-kanban-export", [5316, 1496], "kanban-export.png");
+  await exportRoom(page, testInfo, "board-kanban-export-pdf", [5316, 1496], "kanban-export.pdf");
 });
 
 /**
@@ -1937,26 +1939,41 @@ async function exportRoom(
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
   await expect(page.locator(".export-dialog")).toBeVisible();
   await page.locator(".export-dialog .export-scopes .export-choice", { hasText: "Whole room" }).click();
+  const pdf = filename.endsWith(".pdf");
+  if (pdf) await page.locator(".export-dialog .export-choice", { hasText: "PDF" }).click();
   const download = page.waitForEvent("download");
-  await page.locator(".export-dialog").getByRole("button", { name: "Download PNG", exact: true }).click();
-  const png = await download;
+  await page.locator(".export-dialog").getByRole("button", { name: pdf ? "Download PDF" : "Download PNG", exact: true }).click();
+  const exportFile = await download;
   const file = testInfo.outputPath(filename);
-  await png.saveAs(file);
+  await exportFile.saveAs(file);
   await expect(page.locator(".export-status.done")).toBeVisible({ timeout: 20_000 });
   const sheet = page.getByRole("dialog").filter({ has: page.locator(".export-dialog") });
   await sheet.getByRole("button", { name: "Close", exact: true }).click();
   await expect(sheet).toBeHidden();
   const bytes = await readFile(file);
-  expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  let pictureBytes = bytes;
+  if (pdf) {
+    expect(bytes.subarray(0, 8).toString()).toBe("%PDF-1.4");
+    expect(bytes.includes("/Count 1")).toBe(true);
+    // The exporter embeds the canvas as a JPEG. Decode that picture in Chromium.
+    const image = bytes.indexOf("/Subtype /Image");
+    expect(image).toBeGreaterThan(0);
+    const stream = bytes.indexOf("\nstream\n", image);
+    const length = Number(bytes.subarray(image, stream).toString().match(/\/Length (\d+)/)?.[1]);
+    expect(length).toBeGreaterThan(0);
+    pictureBytes = bytes.subarray(stream + 8, stream + 8 + length);
+  } else {
+    expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  }
   const preview = await page.context().newPage();
   try {
     await preview.setContent('<!doctype html><style>html,body{margin:0;background:white}img{display:block;max-width:1200px;height:auto}</style><img alt="Exported room">');
     const picture = preview.getByRole("img", { name: "Exported room" });
-    const naturalSize = await picture.evaluate(async (image: HTMLImageElement, data) => {
-      image.src = `data:image/png;base64,${data}`;
+    const naturalSize = await picture.evaluate(async (image: HTMLImageElement, { mime, data }) => {
+      image.src = `data:${mime};base64,${data}`;
       await image.decode();
       return [image.naturalWidth, image.naturalHeight];
-    }, bytes.toString("base64"));
+    }, { mime: pdf ? "image/jpeg" : "image/png", data: pictureBytes.toString("base64") });
     expect(naturalSize).toEqual(dimensions);
     await capture(preview, picture, name, [], false);
   } finally {
@@ -2122,4 +2139,118 @@ test("the command search keeps its artboard shape", async ({ page }) => {
   await expect(page.getByRole("option").first()).toBeVisible();
 
   await capture(page, page.locator(".rm-command"), "command-search");
+});
+
+test("T322 selection surfaces fit desktop and phone in both themes", async ({ page }) => {
+  test.setTimeout(120_000);
+  const account = await freshBoard(page, "visual-selection-t322", { template: "empty" });
+  const app = page.locator(".app");
+  const fit = page.getByRole("button", { name: "Fit", exact: true });
+  const matrix = [
+    { width: 1440, theme: "light" },
+    { width: 1440, theme: "dark" },
+    { width: 390, theme: "light" },
+    { width: 390, theme: "dark" },
+  ] as const;
+  const view = async (width: number, theme: "light" | "dark") => {
+    await page.setViewportSize({ width, height: 900 });
+    await setTheme(page, theme);
+    await fit.click();
+    await calmMotion(page);
+  };
+  await seedObject(page, account.boardId, {
+    type: "shape", x: 0, y: 0, width: 210, height: 110, rotation: -12, content: "Plan",
+  });
+  await expect.poll(() => page.evaluate(() => window.__remo.widgets.some(w => w.type === "shape"))).toBe(true);
+  for (const { width, theme } of matrix) {
+    await view(width, theme);
+    const p = clientPoint(await canvasView(page), { x: 0, y: 0 });
+    if (width === 1440) {
+      const zoomOut = page.getByRole("button", { name: "Zoom out", exact: true });
+      for (let i = 0; i < 5; i += 1) await zoomOut.click();
+      await page.mouse.click(p.x, p.y);
+      const bar = page.getByRole("toolbar", { name: "Object properties" });
+      await expect(bar).toBeVisible();
+      await expect(bar.locator("[data-object-menu]")).toBeVisible();
+      await capture(page, app, `t322-rotation-${width}-${theme}`);
+    }
+    await page.mouse.click(p.x, p.y, { button: "right" });
+    const menu = page.getByRole("menu", { name: "Shape", exact: true });
+    const text = menu.getByRole("menuitem", { name: "Text", exact: true });
+    await text.focus();
+    await page.keyboard.press("ArrowRight");
+    const submenu = page.getByRole("menu", { name: "Text", exact: true });
+    await expect(submenu.getByRole("menuitem", { name: "Text size", exact: true })).toBeFocused();
+    expect(await surfaceViolations(page, "selection menu", ".context-menu")).toEqual([]);
+    if (width === 390) await expect(menu).toBeHidden();
+    await capture(page, app, `t322-menu-${width}-${theme}`);
+    await page.keyboard.press("Escape");
+    await expect(text).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
+
+  const tableRoom = await freshBoard(page, "visual-table-t322", { template: "empty" });
+  const frameId = await seedObject(page, tableRoom.boardId, {
+    type: "frame", x: 0, y: 0, width: 560, height: 330, title: "Plan",
+  });
+  await expect.poll(() => page.evaluate(id => window.__remo.widgets.some(w => w.id === id), frameId)).toBe(true);
+  const section = clientPoint(await canvasView(page), { x: 0, y: -140 });
+  await page.mouse.click(section.x, section.y);
+  await page.keyboard.press("Alt+Enter");
+  await openFold(page, "More settings");
+  await page.getByRole("radio", { name: "Table", exact: true }).click();
+  const layoutPrompt = page.locator(".section-layout-card");
+  if (await layoutPrompt.isVisible()) await applyDefaultTableLayout(page);
+  const heading = page.getByRole("button", { name: "Columns: Column 1", exact: true });
+  await expect(heading).toBeVisible();
+  await page.getByRole("button", { name: "Hide the panel" }).click();
+  for (const { width, theme } of matrix) {
+    await view(width, theme);
+    await expect(heading).toBeVisible();
+    await heading.press("Shift+F10");
+    const size = page.getByRole("menuitem", { name: "Size…", exact: true });
+    await expect(size).toBeVisible();
+    await capture(page, app, `t322-table-${width}-${theme}`);
+    await size.click();
+    const popover = page.locator(".axis-size-portal .rm-popover");
+    await expect(popover).toBeFocused();
+    expect(await surfaceViolations(page, "axis size", ".axis-size-portal .rm-popover")).toEqual([]);
+    await capture(page, app, `t322-table-size-${width}-${theme}`);
+    await page.keyboard.press("Escape");
+    await expect(heading).toBeFocused();
+    await page.keyboard.press("Escape");
+  }
+
+  await freshBoard(page, "visual-kanban-t322");
+  for (const { width, theme } of matrix) {
+    await view(width, theme);
+    const card = await page.evaluate(() => window.__remo.layouts.flatMap(layout => layout.placements)[0]);
+    let p = clientPoint(await canvasView(page), card);
+    if (width === 390) {
+      // Centre the occupied cell before zooming so the phone comparison shows its controls.
+      await page.mouse.move(p.x, p.y);
+      await page.mouse.down({ button: "middle" });
+      await page.mouse.move(220, 410, { steps: 4 });
+      await page.mouse.up({ button: "middle" });
+      await page.keyboard.down("Control");
+      for (let i = 0; i < 8; i += 1) await page.mouse.wheel(0, -50);
+      await page.keyboard.up("Control");
+      await expect.poll(() => page.evaluate(() => window.__remo.camera.zoom)).toBeGreaterThanOrEqual(0.6);
+      p = clientPoint(await canvasView(page), card);
+    }
+    await page.mouse.move(p.x, p.y);
+    const add = page.getByRole("button", { name: "Add card in Backlog, Product", exact: true });
+    await expect(add).toBeVisible();
+    if (width === 390) {
+      const target = await add.boundingBox();
+      expect(target?.width).toBeGreaterThanOrEqual(32);
+      expect(target?.height).toBeGreaterThanOrEqual(32);
+    }
+    expect(await add.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+    await capture(page, app, `t322-kanban-${width}-${theme}`);
+  }
 });
