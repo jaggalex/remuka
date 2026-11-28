@@ -194,3 +194,19 @@ export function menuProblems(file: MenusFile): string[] {
   }
   return problems;
 }
+
+/** A row of a part's menu: one command, or two that share a row. */
+export type PartRow = string | [string, string];
+
+/**
+ * A part's menu — an axis, a kanban card, cell or body — as ids per group, in the file's
+ * order (T322 C4). Parts have no icon rows and no submenus (`menuProblems` refuses them),
+ * so the surfaces that draw them only bind each id to its write.
+ */
+export function partGroups(context: string, file: MenusFile = MENUS): PartRow[][] {
+  const spec = file.contexts[context];
+  if (!spec) return [];
+  return spec.menu
+    .filter((group): group is MenuEntry[] => Array.isArray(group))
+    .map((group) => group.map((entry) => (typeof entry === "string" ? entry : ([...entry.pair] as [string, string]))));
+}

@@ -12,6 +12,7 @@ import {
   menuProblems,
   OBJECT_ROW_LIMIT,
   PART_ROW_LIMIT,
+  partGroups,
   reachableIds,
   topLevelRows,
   type MenusFile,
@@ -108,6 +109,18 @@ describe("menus.json", () => {
       expect((ruWork as Record<string, string>)[sub.label], `ru ${name}`).toBeTruthy();
       expect((enWork as Record<string, string>)[sub.label], `en ${name}`).toBeTruthy();
     }
+  });
+});
+
+describe("a part's menu", () => {
+  it("reads as ids per group, with the two moves as one pair (T322 C4)", () => {
+    expect(partGroups("kanban.column")).toEqual([
+      ["axis.rename", "axis.insertBefore", "axis.insertAfter", ["axis.moveBack", "axis.moveForward"]],
+      ["kanban.column.color", "kanban.column.wip"],
+      ["axis.delete"],
+    ]);
+    expect(partGroups("kanban.cell")).toEqual([["kanban.card.add"], ["kanban.column.add", "kanban.lane.add"]]);
+    expect(partGroups("nope")).toEqual([]);
   });
 });
 

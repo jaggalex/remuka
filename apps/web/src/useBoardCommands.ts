@@ -452,6 +452,8 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       },
       openProperties: deps.openProperties,
       downloadOriginal: deps.downloadOriginal,
+      t: deps.t,
+      notice: deps.notice,
     }),
     [
       actor,
@@ -470,6 +472,8 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       widgets,
       deps.openProperties,
       deps.downloadOriginal,
+      deps.t,
+      deps.notice,
     ],
   );
 

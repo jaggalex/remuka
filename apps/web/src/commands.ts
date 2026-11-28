@@ -66,6 +66,10 @@ export interface CommandContext {
   openProperties?: () => void;
   /** Download an image's original; absent without `board.export` (ADR-275). */
   downloadOriginal?: (fileId: string) => void;
+  /** Words a command writes into the document (a table's placeholder axes, T322 C4). */
+  t?: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+  /** A short notice after a command ("Table removed, cells kept"); the app owns it. */
+  notice?: (text: string) => void;
 }
 
 /** A key combination, in the shape the keydown handler can match. */

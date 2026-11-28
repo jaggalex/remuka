@@ -49,4 +49,6 @@ export interface BoardCommandDeps {
   openObjectMenu: (anchor: HTMLElement) => void;
   /** Download an image's original file; only offered with `board.export` (ADR-275). */
   downloadOriginal?: (fileId: string) => void;
+  /** A short notice after a command; the app owns where it shows. */
+  notice?: (text: string) => void;
 }

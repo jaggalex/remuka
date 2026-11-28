@@ -147,6 +147,7 @@ export function ImagePanel({
         label={t("sticky.more")}
         aria-haspopup="menu"
         // The picture's menu (ADR-321): natural size and the original are rows of it now.
+        data-object-menu=""
         onClick={(event) => onMore(event.currentTarget)}
       />
     </ObjectBar>

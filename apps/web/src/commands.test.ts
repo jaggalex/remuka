@@ -109,6 +109,9 @@ describe("the command list", () => {
       "tidy",
       "group",
       "ungroup",
+      "frame.cover",
+      "frame.toTable",
+      "frame.toFree",
       "image.naturalSize",
       "image.downloadOriginal",
       "properties",
@@ -515,6 +518,67 @@ describe("«Тень» is one value command (ADR-322 §1)", () => {
     expect(commandById("shadow")!.enabled(contextFor(locked))).toBe(false);
   });
 
+});
+
+describe("a section's own rows are registry commands (T322 C4)", () => {
+  const frames = (patch: Partial<Widget> = {}) => {
+    const board = new BoardDocument();
+    createWidget(board, {
+      id: "f1",
+      type: "frame",
+      parentId: null,
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 300,
+      title: "Section",
+      ...patch,
+    } as Widget);
+    return board;
+  };
+
+  it("makes the section the room's cover and takes it back", () => {
+    const board = frames();
+    const ctx = contextFor(board, ["f1"]);
+    const cover = commandById("frame.cover")!;
+    expect(cover.label(ctx)).toBe("home.makeCover");
+    runCommand(cover, ctx);
+    expect(board.meta.get("coverFrameId")).toBe("f1");
+    expect(cover.label(ctx)).toBe("home.useBoardCover");
+    runCommand(cover, ctx);
+    expect(board.meta.get("coverFrameId")).toBeUndefined();
+  });
+
+  it("offers «to table» on a free section and «to section» on a table only", () => {
+    const free = { kind: "objects" as const, widgets: [...frames().widgets.values()] };
+    const table = {
+      kind: "objects" as const,
+      widgets: [
+        ...frames({ layout: { kind: "table", columns: [{ id: "c", title: "A" }], rows: [{ id: "r", title: "1" }], active: true } })
+          .widgets.values(),
+      ],
+    };
+    expect(commandById("frame.toTable")!.applies!(free)).toBe(true);
+    expect(commandById("frame.toFree")!.applies!(free)).toBe(false);
+    expect(commandById("frame.toTable")!.applies!(table)).toBe(false);
+    expect(commandById("frame.toFree")!.applies!(table)).toBe(true);
+  });
+
+  it("turns a table back into a section and says the cells are kept", () => {
+    const board = frames({
+      layout: { kind: "table", columns: [{ id: "c", title: "A" }], rows: [{ id: "r", title: "1" }], active: true },
+    });
+    const notice = vi.fn();
+    const ctx = { ...contextFor(board, ["f1"]), t: (key: string) => key, notice };
+    runCommand(commandById("frame.toFree")!, ctx as CommandContext);
+    expect(board.readWidget("f1")!.layout?.active).toBe(false);
+    expect(notice).toHaveBeenCalledWith("section.view.removed");
+  });
+
+  it("is refused on a locked section", () => {
+    const board = frames({ locked: true });
+    expect(commandById("frame.toTable")!.enabled(contextFor(board, ["f1"]))).toBe(false);
+  });
 });
 
 describe("grouping", () => {

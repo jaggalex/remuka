@@ -30,6 +30,8 @@ import { paletteChoices } from "./commands";
 import { commonColour } from "./floatingTargets";
 import { isEditable } from "./editable";
 import { ELEVATION_LABEL_KEY, ELEVATION_LEVELS } from "./elevationMenu";
+import { openSectionLayout } from "./sectionLayoutStore";
+import { setSectionView } from "./sectionView";
 
 /**
  * The object half of the command registry (ADR-050).
@@ -115,6 +117,11 @@ function hasTurned(ctx: CommandContext): boolean {
 /** A command for selected objects that fit a shape of selection (ADR-322 §2). */
 function objectsWhere(test: (widgets: readonly Widget[]) => boolean) {
   return (subject: MenuSubject) => subject.kind === "objects" && subject.widgets.length > 0 && test(subject.widgets);
+}
+
+/** A section shown as a table (ADR-207): the table's own view, not the free section. */
+function isTableView(widget: Widget): boolean {
+  return widget.type === "frame" && widget.layout?.kind === "table" && widget.layout.active !== false;
 }
 
 /** A command of the empty canvas: it acts on the room or on a point, not on a selection. */
@@ -523,6 +530,68 @@ export const COMMANDS: readonly Command[] = [
     enabled: selectionHasGroup,
     unavailable: "search.notGrouped",
     run: (ctx) => ungroupWidgets(ctx.board, [...ctx.ids]),
+  },
+  {
+    // A frame's own rows (T322 C4): they were hand-made menu items in `boardMenu.ts`.
+    id: "frame.cover",
+    applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "frame"),
+    label: (ctx) => (ctx.board.meta.get("coverFrameId") === ctx.ids[0] ? "home.useBoardCover" : "home.makeCover"),
+    group: "main",
+    synonyms: { ru: ["обложка", "обложкой", "превью"], en: ["cover", "thumbnail", "preview"] },
+    icon: "image",
+    surfaces: ["menu", "palette"],
+    enabled: (ctx) => singleSelected(ctx) && selectedWidgets(ctx)[0]?.type === "frame",
+    unavailable: "search.oneObject",
+    run: (ctx) => {
+      const id = ctx.ids[0];
+      if (!id) return;
+      ctx.board.transact(() => {
+        if (ctx.board.meta.get("coverFrameId") === id) ctx.board.meta.delete("coverFrameId");
+        else ctx.board.meta.set("coverFrameId", id);
+      });
+    },
+  },
+  {
+    id: "frame.toTable",
+    applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "frame" && !isTableView(w[0]!)),
+    label: () => "section.view.toTable",
+    group: "main",
+    synonyms: { ru: ["таблица", "в таблицу", "сетка"], en: ["table", "to table", "grid"] },
+    icon: "table",
+    surfaces: ["menu", "palette"],
+    enabled: (ctx) => {
+      const frame = selectedWidgets(ctx)[0];
+      return singleSelected(ctx) && frame?.type === "frame" && !frame.locked && !isTableView(frame);
+    },
+    unavailable: "section.view.locked",
+    run: (ctx) => {
+      const frame = selectedWidgets(ctx)[0];
+      if (!frame || frame.locked) return;
+      // A first table of a section with objects asks where they go (ADR-207).
+      const objects = ctx.widgets.filter((widget) => widget.parentId === frame.id);
+      if (!frame.layout && objects.length) openSectionLayout(frame.id);
+      else if (ctx.t) setSectionView(ctx.board, frame.id, "table", ctx.t as Parameters<typeof setSectionView>[3]);
+    },
+  },
+  {
+    id: "frame.toFree",
+    applies: objectsWhere((w) => w.length === 1 && isTableView(w[0]!)),
+    label: () => "section.view.toFree",
+    group: "main",
+    synonyms: { ru: ["раздел", "свободно", "убрать таблицу"], en: ["section", "free", "remove table"] },
+    icon: "frame",
+    surfaces: ["menu", "palette"],
+    enabled: (ctx) => {
+      const frame = selectedWidgets(ctx)[0];
+      return singleSelected(ctx) && Boolean(frame && isTableView(frame) && !frame.locked);
+    },
+    unavailable: "section.view.locked",
+    run: (ctx) => {
+      const frame = selectedWidgets(ctx)[0];
+      if (!frame || frame.locked || !ctx.t) return;
+      setSectionView(ctx.board, frame.id, "free", ctx.t as Parameters<typeof setSectionView>[3]);
+      ctx.notice?.(ctx.t("section.view.removed"));
+    },
   },
   {
     // A picture's own rows (T322 C2): they were a small `⋯` list of the image bar.

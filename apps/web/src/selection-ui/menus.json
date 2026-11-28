@@ -42,6 +42,22 @@
         "group",
         "ungroup"
       ]
+    },
+    "frameSection": {
+      "label": "menu.group.section",
+      "icon": "frame",
+      "items": [
+        "frame.cover",
+        "frame.toTable"
+      ]
+    },
+    "tableSection": {
+      "label": "menu.group.section",
+      "icon": "table",
+      "items": [
+        "frame.cover",
+        "frame.toFree"
+      ]
     }
   },
   "contexts": {
@@ -200,6 +216,7 @@
           ]
         },
         [
+          "@frameSection",
           "shadow",
           "tidy",
           "@rotate",
@@ -229,6 +246,7 @@
           ]
         },
         [
+          "@tableSection",
           "shadow",
           "tidy",
           "@order",

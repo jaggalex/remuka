@@ -358,6 +358,7 @@ export function StickyPanel({
           size="compact"
           label={t("inspector.moreActions")}
           aria-haspopup="menu"
+          data-object-menu=""
           onClick={(event) => actions.openMenu(event.currentTarget)}
         />
       </Tooltip>

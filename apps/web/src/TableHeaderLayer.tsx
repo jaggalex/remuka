@@ -22,7 +22,8 @@ import { Menu, type MenuItem } from "@remo/ui";
 import { AxisDeleteDialog, type AxisDeleteTarget } from "./AxisDeleteDialog";
 import { duplicateAxisNear, insertAxisNear } from "./tableActions";
 import { TableAxisControls } from "./TableAxisControls";
-import { axisCommandsFor } from "./commandsAxis";
+import { AXIS_COMMANDS, type AxisTarget } from "./commandsAxis";
+import { partGroups } from "./selection-ui/menus";
 import { TableMirror } from "./TableGrid";
 import { useI18n } from "./i18n";
 import { setTableAxisSelection, useTableAxisSelection } from "./tableSelection";
@@ -402,27 +403,35 @@ export function TableHeaderLayer({
         onSelect: () => removeAxis(entry),
       },
     };
-    const commands = axisCommandsFor(entry.kind === "column" ? "table.column" : "table.row");
+    // Rows, order and groups from `menus.json` (T322 C4); the words from the axis list.
+    const axis: AxisTarget = entry.kind === "column" ? "table.column" : "table.row";
+    const row = (id: string): Row | null => {
+      const command = AXIS_COMMANDS.find((candidate) => candidate.id === id);
+      const words = command?.label[axis];
+      if (!command || !words || !bind[id]) return null;
+      const visible = command.visibleLabel?.[axis];
+      return {
+        ...bind[id],
+        commandId: id,
+        icon: command.icon,
+        label: t(words) + (id === "axis.delete" && axisHasObjects(entry) ? "…" : ""),
+        visibleLabel: visible ? t(visible) : undefined,
+      };
+    };
     const items: MenuItem[] = [{ heading: axisMenuTitle(entry) }];
-    for (let at = 0; at < commands.length; at += 1) {
-      const command = commands[at]!;
-      if (command.group === "danger" && commands[at - 1]?.group !== "danger") items.push({ separator: true });
-      const row = (from: typeof command): Row => ({
-        ...bind[from.id],
-        commandId: from.id,
-        icon: from.icon,
-        label:
-          t(from.text) + (from.id === "axis.delete" && axisHasObjects(entry) ? "…" : ""),
-        visibleLabel: from.visible ? t(from.visible) : undefined,
+    partGroups(axis).forEach((group, groupIndex) => {
+      const rows = group.flatMap((part): MenuItem[] => {
+        if (typeof part === "string") {
+          const one = row(part);
+          return one ? [one] : [];
+        }
+        const [first, second] = part.map(row);
+        return first && second ? [{ pair: [first, second] }] : [];
       });
-      const next = commands[at + 1];
-      if (command.pairedWithNext && next) {
-        items.push({ pair: [row(command), row(next)] });
-        at += 1;
-      } else {
-        items.push(row(command));
-      }
-    }
+      if (!rows.length) return;
+      if (groupIndex > 0 && items.length > 1) items.push({ separator: true });
+      items.push(...rows);
+    });
     return items;
   };
 

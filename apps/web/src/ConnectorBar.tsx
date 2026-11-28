@@ -356,6 +356,7 @@ export function ConnectorBar({
         size="compact"
         label={t("line.more")}
         aria-haspopup="menu"
+        data-object-menu=""
         onClick={(event) => actions.openMenu(event.currentTarget)}
       />
     </ObjectBar>

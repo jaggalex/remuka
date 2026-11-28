@@ -8,6 +8,14 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**Shift+F10 opens the selection's menu; every menu comes from `menus.json` (T322 C3–C4).**
+With objects selected, Shift+F10 or the Menu key opens their menu under the bar's `⋯` (in the
+middle of the canvas when there is no bar); a selected table cell, a field and the text editor keep
+the key. The axis menus of a table and a kanban, a kanban card, cell and body now take their rows
+and order from `menus.json` too. A section's «Сделать обложкой», «Показать как таблицу» and
+«Показать как раздел» are registry commands in «Раздел ›» and in the search; a free section offers
+only the table view and a table only the section view, instead of one greyed-out row each.
+
 **`⋯` on an object bar opens the object's menu (T322, ADR-321).** On a note, shape, line,
 picture or several objects `⋯` opens the same menu as a right click, under the button; Escape
 returns focus to `⋯`. The properties panel is its «Свойства…» row (or `⌥↵`). A picture's

@@ -10,6 +10,7 @@ import {
 import { rigidWaypoints } from "@remo/model";
 import { downloadOriginal } from "./apiFiles";
 import { useBoardContextMenu } from "./useBoardContextMenu";
+import { useObjectMenuKey } from "./useObjectMenuKey";
 import { recordChromeUse } from "./chromeUse";
 import { useBoardHeader } from "./useBoardHeader";
 import { currentRoom, loadIdentity, type Identity } from "./identity";
@@ -222,7 +223,7 @@ export function useBoardAppState() {
   /** Set once `useBoardChrome` is read: bars can ask for the properties panel earlier. */
   const openPropertiesRef = useRef<() => void>(() => {});
   /** `⋯` on a bar opens the selection's menu; the menu is set up further down (ADR-321). */
-  const openObjectMenuRef = useRef<(anchor: HTMLElement) => void>(() => {});
+  const openObjectMenuRef = useRef<(at: HTMLElement | { x: number; y: number }) => void>(() => {});
 
   const {
     follow,
@@ -406,6 +407,7 @@ export function useBoardAppState() {
     lang,
     openProperties: () => openPropertiesRef.current(),
     openObjectMenu: (anchor) => openObjectMenuRef.current(anchor),
+    notice: showNotice,
     downloadOriginal: canExport ? (fileId) => downloadOriginal(fileId) : undefined,
   });
 
@@ -599,10 +601,12 @@ export function useBoardAppState() {
   });
   // Under the button, like any menu a button opens; the menu flips above it near the
   // bottom edge and gives focus back to `⋯` on Escape (ContextMenu, T6).
-  openObjectMenuRef.current = (anchor) => {
-    const box = anchor.getBoundingClientRect();
-    openMenu({ kind: "selection", ids: selectedIds }, { x: box.left, y: box.bottom + 6, world: { x: 0, y: 0 } });
+  openObjectMenuRef.current = (at) => {
+    const box = at instanceof HTMLElement ? at.getBoundingClientRect() : null;
+    const point = box ? { x: box.left, y: box.bottom + 6 } : (at as { x: number; y: number });
+    openMenu({ kind: "selection", ids: selectedIds }, { ...point, world: { x: 0, y: 0 } });
   };
+  useObjectMenuKey({ selectedIds, openRef: openObjectMenuRef });
 
   /** The shared timer's deadline while it runs; a pinned voting session ends with it. */
   const voteTimerEndsAt =

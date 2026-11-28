@@ -11,8 +11,6 @@ import {
   setCardFill,
   type BoardDocument,
 } from "@remo/doc";
-import { setSectionView } from "./sectionView";
-import { openSectionLayout } from "./sectionLayoutStore";
 import { openKanbanTitleEdit } from "./kanbanTitleEditStore";
 import {
   FILL_LEVELS,
@@ -25,9 +23,10 @@ import {
 import type { ContextTarget } from "./BoardCanvas";
 import type { MenuGrid, MenuItem, MenuState } from "./ContextMenu";
 import { paletteChoices, type CommandContext } from "./commands";
-import { KANBAN_COMMANDS, type KanbanCommand } from "./commandsKanban";
+import { KANBAN_COMMANDS } from "./commandsKanban";
 import { menuContextFor, menuGroups } from "./selection-ui/menuRows";
-import { AXIS_GROUPS, axisCommandsFor, type AxisGroup, type AxisTarget } from "./commandsAxis";
+import { partGroups } from "./selection-ui/menus";
+import { AXIS_COMMANDS, type AxisTarget } from "./commandsAxis";
 import type { TranslationKey } from "./i18n";
 
 export interface BoardMenuResult {
@@ -210,27 +209,35 @@ export function buildBoardMenu({
       bindings["kanban.card.color"].disabled = Boolean(widget?.locked);
       bindings["kanban.card.delete"] = {disabled: Boolean(widget?.locked), shortcut: "Del", action: () => deleteWidgets(board, [card])};
     }
-    const rowsFor = (group: KanbanCommand["group"]): MenuItem[] => KANBAN_COMMANDS
-      .filter(command => command.target === target.kind && command.group === group)
-      .map(command => {
-        const binding = bindings[command.id]!;
-        return { ...binding, commandId: command.id, icon: command.icon, label: t(command.label),
-          danger: group === "danger", disabled: binding.disabled || (!canWrite && command.id !== "kanban.card.copy") };
-      });
-    // A column or a lane is an axis: the same rows as a table axis, in the same order
-    // (ADR-324 §1); a card keeps its own short list.
-    const axisRows = (axis: AxisTarget, group: AxisGroup): MenuItem[] => axisCommandsFor(axis)
-      .filter(command => command.group === group)
-      .map(command => {
-        const binding = bindings[command.id]!;
-        return { ...binding, commandId: command.id, icon: command.icon, label: t(command.text),
-          pairedWithNext: command.pairedWithNext, visibleLabel: command.visible && t(command.visible),
-          danger: group === "danger", disabled: binding.disabled || !canWrite };
-      });
-    const axis: AxisTarget | null = target.kind === "column" ? "kanban.column" : target.kind === "swimlane" ? "kanban.lane" : null;
-    const groups = axis
-      ? AXIS_GROUPS.map(group => axisRows(axis, group))
-      : [rowsFor("main"), rowsFor("edit"), rowsFor("danger")];
+    // The rows and their order come from `menus.json` (T322 C4); a column or a lane reads
+    // like a table axis (ADR-324 §1), a card keeps its own short list.
+    const part = target.kind === "column" ? "kanban.column" : target.kind === "swimlane" ? "kanban.lane" : "kanban.card";
+    const describe = (commandId: string) => {
+      const axis = AXIS_COMMANDS.find(command => command.id === commandId);
+      if (axis) {
+        const words = part === "kanban.card" ? undefined : axis.label[part as AxisTarget];
+        const visible = part === "kanban.card" ? undefined : axis.visibleLabel?.[part as AxisTarget];
+        return words ? { label: words, icon: axis.icon, danger: axis.group === "danger", visible } : null;
+      }
+      const card = KANBAN_COMMANDS.find(command => command.id === commandId);
+      return card ? { label: card.label, icon: card.icon, danger: card.group === "danger", visible: undefined } : null;
+    };
+    const rowFor = (commandId: string): MenuItem | null => {
+      const binding = bindings[commandId];
+      const words = describe(commandId);
+      if (!binding || !words) return null;
+      return { ...binding, commandId, icon: words.icon, label: t(words.label),
+        visibleLabel: words.visible && t(words.visible), danger: words.danger,
+        disabled: binding.disabled || (!canWrite && commandId !== "kanban.card.copy") };
+    };
+    const groups = partGroups(part).map(group => group.flatMap((entry): MenuItem[] => {
+      if (typeof entry === "string") {
+        const row = rowFor(entry);
+        return row ? [row] : [];
+      }
+      const [first, second] = entry.map(rowFor);
+      return first && second ? [{ ...first, pairedWithNext: true }, second] : [first, second].filter((row): row is MenuItem => row !== null);
+    }));
     menu({ x, y, title, groups: groups.filter(rows => rows.length) });
     return result;
   }
@@ -238,30 +245,30 @@ export function buildBoardMenu({
   if (target.kind === "kanban" || target.kind === "cell") {
     const kanbanId = target.kanbanId;
     const canWrite = !writeBlocked && !board.readWidget(kanbanId)?.locked;
-    const row = (id: string, action: () => void, disabled = false): MenuItem => {
-      const command = KANBAN_COMMANDS.find((entry) => entry.id === id)!;
-      return { commandId: id, label: t(command.label), icon: command.icon, disabled: disabled || !canWrite, action };
-    };
-    const whole = [
-      row("kanban.column.add", () => addColumn(board, kanbanId, t("menu.newColumn"))),
-      row("kanban.lane.add", () => addSwimlane(board, kanbanId, t("menu.newSwimlane"))),
-    ];
-    if (target.kind === "kanban") {
-      menu({ x, y, title: t("menu.kanban"), groups: [whole] });
-      return result;
-    }
     const state = kanbanStates[kanbanId];
-    const column = state?.columns.find((entry) => entry.id === target.columnId);
-    const lane = state?.swimlanes.find((entry) => entry.id === target.swimlaneId);
-    if (!column || !lane) return result;
+    const column = target.kind === "cell" ? state?.columns.find((entry) => entry.id === target.columnId) : undefined;
+    const lane = target.kind === "cell" ? state?.swimlanes.find((entry) => entry.id === target.swimlaneId) : undefined;
+    if (target.kind === "cell" && (!column || !lane)) return result;
+    const actions: Record<string, { action: () => void; disabled?: boolean }> = {
+      "kanban.column.add": { action: () => addColumn(board, kanbanId, t("menu.newColumn")) },
+      "kanban.lane.add": { action: () => addSwimlane(board, kanbanId, t("menu.newSwimlane")) },
+      "kanban.card.add": { action: () => column && lane && addCard?.(kanbanId, column.id, lane.id), disabled: !addCard },
+    };
+    // Rows and order from `menus.json` (T322 C4): a cell offers a card, then the whole kanban's rows.
+    const groups = partGroups(target.kind === "cell" ? "kanban.cell" : "kanban.body").map((group) =>
+      group.flatMap((entry): MenuItem[] => {
+        const id = typeof entry === "string" ? entry : entry[0];
+        const command = KANBAN_COMMANDS.find((candidate) => candidate.id === id);
+        const bound = actions[id];
+        if (!command || !bound) return [];
+        return [{ commandId: id, label: t(command.label), icon: command.icon, disabled: Boolean(bound.disabled) || !canWrite, action: bound.action }];
+      }),
+    );
     menu({
       x,
       y,
-      title: t("menu.cell", { column: column.title, lane: lane.title }),
-      groups: [
-        [row("kanban.card.add", () => addCard?.(kanbanId, column.id, lane.id), !addCard)],
-        whole,
-      ],
+      title: target.kind === "cell" && column && lane ? t("menu.cell", { column: column.title, lane: lane.title }) : t("menu.kanban"),
+      groups: groups.filter((rows) => rows.length),
     });
     return result;
   }
@@ -272,8 +279,6 @@ export function buildBoardMenu({
     result.point = { x, y };
     const context: CommandContext = { ...commandContext, ids: target.ids };
     const frame = target.ids.length === 1 ? board.readWidget(target.ids[0]!) : undefined;
-    const table =
-      frame?.type === "frame" && frame.layout?.kind === "table" && frame.layout.active !== false;
     const readOnly = (commandId: string) =>
       commandId === "copy" ||
       commandId === "copyLink" ||
@@ -282,46 +287,8 @@ export function buildBoardMenu({
       // A reader sees an object's details in the properties panel too (ADR-321).
       commandId === "properties";
 
-    const sectionItems: MenuItem[] = [];
-    if (frame?.type === "frame" && !writeBlocked) {
-      const locked = Boolean(frame.locked);
-      const reason = locked ? ` — ${t("section.view.locked")}` : "";
-      const isCover = board.meta.get("coverFrameId") === frame.id;
-      sectionItems.push({
-        label: t(isCover ? "home.useBoardCover" : "home.makeCover"),
-        icon: "image",
-        action: () => board.transact(() => {
-          if (isCover) board.meta.delete("coverFrameId");
-          else board.meta.set("coverFrameId", frame.id);
-        }),
-      });
-      sectionItems.push(
-        {
-          label: `${t("section.view.toTable")}${reason}`,
-          icon: "table",
-          action: () => {
-            if (locked) return;
-            const objects = board.readWidgets().filter((widget) => widget.parentId === frame.id);
-            if (!frame.layout && objects.length) openSectionLayout(frame.id);
-            else setSectionView(board, frame.id, "table", t);
-          },
-          disabled: locked || Boolean(table),
-        },
-        {
-          label: `${t("section.view.toFree")}${reason}`,
-          icon: "frame",
-          action: () => {
-            if (locked) return;
-            setSectionView(board, frame.id, "free", t);
-            if (table) onNotice?.(t("section.view.removed"));
-          },
-          disabled: locked || !table,
-        },
-      );
-    }
-    // The rows, their groups and submenus come from `menus.json` (ADR-322 §5). A frame's
-    // own rows (cover, table view) are not registry commands yet, so they arrive as one
-    // «Раздел ›» submenu at the head of the first group of rows (T322 C4 moves them).
+    // The rows, their groups and submenus come from `menus.json` (ADR-322 §5); a frame's
+    // own rows (cover, table view) are registry commands in its «Раздел ›» (T322 C4).
     const widgets = target.ids
       .map((id) => board.readWidget(id))
       .filter((widget): widget is NonNullable<typeof widget> => Boolean(widget));
@@ -330,16 +297,6 @@ export function buildBoardMenu({
       t,
       readOnly: writeBlocked ? readOnly : undefined,
     });
-    if (sectionItems.length) {
-      const section: MenuItem = {
-        label: t("menu.group.section"),
-        icon: "frame",
-        submenu: { groups: [sectionItems] },
-      };
-      const first = groups.find((group) => !group[0]?.iconRow);
-      if (first) first.unshift(section);
-      else groups.push([section]);
-    }
     menu({
       x,
       y,

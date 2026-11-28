@@ -178,3 +178,33 @@ test("the arrow keys and Enter pick a colour from the grid", async ({ page }) =>
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 });
+
+test("Shift+F10 opens the selection's menu under ⋯, and ⋯ opens the same menu (ADR-321)", async ({
+  page,
+}) => {
+  const account = await register(page, "context-menu-key");
+  await openBoard(page, account.boardId, { lang: "ru" });
+  await page.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
+  await seedStableNote(page, { id: "menu-key-note", x: 0, y: 0, text: "Повестка" });
+  const point = await clientPoint(page, "menu-key-note");
+  await page.mouse.click(point.x, point.y);
+  const more = page.locator("[data-object-menu]");
+  await expect(more).toBeVisible();
+
+  // The key: the menu lands under the bar's ⋯, where a click would open it.
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu", { name: "Стикер" });
+  await expect(menu).toBeVisible();
+  const [button, opened] = await Promise.all([more.boundingBox(), menu.boundingBox()]);
+  expect(Math.abs(opened!.x - button!.x)).toBeLessThan(2);
+  expect(opened!.y).toBeGreaterThan(button!.y);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  // The button: the same menu, and Escape gives focus back to ⋯.
+  await more.click();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Свойства…", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+});
