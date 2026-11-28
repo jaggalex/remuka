@@ -56,7 +56,7 @@ interface MenuStepper {
   lower: string; higher: string; empty: string; hint: string;
 }
 
-function MenuStepControl({ item, control }: { item: MenuItem; control: MenuStepper }) {
+export function MenuStepControl({ item, control }: { item: MenuItem; control: MenuStepper }) {
   const value = useSyncExternalStore(control.subscribe, control.read);
   // A menu item stays focusable when its step reaches a boundary. Disabling a
   // focused native button would send focus to the page and lose the menu's Escape.
@@ -144,7 +144,7 @@ function move(container: HTMLElement | null, step: number): void {
   list[next]?.focus();
 }
 
-function InlinePalette({ grid, disabled }: { grid: MenuGrid; disabled?: boolean }) {
+export function InlinePalette({ grid, disabled }: { grid: MenuGrid; disabled?: boolean }) {
   const current = useSyncExternalStore(grid.inline!.subscribe, grid.inline!.read);
   return <div className="context-menu-inline-palette" role="group" aria-label={grid.title}
     onKeyDown={event => {

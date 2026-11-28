@@ -17,6 +17,7 @@ import {
   drawDragOrigin,
   drawGuide,
   drawKanban,
+  kanbanWidgetForLayout,
   drawKanbanHover,
   drawLockBadge,
   drawProposal,
@@ -204,7 +205,9 @@ export function paintBoardLayer(input: BoardPaintInput): void {
     // One lookup for every gesture: a line being reshaped, a note being resized and
     // anything being carried are all patches in the same map (ADR-051).
     const patch = preview.get(painted.id);
-    const widget = patch ? { ...painted, ...patch } : painted;
+    const moved = patch ? { ...painted, ...patch } : painted;
+    const layout = layouts.get(painted.id);
+    const widget = layout ? kanbanWidgetForLayout(moved, layout) : moved;
     if (isCardOfKanban(widget)) continue;
     if (!isVisible(widget, visible)) continue;
     const dragging = dragIds.includes(widget.id);
@@ -236,12 +239,11 @@ export function paintBoardLayer(input: BoardPaintInput): void {
     }
     if (dragging) ctx.restore();
 
-    const layout = layouts.get(painted.id);
     if (layout) {
       // A dragged kanban takes its whole matrix with it: the patch on the widget is
       // the offset, so the matrix is translated by exactly the same amount.
-      const dx = widget.x - painted.x;
-      const dy = widget.y - painted.y;
+      const dx = moved.x - painted.x;
+      const dy = moved.y - painted.y;
       drawKanban(
         ctx,
         dx || dy ? translateLayout(layout, dx, dy) : layout,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyKanbanState } from "./kanban";
 import {
   CARD_FACE_MAX,
+  KANBAN_ADD_CARD_HEIGHT,
   KANBAN_CARD_GAP,
   KANBAN_PADDING,
   LANE_STRIP_WIDTH,
@@ -36,7 +37,7 @@ describe("kanban sizing (ADR-240)", () => {
       Array.from({ length: 6 }, (_, i) => [`k${i}`, { columnId: "c1", swimlaneId: "l1" }]),
     );
     const [first, second] = kanbanLaneHeights(state(cards), 0, () => 70);
-    expect(first).toBe(6 * 70 + 5 * KANBAN_CARD_GAP + 2 * KANBAN_PADDING);
+    expect(first).toBe(6 * 70 + 6 * KANBAN_CARD_GAP + 2 * KANBAN_PADDING + KANBAN_ADD_CARD_HEIGHT);
     expect(second).toBe(MIN_LANE_HEIGHT);
   });
 
@@ -51,7 +52,7 @@ describe("kanban sizing (ADR-240)", () => {
       state(Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`k${i}`, { columnId: "c2", swimlaneId: "l2" }]))),
       () => 70,
     );
-    expect(one).toBe(96 + MIN_LANE_HEIGHT * 2);
+    expect(one).toBe(96 + 70 + 2 * KANBAN_PADDING + KANBAN_CARD_GAP + KANBAN_ADD_CARD_HEIGHT + MIN_LANE_HEIGHT);
     expect(many).toBeGreaterThan(one);
   });
 

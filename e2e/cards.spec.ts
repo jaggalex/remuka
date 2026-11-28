@@ -114,42 +114,13 @@ test("selects cards by assignee and due state", async ({ page }) => {
 
 test("the empty-cell plus adds a card and focuses its editor", async ({ page }) => {
   await freshBoard(page, "kanban-plus");
-  const point = await page.evaluate(() => {
-    const probe = window as unknown as {
-      __remo: {
-        camera: { x: number; y: number; zoom: number };
-        layouts: Array<{
-          padding: number;
-          columns: Array<{ id: string; left: number }>;
-          lanes: Array<{ id: string; centerY: number }>;
-          placements: Array<{ columnId: string; swimlaneId: string }>;
-        }>;
-      };
-    };
-    const layout = probe.__remo.layouts.find(
-      (entry) => entry.columns.length > 0 && entry.lanes.length > 0,
-    )!;
-    const occupied = new Set(
-      layout.placements.map((placement) => `${placement.columnId}|${placement.swimlaneId}`),
-    );
-    const column = layout.columns.find((candidate) =>
-      layout.lanes.some((lane) => !occupied.has(`${candidate.id}|${lane.id}`)),
-    )!;
-    const lane = layout.lanes.find((candidate) => !occupied.has(`${column.id}|${candidate.id}`))!;
-    const canvas = document.querySelector<HTMLCanvasElement>(".layer.overlay")!;
-    const rect = canvas.getBoundingClientRect();
-    const x = column.left + layout.padding + 16;
-    const y = lane.centerY;
-    return {
-      x: rect.left + rect.width / 2 + (x - probe.__remo.camera.x) * probe.__remo.camera.zoom,
-      y: rect.top + rect.height / 2 + (y - probe.__remo.camera.y) * probe.__remo.camera.zoom,
-    };
-  });
-
+  const add = page.getByRole("button", { name: /^Add card in / }).first();
+  await expect(add).toBeVisible();
+  const point = (await add.boundingBox())!;
   const camera = () =>
     page.evaluate(() => (window as unknown as { __remo: { camera: { x: number; y: number; zoom: number } } }).__remo.camera);
   const before = await camera();
-  await page.mouse.click(point.x, point.y);
+  await add.click();
   const editor = page.locator(".inline-editor");
   await expect(editor).toBeVisible();
   await expect(editor).toBeFocused();
@@ -175,6 +146,51 @@ test("the empty-cell plus adds a card and focuses its editor", async ({ page }) 
       ),
     )
     .toBe(true);
+});
+
+test("a hovered occupied kanban cell adds a card at its end and focuses its title", async ({ page }) => {
+  await freshBoard(page, "kanban-occupied-add");
+  const hit = await page.evaluate(() => {
+    const { camera, layouts } = window.__remo;
+    const layout = layouts.find((entry) => entry.placements.length > 0)!;
+    const card = layout.placements[0]!;
+    const column = layout.columns.find((entry) => entry.id === card.columnId)!;
+    const lane = layout.lanes.find((entry) => entry.id === card.swimlaneId)!;
+    const canvas = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+    return {
+      x: canvas.left + canvas.width / 2 + (card.x - camera.x) * camera.zoom,
+      y: canvas.top + canvas.height / 2 + (card.y - camera.y) * camera.zoom,
+      cardBottom: canvas.top + canvas.height / 2 + (card.y + card.height / 2 - camera.y) * camera.zoom,
+      name: "Add card in " + (lane.title ? column.title + ", " + lane.title : column.title),
+      columnTitle: column.title,
+      kanbanId: layout.id,
+      columnId: card.columnId,
+      swimlaneId: card.swimlaneId,
+    };
+  });
+  const add = page.getByRole("button", { name: hit.name, exact: true });
+  await expect(add).toBeHidden();
+  await page.mouse.move(hit.x, hit.y);
+  await expect(add).toBeVisible();
+  expect((await add.boundingBox())!.y).toBeGreaterThan(hit.cardBottom);
+  await add.click();
+  const editor = page.locator(".inline-editor");
+  await expect(editor).toBeFocused();
+  await editor.fill("Another card");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(({ kanbanId, columnId, swimlaneId }) => {
+    const { layouts, widgets } = window.__remo;
+    const placements = layouts.find((layout) => layout.id === kanbanId)?.placements ?? [];
+    const card = placements.filter((entry) => entry.columnId === columnId && entry.swimlaneId === swimlaneId).at(-1);
+    return widgets.find((widget) => widget.id === card?.cardId)?.text;
+  }, hit)).toBe("Another card");
+
+  await page.getByRole("button", { name: `Column “${hit.columnTitle}”`, exact: true }).press("Enter");
+  await page.getByRole("menuitem", { name: "Delete column…", exact: true }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("The cards move to the first remaining column.");
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
 });
 
 test("a full cell makes its lane and the kanban taller instead of overlapping (ADR-240)", async ({ page }) => {
@@ -321,6 +337,7 @@ test("a column's colour comes from its menu and paints its cards", async ({ page
     };
   });
   await page.mouse.click(header.x, header.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Column colour", exact: true }).click();
   const colour = page.getByRole("group", { name: "Column colour" });
   const choices = colour.getByRole("menuitemradio");
   await expect(choices).toHaveCount(7);
@@ -350,7 +367,9 @@ test("a column's colour comes from its menu and paints its cards", async ({ page
 
   // The menu shows the colour it has now.
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await page.mouse.click(header.x, header.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Column colour", exact: true }).click();
   await expect(swatch).toHaveAttribute("aria-checked", "true");
 });
 
@@ -588,18 +607,24 @@ test("a title click and the keyboard button open the same column WIP control", a
   expect(marker.width).toBeLessThan(hit.width);
   await page.mouse.click(column.at.x, column.at.y);
   const menu = page.getByRole("menu", { name: "Column “" + column.title + "”" });
-  const value = menu.locator(".context-menu-stepper output");
+  const limit = page.getByRole("menu", { name: "WIP limit", exact: true });
+  const openLimit = () => menu.getByRole("menuitem", { name: "WIP limit", exact: true }).click();
+  await openLimit();
+  const value = limit.locator(".context-menu-stepper output");
   await expect(value).toBeVisible();
   await expect(button).toHaveAttribute("aria-expanded", "true");
   const before = Number(await value.textContent()) || 0;
-  await menu.getByRole("menuitem", { name: "Increase card limit" }).click();
+  await limit.getByRole("menuitem", { name: "Increase card limit" }).click();
   await expect(value).toHaveText(String(before + 1));
+  await page.keyboard.press("Escape");
+  await expect(limit).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await button.focus();
   await page.keyboard.press("Enter");
+  await openLimit();
   await expect(value).toHaveText(String(before + 1));
-  const decrease = menu.getByRole("menuitem", { name: "Decrease card limit" });
+  const decrease = limit.getByRole("menuitem", { name: "Decrease card limit" });
   await decrease.click();
   await expect(value).toHaveText(before ? String(before) : "No limit");
   await expect(decrease).toBeFocused();
@@ -608,6 +633,7 @@ test("a title click and the keyboard button open the same column WIP control", a
     await decrease.press("Enter");
     await expect(value).toHaveText("No limit");
   }
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(button).toBeFocused();

@@ -15,6 +15,8 @@ import type { KanbanState } from "./kanban";
 export const KANBAN_PADDING = 14;
 /** Gap between two cards of one cell. */
 export const KANBAN_CARD_GAP = 10;
+/** Compact Button height (--control-compact), in board units for the reserved add row. */
+export const KANBAN_ADD_CARD_HEIGHT = 28;
 /** The lowest a lane goes: room for a title and the empty-cell `+`. */
 export const MIN_LANE_HEIGHT = 120;
 /** A card's height on its face, whatever is stored: readable, never a banner. */
@@ -56,7 +58,7 @@ export function kanbanContentLaneHeights(
         heights.reduce((sum, h) => sum + h, 0) + KANBAN_CARD_GAP * (heights.length - 1);
       tallest = Math.max(tallest, block + KANBAN_PADDING * 2);
     }
-    return Math.max(MIN_LANE_HEIGHT, tallest);
+    return Math.max(MIN_LANE_HEIGHT, tallest + KANBAN_CARD_GAP + KANBAN_ADD_CARD_HEIGHT);
   });
 }
 

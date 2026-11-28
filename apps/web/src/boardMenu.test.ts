@@ -185,7 +185,7 @@ describe("the canvas menu", () => {
       ["card", { kind: "card", kanbanId: "kanban1", cardId: "card1" }],
     ] as const;
     const labels: Record<string, string> = {
-      column: "menu.deleteColumn",
+      column: "section.axis.deleteColumn",
       swimlane: "menu.deleteSwimlane",
       card: "menu.deleteCard",
     };

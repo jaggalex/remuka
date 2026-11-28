@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { MutableRefObject } from "react";
 import type { BoardDocument } from "@remo/doc";
 import type { KanbanState } from "@remo/model";
-import { buildBoardMenu } from "./boardMenu";
+import { buildBoardMenu, type AxisDeleteConfirmation } from "./boardMenu";
 import type { ContextTarget } from "./BoardCanvas";
 import type { MenuState } from "./ContextMenu";
 import type { TranslationKey } from "./i18n";
@@ -45,6 +45,7 @@ export function useBoardContextMenu({
   onNotice?: (text: string) => void;
 }) {
   const [menu, setMenu] = useState<(MenuState & { column?: Extract<ContextTarget, {kind: "column"}> }) | null>(null);
+  const [axisDelete, setAxisDelete] = useState<AxisDeleteConfirmation | null>(null);
 
   const openMenu = useCallback(
     (
@@ -64,6 +65,7 @@ export function useBoardContextMenu({
         duplicateIds,
         pasteSelection,
         addCard,
+        confirmAxisDelete: setAxisDelete,
         t,
         count,
         onNotice,
@@ -89,5 +91,5 @@ export function useBoardContextMenu({
     ],
   );
 
-  return { menu, openMenu, closeMenu: () => setMenu(null) };
+  return { menu, openMenu, closeMenu: () => setMenu(null), axisDelete, cancelAxisDelete: () => setAxisDelete(null) };
 }

@@ -8,7 +8,7 @@ import {
 } from "./rotationGeometry";
 import type { GestureEnv } from "./gestureEnv";
 import type { ConnectDraft } from "./gestureTypes";
-import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, layerKey, layoutTable, localBoxOf, pick, pickConnector, placementAt, plusHit, resolvedEndSide, tableHitAt, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
+import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, layerKey, layoutTable, localBoxOf, pick, pickConnector, placementAt, resolvedEndSide, tableHitAt, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
 import {
   canConnect,
   expandGroups,
@@ -27,7 +27,7 @@ import {
 import { measureText } from "./KanbanTitleEditor";
 
 export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLElement>) {
-  const { anchorPressRef, beginWidgetDrag, camera, cardPreviewRef, connectDraftRef, connectPendingRef, connectorLabelAt, dragRef, isCardOfKanban, layouts, marqueeRef, onAddCard, onConnect, onSelect, onToggleCheck, readOnly, selectedIds, setConnectDraft, setConnectPending, setDragPreview, setMarquee, setRotationHover, setTableHover, setTableRefused, settings, creationTool, toWorld, widgetById, widgets, worldToScreenPoint } = env;
+  const { anchorPressRef, beginWidgetDrag, camera, cardPreviewRef, connectDraftRef, connectPendingRef, connectorLabelAt, dragRef, isCardOfKanban, layouts, marqueeRef, onConnect, onSelect, onToggleCheck, readOnly, selectedIds, setConnectDraft, setConnectPending, setDragPreview, setMarquee, setRotationHover, setTableHover, setTableRefused, settings, creationTool, toWorld, widgetById, widgets, worldToScreenPoint } = env;
   const world = toWorld(event);
   setRotationHover(false);
 
@@ -176,17 +176,6 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
       }
     }
     if (current && (!hit?.cell || !frameSelected)) clearTableCellSelection();
-  }
-
-  if (!readOnly) {
-    for (const [kanbanId, layout] of layouts) {
-      const cell = plusHit(layout, world, camera.zoom);
-      if (cell) {
-        event.preventDefault();
-        onAddCard(kanbanId, cell.columnId, cell.swimlaneId);
-        return;
-      }
-    }
   }
 
   // A pending click-connect: the next click either lands on a target or cancels.

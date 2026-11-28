@@ -13,6 +13,7 @@ import { BoardInspector } from "./BoardInspector";
 import { CanvasChrome } from "./BoardOverlays";
 import { BoardStart } from "./BoardStart";
 import { ContextMenu } from "./ContextMenu";
+import { ConfirmDialog } from "@remo/ui";
 import { CommandSearch } from "./CommandSearchDialog";
 import { useConsentHold } from "./ConsentProvider";
 import { InfoCard } from "./InfoCard";
@@ -185,6 +186,8 @@ export function BoardApp() {
     menu,
     openMenu,
     closeMenu,
+    axisDelete,
+    cancelAxisDelete,
     voteTimerEndsAt,
     textOf,
     deltaOf,
@@ -604,6 +607,19 @@ export function BoardApp() {
           }}
         />
         <ContextMenu state={menu} onClose={closeMenu} />
+        {axisDelete && (
+          <ConfirmDialog
+            title={axisDelete.title}
+            confirmLabel={axisDelete.label}
+            onCancel={cancelAxisDelete}
+            onConfirm={() => {
+              axisDelete.confirm();
+              cancelAxisDelete();
+            }}
+          >
+            {axisDelete.description}
+          </ConfirmDialog>
+        )}
         <InfoCard state={info} onClose={closeInfo} onOpenThread={roomAgent.openFromFrame} />
       <BoardInspector
         onNotice={showNotice}

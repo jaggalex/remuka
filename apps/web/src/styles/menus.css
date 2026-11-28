@@ -113,6 +113,30 @@
 }
 .kanban-column-menu:is(:focus-visible, [aria-expanded="true"]) .rm-btn-label { opacity: 1; }
 
+.kanban-add-cards {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-canvas-overlay);
+  pointer-events: none;
+}
+
+.kanban-add-card {
+  position: absolute;
+  visibility: hidden;
+  transform-origin: top left;
+  transform: scale(var(--kanban-add-scale));
+  min-width: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--bg-raised);
+}
+
+.kanban-add-card[data-visible] { visibility: visible; }
+
+@media (hover: none) {
+  .kanban-add-card[data-selected] { visibility: visible; }
+}
+
 .context-menu-group {
   padding: var(--space-1) 0;
 }

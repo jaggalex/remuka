@@ -2,6 +2,7 @@ import { pinWorld } from "./commentGeometry";
 import type { CommentAnchor } from "./commentsApi";
 import {
   drawKanban,
+  kanbanWidgetForLayout,
   drawTable,
   drawWidget,
   imageFieldsOf,
@@ -300,6 +301,7 @@ export function scopeBounds(
   const pad = 24;
   for (const widget of widgets) {
     const placement = placementOfCard(layouts, widget.id);
+    const matrix = layouts.get(widget.id);
     const box = placement
       ? {
           x: placement.x - placement.width / 2,
@@ -307,7 +309,7 @@ export function scopeBounds(
           width: placement.width,
           height: placement.height,
         }
-      : rotatedBounds(widget);
+      : rotatedBounds(matrix ? kanbanWidgetForLayout(widget, matrix) : widget);
     const x = box.x;
     const y = box.y;
     const width = box.width;
@@ -486,7 +488,7 @@ export function paintExportObjects(ctx: CanvasRenderingContext2D,
           width: placement.width,
           height: placement.height,
         }
-      : widget;
+      : layouts.has(widget.id) ? kanbanWidgetForLayout(widget, layouts.get(widget.id)!) : widget;
   };
   // A card whose kanban is in the scope is painted by the matrix; a card selected on
   // its own has no matrix to paint it, so it is drawn at its placement instead.
@@ -499,7 +501,7 @@ export function paintExportObjects(ctx: CanvasRenderingContext2D,
 
   for (const painted of paintOrder(scoped)) {
     if (paintedByMatrix(painted)) continue;
-    const widget = painted.type === "card" ? (resolve(painted.id) ?? painted) : painted;
+    const widget = resolve(painted.id) ?? painted;
     drawWidget(ctx, widget, scale, {
       selectedIds: [],
       resolve,

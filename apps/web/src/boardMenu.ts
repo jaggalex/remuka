@@ -37,6 +37,13 @@ export interface BoardMenuResult {
   point: { x: number; y: number } | null;
 }
 
+export interface AxisDeleteConfirmation {
+  title: string;
+  description: string;
+  label: string;
+  confirm: () => void;
+}
+
 /**
  * The one-word name of what was right-clicked, for the menu's title (ADR-267 §3).
  *
@@ -125,6 +132,7 @@ export function buildBoardMenu({
   duplicateIds,
   pasteSelection,
   addCard,
+  confirmAxisDelete,
   count,
   t,
   onNotice,
@@ -140,6 +148,7 @@ export function buildBoardMenu({
   pasteSelection: (at?: { x: number; y: number }) => Promise<void>;
   /** A new card in one cell, selected and in its editor (ADR-324 §4); the app owns both. */
   addCard?: (kanbanId: string, columnId: string, swimlaneId: string) => void;
+  confirmAxisDelete?: (request: AxisDeleteConfirmation) => void;
   /** Russian's three counted forms: "1 объект / 3 объекта" (ADR-265 §2). */
   count?: (key: "objects", n: number) => string;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
@@ -157,31 +166,63 @@ export function buildBoardMenu({
     if (!state) return result;
     const id = target.kanbanId;
     const canWrite = !writeBlocked && !board.readWidget(id)?.locked;
-    type Binding = Pick<MenuItem, "action" | "grid" | "disabled" | "shortcut" | "stepper" | "pairedWithNext" | "visibleLabel">;
+    type Binding = Pick<MenuItem, "action" | "grid" | "disabled" | "shortcut" | "submenu" | "visibleLabel">;
     const bindings: Record<string, Binding> = {};
+    let requiresDeleteConfirmation = false;
     let title: string;
+    const bindDelete = (
+      kind: "column" | "lane", axis: { id: string; title: string }, axisCount: number, remove: () => void,
+    ) => {
+      const field = kind === "column" ? "columnId" : "swimlaneId";
+      requiresDeleteConfirmation = Object.values(state.cards).some((card) => card[field] === axis.id);
+      bindings["axis.delete"] = {
+        disabled: axisCount <= 1,
+        action: () => {
+          const cards = board.snapshot().kanbanStates[id]?.cards ?? {};
+          if (!Object.values(cards).some((card) => card[field] === axis.id)) {
+            remove();
+            return;
+          }
+          confirmAxisDelete?.({
+            title: t(kind === "column" ? "section.axis.deleteTitle" : "menu.deleteSwimlaneTitle", { name: axis.title }),
+            description: t(kind === "column" ? "menu.moveCardsToColumn" : "menu.moveCardsToSwimlane"),
+            label: t(kind === "column" ? "section.axis.deleteColumn" : "menu.deleteSwimlane"),
+            confirm: remove,
+          });
+        },
+      };
+    };
     if (target.kind === "column") {
       const index = state.columns.findIndex(col => col.id === target.columnId);
       const column = state.columns[index];
       if (!column) return result;
       title = t("menu.column", { title: column.title });
       bindings["axis.rename"] = {action: () => openKanbanTitleEdit({kanbanId: id, kind: "column", id: column.id})};
-      bindings["kanban.column.color"] = paletteRow({
+      const colour = paletteRow({
         title: "menu.columnColor", caption: "menu.columnColorCaption", levels: [300,600], current: column.accent ?? "",
         inline: { subscribe: board.subscribe, read: () => board.snapshot().kanbanStates[id]?.columns
           .find(col => col.id === column.id)?.accent?.toLowerCase() ?? "" },
         pick: color => setColumnAccent(board, id, column.id, color), t});
-      bindings["kanban.column.wip"] = {stepper: {
+      bindings["kanban.column.color"] = {
+        visibleLabel: t("menu.colour"),
+        submenu: { groups: [[colour]] },
+      };
+      const wipLabel = t("menu.columnWip");
+      const limit: MenuItem = { label: wipLabel, stepper: {
         subscribe: board.subscribe,
         read: () => board.snapshot().kanbanStates[id]?.columns.find(col => col.id === column.id)?.wipLimit ?? 0,
         write: n => setColumnWip(board, id, column.id, n || null),
         lower: t("menu.wipLess"), higher: t("menu.wipMore"), empty: t("menu.wipNone"), hint: t("inspector.wipHint"),
       }};
+      bindings["kanban.column.wip"] = {
+        visibleLabel: column.wipLimit ? `${wipLabel} · ${column.wipLimit}` : undefined,
+        submenu: { groups: [[limit]] },
+      };
       bindings["axis.insertBefore"] = {action: () => addColumn(board, id, t("menu.newColumn"), index)};
       bindings["axis.insertAfter"] = {action: () => addColumn(board, id, t("menu.newColumn"), index + 1)};
       bindings["axis.moveBack"] = {disabled: index === 0, action: () => moveColumn(board, id, column.id, index - 1)};
       bindings["axis.moveForward"] = {disabled: index === state.columns.length - 1, action: () => moveColumn(board, id, column.id, index + 1)};
-      bindings["axis.delete"] = {disabled: state.columns.length <= 1, action: () => deleteColumn(board, id, column.id)};
+      bindDelete("column", column, state.columns.length, () => deleteColumn(board, id, column.id));
     } else if (target.kind === "swimlane") {
       const index = state.swimlanes.findIndex(lane => lane.id === target.swimlaneId);
       const lane = state.swimlanes[index];
@@ -192,7 +233,7 @@ export function buildBoardMenu({
       bindings["axis.insertAfter"] = {action: () => addSwimlane(board, id, t("menu.newSwimlane"), index + 1)};
       bindings["axis.moveBack"] = {disabled: index === 0, action: () => moveSwimlane(board, id, lane.id, index - 1)};
       bindings["axis.moveForward"] = {disabled: index === state.swimlanes.length - 1, action: () => moveSwimlane(board, id, lane.id, index + 1)};
-      bindings["axis.delete"] = {disabled: state.swimlanes.length <= 1, action: () => deleteSwimlane(board, id, lane.id)};
+      bindDelete("lane", lane, state.swimlanes.length, () => deleteSwimlane(board, id, lane.id));
     } else {
       title = t("menu.card");
       const card = target.cardId;
@@ -226,8 +267,9 @@ export function buildBoardMenu({
       const binding = bindings[commandId];
       const words = describe(commandId);
       if (!binding || !words) return null;
-      return { ...binding, commandId, icon: words.icon, label: t(words.label),
-        visibleLabel: words.visible && t(words.visible), danger: words.danger,
+      return { ...binding, commandId, icon: words.icon,
+        label: t(words.label) + (commandId === "axis.delete" && requiresDeleteConfirmation ? "…" : ""),
+        visibleLabel: words.visible ? t(words.visible) : binding.visibleLabel, danger: words.danger,
         disabled: binding.disabled || (!canWrite && commandId !== "kanban.card.copy") };
     };
     const groups = partGroups(part).map(group => group.flatMap((entry): MenuItem[] => {

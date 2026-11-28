@@ -81,6 +81,7 @@ export function useBoardCreation({
         columnId,
         swimlaneId,
       );
+      if (!board.readWidget(id)) return;
       setSelectedIds([id]);
       startEditing?.(id);
     },

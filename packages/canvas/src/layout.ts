@@ -1,11 +1,13 @@
 import {
   DEFAULT_HEADER_HEIGHT,
+  KANBAN_ADD_CARD_HEIGHT,
   KANBAN_CARD_GAP,
   KANBAN_PADDING,
   cardFaceHeight,
   kanbanLaneHeights,
   laneStripWidth,
   type KanbanState,
+  type Rect,
   type Widget,
 } from "@remo/model";
 
@@ -168,7 +170,7 @@ export function layoutKanban(
     left,
     top,
     width: kanban.width,
-    height: kanban.height,
+    height: Math.max(kanban.height, laneTop - top),
     headerHeight,
     padding,
     laneStrip,
@@ -176,6 +178,41 @@ export function layoutKanban(
     lanes: laneBands,
     placements,
   };
+}
+
+/** The painted box also fits lanes in a document saved before the add row existed. */
+export function kanbanWidgetForLayout(widget: Widget, layout: KanbanLayout): Widget {
+  const extra = Math.max(0, layout.height - widget.height);
+  return extra === 0 ? widget : { ...widget, height: widget.height + extra, y: widget.y + extra / 2 };
+}
+
+export interface KanbanAddCardRow {
+  column: ColumnBand;
+  lane: LaneBand;
+  empty: boolean;
+  rect: Rect;
+}
+
+/** Every cell has one reserved row, after the last card or at the top when empty. */
+export function kanbanAddCardRows(layout: KanbanLayout): KanbanAddCardRow[] {
+  const bottoms = new Map<string, number>();
+  for (const card of layout.placements) {
+    bottoms.set(`${card.columnId}|${card.swimlaneId}`, card.y + card.height / 2);
+  }
+  return layout.columns.flatMap((column) => layout.lanes.map((lane) => {
+    const bottom = bottoms.get(`${column.id}|${lane.id}`);
+    return {
+      column,
+      lane,
+      empty: bottom === undefined,
+      rect: {
+        x: column.left + layout.padding,
+        y: bottom === undefined ? lane.top + layout.padding : bottom + KANBAN_CARD_GAP,
+        width: column.width - layout.padding * 2,
+        height: KANBAN_ADD_CARD_HEIGHT,
+      },
+    };
+  }));
 }
 
 /**

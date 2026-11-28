@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@remo/ui";
-import type { MenuItem } from "./ContextMenu";
+import { InlinePalette, MenuStepControl, type MenuItem } from "./ContextMenu";
 import { placeMenu } from "./selection-ui/placement";
 
 /**
@@ -70,9 +70,9 @@ export function ContextSubmenu({
 
   const onKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (open) return;
-    const list = Array.from(ref.current?.querySelectorAll<HTMLElement>(
-      ':scope > div > [role^="menuitem"]:not([aria-disabled="true"])',
-    ) ?? []);
+    const list = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])
+      .filter((element) => element.closest('[role="menu"]') === ref.current &&
+        (element === document.activeElement || element.getAttribute("aria-disabled") !== "true"));
     const at = list.indexOf(document.activeElement as HTMLElement);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -92,12 +92,14 @@ export function ContextSubmenu({
       event.stopPropagation();
       onDone();
     } else if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      event.stopPropagation();
       const target = event.target as HTMLElement;
       const index = Number(target.dataset.subrow);
       const row = rows.flat()[index];
-      if (row && (event.key !== "ArrowRight" || row.submenu)) enter(row, target);
+      if (row && (event.key !== "ArrowRight" || row.submenu)) {
+        event.preventDefault();
+        event.stopPropagation();
+        enter(row, target);
+      }
     }
   };
 
@@ -120,6 +122,8 @@ export function ContextSubmenu({
           {group.map((row) => {
             index += 1;
             const at = index;
+            if (row.stepper) return <MenuStepControl key={at} item={row} control={row.stepper} />;
+            if (row.grid?.inline) return <InlinePalette key={at} grid={row.grid} disabled={row.disabled} />;
             return (
               <button
                 key={`${at}-${row.label}`}

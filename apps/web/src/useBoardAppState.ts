@@ -585,7 +585,7 @@ export function useBoardAppState() {
     }
   }, [refreshAccess]);
 
-  const { menu, openMenu, closeMenu } = useBoardContextMenu({
+  const { menu, openMenu, closeMenu, axisDelete, cancelAxisDelete } = useBoardContextMenu({
     board,
     kanbanStates,
     commandContext,
@@ -767,7 +767,7 @@ export function useBoardAppState() {
     claimBoard,
     menu,
     openMenu,
-    closeMenu,
+    closeMenu, axisDelete, cancelAxisDelete,
     voteTimerEndsAt,
     textOf,
     deltaOf,
