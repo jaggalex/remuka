@@ -12295,3 +12295,58 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 - **Canvas and export**: one `sideOf` for screen and export; the fold and the side label are paint-only and never change hit-testing, size, connectors or z-order; the clipped-text mark stays ADR-214 (three dots), not a numeric counter, unless a later ADR replaces it. On the front the 18 × 14 screen plate moves left by the fold size + 4 screen px so the fold does not cover it; on the back it stays at the standard inset and the author line starts after the fold (12 + S + 6). The fold's underside is a 45 % mix of the sticker paper with `paper-cream/50`; its shading and cast use `sticker-fold-shade` and `sticker-fold-cast` (`alpha-umber-28` / `alpha-umber-32`), never literals or theme tokens (ADR-273).
 - **Tokens** (`packages/ui`): `ease-flip-in`, `sticker-fold-shade`, `sticker-fold-cast` and their `alpha-umber-28` / `alpha-umber-32` primitives; generated CSS only, no hand edits.
 - **Tests**: old sticker without a back; empty draft; formatted back; clipboard/duplicate; backup/restore; PNG/PDF and cover; API create/update with absent, `null` and empty; MCP pair; two clients converge; 1000+ stickers produce one Yjs transaction per command; duration and the text-swap frame measured; `prefers-reduced-motion`.
+
+## ADR-321: `⋯` and right click open one object menu; the properties panel opens only on an explicit action (amends ADR-292, ADR-300)
+
+**Status:** proposed (2026-11-28), T322. The decisions below are the owner's, quoted from the T322 session of 2026-11-28; this record awaits the owner's acceptance of its wording. Spec: `spec/selection-ui.md` (П1); build: `spec/selection-ui-build.md`; mockups: Figma page «Selection · T322», frame T322-1.
+
+**Context.** ADR-292 made `⋯` on an object bar open the properties panel, and ADR-300 moved shape lift there. Right click opens the command menu. One button therefore led to the screen edge and the other to a menu beside the pointer, and a person could not predict which. The owner, 2026-11-28: «если мы хотим открыть панель свойств и там менять свойства — то это должно быть явным действием».
+
+**Decision.**
+1. `⋯` on every object bar opens the same menu as a right click on that object, anchored to the button. A right click on a part of an object (table column or row, kanban column, lane, cell, card) opens the menu of that part: the menu belongs to the deepest selected part.
+2. The properties panel opens only explicitly: the menu row «Свойства…», a key, or ⌘K. Owner, answer 1: «пункт «Свойства…», клавишу и ⌘K». The key is `⌥↵` (Alt+Enter, the platform's "properties" convention). ⌘I is italic in the text editor and ⌥⌘I opens Chrome's developer tools, so neither is used. Selecting an object never opens the panel.
+3. A bar keeps at most seven buttons including `⋯` (ADR-292, ADR-300 unchanged).
+
+**Consequences.** `useBoardAppState` loses the `⋯ → properties` path; the bars call the menu opener with the bar's anchor. The properties panel keeps its content (ADR-236, ADR-305) but is no longer a step on the way to a command. E2e scenarios that reached a property through `⋯` reach it through «Свойства…». The keyboard matrix gains `⌥↵` with every panel state (delivery-guard, point 4.3).
+
+## ADR-322: Every action on a selection is one registry command; menus are short and composed from `menus.json` (extends ADR-050)
+
+**Status:** proposed (2026-11-28), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П2–П5).
+
+**Context.** Shape lift was renamed, moved out of the bar (ADR-300) and was never in the right-click menu or ⌘K, because it was a control drawn by each surface rather than a command. The object menu reached about 25 rows, five of them disabled, and did not fit a laptop screen. ADR-050 left paste, nudge, connect and edit-text outside the registry until commands could take an argument.
+
+**Decision.**
+1. **One command, one name.** Everything a person can do to a selection or its part is a command in the registry (ADR-050) with one `id` and one label in every surface. Commands gain a `kind` (`command` | `toggle` | `value`) so that a value command (shadow level, text size, axis size) can carry its argument. Owner, answer 2: «„Тень“ везде» — lift is called «Тень» in the bar, the menu, the panel, ⌘K, the guide and the tests.
+2. **Every applicable command is reachable from the menu and ⌘K.** The bar and the panel are additional entry points. A test fails the build when a command applicable to a context is missing from that context's menu.
+3. **Short menus.** At most 12 top-level rows for an object and 8 for a part, separators not counted; submenus at most two levels deep. Owner, answer 3: «12 строк для объекта, 8 для части объекта и можно до 2-х уровней подменю». Related commands are grouped into submenus («Порядок ›», «Поворот ›», «Стиль ›», «Тень ›», «Текст ›»). Commands not applicable to the object are not shown; a temporarily unavailable command is shown disabled only where a person expects it in that place. «Удалить» is last and separated.
+4. **Clipboard row.** The object menu starts with one row of four icons: copy, cut, duplicate, copy link. «Вставить здесь» stays in the empty-canvas menu, where it has a target point. Owner: «да» (mockup question 3).
+5. **`menus.json`.** One file under `apps/web/src/selection-ui/` lists, per context (object type or part), the bar's ordered command ids and the menu's groups and submenus. Surfaces render the file; they do not decide order. Owner, answer 4: «мой JSON-файлом - ок». People cannot customise menus in this release.
+6. **Usage fact.** The product emits `command.run { commandId, surface, objectType, scope, selectionCount }` through `packages/metrics` — no room text, names or ids beyond the command id (spec/metrics.md). Owner, answer 5: «Собирать данные метрики - да». Bars and menus never rearrange themselves from it; it informs edits to `menus.json`.
+
+**Consequences.** New commands: `properties`, `shadow` (value), `text.size`, `text.align`, `text.colour` (value), `kanban.card.add`, and the axis commands of ADR-324. `boardMenu.ts` builds from `menus.json` instead of `COMMAND_GROUPS` and the seven-row split. `elevationMenu.ts`, the shape lift select in `PropertiesFrequent.tsx` and the `showElevation` switch are replaced by the `shadow` command. A JSON-schema test, a reachability test and a limits test run in `pnpm test`. RU/EN guide pages that name «Подъём» or «Lift» change; four e2e scenarios (`cardboard`, `object-panel`, `shapes-kind-drag`, `visual`) look for «Тень»/«Shadow». `METRIC_CATALOG` gains `command.run`.
+
+## ADR-323: Canvas controls are placed by their hit areas; the rotation handle sits outside the bottom-right corner (amends ADR-271)
+
+**Status:** proposed (2026-11-28), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П6); mockup frame T322-2.
+
+**Context.** Controls around a selection were placed by constants. When rotation returned (ADR-271) the round handle took the middle of the top side; the top "+" (ADR-195) was pushed 24 px further out and the object bar's fixed 84 px reserve stopped clearing it, so the bar covered that "+" on every note and shape. T322 stage 1 places the bar against the real hit areas, which moved it 55 px higher. The spec proposed the handle under the bottom side; the mockup showed the conflict moving there, onto the bottom "+".
+
+**Decision.**
+1. **Hit areas, not reserves.** The object bar, menus, popovers, the edge "+", resize corners, the rotation handle, section titles, the table badge and the table and kanban headers are placed against each other's hit areas. Hard: no two active hit areas overlap; nothing leaves the visible viewport; the bar never covers edited text. Soft: the bar above, close to the object, on the side it used last time. The bar hides during drag, resize and rotate.
+2. **Rotation handle.** The handle is a 10 px circle centred 26 screen px outside the bottom-right corner along the diagonal, with a 24 px hit area; it turns with the object. The top "+" returns to 30 px, and the bar returns to 12 px over it. Owner, answer 1 on the mockups: «ок» (variant А′).
+
+**Consequences.** `rotationHandle` and `rotationHandleAt` change; `edgeContinueTargets` loses the extra 24 px for rotatable objects; `selectionControlAreas` (T322 stage 1) follows automatically. The invariant test `barClearance.test.ts` gains the corner handle and keeps its nine cases; a new invariant covers every control pair on a small (60 × 60), a rotated (45°) and an edge-of-viewport object. Visual baselines with a selected note or shape change.
+
+## ADR-324: Table and kanban axes share one mechanism; insertion hints appear on intent; every kanban cell accepts a new card (amends ADR-311, ADR-195)
+
+**Status:** proposed (2026-11-28), T322. Owner's decisions quoted from the T322 session; spec `spec/selection-ui.md` (П7, П8); mockup frames T322-3 and T322-4.
+
+**Context.** A table column was added with a "+" on a boundary or «+ Колонка» at the end; a kanban column only with «Добавить колонку справа» in its header menu or a button in the properties panel. The same move was called «Переместить» and «Перенести». «+ Колонка», «+ Строка» and the boundary "+" stayed visible while the table was selected. An occupied kanban cell had no "+", so a second card came only from duplication or the card tool.
+
+**Decision.**
+1. **Axes.** Table columns and rows and kanban columns and lanes are axes with the same commands, labels and order: «Переименовать», «Вставить слева/справа» (сверху/снизу), one row «← Влево · Вправо →» (↑/↓), the axis's own commands, «Удалить …» with the existing confirmation of a non-empty axis. A table axis's own commands: «Размер…» and «Ещё ›» (duplicate, vertical header). A kanban column's own: «Цвет ›», «Лимит WIP ›». The second kanban axis keeps the name «дорожка».
+2. **Size returns to the axis menu.** «Размер…» opens the existing size popover (`AxisSizeControl`): Auto or Manual, and a numeric field (columns 120–2400 px, rows 72–2400 px) for a value typed by hand. Owner, answer 2: «да, но размер нужно еще иметь возможность менять значение вручную». This reverses the removal of the size row in ADR-311; resizing by dragging a header boundary and Size in table Properties remain.
+3. **Hints on intent.** The boundary "+" appears while the pointer is over that boundary; «+ Колонка» and «+ Строка» at the table's ends appear while the pointer is over that end or the last axis is selected; an empty container (a table with no rows, an empty kanban cell) shows its hint always; without hover (touch) hints show while the container is selected. «+ Колонка» and «+ Строка» leave the section bar. Owner: «ок».
+4. **A new card in any cell.** Under the last card of the hovered cell a ghost «+ Карточка» row appears; the cell's menu has «Добавить карточку». Every cell keeps room for that row, so a lane is one row taller than its cards. Owner: «ок».
+
+**Consequences.** Table axis actions move from `TableHeaderLayer.tsx` and `TableCellMenu.tsx` into registry commands shared with `KANBAN_COMMANDS`; `section.axis.moveToLeft` and its «Перенести» siblings are retired. Kanban gains `kanban.column.insertLeft` and `kanban.lane.insertAbove`. The kanban layout adds the add-card row to the lane height, which changes kanban baselines, templates' heights and PNG/PDF export; card placement in the matrix is unchanged (ADR-006). Visual baselines of the table section bar change.
