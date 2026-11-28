@@ -8,6 +8,7 @@ import {
   openBoard,
   openPeople,
   register,
+  seedObject,
   objectCount,
 } from "./helpers";
 
@@ -85,6 +86,7 @@ test("an organisation invitation works after signing in from the link", async ({
 
 test("a guest invitation opens its room after acceptance", async ({ page, browser }) => {
   const owner = await register(page, "invite-room");
+  await seedObject(page, owner.boardId, { type: "shape", x: 0, y: 0, width: 220, height: 120 });
   const invited = await browser.newContext();
   try {
     const guest = await invited.newPage();
@@ -102,6 +104,18 @@ test("a guest invitation opens its room after acceptance", async ({ page, browse
       current.searchParams.get("room") === owner.boardId && !current.searchParams.has("invite"));
     await expect(guest.locator(".rm-readonly")).toContainText("View only");
     await expect(guest.locator(".save-state")).toHaveAttribute("data-state", "saved");
+    const canvas = guest.locator("canvas.layer.overlay");
+    await canvas.click();
+    await expect.poll(() => guest.evaluate(() => window.__remo.selectedIds.length)).toBe(1);
+    await guest.keyboard.press("Shift+F10");
+    const menu = guest.getByRole("menu", { name: "Shape", exact: true });
+    await expect(menu.getByRole("menuitem", { name: "Properties…", exact: true })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Delete", exact: true })).toHaveCount(0);
+    await guest.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await guest.keyboard.press("Alt+Enter");
+    await expect(guest.locator("aside.inspector")).toBeVisible();
+
   } finally {
     await invited.close();
   }

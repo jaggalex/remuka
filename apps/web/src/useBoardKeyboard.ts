@@ -194,11 +194,12 @@ useEffect(() => {
     }
 
     // An offline overflow or a revoked write permission stops every mutating
-    // shortcut; copy, the board palette and Escape still work.
+    // shortcut; properties, copy, the board palette and Escape still work.
     if (
       writeBlocked &&
       !(mod && key === "c") &&
       !(mod && key === "k") &&
+      !(event.altKey && key === "enter") &&
       event.key !== "Escape"
     ) {
       return;
@@ -275,9 +276,9 @@ useEffect(() => {
     }
 
     const command = commandForShortcut(event, commandContext);
-    if (command) {
+    if (command && (!writeBlocked || command.id === "properties" || command.id === "copy")) {
       event.preventDefault();
-      if (!event.repeat || command.id !== "delete") runCommand(command, commandContext);
+      if (!event.repeat || command.id !== "delete") runCommand(command, commandContext, "key");
       return;
     }
 
