@@ -7,12 +7,25 @@
   position: fixed;
   z-index: var(--z-popover);
   width: 270px;
-  /* A menu longer than the screen scrolls instead of running off it. */
+  /* A menu longer than the screen scrolls instead of running off it. `dvh` is the
+     height a phone actually shows; `vh` counts the space under its toolbars too. */
   max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   padding: var(--space-2);
-  background: var(--bg-raised);
+  /* Scroll cues (T322): a soft shade on an edge while there is more to scroll past it.
+     The two paper covers scroll with the rows ("local") and hide the shades once an end
+     is reached, so a menu that fits shows nothing. A long menu read as cut off. */
+  background:
+    linear-gradient(var(--bg-raised) 40%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--bg-raised) 60%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--border-ink) 28%, transparent), transparent)
+      top / 100% 12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--border-ink) 28%, transparent), transparent)
+      bottom / 100% 12px no-repeat scroll,
+    var(--bg-raised);
   color: var(--text-primary);
   border: var(--panel-border-width) solid var(--border-ink);
   border-radius: var(--radius-menu);
