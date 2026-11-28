@@ -1,3 +1,5 @@
+import type { SelectionCommandSurface } from "@remo/metrics";
+import { executeSelectionCommand, selectionTarget } from "./selection-ui/commandExecution";
 import type { BoardDocument, StyleSnapshot } from "@remo/doc";
 import {
   TONE_LEVELS,
@@ -260,8 +262,14 @@ export interface Command {
 }
 
 /** Run what a command does; a grid row has no action of its own to run. */
-export function runCommand(command: Command, ctx: CommandContext): void {
-  command.run?.(ctx);
+export function runCommand(command: Command, ctx: CommandContext, surface: SelectionCommandSurface = "menu"): void {
+  if (command.run) runCommandAction(command.id, ctx, surface, () => command.run?.(ctx));
+}
+
+export function runCommandAction(
+  commandId: string, ctx: CommandContext, surface: SelectionCommandSurface, action: () => void,
+): void {
+  executeSelectionCommand(ctx.board, selectionTarget(ctx.widgets, ctx.ids), commandId, surface, action, ctx.ids);
 }
 
 /**

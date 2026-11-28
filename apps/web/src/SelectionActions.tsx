@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import type { Widget } from "@remo/model";
 import { IconButton, Menu, Tooltip, type IconName, type MenuItem } from "@remo/ui";
-import { commandById, runCommand, type CommandContext } from "./commands";
+import { commandById, runCommand,
+  runCommandAction, type CommandContext } from "./commands";
 import { useI18n, type TranslationKey } from "./i18n";
 import { useMenuFocus } from "./useMenuFocus";
 
@@ -74,7 +75,7 @@ export function SelectionActions({
           label={label}
           disabled={!command.enabled(commandContext)}
           selected={extra?.selected}
-          onClick={() => runCommand(command, commandContext)}
+          onClick={() => runCommand(command, commandContext, "panel")}
         />
       </Tooltip>
     );
@@ -86,7 +87,7 @@ export function SelectionActions({
       ? {
           label: t(command.label(commandContext) as TranslationKey),
           disabled: !command.enabled(commandContext),
-          onSelect: () => runCommand(command, commandContext),
+          onSelect: () => runCommand(command, commandContext, "panel"),
         }
       : null;
   };
@@ -114,7 +115,7 @@ export function SelectionActions({
             label: t(choice.label),
             checked: shadowValues.current === choice.value,
             disabled: writeBlocked || !shadow.enabled(commandContext),
-            onSelect: () => shadowValues.pick(choice.value),
+            onSelect: () => runCommandAction("shadow", commandContext, "panel", () => shadowValues.pick(choice.value)),
           })),
         ]
       : []),

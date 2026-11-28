@@ -275,7 +275,7 @@ function InspectorBody(props: BoardInspectorProps) {
                           size="compact"
                           icon="pencil"
                           disabled={!editCommand.enabled(commandContext)}
-                          onClick={() => runCommand(editCommand, commandContext)}
+                          onClick={() => runCommand(editCommand, commandContext, "panel")}
                         >
                           {t("inspector.editText")}
                         </Button>
@@ -285,7 +285,7 @@ function InspectorBody(props: BoardInspectorProps) {
                         label={t("properties.pin")}
                         checked={Boolean(selectedWidget.locked)}
                         disabled={writeBlocked}
-                        onChange={() => runCommand(lockCommand, commandContext)}
+                        onChange={() => runCommand(lockCommand, commandContext, "panel")}
                       />
                     )}
                   </div>
@@ -503,7 +503,7 @@ function InspectorBody(props: BoardInspectorProps) {
                 size="compact"
                 icon="trash"
                 disabled={writeBlocked || !deleteCommand?.enabled(commandContext)}
-                onClick={() => deleteCommand && runCommand(deleteCommand, commandContext)}
+                onClick={() => deleteCommand && runCommand(deleteCommand, commandContext, "panel")}
               >
                 {t("inspector.delete")}
               </Button>

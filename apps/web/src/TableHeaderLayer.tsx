@@ -1,3 +1,4 @@
+import { executePartCommand, recordPartTarget } from "./selection-ui/commandExecution";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import {
@@ -369,10 +370,12 @@ export function TableHeaderLayer({
     return configuredMenuGroups(axis, (id): MenuItem | null => {
       const command = AXIS_COMMANDS.find((candidate) => candidate.id === id);
       const words = command?.label[axis];
-      if (!command || !words || !bind[id]) return null;
+      const item = bind[id];
+      if (!command || !words || !item) return null;
       const visible = command.visibleLabel?.[axis];
       return {
-        ...bind[id],
+        ...item,
+        action: item.action ? () => executePartCommand(board, axis, id, item.action!) : undefined,
         commandId: id,
         icon: command.icon,
         label: t(words) + (id === "axis.delete" && axisHasObjects(entry) ? "…" : ""),
@@ -383,6 +386,7 @@ export function TableHeaderLayer({
 
   const openAxisMenu = (entry: HeaderEntry, x: number, y: number, anchor: HTMLElement | null) => {
     setSizeTarget(null);
+    recordPartTarget(board, entry.kind === "column" ? "table.column" : "table.row");
     setMenu({
       entry,
       surface: {

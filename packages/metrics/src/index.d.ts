@@ -23,6 +23,7 @@ export type MetricName =
   | "help.opened"
   | "help.search"
   | "billing.subscription_started"
+  | SelectionMetricName
   | "chrome.used"
   | "news.clicked"
   | "hint.shown"
@@ -89,3 +90,8 @@ export declare function metricEvent(input: {
   appVersion?: string;
   props?: MetricEvent["props"];
 }): MetricEvent;
+
+export type SelectionMetricName = "command.selection" | "command.run" | "command.undo";
+export type SelectionCommandSurface = "bar" | "menu" | "palette" | "key" | "panel";
+export declare const SELECTION_METRIC_NAMES: readonly SelectionMetricName[];
+export declare function validSelectionMetric(name: unknown, props: unknown): boolean;

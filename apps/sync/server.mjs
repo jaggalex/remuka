@@ -67,6 +67,7 @@ import { handleConsentRoutes } from "./consent-api.mjs";
 import { handleOperatorConsole } from "./operator-console-api.mjs";
 import { handlePublicHints } from "./hints/api.mjs";
 import { handleHomeNews } from "./home-news.mjs";
+import { handleSelectionUseRoute } from "./pulse/selection-use.mjs";
 import { handleChromeUseRoute } from "./pulse/chrome-use.mjs";
 import { createPulseRuntime } from "./pulse-runtime.mjs";
 
@@ -498,6 +499,7 @@ async function routeRequest(request, response, url) {
   if (await handleConsentRoutes({ request, response, url, store, zone: COMPLIANCE.zone, metrics, log: console })) return;
   if (await handlePublicHints({ request, response, url, store })) return;
   if (await handleHomeNews({ request, response, url, store, connections })) return;
+  if (await handleSelectionUseRoute({ request, response, url, store })) return;
   if (await handleChromeUseRoute({ request, response, url, store })) return;
   /**
    * The operator console (ADR-259 §5, stage 2). Its own prefix, answered before IAM:

@@ -3,6 +3,7 @@ import {
   COMMANDS,
   registryCommand,
   runCommand,
+  runCommandAction,
   SEARCH_IN_CONTEXT_MENU,
   shortcutLabel,
   type Command,
@@ -49,9 +50,9 @@ export function commandRow(command: Command, context: CommandContext, t: T): Men
           layout: grid.layout,
           choices: grid.choices.map((choice) => ({ value: choice.value, label: t(choice.label, choice.vars) })),
           current: grid.current,
-          pick: grid.pick,
+          pick: (value) => runCommandAction(command.id, context, "menu", () => grid.pick(value)),
           reset: grid.reset
-            ? { label: t(grid.reset.label), active: grid.reset.active, pick: grid.reset.pick }
+            ? { label: t(grid.reset.label), active: grid.reset.active, pick: () => runCommandAction(command.id, context, "menu", () => grid.reset?.pick()) }
             : undefined,
         }
       : undefined,

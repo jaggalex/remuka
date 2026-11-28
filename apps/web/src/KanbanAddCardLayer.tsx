@@ -1,3 +1,5 @@
+import type { BoardDocument } from "@remo/doc";
+import { executePartCommand } from "./selection-ui/commandExecution";
 import type { CSSProperties } from "react";
 import { cellAt, kanbanAddCardRows, type Camera, type KanbanLayout } from "@remo/canvas";
 import type { Widget } from "@remo/model";
@@ -7,8 +9,9 @@ import { useI18n } from "./i18n";
 
 /** The same add-card command is available under the cards and in the cell menu. */
 export function KanbanAddCardLayer({
-  layouts, camera, viewport, pointer, selectedIds, resolve, onAdd, onMenu,
+  board, layouts, camera, viewport, pointer, selectedIds, resolve, onAdd, onMenu,
 }: {
+  board: BoardDocument;
   layouts: ReadonlyMap<string, KanbanLayout>;
   camera: Camera;
   viewport: { width: number; height: number };
@@ -47,7 +50,8 @@ export function KanbanAddCardLayer({
               data-visible={empty || hovered ? "" : undefined}
               data-selected={selected ? "" : undefined}
               style={{ left, top, maxWidth: rect.width * camera.zoom / scale, "--kanban-add-scale": scale } as CSSProperties}
-              onClick={() => onAdd(cell.kanbanId, cell.columnId, cell.swimlaneId)}
+              onClick={() => executePartCommand(board, "kanban.cell", "kanban.card.add",
+                () => onAdd(cell.kanbanId, cell.columnId, cell.swimlaneId), "bar")}
               onContextMenu={(event) => {
                 event.preventDefault();
                 onMenu({ kind: "cell", ...cell }, { x: event.clientX, y: event.clientY, world: { x: rect.x, y: rect.y } });

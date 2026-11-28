@@ -1,3 +1,4 @@
+import { executePartCommand, recordPartTarget } from "./selection-ui/commandExecution";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import { mergeCells, splitCell } from "@remo/doc";
@@ -96,6 +97,11 @@ export function TableCellMenu({
   onNotice?: (text: string) => void;
 }) {
   const { t } = useI18n();
+  useEffect(() => {
+    const table = board.readWidget(selection.frameId)?.layout;
+    const range = table?.kind === "table" ? tableCellRangeIds(table, selection.anchor, selection.focus) : [];
+    if (range.length) recordPartTarget(board, "table.cell", range.length);
+  }, [board, selection, point]);
   const state = useMemo<MenuState | null>(() => {
     const frame = widgets.find((widget) => widget.id === selection.frameId);
     const layout = frame?.layout?.kind === "table" ? frame.layout : null;
@@ -118,7 +124,7 @@ export function TableCellMenu({
         commandId: command.id,
         icon: command.icon,
         label: t(command.label),
-        action: () => {
+        action: () => executePartCommand(board, "table.cell", id, () => {
           if (operation.kind === "insert" || operation.kind === "duplicate") {
             const row = operation.axis === "row";
             const axisId = row ? selection.anchor.rowId : selection.anchor.columnId;
@@ -136,7 +142,7 @@ export function TableCellMenu({
             if (result.ok) clearTableCellSelection();
             else onNotice?.(mergeFailureText(t, result.reason));
           }
-        },
+        }, "menu", range.length),
       };
     }, t);
     return { ...point, title: t("section.cell.range"), groups };

@@ -1,3 +1,4 @@
+import { recordPartTarget } from "./selection-ui/commandExecution";
 import { useCallback, useState } from "react";
 import type { MutableRefObject } from "react";
 import type { BoardDocument } from "@remo/doc";
@@ -70,6 +71,14 @@ export function useBoardContextMenu({
         count,
         onNotice,
       });
+      if (result.menu) {
+        const scope = {
+          column: "kanban.column", swimlane: "kanban.lane", card: "kanban.card",
+          cell: "kanban.cell", kanban: "kanban.body",
+        } as Partial<Record<ContextTarget["kind"], string>>;
+        const part = scope[target.kind];
+        if (part) recordPartTarget(board, part);
+      }
       if (result.select) setSelectedIds(result.select);
       if (result.point) menuPoint.current = result.point;
       const opened = result.menu && returnFocus ? { ...result.menu, returnFocus } : result.menu;

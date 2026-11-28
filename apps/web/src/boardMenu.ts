@@ -1,3 +1,4 @@
+import { executePartCommand } from "./selection-ui/commandExecution";
 import {
   addColumn,
   setColumnAccent,
@@ -202,7 +203,7 @@ export function buildBoardMenu({
         title: "menu.columnColor", caption: "menu.columnColorCaption", levels: [300,600], current: column.accent ?? "",
         inline: { subscribe: board.subscribe, read: () => board.snapshot().kanbanStates[id]?.columns
           .find(col => col.id === column.id)?.accent?.toLowerCase() ?? "" },
-        pick: color => setColumnAccent(board, id, column.id, color), t});
+        pick: color => executePartCommand(board, "kanban.column", "kanban.column.color", () => setColumnAccent(board, id, column.id, color)), t});
       bindings["kanban.column.color"] = {
         visibleLabel: t("menu.colour"),
         submenu: { groups: [[colour]] },
@@ -211,7 +212,7 @@ export function buildBoardMenu({
       const limit: MenuItem = { label: wipLabel, stepper: {
         subscribe: board.subscribe,
         read: () => board.snapshot().kanbanStates[id]?.columns.find(col => col.id === column.id)?.wipLimit ?? 0,
-        write: n => setColumnWip(board, id, column.id, n || null),
+        write: n => executePartCommand(board, "kanban.column", "kanban.column.wip", () => setColumnWip(board, id, column.id, n || null)),
         lower: t("menu.wipLess"), higher: t("menu.wipMore"), empty: t("menu.wipNone"), hint: t("inspector.wipHint"),
       }};
       bindings["kanban.column.wip"] = {
@@ -245,8 +246,8 @@ export function buildBoardMenu({
       bindings["kanban.card.copy"] = {shortcut: "⌘C", action: () => void copyIds([card])};
       bindings["kanban.card.duplicate"] = {shortcut: "⌘D", action: () => duplicateIds([card])};
       bindings["kanban.card.color"] = paletteRow({title: "menu.cardColour", levels: FILL_LEVELS, current: own ?? cardFillFor(accent),
-        pick: color => setCardFill(board, card, color),
-        reset: {label: t("menu.likeColumn"), active: !own, pick: () => setCardFill(board, card, null)}, t});
+        pick: color => executePartCommand(board, "kanban.card", "kanban.card.color", () => setCardFill(board, card, color)),
+        reset: {label: t("menu.likeColumn"), active: !own, pick: () => executePartCommand(board, "kanban.card", "kanban.card.color", () => setCardFill(board, card, null))}, t});
       bindings["kanban.card.color"].disabled = Boolean(widget?.locked);
       bindings["kanban.card.delete"] = {disabled: Boolean(widget?.locked), shortcut: "Del", action: () => deleteWidgets(board, [card])};
     }
@@ -268,6 +269,7 @@ export function buildBoardMenu({
       const words = describe(commandId);
       if (!binding || !words) return null;
       return { ...binding, commandId, icon: words.icon,
+        action: binding.action ? () => executePartCommand(board, part, commandId, binding.action!) : undefined,
         label: t(words.label) + (commandId === "axis.delete" && requiresDeleteConfirmation ? "…" : ""),
         visibleLabel: words.visible ? t(words.visible) : binding.visibleLabel, danger: words.danger,
         disabled: binding.disabled || (!canWrite && commandId !== "kanban.card.copy") };
@@ -297,13 +299,14 @@ export function buildBoardMenu({
       "kanban.card.add": { action: () => column && lane && addCard?.(kanbanId, column.id, lane.id), disabled: !addCard },
     };
     // Rows and order from `menus.json` (T322 C4): a cell offers a card, then the whole kanban's rows.
-    const groups = partGroups(target.kind === "cell" ? "kanban.cell" : "kanban.body").map((group) =>
+    const part = target.kind === "cell" ? "kanban.cell" : "kanban.body";
+    const groups = partGroups(part).map((group) =>
       group.flatMap((entry): MenuItem[] => {
         const id = typeof entry === "string" ? entry : entry[0];
         const command = KANBAN_COMMANDS.find((candidate) => candidate.id === id);
         const bound = actions[id];
         if (!command || !bound) return [];
-        return [{ commandId: id, label: t(command.label), icon: command.icon, disabled: Boolean(bound.disabled) || !canWrite, action: bound.action }];
+        return [{ commandId: id, label: t(command.label), icon: command.icon, disabled: Boolean(bound.disabled) || !canWrite, action: () => executePartCommand(board, part, id, bound.action) }];
       }),
     );
     menu({

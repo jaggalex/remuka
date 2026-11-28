@@ -1,11 +1,10 @@
+import { useSelectedCommand } from "./selection-ui/commandExecution";
 import { useCallback, useMemo } from "react";
 import {
   shapePresetStyle,
-  type ShapeKind,
   type ShapePreset,
   type StickySize,
   type StickySide,
-  type TextMarks,
 } from "@remo/model";
 import {
   clearTextFormatting,
@@ -53,6 +52,7 @@ export function useStickyActions({
   applyLineIndent: (direction: 1 | -1, side?: StickySide) => void;
   setEditingId: (id: string | null, side?: StickySide) => void;
 }): StickyBarActions {
+  const run = useSelectedCommand(board, selectedIds);
   /** The side the selected sticker currently draws; the bar edits that side. */
   const selectedSide = useCallback((): StickySide => {
     const id = selectedIds[0];
@@ -61,22 +61,22 @@ export function useStickyActions({
 
   return useMemo(
     () => ({
-      setColor: (name: string) => setFillColor(board, selectedIds, name),
-      setInk: (color: string | null) => setTextColor(board, selectedIds, color),
-      setStroke: (color: string | null) => setShapeStyle(board, selectedIds, { strokeColor: color }),
-      setStrokeWidth: (width: number) => setShapeStyle(board, selectedIds, { strokeWidth: width }),
-      setStrokeStyle: (strokeStyle: "normal" | "dashed") =>
-        setShapeStyle(board, selectedIds, { strokeStyle }),
-      setShapeKind: (kind: ShapeKind) => setShapeKind(board, selectedIds, kind),
+      setColor: (name, surface) => run("colour", () => setFillColor(board, selectedIds, name), surface),
+      setInk: (color, surface) => run("text.colour", () => setTextColor(board, selectedIds, color), surface),
+      setStroke: (color, surface) => run("shape.border", () => setShapeStyle(board, selectedIds, { strokeColor: color }), surface),
+      setStrokeWidth: (width, surface) => run("shape.borderWidth", () => setShapeStyle(board, selectedIds, { strokeWidth: width }), surface),
+      setStrokeStyle: (strokeStyle, surface) =>
+        run("shape.border", () => setShapeStyle(board, selectedIds, { strokeStyle }), surface),
+      setShapeKind: (kind, surface) => run("shape.kind", () => setShapeKind(board, selectedIds, kind), surface),
       setSize: (size: StickySize) => setStickySize(board, selectedIds, size),
-      setFont: (size: number | null) => setNoteFontSize(board, selectedIds, size),
-      toggleMark: (mark: keyof TextMarks) =>
-        toggleNoteMark(board, selectedIds, mark, selectedSide()),
+      setFont: (size, surface) => run("text.size", () => setNoteFontSize(board, selectedIds, size), surface),
+      toggleMark: (mark, surface) =>
+        run(`text.${mark}`, () => toggleNoteMark(board, selectedIds, mark, selectedSide()), surface),
       setLineBlock: (block) => applyLineBlock(block, selectedSide()),
       setLineIndent: (direction) => applyLineIndent(direction, selectedSide()),
       clearFormatting: () => clearTextFormatting(board, selectedIds, selectedSide()),
-      setAlign: (align: "left" | "center" | "right") =>
-        setNoteTextAlign(board, selectedIds, align),
+      setAlign: (align, surface) =>
+        run("text.align", () => setNoteTextAlign(board, selectedIds, align), surface),
       setVAlign: (vAlign: "top" | "middle" | "bottom") =>
         setNoteTextVAlign(board, selectedIds, vAlign),
       applyShapePreset: (preset: ShapePreset) =>
@@ -87,10 +87,10 @@ export function useStickyActions({
           strokeStyle: "normal",
         }),
       remove: () => requestDelete(selectedIds),
-      edit: () => {
+      edit: (surface) => run("editText", () => {
         const id = selectedIds[0];
         if (id) setEditingId(id, selectedSide());
-      },
+      }, surface),
       addBack: () => {
         const id = selectedIds[0];
         if (id) setEditingId(id, "back");
@@ -103,7 +103,7 @@ export function useStickyActions({
         const id = selectedIds[0];
         if (id) setEditingId(id, "front");
       },
-      connect: connectSelection,
+      connect: () => run("connect", connectSelection),
       canConnect: canJoinSelection,
       openMenu,
       openProperties,
@@ -117,6 +117,7 @@ export function useStickyActions({
       openMenu,
       openProperties,
       requestDelete,
+      run,
       selectedIds,
       selectedSide,
       setEditingId,

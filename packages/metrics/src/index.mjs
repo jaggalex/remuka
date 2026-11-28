@@ -1,3 +1,6 @@
+import { SELECTION_METRIC_NAMES, validSelectionMetric } from "./selection.mjs";
+export { SELECTION_METRIC_NAMES, validSelectionMetric } from "./selection.mjs";
+
 /**
  * Product metrics contract (ADR-082).
  *
@@ -33,6 +36,7 @@ export const METRIC_NAMES = Object.freeze([
   "billing.subscription_started",
   "pulse.viewed",
   "chrome.used",
+  ...SELECTION_METRIC_NAMES,
   "news.clicked",
   "hint.shown",
   "hint.acted",
@@ -144,6 +148,9 @@ export const METRIC_CATALOG = Object.freeze({
   "hint.shown": { required: ["slot", "variant"], optional: [], purpose: "A hint was displayed this visit" },
   "hint.acted": { required: ["slot", "variant"], optional: [], purpose: "The suggested action was taken this visit" },
   "news.clicked": { required: ["type"], optional: [], purpose: "A team news action was used" },
+  "command.selection": { required: ["objectType", "scope", "selectionCount"], optional: [], purpose: "The target of object actions changed" },
+  "command.run": { required: ["commandId", "surface", "objectType", "scope", "selectionCount"], optional: ["selectionMs"], purpose: "An object command ran" },
+  "command.undo": { required: ["commandId", "surface", "objectType", "scope", "selectionCount", "undoMs"], optional: [], purpose: "An object command was undone within five seconds" },
   "chrome.used": { required: ["control"], optional: [], purpose: "A chrome command ran; first use per organisation per day" },
 });
 
@@ -207,6 +214,10 @@ export function metricEvent({
     if (!CHROME_CONTROL_IDS.includes(props?.control)) {
       throw new Error(`metric ${name}: unknown control ${JSON.stringify(props?.control)}`);
     }
+  }
+  if (SELECTION_METRIC_NAMES.includes(name) &&
+      (actorId !== null || boardId !== null || sessionId !== null || !validSelectionMetric(name, props))) {
+    throw new Error("Selection metrics accept only registered dimensions and numeric measurements");
   }
   return {
     event_id: crypto.randomUUID(),

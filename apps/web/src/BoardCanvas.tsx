@@ -709,7 +709,7 @@ export function BoardCanvas({
         open={onContextMenu} openColumn={openColumn} resolve={widgetById} palette={palette}
         gestures={gestures} cancel={columnMenu.cancel} readOnly={readOnly} fontFamily={settings.text.fontFamily} />}
       {!presenting && !creationTool && !readOnly && !edgeBusy && !gestures.draggedCardId &&
-        <KanbanAddCardLayer layouts={layouts} camera={camera} viewport={viewport} pointer={worldCursor}
+        <KanbanAddCardLayer board={board} layouts={layouts} camera={camera} viewport={viewport} pointer={worldCursor}
           selectedIds={selectedIds} resolve={widgetById} onAdd={onAddCard} onMenu={onContextMenu} />}
       <KanbanTitleEditor board={board} layouts={layouts} camera={camera} viewport={viewport} fontFamily={settings.text.fontFamily} />
       <TableHeaderLayer

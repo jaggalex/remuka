@@ -77,6 +77,7 @@ import type { BoardCommandDeps } from "./boardCommandDeps";
 import { rememberRouting } from "./toolDefaults";
 import { DEFAULT_FILL } from "./objectDefaults";
 import { useTextFormatCommands } from "./useTextFormatCommands";
+import { useSelectedCommand, useSelectionMetrics } from "./selection-ui/commandExecution";
 import { useStickyActions } from "./useStickyActions";
 
 /**
@@ -110,6 +111,8 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     refuseUnlock,
     onTidy,
   } = deps;
+
+  useSelectionMetrics(board, widgets, selectedIds);
 
   const {
     onAddCard,
@@ -520,30 +523,31 @@ export function useBoardCommands(deps: BoardCommandDeps) {
   );
 
   /** Everything the connector bar can do, bound to the selected line. */
+  const runSelected = useSelectedCommand(board, selectedIds);
   const connectorActions = useMemo<ConnectorBarActions>(
     () => ({
-      setRouting: (routing) => {
+      setRouting: (routing) => runSelected("line.routing", () => {
         lastConnector.current = { ...lastConnector.current, routing };
         rememberRouting(routing);
         setConnectorRouting(board, selectedIds, routing);
-      },
-      setWidth: (strokeWidth) => {
+      }),
+      setWidth: (strokeWidth) => runSelected("line.width", () => {
         lastConnector.current = { ...lastConnector.current, strokeWidth };
         setConnectorProps(board, selectedIds, { strokeWidth });
-      },
-      setDash: (strokeStyle) => {
+      }),
+      setDash: (strokeStyle) => runSelected("line.dash", () => {
         lastConnector.current = { ...lastConnector.current, strokeStyle };
         setConnectorProps(board, selectedIds, { strokeStyle });
-      },
-      setColor: (strokeColor: string | null) => {
+      }),
+      setColor: (strokeColor: string | null) => runSelected("colour", () => {
         lastConnector.current = { ...lastConnector.current, strokeColor: strokeColor ?? undefined };
         setConnectorProps(board, selectedIds, { strokeColor });
-      },
-      setArrow: (arrow) => {
+      }),
+      setArrow: (arrow) => runSelected("line.ends", () => {
         lastConnector.current = { ...lastConnector.current, arrow };
         setConnectorProps(board, selectedIds, { arrow });
-      },
-      swapEnds: () => swapConnectorEnds(board, selectedIds),
+      }),
+      swapEnds: () => runSelected("line.ends", () => swapConnectorEnds(board, selectedIds)),
       setFont: (size: number | null) => setNoteFontSize(board, selectedIds, size),
       setInk: (color: string | null) => setTextColor(board, selectedIds, color),
       applyPreset: (preset: LinePreset) => {
@@ -562,7 +566,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       remove: () => requestDelete(selectedIds),
       openMenu: deps.openObjectMenu,
     }),
-    [board, deps.openObjectMenu, selectedIds],
+    [board, deps.openObjectMenu, runSelected, selectedIds],
   );
 
   /**

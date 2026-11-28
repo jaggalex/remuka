@@ -6,7 +6,8 @@ import type {
   CommandIntent,
   CommandSynonyms,
 } from "./commands";
-import { CHROME_COMMANDS, COMMANDS, runCommand, shortcutLabel } from "./commands";
+import { CHROME_COMMANDS, COMMANDS, runCommand,
+  runCommandAction, shortcutLabel } from "./commands";
 import type { TranslationKey } from "./i18n";
 
 /**
@@ -88,7 +89,7 @@ function objectRow(command: Command, ctx: CommandContext): SearchRow {
     reason: enabled ? undefined : (command.unavailable ?? "search.needSelection"),
     scope: "object",
     intent: "canvas",
-    run: () => runCommand(command, ctx),
+    run: () => runCommand(command, ctx, "palette"),
   };
 }
 
@@ -104,7 +105,7 @@ function valueRows(command: Command, ctx: CommandContext): SearchRow[] {
     id: `${command.id}:${choice.value}`,
     choice: choice.label,
     choiceVars: choice.vars,
-    run: () => grid.pick(choice.value),
+    run: () => runCommandAction(command.id, ctx, "palette", () => grid.pick(choice.value)),
   }));
 }
 

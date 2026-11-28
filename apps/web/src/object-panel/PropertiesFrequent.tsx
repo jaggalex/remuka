@@ -63,7 +63,7 @@ export function PropertiesFrequent({
                 aria-label={t(choice.label)}
                 aria-pressed={on}
                 disabled={disabled}
-                onClick={() => (text ? actions.setInk(choice.value) : actions.setColor(choice.value))}
+                onClick={() => (text ? actions.setInk(choice.value, "panel") : actions.setColor(choice.value, "panel"))}
               />
             );
           })}
@@ -78,7 +78,7 @@ export function PropertiesFrequent({
             size="compact"
             selected={explicit == null}
             disabled={disabled}
-            onClick={() => actions.setFont(null)}
+            onClick={() => actions.setFont(null, "panel")}
           >
             {t("sticky.auto")}
           </Button>
@@ -86,7 +86,7 @@ export function PropertiesFrequent({
             variant="ghost"
             size="compact"
             disabled={disabled}
-            onClick={() => actions.setFont(Math.max(6, (explicit ?? autoSize) - 1))}
+            onClick={() => actions.setFont(Math.max(6, (explicit ?? autoSize) - 1), "panel")}
           >
             A−
           </Button>
@@ -94,7 +94,7 @@ export function PropertiesFrequent({
             variant="ghost"
             size="compact"
             disabled={disabled}
-            onClick={() => actions.setFont(Math.min(96, (explicit ?? autoSize) + 1))}
+            onClick={() => actions.setFont(Math.min(96, (explicit ?? autoSize) + 1), "panel")}
           >
             A+
           </Button>
@@ -122,7 +122,7 @@ export function PropertiesFrequent({
                 )}
                 selected={align === value}
                 disabled={disabled}
-                onClick={() => actions.setAlign(value)}
+                onClick={() => actions.setAlign(value, "panel")}
               />
             </Tooltip>
           ))}
