@@ -20,7 +20,7 @@ At the panel's foot: **Delete** and the hint “Delete can be undone with ⌘Z�
 
 ## Shadow
 
-Choose **Shadow** in the context menu of a shape, kanban or section. A shape also has a **Shadow** field in Properties. The four levels are **None**, **Raised**, **Cardboard** and **Floating**. There is one shadow per level; its colour and size are shared by the whole room and follow the theme. **Cardboard** is a hard shadow without blur: the object stands on the board like a button on a page. With several such objects selected, the choice gives them all one level, and one undo puts the previous ones back.
+Choose **Shadow** in the context menu of a shape, kanban or section. A shape also has a **Shadow** field in Properties. The four levels are **None**, **Raised**, **Cardboard** and **Floating**. There is one shadow per level; its colour and size are shared by the whole room and follow the theme. **Cardboard** is a hard shadow without blur. With several such objects selected, the choice gives them all one level, and one undo puts the previous ones back.
 
 There are no **Shadow** items when the selection holds a sticky note or a card: they have their own paper shadow.
 
