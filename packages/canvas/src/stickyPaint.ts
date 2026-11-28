@@ -233,7 +233,12 @@ export function paintSticky(
     sheen.addColorStop(0, shade(fill, STICKY_SHEEN.light));
     sheen.addColorStop(1, shade(fill, STICKY_SHEEN.dark));
   }
-  sheetPath(ctx, { x: left, y: top, width: widget.width, height: widget.height }, fold);
+  if (fold > 0) {
+    sheetPath(ctx, { x: left, y: top, width: widget.width, height: widget.height }, fold);
+  } else {
+    // A one-sided note keeps the exact rounded rectangle the baselines were drawn with.
+    roundRect(ctx, left, top, widget.width, widget.height, STICKY_RADIUS);
+  }
   ctx.fillStyle = sheen ?? fill;
   ctx.fill();
 
@@ -242,7 +247,19 @@ export function paintSticky(
   // own fill (ADR-273), so it reads on every colour in both themes.
   ctx.strokeStyle = inkOn(fill, "line");
   ctx.lineWidth = 1 / zoom;
-  ctx.stroke();
+  if (fold > 0) {
+    ctx.stroke();
+  } else {
+    roundRect(
+      ctx,
+      left + 0.5 / zoom,
+      top + 0.5 / zoom,
+      widget.width - 1 / zoom,
+      widget.height - 1 / zoom,
+      STICKY_RADIUS,
+    );
+    ctx.stroke();
+  }
 
   if (fold > 0) {
     // The turned-over corner: a warm underside, a diagonal shade and its own hard shadow.
