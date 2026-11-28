@@ -34,6 +34,7 @@ import {
   type Widget,
 } from "@remo/model";
 import { InlineEditor } from "./InlineEditor";
+import { EditorSideTag } from "./EditorSideTag";
 import { TableHeaderLayer } from "./TableHeaderLayer";
 import { KanbanTitleEditor, measureText } from "./KanbanTitleEditor";
 import { KanbanColumnMenus, useColumnTitleMenu } from "./KanbanColumnMenus";
@@ -740,6 +741,7 @@ export function BoardCanvas({
         board={board}
         onNotice={(text) => onNotice?.(text)}
       />
+      <EditorSideTag target={presenting ? null : editorTarget} resolve={widgetById} answersVisible={answersVisible} zoom={camera.zoom} />
       <InlineEditor
         target={presenting ? null : editorTarget}
         onChange={onSetText}
@@ -762,8 +764,7 @@ export function BoardCanvas({
         viewport={viewport} resolve={widgetById} onSelect={onSelect}
       />
       <SectionAnswersLayer widgets={widgets} answersVisible={answersVisible} canFacilitate={canFacilitate}
-        connected={connected} camera={camera} viewport={viewport} selectedIds={selectedIds}
-        presenting={presenting} synced={synced} onGoToSection={onGoToSection} resolve={widgetById} />
+        connected={connected} camera={camera} viewport={viewport} selectedIds={selectedIds} presenting={presenting} synced={synced} onGoToSection={onGoToSection} resolve={widgetById} />
       <ArrangeBar
         target={presenting ? null : arrangeBar}
         actions={arrangeActions}

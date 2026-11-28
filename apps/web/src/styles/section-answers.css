@@ -173,3 +173,28 @@
 .sticker-sheet .sticker-sheet-back {
   color: var(--text-secondary);
 }
+
+/* The side tag above an open editor: front, private back, or the answer already
+   visible to the room. Polite, so a flip while typing is heard once (ADR-320). */
+.editor-side-tag {
+  position: absolute;
+  z-index: var(--z-bar);
+  pointer-events: none;
+  box-sizing: border-box;
+  max-width: min(320px, calc(100vw - var(--space-4)));
+  padding: 2px var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: var(--panel-border-width) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  box-shadow: var(--shadow-bar);
+}
+
+.editor-side-tag.is-public {
+  background: var(--warning-soft);
+  color: var(--state-warning);
+}
