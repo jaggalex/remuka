@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ensureProperties, openBoard, register, seedNote } from "./helpers";
+import { ensureProperties, openBoard, register, seedNote, settleCamera } from "./helpers";
 
 interface ProbeWidget {
   id: string;
@@ -38,7 +38,12 @@ test("gathers two notes into one section and undoes as one step", async ({ page 
   const left = await seedNote(page, account.boardId, { x: -150, y: 0 }, undefined, "Left");
   const right = await seedNote(page, account.boardId, { x: 150, y: 0 }, undefined, "Right");
   await openBoard(page, account.boardId);
-  await page.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
+  // The probe can exist before the socket delivers the seeded notes.
+  await page.waitForFunction((ids) => {
+    const board = (window as unknown as { __remo?: { widgets: ProbeWidget[] } }).__remo;
+    return ids.every((id) => board?.widgets.some((widget) => widget.id === id));
+  }, [left, right]);
+  await settleCamera(page);
 
   const all = await widgets(page);
   const first = all.find((widget) => widget.id === left)!;
