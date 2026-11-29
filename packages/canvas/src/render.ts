@@ -16,6 +16,7 @@ import {
 import { drawCardMeta } from "./cardMeta";
 import { groundOfWidget, kanbanGroundOf } from "./ground";
 import { paintSticky } from "./stickyPaint";
+import type { FlipFrame } from "./flipMotion";
 import {
   connectorPath,
   insetPath,
@@ -171,6 +172,8 @@ export interface DrawWidgetOptions {
   hand?: number;
   /** A carried sheet casts a deeper shadow than a hovered one (§4.2). */
   shadowBoost?: boolean;
+  /** The turn of a two-sided note in flight (ADR-320 §4); absent at rest. */
+  flip?: FlipFrame | null;
   /** The person's colour by account id, for a card's assignee circle (ADR-267 §2.1). */
   assigneeColor?: (accountId: string) => string;
   /**
@@ -419,6 +422,7 @@ function paintWidget(
         editing,
         shadowBoost: options.shadowBoost === true,
         backLabel: theme.stickerBackLabel ?? "Back side",
+        flip: options.flip ?? null,
       });
       break;
     }

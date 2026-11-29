@@ -2,6 +2,7 @@ export * from "./camera";
 export * from "./anchor";
 export * from "./cardSheet";
 export * from "./elevation";
+export * from "./flipMotion";
 export * from "./frameLabel";
 export * from "./inkPlate";
 export * from "./connectors";

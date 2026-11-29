@@ -11,6 +11,8 @@
  * Pure: no canvas, no clock. `apps/web/src/objectHand.ts` owns the clock.
  */
 
+import { easeCubic } from "./easing";
+
 /** Hover: 220 ms on `cubic-bezier(.34, 1.56, .64, 1)`; the numbers are the mockups'. */
 export const STICKER_HOVER = { ms: 220, lift: -3, scale: 0.03, shadow: 0.3 } as const;
 /** Release: the owner's spring, just under critical damping (2·√300 ≈ 34.6). */
@@ -20,28 +22,12 @@ export const STICKER_DRAG_SHADOW = 1.3;
 
 const HOVER_BEZIER = [0.34, 1.56, 0.64, 1] as const;
 
-/** One axis of a cubic Bézier with fixed endpoints 0 and 1. */
-export function cubicBezier(t: number, p1: number, p2: number): number {
-  const u = 1 - t;
-  return 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t;
-}
-
 /**
  * Progress of the hover at `ageMs`, 0…1 (it overshoots 1 in the middle: the sheet
  * bounces up, not eases up). Solved on x because the curve is a function of time.
  */
 export function hoverHand(ageMs: number): number {
-  const t = Math.min(1, Math.max(0, ageMs / STICKER_HOVER.ms));
-  if (t === 0 || t === 1) return t;
-  // Bisection on x: 20 steps leave the parameter well under a pixel of a 220 ms curve.
-  let low = 0;
-  let high = 1;
-  for (let i = 0; i < 20; i += 1) {
-    const mid = (low + high) / 2;
-    if (cubicBezier(mid, HOVER_BEZIER[0], HOVER_BEZIER[2]) < t) low = mid;
-    else high = mid;
-  }
-  return cubicBezier((low + high) / 2, HOVER_BEZIER[1], HOVER_BEZIER[3]);
+  return easeCubic(ageMs / STICKER_HOVER.ms, HOVER_BEZIER);
 }
 
 /**

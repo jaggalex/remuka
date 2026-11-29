@@ -1,5 +1,6 @@
 import type { Tag } from "@remo/model";
 import { CursorMotion } from "./cursorMotion";
+import { FlipMotion, type FlipReadout } from "./flipMotion";
 import { ObjectHand } from "./objectHand";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -135,6 +136,8 @@ export function useCanvasPainting({
     error: "",
     boardInvalidations: 0,
     lastBoardReason: "",
+    /** The turn each two-sided note was painting, for the development probe. */
+    flips: [] as FlipReadout[],
   });
 
   /**
@@ -228,6 +231,8 @@ export function useCanvasPainting({
 
   /** Paper in the hand (ADR-265 §4.2): hover lift, drag shadow and the release spring. */
   const objectHand = useRef(new ObjectHand());
+  /** The 220 ms turn of a two-sided note (ADR-320 §4): the frame is its clock. */
+  const flipMotion = useRef(new FlipMotion());
   const boardAgain = useRef(false);
 
   const paintBoard = useCallback(() => {
@@ -237,7 +242,9 @@ export function useCanvasPainting({
     const ctx = prepareLayer(canvas, viewport);
     if (!ctx) return;
     // Paper in the hand (ADR-265 §4.2): the frame is the clock for hover and settle.
-    objectHand.current.update(started, { hoverId, dragIds, calm: motionReduced() });
+    const calm = motionReduced();
+    objectHand.current.update(started, { hoverId, dragIds, calm });
+    flipMotion.current.update(started, widgets, { calm, camera, viewport });
     const input: BoardPaintInput = {
       ctx,
       camera,
@@ -260,9 +267,13 @@ export function useCanvasPainting({
       image: imageOf,
       imageUnavailable: imageIsUnavailable,
       hand: (id) => objectHand.current.handOf(id, started),
+      flip: (id) => flipMotion.current.frameOf(id, started),
     };
     paintBoardLayer(input);
-    boardAgain.current = objectHand.current.moving(started);
+    boardAgain.current =
+      objectHand.current.moving(started) || flipMotion.current.moving(started);
+    // The development probe reads what was painted; production ships no readout copy.
+    if (import.meta.env.DEV) paintStats.current.flips = flipMotion.current.readout(started);
     paintStats.current.board += 1;
     paintStats.current.lastBoardMs = performance.now() - started;
   }, [
@@ -573,6 +584,7 @@ export function useCanvasPainting({
         cursorWake.current = null;
       }
       objectHand.current.reset();
+      flipMotion.current.reset();
     };
   }, []);
   /**
