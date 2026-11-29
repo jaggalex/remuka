@@ -377,7 +377,8 @@
   display: contents;
 }
 
-.context-menu-back { display: none; }
+.context-menu-back,
+.context-menu-subheading { display: none; }
 .context-menu-back svg { transform: rotate(180deg); }
 
 /* On narrow screens one menu fits comfortably. Each submenu can return to its opener. */
@@ -385,8 +386,13 @@
   .context-menu[data-has-child] { visibility: hidden; }
   .context-menu-sub:not([data-has-child]) { visibility: visible; }
   .context-menu-back { display: inline-flex; margin-inline-end: var(--space-2); }
-  .context-menu-sub > .context-menu-back { margin: var(--space-1); }
+  .context-menu-subheading {
+    display: flex;
+    align-items: center;
+    padding-inline: var(--space-1);
+    font: var(--type-label);
+  }
 }
 
-.context-menu-icon-row .rm-icon-btn,
+.context-menu-icon-row .rm-iconbtn,
 .context-menu-back { min-width: var(--space-8); min-height: var(--space-8); }

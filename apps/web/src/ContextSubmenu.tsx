@@ -121,8 +121,11 @@ export function ContextSubmenu({
       data-has-child={open ? "" : undefined}
       onKeyDown={onKey}
     >
-      <IconButton className="context-menu-back" variant="ghost" size="compact"
-        icon="chevron-right" label={t("menu.backToParent")} onClick={back} />
+      <div className="context-menu-subheading">
+        <IconButton className="context-menu-back" variant="ghost" size="compact"
+          icon="chevron-right" label={t("menu.backToParent")} onClick={back} />
+        <span>{item.label}</span>
+      </div>
       {rows.map((group, groupIndex) => (
         <div className="context-menu-group" key={groupIndex} role="presentation">
           {group.map((row) => {

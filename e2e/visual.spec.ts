@@ -2184,7 +2184,13 @@ test("T322 selection surfaces fit desktop and phone in both themes", async ({ pa
     expect(await surfaceViolations(page, "selection menu", ".context-menu")).toEqual([]);
     if (width === 390) await expect(menu).toBeHidden();
     await capture(page, app, `t322-menu-${width}-${theme}`);
-    await page.keyboard.press("Escape");
+    if (width === 390) {
+      const back = submenu.getByRole("button", { name: "Back to previous menu", exact: true });
+      await expect(back.locator("svg path")).toHaveCount(1);
+      await back.click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
     await expect(text).toBeFocused();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
