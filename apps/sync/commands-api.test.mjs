@@ -385,8 +385,23 @@ suite("command API", () => {
     });
     expect(noop.body.result.changed).toBe(false);
 
+    // The second facilitator hides the answers; replaying the first request after a
+    // lost response must not resurrect the old side (ADR-320 §5).
+    const hidden = await run(owner, boardId, {
+      command: "board.frame.answers",
+      input: { frameId, target: "questions" },
+    });
+    expect(hidden.body.result.changed).toBe(true);
+    const stale = await run(
+      owner,
+      boardId,
+      { command: "board.frame.answers", input: { frameId, target: "answers" } },
+      key,
+    );
+    expect(stale.body.replayed).toBe(true);
+
     const doc = await store.roomDocument(boardId);
-    expect(doc.getMap("meta").get(answersKey(frameId))).toBe("1");
+    expect(doc.getMap("meta").has(answersKey(frameId))).toBe(false);
 
     const audit = await store.pool.query(
       "select after from audit_events where board_id = $1 and subject = $2 and action = 'board.command' order by at asc limit 1",

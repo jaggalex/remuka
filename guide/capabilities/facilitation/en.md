@@ -18,6 +18,8 @@ During voting, select **Voting is on** above the canvas. The panel shows how man
 
 In an open session the results name who voted for what after it ends; in an anonymous session only sums are visible, and nobody — including the facilitator — sees the names. Guests by link are shown as a number.
 
+**A section’s answers.** Select a section and choose **Show answers to everyone**: every two-sided sticker in the section turns in 220 ms for everyone, and the camera does not move. While the server confirms, the bar says “Showing answers…”; then “Answers are visible”. **Hide answers from everyone** brings the questions back. On a narrow screen the command lives in a bottom sheet; with reduced motion the side changes at once. A room editor and above can show answers; viewers and commenters see the result. If the section is off screen, a notice with a **Go there** button appears. In detail — [/help/en/facilitation.answers](/help/en/facilitation.answers).
+
 **Bring everyone to me** is an invitation. When automatic following (**Follow automatically**) is on, participants' view moves at once; otherwise each person gets a "Follow / Stay" question and decides. The invitation lives in **Run ▾ → Shared viewing → Bring everyone to me**.
 
 ## Example

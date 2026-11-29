@@ -1,0 +1,27 @@
+{
+  "id": "objects.back",
+  "type": "how-to",
+  "title": {
+    "ru": "Оборот стикера",
+    "en": "A sticker’s back side"
+  },
+  "summary": {
+    "ru": "Вопрос на лицевой стороне, ответ на обороте и показ ответа разделом.",
+    "en": "A question on the front, an answer on the back, and showing it with the section."
+  },
+  "related": [
+    "objects.rotate",
+    "text.format",
+    "export.formats",
+    "facilitation.answers"
+  ],
+  "verifiedAgainst": "2026-11-29",
+  "audience": "public",
+  "sourceLocale": "ru",
+  "translations": {
+    "en": {
+      "sourceHash": "sha256:db30b73e56fd20580c735fa41393f8fce147827f1ec80668a723cbc0cf61cbb1",
+      "targetHash": "sha256:72cb1450acf0634d9e9c9784dc1942463a69aae2bd965429aa1fb1cf8b29db1b"
+    }
+  }
+}

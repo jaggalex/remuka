@@ -102,7 +102,7 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
     onSelect([hit.id]);
     if (isEditable(hit)) {
       markHintDone("canvas.doubleClickEdit");
-      onEdit(hit.id);
+      onEdit(hit.id, hit.side);
     }
     return;
   }
@@ -110,7 +110,7 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
   if (hit && isEditable(hit)) {
     onSelect(expandGroups(widgets, [hit.id]));
     markHintDone("canvas.doubleClickEdit");
-    onEdit(hit.id);
+    onEdit(hit.id, hit.side);
     return;
   }
 

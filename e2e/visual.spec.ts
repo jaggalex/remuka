@@ -2260,3 +2260,86 @@ test("T322 selection surfaces fit desktop and phone in both themes", async ({ pa
     await capture(page, app, `t322-kanban-${width}-${theme}`);
   }
 });
+
+test("a section shows its answers beside a one-sided note", async ({ page }) => {
+  const account = await freshBoard(page, "visual-answers", { template: "empty" });
+  const frameId = await seedObject(page, account.boardId, {
+    type: "frame",
+    x: 400,
+    y: 300,
+    width: 640,
+    height: 360,
+    title: "Review",
+  });
+  const answerId = await seedStableNote(page, {
+    id: "visual-answer-note",
+    x: 300,
+    y: 300,
+    width: 160,
+    height: 180,
+    parentId: frameId,
+    text: "Question",
+  });
+  await seedStableNote(page, {
+    id: "visual-plain-note",
+    x: 510,
+    y: 300,
+    width: 160,
+    height: 180,
+    parentId: frameId,
+    text: "No back side",
+  });
+  const back = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+    headers: { "Idempotency-Key": `visual-answers-${Date.now()}` },
+    data: { command: "board.item.update", input: { id: answerId, patch: { back: "Answer" } } },
+  });
+  expect(back.ok(), await back.text()).toBeTruthy();
+
+  await page.reload();
+  await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved");
+  await page.getByRole("button", { name: "Fit", exact: true }).click();
+  await page.waitForTimeout(500);
+
+  const frame = await page.evaluate((id) => {
+    const probe = (window as unknown as {
+      __remo: { widgets: Array<{ id: string; x: number; y: number; height: number }> };
+    }).__remo;
+    return probe.widgets.find((widget) => widget.id === id)!;
+  }, frameId);
+  const point = await page.evaluate(({ x, y }) => {
+    const probe = (window as unknown as {
+      __remo: { camera: { x: number; y: number; zoom: number } };
+    }).__remo;
+    const canvas = document.querySelector<HTMLCanvasElement>(".layer.overlay")!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: rect.left + rect.width / 2 + (x - probe.camera.x) * probe.camera.zoom,
+      y: rect.top + rect.height / 2 + (y - probe.camera.y) * probe.camera.zoom,
+    };
+  }, { x: frame.x, y: frame.y - frame.height / 2 + 24 });
+  await page.mouse.click(point.x, point.y);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __remo: { selectedIds: string[] } }).__remo.selectedIds,
+      ),
+    )
+    .toEqual([frameId]);
+  await page
+    .locator(".section-answers-bar")
+    .getByRole("button", { name: "Show answers to everyone" })
+    .click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) =>
+          (window as unknown as { __remo: { widgets: Array<{ id: string; side?: string }> } })
+            .__remo.widgets.find((widget) => widget.id === id)?.side ?? "front",
+        answerId,
+      ),
+    )
+    .toBe("back");
+  await page.waitForTimeout(400);
+
+  await capture(page, page.locator(".app"), "answers");
+});

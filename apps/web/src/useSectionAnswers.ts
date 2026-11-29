@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { api } from "./api";
 import { currentRoom } from "./identity";
 import { newIdempotencyKey } from "./idempotency";
@@ -22,10 +22,14 @@ export interface AnswersRequest {
 export function useSectionAnswers({ connected }: { connected: boolean }) {
   const [pending, setPending] = useState<AnswersRequest | null>(null);
   const [error, setError] = useState<AnswersRequest | null>(null);
+  // The bar keeps focus while the server answers, so the button is not disabled during
+  // the request; this guard is what stops a second press instead.
+  const inFlight = useRef(false);
 
   const run = useCallback(
     async (frameId: string, target: AnswersTarget) => {
-      if (!connected) return;
+      if (!connected || inFlight.current) return;
+      inFlight.current = true;
       const request = { frameId, target };
       setError(null);
       setPending(request);
@@ -38,6 +42,7 @@ export function useSectionAnswers({ connected }: { connected: boolean }) {
       } catch {
         setError(request);
       } finally {
+        inFlight.current = false;
         setPending(null);
       }
     },

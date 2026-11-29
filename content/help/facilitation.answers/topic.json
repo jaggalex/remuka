@@ -1,0 +1,27 @@
+{
+  "id": "facilitation.answers",
+  "type": "how-to",
+  "title": {
+    "ru": "Ответы раздела",
+    "en": "A section’s answers"
+  },
+  "summary": {
+    "ru": "Ведущий показывает и скрывает ответы всех двусторонних стикеров раздела для всей комнаты.",
+    "en": "A facilitator shows and hides the answers of every two-sided sticker in a section for the whole room."
+  },
+  "related": [
+    "objects.back",
+    "facilitation.follow",
+    "access.roles",
+    "room.tools"
+  ],
+  "verifiedAgainst": "2026-11-29",
+  "audience": "public",
+  "sourceLocale": "ru",
+  "translations": {
+    "en": {
+      "sourceHash": "sha256:6f2ff8aad53d08dca289d6161ed86db6c848b5d79d81ea0b4a4a1488ab302efe",
+      "targetHash": "sha256:705ae8ef1eae223372cae3c612efa4e067c712fcd79962ddcd790906d589546a"
+    }
+  }
+}

@@ -58,7 +58,10 @@ export function SectionAnswersBar({
           variant="primary"
           size="compact"
           icon={shown ? "eye-off" : "eye"}
-          loading={pending === action}
+          // `loading` disables the button, and a disabled button drops focus while the
+          // server answers. The pending label and guard in `useSectionAnswers` do the
+          // job instead, so a keyboard user keeps the same element (ADR-320 §5).
+          aria-busy={pending === action || undefined}
           disabled={offline}
           aria-label={`${actionLabel} · ${name}`}
           onClick={shown ? onHide : onShow}
