@@ -381,8 +381,13 @@ test("typing on the back continues when another person hides the answers", async
   });
   await expect.poll(() => side(page, noteId)).toBe("back");
 
-  // A double click edits the visible side, which is the back while answers are shown.
+  // The selection description follows the visible side, not the hidden question.
   const note = await worldToClient(page, { x: -120, y: -60 });
+  await page.mouse.click(note.x, note.y);
+  await expect(page.locator(".selection-badge")).toContainText("Answer");
+  await expect(page.locator(".selection-badge")).not.toContainText("Question");
+
+  // A double click edits the visible side, which is the back while answers are shown.
   await page.mouse.dblclick(note.x, note.y);
   await expect(page.locator(".inline-editor")).toBeVisible();
   await expect(page.locator(".editor-side-tag")).toContainText("Back side");
