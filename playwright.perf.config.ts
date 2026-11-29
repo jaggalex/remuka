@@ -1,7 +1,8 @@
 import base from "./playwright.config";
 
 /**
- * The 10 000-object paint budget, apart from the PR gate.
+ * The paint budgets that need a quiet host, apart from the PR gate: the 10 000-object
+ * scene and the 1000-note section whose answers turn (ADR-320 §4, stage Р3).
  *
  * The ordinary `pnpm e2e` / `pnpm verify --e2e` ignores `perf-scale.spec.ts`: a shared
  * GitHub runner measured 17.3 ms against the 16 ms budget, while the same test passes on
@@ -11,6 +12,6 @@ import base from "./playwright.config";
  */
 export default {
   ...base,
-  testMatch: "**/perf-scale.spec.ts",
+  testMatch: ["**/perf-scale.spec.ts", "**/perf-flip.spec.ts"],
   testIgnore: [],
 };

@@ -159,3 +159,132 @@ test("the section and sticker commands are bottom sheets at 390 px", async ({ pa
     )
     .toBe("back");
 });
+
+/** Sample the probe while the note turns; the painter writes one row per painted frame. */
+async function sampleFlip(page: Page, id: string, ms = 420) {
+  return page.evaluate(
+    async ({ id: noteId, ms: windowMs }) => {
+      const at = performance.now();
+      const rows: Array<{
+        t: number;
+        ageMs: number;
+        side: string;
+        scale: number;
+        textAlpha: number;
+      }> = [];
+      await new Promise<void>((resolve) => {
+        const tick = () => {
+          const now = performance.now();
+          const probe = (window as unknown as {
+            __remo: {
+              perf: () => {
+                flips?: Array<{
+                  id: string;
+                  ageMs: number;
+                  side: string;
+                  scale: number;
+                  textAlpha: number;
+                }>;
+              };
+            };
+          }).__remo;
+          const flip = probe.perf().flips?.find((entry) => entry.id === noteId);
+          if (flip) rows.push({ t: now - at, ...flip });
+          if (now - at < windowMs) requestAnimationFrame(tick);
+          else resolve();
+        };
+        requestAnimationFrame(tick);
+      });
+      return rows;
+    },
+    { id, ms },
+  );
+}
+
+test("a section's answers turn over in 220 ms and swap the text at the narrow phase", async ({
+  page,
+}) => {
+  const account = await freshBoard(page, "flip-motion", { template: "empty" });
+  const { noteId } = await seedSection(page, account.boardId);
+  await page.reload();
+  await waitForBoardEditor(page);
+  await fit(page);
+  await selectSection(page);
+
+  const bar = page.locator(".section-answers-bar");
+  await expect(bar).toBeVisible();
+  await bar
+    .getByRole("button", { name: /Show answers to everyone|Показать ответы всем/ })
+    .click();
+
+  const samples = await sampleFlip(page, noteId);
+  expect(samples.length).toBeGreaterThan(2);
+
+  // The old side holds until the sheet is edge-on, then the answer appears.
+  const swap = samples.findIndex(
+    (sample, index) => index > 0 && sample.side === "back" && samples[index - 1]!.side === "front",
+  );
+  expect(swap).toBeGreaterThan(0);
+  expect(samples[swap]!.ageMs).toBeGreaterThan(70);
+  expect(samples[swap]!.ageMs).toBeLessThan(130);
+  // The first frame on the new side is the one after the edge; a 60 Hz sample can land a
+  // few milliseconds into the opening, so this is a near-edge bound, not the 0.06 itself.
+  expect(samples[swap]!.scale).toBeLessThan(0.35);
+  expect(Math.min(...samples.map((sample) => sample.scale))).toBeLessThan(0.25);
+
+  // Text is gone through the narrow phase and the turn is over by the design's 220 ms.
+  for (const sample of samples) {
+    if (sample.ageMs > 70 && sample.ageMs < 150) expect(sample.textAlpha).toBeLessThan(0.05);
+  }
+  expect(Math.max(...samples.map((sample) => sample.ageMs))).toBeLessThan(250);
+  expect(Math.max(...samples.map((sample) => sample.ageMs))).toBeGreaterThan(150);
+
+  // The confirmed side is the answer, and no turn is left behind.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) =>
+          (window as unknown as { __remo: { widgets: Array<{ id: string; side?: string }> } })
+            .__remo.widgets.find((widget) => widget.id === id)?.side ?? "front",
+        noteId,
+      ),
+    )
+    .toBe("back");
+  const flips = await page.evaluate(
+    () =>
+      (window as unknown as { __remo: { perf: () => { flips?: unknown[] } } }).__remo.perf()
+        .flips ?? [],
+  );
+  expect(flips).toEqual([]);
+});
+
+test("reduced motion shows the confirmed side without the turn", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const account = await freshBoard(page, "flip-calm", { template: "empty" });
+  const { noteId } = await seedSection(page, account.boardId);
+  await page.reload();
+  await waitForBoardEditor(page);
+  await fit(page);
+  await selectSection(page);
+
+  await page
+    .locator(".section-answers-bar")
+    .getByRole("button", { name: /Show answers to everyone|Показать ответы всем/ })
+    .click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) =>
+          (window as unknown as { __remo: { widgets: Array<{ id: string; side?: string }> } })
+            .__remo.widgets.find((widget) => widget.id === id)?.side ?? "front",
+        noteId,
+      ),
+    )
+    .toBe("back");
+  const flips = await page.evaluate(
+    () =>
+      (window as unknown as { __remo: { perf: () => { flips?: unknown[] } } }).__remo.perf()
+        .flips ?? [],
+  );
+  expect(flips).toEqual([]);
+});

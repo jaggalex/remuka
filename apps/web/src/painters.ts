@@ -32,6 +32,7 @@ import {
   translateLayout,
   visibleWorldRect,
   type Camera,
+  type FlipFrame,
   type KanbanLayout,
   type PaintTheme,
   type ProposalLayout,
@@ -107,6 +108,8 @@ export interface BoardPaintInput {
   imageUnavailable?: (widget: Widget) => boolean;
   /** How much a sheet is in hand now, 0…1 (ADR-265 §4.2); 0 when nothing moves. */
   hand?: (id: string) => number;
+  /** The turn of a two-sided note in flight (ADR-320 §4); absent at rest. */
+  flip?: (id: string) => FlipFrame | null;
 }
 
 export function paintBoardLayer(input: BoardPaintInput): void {
@@ -230,6 +233,7 @@ export function paintBoardLayer(input: BoardPaintInput): void {
       straight: dragging || selectedIds.includes(widget.id),
       hand: input.hand?.(widget.id) ?? 0,
       shadowBoost: dragging,
+      flip: widget.type === "sticky_note" ? (input.flip?.(widget.id) ?? null) : null,
       assigneeColor: theme.assigneeColor,
       image: input.image,
       imageUnavailable: input.imageUnavailable,

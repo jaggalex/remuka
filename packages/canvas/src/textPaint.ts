@@ -48,6 +48,8 @@ export interface BlockPaint {
   /** The halo colour when a person's ink nearly disappears, and its width in world units. */
   halo?: string | null;
   haloWidth?: number;
+  /** Whole-text opacity, for a sheet turning over (ADR-320 §4); 1 when absent. */
+  alpha?: number;
 }
 
 /**
@@ -251,10 +253,11 @@ function drawBlockRuns(
   const checked = line.checked;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
+  const alpha = paint.alpha ?? 1;
 
   if (checked) {
     ctx.fillStyle = checkedColour(paint, ink);
-    ctx.globalAlpha = paint.paper ? CHECKED_TEXT_ALPHA : 1;
+    ctx.globalAlpha = alpha * (paint.paper ? CHECKED_TEXT_ALPHA : 1);
   } else {
     ctx.fillStyle = ink;
   }
@@ -296,7 +299,7 @@ function drawBlockRuns(
     }
     if (!checked) ctx.fillStyle = ink;
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = paint.alpha ?? 1;
   ctx.fillStyle = ink;
 }
 
@@ -355,6 +358,7 @@ export function drawTextInBox(
     align: "left" | "center" | "right";
     vAlign: "top" | "middle" | "bottom";
     clip?: boolean;
+    alpha?: number;
     palette?: CanvasPalette;
     /** The surface the text lies on; without it the block is read as lying on the canvas. */
     ground?: string;
@@ -365,6 +369,9 @@ export function drawTextInBox(
   },
 ): boolean {
   const palette = options.palette ?? DEFAULT_PALETTE;
+  // A caller may already be painting faintly (a ghost, a proposal refit); the turn is
+  // one more multiplier, never a reset to opaque.
+  const alpha = (options.alpha ?? 1) * ctx.globalAlpha;
   const ink = ctx.fillStyle as string;
   const paper = widget.type === "sticky_note";
   const paint: BlockPaint = {
@@ -374,6 +381,7 @@ export function drawTextInBox(
     paperFill: paper ? stickyFill(widget.style?.fillColor) : palette.panel,
     halo: options.halo,
     haloWidth: options.haloWidth,
+    alpha,
   };
 
   // Block text takes the block layout, exactly as it was measured for the fit; every
@@ -385,6 +393,7 @@ export function drawTextInBox(
     });
     if (!measured) return false;
     ctx.save();
+    ctx.globalAlpha = alpha;
     if (options.clip) {
       ctx.beginPath();
       ctx.rect(box.x, box.y, box.width, box.height);
@@ -425,6 +434,7 @@ export function drawTextInBox(
         : box.x + box.width / 2;
 
   ctx.save();
+  ctx.globalAlpha = alpha;
   if (options.clip) {
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.width, box.height);

@@ -9,6 +9,7 @@ import {
   type Widget,
 } from "@remo/model";
 import { drawClipMark } from "./clipMark";
+import type { FlipFrame } from "./flipMotion";
 import { deviceScale, roundRect } from "./path";
 import { withAlpha, type CanvasPalette } from "./palette";
 import { STICKER_HOVER, stickerShadow } from "./stickerMotion";
@@ -176,6 +177,8 @@ export interface StickyPaint {
   shadowBoost: boolean;
   /** The word on a two-sided note's back label; the app passes its translation. */
   backLabel: string;
+  /** The turn in flight (ADR-320 §4): body scale, text opacity and the side on screen. */
+  flip?: FlipFrame | null;
 }
 
 export function paintSticky(
@@ -188,7 +191,9 @@ export function paintSticky(
   const left = widget.x - widget.width / 2;
   const top = widget.y - widget.height / 2;
   const fill = stickyFill(widget.style?.fillColor);
-  const side = widget.side === "back" ? "back" : "front";
+  const side = paint.flip?.side ?? (widget.side === "back" ? "back" : "front");
+  const flipScale = paint.flip?.scale ?? 1;
+  const textAlpha = paint.flip?.textAlpha ?? 1;
   const twoSided = hasBackSide(widget);
   const fold = twoSided ? stickyFoldSize(widget.width, widget.height, zoom) : 0;
 
@@ -204,6 +209,15 @@ export function paintSticky(
   ctx.scale(grown, grown);
   if (tilt) ctx.rotate((tilt * Math.PI) / 180);
   ctx.translate(-widget.x, -widget.y);
+
+  // Only the sheet narrows. The selection outline and handles are painted by the caller
+  // from the unchanged box, and the text fades instead of being squashed (Д2 §4).
+  ctx.save();
+  if (flipScale !== 1) {
+    ctx.translate(widget.x, widget.y);
+    ctx.scale(flipScale, 1);
+    ctx.translate(-widget.x, -widget.y);
+  }
 
   // The sheet itself, lighter where the light falls (upper left) than at the far corner.
   // The back is the same sheet mirrored: its cut corner is bottom-left. The shadow is
@@ -292,20 +306,24 @@ export function paintSticky(
     ctx.restore();
   }
   ctx.restore();
+  ctx.restore();
 
   // The text colour follows the fill unless a person chose one: a deep note with dark
   // text is a note whose content nobody can read (ADR-038, ADR-273 §2.3).
   const ink = inkFor(fill, widget.style?.textColor);
   ctx.fillStyle = ink.color;
 
-  if (side === "back") {
+  if (textAlpha > 0 && side === "back") {
+    ctx.save();
+    ctx.globalAlpha *= textAlpha;
     drawBackLabel(ctx, widget, left, top, zoom, paint, ink.color);
+    ctx.restore();
   }
 
   // Notes and shapes share one text block: same Auto sizing, same alignment,
   // same runs. Two implementations would drift (ADR-033). The back starts below the
   // label row; its own runs and lines come from the shared back text.
-  if (!paint.editing) {
+  if (!paint.editing && textAlpha > 0) {
     const textTop = side === "back" ? BACK_TEXT_TOP : 0;
     const textWidget =
       side === "back"
@@ -335,9 +353,12 @@ export function paintSticky(
         ground: fill,
         halo: ink.halo,
         haloWidth: 1.5 / zoom,
+        alpha: textAlpha,
       },
     );
     if (clipped) {
+      ctx.save();
+      ctx.globalAlpha *= textAlpha;
       drawClipMark(
         ctx,
         { x: left, y: top, width: widget.width, height: widget.height },
@@ -345,6 +366,7 @@ export function paintSticky(
         palette,
         side === "front" && twoSided ? fold : 0,
       );
+      ctx.restore();
     }
   }
   ctx.restore();
