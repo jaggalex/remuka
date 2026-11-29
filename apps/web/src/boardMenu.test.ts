@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BoardDocument, createWidget, type StyleSnapshot } from "@remo/doc";
 import type { KanbanState, Widget, WidgetType } from "@remo/model";
 import { buildBoardMenu } from "./boardMenu";
-import { COMMAND_GROUPS, COMMANDS, registryCommand, type CommandContext } from "./commands";
+import { registryCommand, type CommandContext } from "./commands";
 import type { MenuItem } from "./ContextMenu";
 
 /**
@@ -92,8 +92,29 @@ function menuFor(
   }).menu!;
 }
 
+/** Every command a menu reaches, icon rows and submenus opened. */
+const deepIds = (groups: MenuItem[][]): string[] =>
+  groups.flat().flatMap((row) =>
+    row.iconRow ? deepIds([row.iconRow]) : row.submenu ? deepIds(row.submenu.groups) : row.commandId ? [row.commandId] : [],
+  );
+
 /** Bodies of the groups as command ids, so the shape of the menu is readable. */
 const idsOf = (groups: MenuItem[][]) => groups.map((group) => group.map((item) => item.commandId));
+
+describe("a value command in the canvas menu (ADR-322 §1)", () => {
+  it("opens «Тень» as a list of levels on a shape and leaves it out on a note", () => {
+    const shape = boardWith([widget("s1", "shape")]);
+    const rows = menuFor({ kind: "selection", ids: ["s1"] }, shape, { ids: ["s1"] }).groups.flat();
+    const shadow = rows.find((row) => row.commandId === "shadow")!;
+    expect(shadow.grid?.layout).toBe("list");
+    expect(shadow.grid?.choices.map((choice) => choice.value)).toEqual(["none", "raised", "cardboard", "floating"]);
+    expect(shadow.action).toBeUndefined();
+
+    const note = boardWith([widget("n1", "sticky_note")]);
+    const noteRows = menuFor({ kind: "selection", ids: ["n1"] }, note, { ids: ["n1"] }).groups.flat();
+    expect(noteRows.some((row) => row.commandId === "shadow")).toBe(false);
+  });
+});
 
 describe("the canvas menu", () => {
   it("names what was right-clicked", () => {
@@ -122,7 +143,7 @@ describe("the canvas menu", () => {
     expect(menuFor({ kind: "selection", ids: [] }, empty).title).toBe("menu.canvas");
   });
 
-  it("groups rows main → clipboard → arrange → danger for every object", () => {
+  it("builds every object menu from menus.json: icons first, delete alone last (ADR-322)", () => {
     const cases: Array<[string, Widget[]]> = [
       ["a note", [widget("n1", "sticky_note")]],
       ["a shape", [widget("s1", "shape")]],
@@ -130,42 +151,30 @@ describe("the canvas menu", () => {
       ["a picture", [widget("i1", "image")]],
       ["a frame", [widget("f1", "frame")]],
       ["a line", [widget("c1", "connector", { start: { item: "n1" }, end: { item: "n2" } })]],
-      [
-        "two notes",
-        [widget("n1", "sticky_note"), widget("n2", "sticky_note")],
-      ],
+      ["two notes", [widget("n1", "sticky_note"), widget("n2", "sticky_note")]],
     ];
     for (const [name, widgets] of cases) {
       const board = boardWith(widgets);
       const ids = widgets.map((entry) => entry.id);
       const menu = menuFor({ kind: "selection", ids }, board, { ids });
-      expect(menu.groups.every((group) => group.length <= 7), name).toBe(true);
-      // The search row is its own last group before the danger group (T7); it is not a
-      // canvas command, so the group-order check reads the registry groups only.
-      const groups = menu.groups.filter(
-        (group) => !group.some((row) => row.commandId === "search.open"),
-      );
-      const order = groups.map((group) => {
-        const first = group.find((row) => row.commandId);
-        const command = COMMANDS.find((entry) => entry.id === first?.commandId);
-        expect(command, first?.label).toBeTruthy();
-        return COMMAND_GROUPS.indexOf(command!.group);
-      });
-      const sorted = [...order].sort((a, b) => a - b);
-      expect(order, name).toEqual(sorted);
-      const last = groups[groups.length - 1]!;
-      expect(last[last.length - 1]!.commandId, name).toBe("delete");
-      expect(last[last.length - 1]!.danger, name).toBe(true);
-      expect(last[last.length - 1]!.label, name).toBe("menu.delete");
+      expect(menu.groups.flat().length, name).toBeLessThanOrEqual(12);
+      const icons = menu.groups[0]![0]!;
+      expect(icons.iconRow?.map((row) => row.commandId).slice(0, 3), name).toEqual(["copy", "cut", "duplicate"]);
+      const last = menu.groups[menu.groups.length - 1]!;
+      expect(last.map((row) => row.commandId), name).toEqual(["delete"]);
+      expect(last[0]!.danger, name).toBe(true);
+      expect(menu.groups[menu.groups.length - 2]!.map((row) => row.commandId), name).toEqual(["search.open"]);
     }
   });
 
-  it("opens the sticky note menu with text editing and colour", () => {
+  it("opens the sticky note menu with text editing, colour and submenus", () => {
     const board = boardWith([widget("n1", "sticky_note")]);
-    const menu = menuFor({ kind: "selection", ids: ["n1"] }, board);
-    expect(idsOf(menu.groups)[0]?.slice(0, 2)).toEqual(["editText", "colour"]);
-    expect(menu.groups[0]?.[0]?.label).toBe("menu.editText");
-    expect(idsOf(menu.groups).flat()).toContain("tidy");
+    const menu = menuFor({ kind: "selection", ids: ["n1"] }, board, { ids: ["n1"] });
+    expect(idsOf(menu.groups)[1]?.slice(0, 2)).toEqual(["editText", "colour"]);
+    expect(menu.groups[1]?.[0]?.label).toBe("menu.editText");
+    const order = menu.groups[1]!.find((row) => row.label === "menu.group.order")!;
+    expect(order.submenu?.groups[0]?.map((row) => row.commandId)).toEqual(["front", "forward", "backward", "back"]);
+    expect(deepIds(menu.groups)).not.toContain("tidy");
   });
 
   it("keeps Delete last on the kanban's own menus", () => {
@@ -176,8 +185,8 @@ describe("the canvas menu", () => {
       ["card", { kind: "card", kanbanId: "kanban1", cardId: "card1" }],
     ] as const;
     const labels: Record<string, string> = {
-      column: "menu.deleteColumn",
-      swimlane: "menu.deleteSwimlane",
+      column: "section.axis.deleteColumn",
+      swimlane: "menu.deleteSwimlane…",
       card: "menu.deleteCard",
     };
     for (const [name, target] of targets) {
@@ -190,6 +199,55 @@ describe("the canvas menu", () => {
       expect(last[last.length - 1]!.label, name).toBe(labels[name]);
       expect(last[last.length - 1]!.danger, name).toBe(true);
     }
+  });
+
+  it("builds a kanban column and lane menu from the axis list, inserting on either side", () => {
+    const board = boardWith([widget("kanban1", "kanban"), widget("card1", "card")]);
+    const column = menuFor({ kind: "column", kanbanId: "kanban1", columnId: "col0", index: 0 }, board);
+    expect(idsOf(column.groups)).toEqual([
+      ["axis.rename", "axis.insertBefore", "axis.insertAfter", "axis.moveBack", "axis.moveForward"],
+      ["kanban.column.color", "kanban.column.wip"],
+      ["axis.delete"],
+    ]);
+    const lane = menuFor({ kind: "swimlane", kanbanId: "kanban1", swimlaneId: "lane0", index: 0 }, board);
+    expect(idsOf(lane.groups)).toEqual([
+      ["axis.rename", "axis.insertBefore", "axis.insertAfter", "axis.moveBack", "axis.moveForward"],
+      ["axis.delete"],
+    ]);
+    const rows = column.groups.flat();
+    expect(rows.find((row) => row.commandId === "axis.moveBack")?.pairedWithNext).toBe(true);
+    expect(rows.find((row) => row.commandId === "axis.moveBack")?.disabled).toBe(true);
+  });
+
+  it("adds a card to the right-clicked cell and keeps the kanban's own rows there", () => {
+    const board = boardWith([widget("kanban1", "kanban"), widget("card1", "card")]);
+    const added: string[][] = [];
+    const result = buildBoardMenu({
+      target: { kind: "cell", kanbanId: "kanban1", columnId: "col1", swimlaneId: "lane0" },
+      point: { x: 10, y: 10, world: { x: 10, y: 10 } },
+      board,
+      kanbanStates: { kanban1: kanbanState },
+      commandContext: contextFor(board, []),
+      writeBlocked: false,
+      copyIds: async () => true,
+      duplicateIds: () => undefined,
+      pasteSelection: async () => undefined,
+      addCard: (...where) => added.push(where),
+      t,
+    });
+    const menu = result.menu!;
+    expect(menu.title).toBe("menu.cell");
+    expect(idsOf(menu.groups)).toEqual([["kanban.card.add"], ["kanban.column.add", "kanban.lane.add"]]);
+    menu.groups[0]![0]!.action!();
+    expect(added).toEqual([["kanban1", "col1", "lane0"]]);
+    for (const row of menu.groups.flat()) expect(registryCommand(row.commandId!), row.label).toBeDefined();
+  });
+
+  it("gives the whole kanban's rows registry ids, and greys them out read-only", () => {
+    const board = boardWith([widget("kanban1", "kanban")]);
+    const menu = menuFor({ kind: "kanban", kanbanId: "kanban1" }, board, { writeBlocked: true });
+    expect(idsOf(menu.groups)).toEqual([["kanban.column.add", "kanban.lane.add"]]);
+    expect(menu.groups.flat().every((row) => row.disabled)).toBe(true);
   });
 
   it("offers the palette grid on a note, a shape and a line", () => {
@@ -237,9 +295,9 @@ describe("the canvas menu", () => {
       ids: ["n1"],
       writeBlocked: true,
     });
-    const ids = idsOf(menu.groups).flat();
+    const ids = deepIds(menu.groups);
     expect(ids).toContain("copy");
-    expect(ids).toContain("info");
+    expect(ids).toContain("properties");
     expect(ids).not.toContain("colour");
     expect(ids).not.toContain("delete");
   });

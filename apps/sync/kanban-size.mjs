@@ -1,46 +1,4 @@
-/**
- * How tall a kanban must be for its cards (ADR-240): the same rule as
- * `kanbanContentHeight` in @remo/model, which this service cannot import (it runs plain
- * `.mjs`). `kanban-size.test.mjs` compares the two on the same inputs, so a change to
- * one without the other fails.
- */
-
-const KANBAN_PADDING = 14;
-const KANBAN_CARD_GAP = 10;
-const MIN_LANE_HEIGHT = 120;
-const CARD_FACE_MIN = 48;
-const CARD_FACE_MAX = 140;
-const CARD_FACE_DEFAULT = 79;
-
-function cardFaceHeight(stored) {
-  const height = stored && stored > 0 ? stored : CARD_FACE_DEFAULT;
-  return Math.min(CARD_FACE_MAX, Math.max(CARD_FACE_MIN, height));
-}
-
-/**
- * @param {{ swimlanes: Array<{ id: string }>, cards: Record<string, { columnId: string, swimlaneId: string }>, headerHeight: number }} state
- * @param {(cardId: string) => number | undefined} cardHeight
- */
-export function kanbanContentHeight(state, cardHeight) {
-  const lanes = state.swimlanes.length > 0 ? state.swimlanes : [{ id: "" }];
-  let total = state.headerHeight;
-  for (const lane of lanes) {
-    const cells = new Map();
-    for (const [cardId, placement] of Object.entries(state.cards)) {
-      if (placement.swimlaneId !== lane.id) continue;
-      const list = cells.get(placement.columnId) ?? [];
-      list.push(cardFaceHeight(cardHeight(cardId)));
-      cells.set(placement.columnId, list);
-    }
-    let tallest = 0;
-    for (const heights of cells.values()) {
-      const block = heights.reduce((sum, h) => sum + h, 0) + KANBAN_CARD_GAP * (heights.length - 1);
-      tallest = Math.max(tallest, block + KANBAN_PADDING * 2);
-    }
-    total += Math.max(MIN_LANE_HEIGHT, tallest);
-  }
-  return total;
-}
+import { kanbanContentHeight } from "@remo/model/kanban-sizing";
 
 /**
  * Grow the kanban widget to its content, keeping its top edge, inside the caller's

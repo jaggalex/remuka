@@ -467,9 +467,11 @@ test("the shape bar opens its lift setting from More", async ({ page }) => {
   await expect.poll(async () => (await shapes(page)).length).toBe(1);
 
   const more = page.getByRole("toolbar", { name: "Object properties" }).getByRole("button", { name: "More actions" });
+  // `⋯` opens the shape's menu (ADR-321); the panel is its «Properties…» row.
   await more.focus();
   await more.press("Enter");
-  const control = page.getByRole("combobox", { name: "Lift", exact: true });
+  await page.getByRole("menuitem", { name: "Properties…", exact: true }).press("Enter");
+  const control = page.getByRole("combobox", { name: "Shadow", exact: true });
   await expect(control).toHaveValue("none");
   await control.selectOption("cardboard");
   await expect(control).toHaveValue("cardboard");

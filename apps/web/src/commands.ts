@@ -1,3 +1,5 @@
+import type { SelectionCommandSurface } from "@remo/metrics";
+import { executeSelectionCommand, selectionTarget } from "./selection-ui/commandExecution";
 import type { BoardDocument, StyleSnapshot } from "@remo/doc";
 import {
   TONE_LEVELS,
@@ -9,6 +11,7 @@ import type { IconName } from "@remo/ui";
 import type { TranslationKey } from "./i18n";
 import { CHROME_COMMANDS } from "./commandsChrome";
 import { KANBAN_COMMANDS, type KanbanCommand } from "./commandsKanban";
+import { AXIS_COMMANDS, type AxisCommand } from "./commandsAxis";
 import { colorName } from "./object-panel/colorWindowData";
 
 // The chrome list lives in its own module for the size ratchet; this file remains the
@@ -61,6 +64,14 @@ export interface CommandContext {
   tidy?: (ids: readonly string[]) => void;
   /** Open the inline editor for one object; editing is the canvas's business. */
   editText?: (id: string) => void;
+  /** Open the side panel on the selection's properties (ADR-321): the explicit way in. */
+  openProperties?: () => void;
+  /** Download an image's original; absent without `board.export` (ADR-275). */
+  downloadOriginal?: (fileId: string) => void;
+  /** Words a command writes into the document (a table's placeholder axes, T322 C4). */
+  t?: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+  /** A short notice after a command ("Table removed, cells kept"); the app owns it. */
+  notice?: (text: string) => void;
 }
 
 /** A key combination, in the shape the keydown handler can match. */
@@ -70,6 +81,8 @@ export interface Shortcut {
   /** ⌘ on macOS, Ctrl elsewhere. */
   mod?: boolean;
   shift?: boolean;
+  /** ⌥ (Alt). A key without it does not fire with ⌥ held, so ⌥↵ is not ↵ (ADR-321). */
+  alt?: boolean;
   /**
    * Claim the key even when the command would do nothing.
    *
@@ -109,6 +122,7 @@ export interface CommandGridChoice {
   value: string;
   /** The colour's word — the same key the colour window uses (ADR-127). */
   label: TranslationKey;
+  vars?: Record<string, string | number>;
 }
 
 /**
@@ -120,6 +134,11 @@ export interface CommandGridChoice {
  */
 export interface CommandGrid {
   title: TranslationKey;
+  /**
+   * Colour swatches (the default), or a list of named values with the current one
+   * checked — a shadow level, a text size (ADR-322 §1). One submenu, two looks.
+   */
+  layout?: "swatches" | "list";
   choices: readonly CommandGridChoice[];
   /** The current value as lower-case hex, or "" when the selection disagrees. */
   current: string;
@@ -189,8 +208,25 @@ export interface ChromeCommand {
   run: (ctx: ChromeContext) => void;
 }
 
+/**
+ * What a menu is about (ADR-322 §2): selected objects, or the empty canvas. A command's
+ * `applies` answers "could this ever be done here" — not "can it be done right now",
+ * which is `enabled` — so `menus.json` can be checked against it without a live board.
+ */
+export type MenuSubject =
+  | { kind: "objects"; widgets: readonly Widget[] }
+  | { kind: "canvas" };
+
 export interface Command {
   id: string;
+  /** Where the command belongs in a menu at all; absent means "any selected objects". */
+  applies?: (subject: MenuSubject) => boolean;
+  /**
+   * What running it means (ADR-322 §1): an action (the default), or a choice of one of
+   * several values — a value command has a `grid` instead of a `run`, and the search
+   * offers each value as its own row.
+   */
+  kind?: "command" | "value";
   /** i18n key, resolved by the caller (a lock reads Lock or Unlock). */
   label: (ctx: CommandContext) => string;
   /** Which canvas-menu group the row sits in (ADR-267 §3). */
@@ -226,8 +262,14 @@ export interface Command {
 }
 
 /** Run what a command does; a grid row has no action of its own to run. */
-export function runCommand(command: Command, ctx: CommandContext): void {
-  command.run?.(ctx);
+export function runCommand(command: Command, ctx: CommandContext, surface: SelectionCommandSurface = "menu"): void {
+  if (command.run) runCommandAction(command.id, ctx, surface, () => command.run?.(ctx));
+}
+
+export function runCommandAction(
+  commandId: string, ctx: CommandContext, surface: SelectionCommandSurface, action: () => void,
+): void {
+  executeSelectionCommand(ctx.board, selectionTarget(ctx.widgets, ctx.ids), commandId, surface, action, ctx.ids);
 }
 
 /**
@@ -259,11 +301,11 @@ export function shortcutLabel(shortcut: Shortcut): string {
     arrowdown: "↓",
     backspace: "Del",
     delete: "Del",
-    enter: "Enter",
+    enter: "↵",
     " ": "Space",
   };
   const name = named[key] ?? (key.length === 1 ? key.toUpperCase() : key);
-  return `${shortcut.shift ? "⇧" : ""}${shortcut.mod ? "⌘" : ""}${name}`;
+  return `${shortcut.alt ? "⌥" : ""}${shortcut.shift ? "⇧" : ""}${shortcut.mod ? "⌘" : ""}${name}`;
 }
 
 /**
@@ -411,13 +453,13 @@ export function reactionCommands(): ChromeCommand[] {
 }
 
 /** One registry entry by id, object or chrome. */
-export function registryCommand(id: string): Command | ChromeCommand | KanbanCommand | undefined {
-  return commandById(id) ?? CHROME_COMMANDS.find((command) => command.id === id) ?? KANBAN_COMMANDS.find(command => command.id === id);
+export function registryCommand(id: string): Command | ChromeCommand | KanbanCommand | AxisCommand | undefined {
+  return commandById(id) ?? CHROME_COMMANDS.find((command) => command.id === id) ?? KANBAN_COMMANDS.find(command => command.id === id) ?? AXIS_COMMANDS.find(command => command.id === id);
 }
 
 /** The command that owns this key press, or null. */
 export function commandForShortcut(
-  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey">,
+  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey"> & { altKey?: boolean },
   ctx: CommandContext,
 ): Command | null {
   const key = event.key.toLowerCase();
@@ -428,6 +470,7 @@ export function commandForShortcut(
     if (!shortcut) continue;
     if (Boolean(shortcut.mod) !== mod) continue;
     if (Boolean(shortcut.shift) !== event.shiftKey) continue;
+    if (Boolean(shortcut.alt) !== Boolean(event.altKey)) continue;
     const keys = typeof shortcut.key === "string" ? [shortcut.key] : shortcut.key;
     if (!keys.includes(key)) continue;
     if (!shortcut.always && !command.enabled(ctx)) continue;

@@ -105,6 +105,39 @@ describe.skipIf(!store)("pulse aggregates (ADR-258)", () => {
     await store.close();
   });
 
+  it("reports command usage, selection latency, and an undo across UTC midnight", async () => {
+    const org = randomUUID();
+    const target = { objectType: "shape", scope: "object", selectionCount: 1 };
+    const command = { ...target, commandId: "shadow", surface: "menu" };
+    try {
+      const rows = [
+        ["command.selection", "2026-11-21T23:59:00Z", target],
+        ["command.selection", "2026-11-21T23:59:10Z", target],
+        ["command.run", "2026-11-21T23:59:59Z", { ...command, selectionMs: 100 }],
+        ["command.undo", "2026-11-22T00:00:01Z", { ...command, undoMs: 2000 }],
+      ];
+      for (const [name, at, props] of rows) {
+        await pool.query(
+          "insert into metrics_events (event_id, name, occurred_at, org_id, actor_type, app_version, schema_version, props) values ($1, $2, $3, $4, 'user', 'test', 1, $5)",
+          [randomUUID(), name, at, org, props],
+        );
+      }
+      const report = await pool.query(
+        "select *, day::text as run_day from selection_command_daily where org_id = $1",
+        [org],
+      );
+      expect(report.rows).toHaveLength(1);
+      expect(report.rows[0]).toMatchObject({
+        run_day: "2026-11-21", command_id: "shadow", surface: "menu", selections: "2", runs: "1",
+        quick_undos: "1", timed_runs: "1", median_selection_ms: 100, p90_selection_ms: 100,
+      });
+      expect(Number(report.rows[0].runs_per_selection)).toBe(0.5);
+      expect(Number(report.rows[0].quick_undo_rate)).toBe(1);
+    } finally {
+      await pool.query("delete from metrics_events where org_id = $1", [org]);
+    }
+  });
+
   it("writes yesterday's aggregates and never today's", async () => {
     const result = await recompute({
       pool,

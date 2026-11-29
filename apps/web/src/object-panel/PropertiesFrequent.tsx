@@ -1,8 +1,7 @@
 import { Button, IconButton, Select, Tooltip } from "@remo/ui";
-import { elevationOf, FILL_LEVELS, type StickySize, type Widget } from "@remo/model";
-import { paletteChoices } from "../commands";
+import { FILL_LEVELS, type StickySize, type Widget } from "@remo/model";
+import { commandById, paletteChoices, type CommandContext } from "../commands";
 import { useI18n } from "../i18n";
-import { ELEVATION_LABEL_KEY, ELEVATION_LEVELS } from "../elevationMenu";
 import type { StickyBarActions } from "./stickyTypes";
 
 /**
@@ -17,11 +16,13 @@ import type { StickyBarActions } from "./stickyTypes";
 export function PropertiesFrequent({
   widget,
   actions,
+  commandContext,
   autoSize,
   disabled,
 }: {
   widget: Widget;
   actions: StickyBarActions;
+  commandContext: CommandContext;
   /** What Auto currently uses, in board units (the bar's own number). */
   autoSize: number;
   disabled: boolean;
@@ -36,6 +37,8 @@ export function PropertiesFrequent({
   const explicit = widget.style?.fontSize;
   const align = widget.style?.textAlign ?? "center";
   const size = (widget.style?.stickySize ?? "M") as StickySize;
+  const shadow = widget.type === "shape" ? commandById("shadow") : undefined;
+  const shadowValues = shadow?.grid?.(commandContext);
 
   return (
     <div className="properties-frequent">
@@ -60,7 +63,7 @@ export function PropertiesFrequent({
                 aria-label={t(choice.label)}
                 aria-pressed={on}
                 disabled={disabled}
-                onClick={() => (text ? actions.setInk(choice.value) : actions.setColor(choice.value))}
+                onClick={() => (text ? actions.setInk(choice.value, "panel") : actions.setColor(choice.value, "panel"))}
               />
             );
           })}
@@ -75,7 +78,7 @@ export function PropertiesFrequent({
             size="compact"
             selected={explicit == null}
             disabled={disabled}
-            onClick={() => actions.setFont(null)}
+            onClick={() => actions.setFont(null, "panel")}
           >
             {t("sticky.auto")}
           </Button>
@@ -83,7 +86,7 @@ export function PropertiesFrequent({
             variant="ghost"
             size="compact"
             disabled={disabled}
-            onClick={() => actions.setFont(Math.max(6, (explicit ?? autoSize) - 1))}
+            onClick={() => actions.setFont(Math.max(6, (explicit ?? autoSize) - 1), "panel")}
           >
             A−
           </Button>
@@ -91,7 +94,7 @@ export function PropertiesFrequent({
             variant="ghost"
             size="compact"
             disabled={disabled}
-            onClick={() => actions.setFont(Math.min(96, (explicit ?? autoSize) + 1))}
+            onClick={() => actions.setFont(Math.min(96, (explicit ?? autoSize) + 1), "panel")}
           >
             A+
           </Button>
@@ -119,7 +122,7 @@ export function PropertiesFrequent({
                 )}
                 selected={align === value}
                 disabled={disabled}
-                onClick={() => actions.setAlign(value)}
+                onClick={() => actions.setAlign(value, "panel")}
               />
             </Tooltip>
           ))}
@@ -129,20 +132,17 @@ export function PropertiesFrequent({
         </span>
       </section>
 
-      {widget.type === "shape" && (
+      {shadow && shadowValues && (
         <Select
           size="compact"
-          label={t("inspector.shapeLift")}
-          options={ELEVATION_LEVELS.map((level) => ({
-            value: level ?? "none",
-            label: t(ELEVATION_LABEL_KEY[level ?? "none"]!),
+          label={t(shadowValues.title)}
+          options={shadowValues.choices.map((choice) => ({
+            value: choice.value,
+            label: t(choice.label),
           }))}
-          value={elevationOf(widget) ?? "none"}
-          disabled={disabled || widget.locked}
-          onChange={(event) => {
-            const level = ELEVATION_LEVELS.find((value) => value === event.target.value);
-            actions.setElevation(level ?? null);
-          }}
+          value={shadowValues.current}
+          disabled={disabled || !shadow.enabled(commandContext)}
+          onChange={(event) => shadowValues.pick(event.target.value)}
         />
       )}
       {widget.type === "sticky_note" && (

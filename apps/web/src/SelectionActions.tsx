@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import type { Widget } from "@remo/model";
 import { IconButton, Menu, Tooltip, type IconName, type MenuItem } from "@remo/ui";
-import { commandById, runCommand, type CommandContext } from "./commands";
+import { commandById, runCommand,
+  runCommandAction, type CommandContext } from "./commands";
 import { useI18n, type TranslationKey } from "./i18n";
-import { elevationMenuItems } from "./elevationMenu";
 import { useMenuFocus } from "./useMenuFocus";
 
 /** The clipboard part of the row: a command id and its icon, in reading order. */
@@ -26,7 +26,6 @@ const MORE_LAYERS = ["front", "backward", "back"] as const;
  */
 export function SelectionActions({
   commandContext,
-  showElevation = true,
   widgets,
   selectedIds,
   setSelectedIds,
@@ -39,7 +38,6 @@ export function SelectionActions({
   writeBlocked,
 }: {
   commandContext: CommandContext;
-  showElevation?: boolean;
   widgets: Widget[];
   selectedIds: string[];
   setSelectedIds: (ids: string[]) => void;
@@ -77,7 +75,7 @@ export function SelectionActions({
           label={label}
           disabled={!command.enabled(commandContext)}
           selected={extra?.selected}
-          onClick={() => runCommand(command, commandContext)}
+          onClick={() => runCommand(command, commandContext, "panel")}
         />
       </Tooltip>
     );
@@ -89,12 +87,16 @@ export function SelectionActions({
       ? {
           label: t(command.label(commandContext) as TranslationKey),
           disabled: !command.enabled(commandContext),
-          onSelect: () => runCommand(command, commandContext),
+          onSelect: () => runCommand(command, commandContext, "panel"),
         }
       : null;
   };
   const info = run("info");
   const editText = run("editText");
+  const shadow = commandById("shadow");
+  const selectedWidget = selectedIds.length === 1 ? widgets.find((widget) => widget.id === selectedIds[0]) : null;
+  // The single shape already has this control at the top of properties.
+  const shadowValues = selectedWidget?.type === "shape" ? null : shadow?.grid?.(commandContext);
   const more: MenuItem[] = [
     ...(editText ? [{ ...editText, icon: "pencil" as const }] : []),
     {
@@ -105,7 +107,18 @@ export function SelectionActions({
     },
     { separator: true },
     ...MORE_LAYERS.map(run).filter((item): item is NonNullable<typeof item> => item !== null),
-    ...(showElevation ? elevationMenuItems(board, widgets, selectedIds, writeBlocked, t) : []),
+    ...(shadow && shadowValues
+      ? [
+          { separator: true as const },
+          { heading: t(shadowValues.title) },
+          ...shadowValues.choices.map((choice) => ({
+            label: t(choice.label),
+            checked: shadowValues.current === choice.value,
+            disabled: writeBlocked || !shadow.enabled(commandContext),
+            onSelect: () => runCommandAction("shadow", commandContext, "panel", () => shadowValues.pick(choice.value)),
+          })),
+        ]
+      : []),
     { separator: true },
     {
       label: t("inspector.nudge"),

@@ -8,7 +8,7 @@ import {
 } from "./rotationGeometry";
 import type { GestureEnv } from "./gestureEnv";
 import type { ConnectDraft } from "./gestureTypes";
-import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, layerKey, layoutTable, localBoxOf, pick, pickConnector, placementAt, plusHit, resolvedEndSide, tableHitAt, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
+import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, layerKey, layoutTable, localBoxOf, pick, pickConnector, placementAt, resolvedEndSide, tableHitAt, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
 import {
   canConnect,
   expandGroups,
@@ -27,7 +27,7 @@ import {
 import { measureText } from "./KanbanTitleEditor";
 
 export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLElement>) {
-  const { anchorPressRef, beginWidgetDrag, camera, cardPreviewRef, connectDraftRef, connectPendingRef, connectorLabelAt, dragRef, isCardOfKanban, layouts, marqueeRef, onAddCard, onConnect, onSelect, onToggleCheck, readOnly, selectedIds, setConnectDraft, setConnectPending, setDragPreview, setMarquee, setRotationHover, setTableHover, setTableRefused, settings, creationTool, toWorld, widgetById, widgets, worldToScreenPoint } = env;
+  const { anchorPressRef, beginWidgetDrag, camera, cardPreviewRef, connectDraftRef, connectPendingRef, connectorLabelAt, dragRef, isCardOfKanban, layouts, marqueeRef, onConnect, onSelect, onToggleCheck, readOnly, selectedIds, setConnectDraft, setConnectPending, setDragPreview, setMarquee, setRotationHover, setTableHover, setTableRefused, settings, creationTool, toWorld, widgetById, widgets, worldToScreenPoint } = env;
   const world = toWorld(event);
   setRotationHover(false);
 
@@ -81,8 +81,7 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
     !readOnly && event.button === 0 && resizeMembers.some(scalesInBlock)
       ? rotationFrame(resizeMembers)
       : null;
-  // The round handle sits above the frame and is tried before the corners: it is a
-  // separate affordance with its own gesture (ADR-271, T18).
+  // The round handle outside the lower-right corner starts a rotation (ADR-323).
   if (resizeFrame) {
     const turnableMembers = rotationMembers(resizeMembers, widgets);
     if (turnableMembers.length && rotationHandleAt(resizeFrame, world, camera.zoom)) {
@@ -177,17 +176,6 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
       }
     }
     if (current && (!hit?.cell || !frameSelected)) clearTableCellSelection();
-  }
-
-  if (!readOnly) {
-    for (const [kanbanId, layout] of layouts) {
-      const cell = plusHit(layout, world, camera.zoom);
-      if (cell) {
-        event.preventDefault();
-        onAddCard(kanbanId, cell.columnId, cell.swimlaneId);
-        return;
-      }
-    }
   }
 
   // A pending click-connect: the next click either lands on a target or cancels.
@@ -408,7 +396,12 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
     return;
   }
 
-  if (readOnly) return;
+  if (readOnly) {
+    const layout = hit && layouts.get(hit.id);
+    const card = layout ? placementAt(layout, world) : null;
+    onSelect(card ? [card.cardId] : hit ? expandGroups(widgets, [hit.id]) : []);
+    return;
+  }
   if (hit && layouts.has(hit.id)) {
     const layout = layouts.get(hit.id)!;
     const placement = placementAt(layout, world);

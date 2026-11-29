@@ -1,29 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { kanbanContentHeight as modelHeight } from "../../packages/model/src/kanbanSizing.ts";
 import { frameBoxHolding as modelFrameBox } from "../../packages/model/src/frameGrowth.ts";
-import { frameBoxHolding, growKanbanToFit, kanbanContentHeight } from "./kanban-size.mjs";
+import { frameBoxHolding, growKanbanToFit } from "./kanban-size.mjs";
 // The same Yjs instance the module uses (see project.test.mjs).
 import { Y } from "./y.mjs";
 
-const lanes = [{ id: "l1", title: "A" }, { id: "l2", title: "B" }];
-const cases = [
-  { cards: {}, height: () => 70 },
-  { cards: { a: { columnId: "c1", swimlaneId: "l1" } }, height: () => 70 },
-  {
-    cards: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`k${i}`, { columnId: "c1", swimlaneId: "l2" }])),
-    height: (id) => (id === "k0" ? 300 : id === "k1" ? 10 : undefined),
-  },
-];
-
 describe("kanban size on the server (ADR-240)", () => {
-  it("gives the same height as the rule in @remo/model", () => {
-    for (const { cards, height } of cases) {
-      const state = { swimlanes: lanes, cards, headerHeight: 96 };
-      const withOrder = { ...state, cards: Object.fromEntries(Object.entries(cards).map(([id, c]) => [id, { ...c, order: "a" }])) };
-      expect(kanbanContentHeight(state, height)).toBe(modelHeight(withOrder, height));
-    }
-  });
-
   it("grows the kanban widget for its cards and keeps its top edge", () => {
     const doc = new Y.Doc();
     const widgets = doc.getMap("widgets");
@@ -47,7 +28,7 @@ describe("kanban size on the server (ADR-240)", () => {
     }
     doc.transact(() => growKanbanToFit(doc, "k"));
     const grown = widgets.get("k");
-    expect(grown.height).toBe(96 + 6 * 70 + 5 * 10 + 2 * 14);
+    expect(grown.height).toBe(96 + 6 * 70 + 6 * 10 + 2 * 14 + 28);
     expect(grown.y - grown.height / 2).toBe(-200);
   });
 });

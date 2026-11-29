@@ -8,7 +8,10 @@ import {
   type StyleSnapshot,
 } from "@remo/doc";
 import { rigidWaypoints, type StickySide } from "@remo/model";
+import { useBoardEditing } from "./useBoardEditing";
+import { downloadOriginal } from "./apiFiles";
 import { useBoardContextMenu } from "./useBoardContextMenu";
+import { useObjectMenuKey } from "./useObjectMenuKey";
 import { recordChromeUse } from "./chromeUse";
 import { useBoardHeader } from "./useBoardHeader";
 import { currentRoom, loadIdentity, type Identity } from "./identity";
@@ -217,22 +220,9 @@ export function useBoardAppState() {
       strokeWidth: settings.connectors.width,
     };
   }, [settings.connectors]);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingSide, setEditingSide] = useState<StickySide>("front");
-  /** Open the editor on a chosen side; the visible side is the default. */
-  const editWithSide = useCallback(
-    (id: string | null, side?: StickySide) => {
-      if (!id) {
-        setEditingId(null);
-        return;
-      }
-      setEditingSide(side ?? board.readWidget(id)?.side ?? "front");
-      setEditingId(id);
-    },
-    [board],
-  );
-  /** Set once `useBoardChrome` is read: bars can ask for the properties panel earlier. */
-  const openPropertiesRef = useRef<() => void>(() => {});
+  const { editingId, editingSide, setEditingId, setEditingSide, editWithSide } = useBoardEditing(board);
+  /** `⋯` on a bar opens the selection's menu; the menu is set up further down (ADR-321). */
+  const openObjectMenuRef = useRef<(at: HTMLElement | { x: number; y: number }) => void>(() => {});
 
   const {
     follow,
@@ -332,7 +322,6 @@ export function useBoardAppState() {
     roomAgent.panelProps.onClose();
     openInspector();
   }, [openInspector, roomAgent.panelProps, setCommentsOpen]);
-  openPropertiesRef.current = openProperties;
   const closeProperties = useCallback(() => {
     closeInspector();
   }, [closeInspector]);
@@ -414,7 +403,10 @@ export function useBoardAppState() {
     onTidy: tidy.start,
     t,
     lang,
-    openProperties: () => openPropertiesRef.current(),
+    openProperties,
+    openObjectMenu: (anchor) => openObjectMenuRef.current(anchor),
+    notice: showNotice,
+    downloadOriginal: canExport ? (fileId) => downloadOriginal(fileId) : undefined,
   });
 
   const {
@@ -593,7 +585,7 @@ export function useBoardAppState() {
     }
   }, [refreshAccess]);
 
-  const { menu, openMenu, closeMenu } = useBoardContextMenu({
+  const { menu, openMenu, closeMenu, axisDelete, cancelAxisDelete } = useBoardContextMenu({
     board,
     kanbanStates,
     commandContext,
@@ -601,12 +593,21 @@ export function useBoardAppState() {
     copyIds,
     duplicateIds,
     pasteSelection,
+    addCard: onAddCard,
     setSelectedIds,
     menuPoint,
     t,
     count,
     onNotice: showNotice,
   });
+  // Under the button, like any menu a button opens; the menu flips above it near the
+  // bottom edge and gives focus back to `⋯` on Escape (ContextMenu, T6).
+  openObjectMenuRef.current = (at) => {
+    const box = at instanceof HTMLElement ? at.getBoundingClientRect() : null;
+    const point = box ? { x: box.left, y: box.bottom + 6 } : (at as { x: number; y: number });
+    openMenu({ kind: "selection", ids: selectedIds }, { ...point, world: { x: 0, y: 0 } }, box ? (at as HTMLElement) : undefined);
+  };
+  useObjectMenuKey({ selectedIds, openRef: openObjectMenuRef });
 
   /** The shared timer's deadline while it runs; a pinned voting session ends with it. */
   const voteTimerEndsAt =
@@ -766,7 +767,7 @@ export function useBoardAppState() {
     claimBoard,
     menu,
     openMenu,
-    closeMenu,
+    closeMenu, axisDelete, cancelAxisDelete,
     voteTimerEndsAt,
     textOf,
     deltaOf,

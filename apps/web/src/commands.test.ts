@@ -15,7 +15,9 @@ import {
   menuCommands,
   reactionCommands,
   registryCommand,
+  runCommand,
   selectionHasGroup,
+  shortcutLabel,
   type ChromeContext,
   type CommandContext,
   type CommandIntent,
@@ -71,11 +73,12 @@ function contextFor(board: BoardDocument, ids?: string[]): CommandContext {
   };
 }
 
-const key = (k: string, options: { mod?: boolean; shift?: boolean } = {}) => ({
+const key = (k: string, options: { mod?: boolean; shift?: boolean; alt?: boolean } = {}) => ({
   key: k,
   metaKey: Boolean(options.mod),
   ctrlKey: false,
   shiftKey: Boolean(options.shift),
+  altKey: Boolean(options.alt),
 });
 
 describe("the command list", () => {
@@ -85,6 +88,7 @@ describe("the command list", () => {
     expect(ids).toEqual([
       "editText",
       "colour",
+      "shadow",
       "copy",
       "paste",
       "cut",
@@ -105,7 +109,16 @@ describe("the command list", () => {
       "tidy",
       "group",
       "ungroup",
+      "frame.cover",
+      "frame.toTable",
+      "frame.toFree",
+      "image.naturalSize",
+      "image.downloadOriginal",
+      "properties",
       "delete",
+      "text.size",
+      "text.align",
+      "text.colour",
     ]);
   });
 
@@ -431,6 +444,143 @@ describe("the chrome registry", () => {
     expect(ids({ docs: true })).toContain("account.docs");
     // `docs.origin: null` is a self-host without documentation: no row, not a dead one.
     expect(ids({})).not.toContain("account.docs");
+  });
+});
+
+describe("the properties panel is an explicit command (ADR-321)", () => {
+  it("opens on ⌥↵ and from the menu row, for any selection", () => {
+    const board = boardWith(["sticky_note"]);
+    const openProperties = vi.fn();
+    const ctx = { ...contextFor(board), openProperties };
+    const command = commandForShortcut(key("Enter", { alt: true }), ctx);
+    expect(command?.id).toBe("properties");
+    runCommand(command!, ctx);
+    expect(openProperties).toHaveBeenCalledOnce();
+    expect(commandById("properties")!.surfaces).toEqual(["menu", "palette"]);
+    expect(shortcutLabel(commandById("properties")!.shortcut!)).toBe("⌥↵");
+  });
+
+  it("is not offered with nothing selected, and plain ↵ stays with the canvas", () => {
+    const board = boardWith(["sticky_note"]);
+    const empty = { ...contextFor(board, []), openProperties: vi.fn() };
+    expect(commandForShortcut(key("Enter", { alt: true }), empty)).toBeNull();
+    expect(commandForShortcut(key("Enter"), contextFor(board))).toBeNull();
+  });
+
+  it("does not let ⌥ change a key that has no ⌥ of its own", () => {
+    const board = boardWith(["sticky_note", "sticky_note"]);
+    const ctx = contextFor(board);
+    expect(commandForShortcut(key("]", { mod: true, alt: true }), ctx)).toBeNull();
+    expect(commandForShortcut(key("Delete", { alt: true }), ctx)).toBeNull();
+  });
+});
+
+describe("«Тень» is one value command (ADR-322 §1)", () => {
+  const shapes = (patches: Partial<Widget>[]) => {
+    const board = new BoardDocument();
+    patches.forEach((patch, index) =>
+      createWidget(board, {
+        id: `s${index}`,
+        type: "shape",
+        parentId: null,
+        x: index * 200,
+        y: 0,
+        width: 100,
+        height: 100,
+        style: {},
+        ...patch,
+      } as Widget),
+    );
+    return board;
+  };
+
+  it("lists four levels with the current one checked and writes one undo step", () => {
+    const board = shapes([{ style: { elevation: "raised" } }, { style: { elevation: "raised" } }]);
+    const ctx = contextFor(board);
+    const grid = commandById("shadow")!.grid!(ctx)!;
+    expect(grid.layout).toBe("list");
+    expect(grid.choices.map((choice) => choice.value)).toEqual(["none", "raised", "cardboard", "floating"]);
+    expect(grid.current).toBe("raised");
+    grid.pick("floating");
+    expect(board.readWidget("s0")!.style?.elevation).toBe("floating");
+    expect(board.readWidget("s1")!.style?.elevation).toBe("floating");
+    grid.pick("none");
+    expect(board.readWidget("s0")!.style?.elevation).toBeUndefined();
+  });
+
+  it("checks nothing for a mixed selection", () => {
+    const board = shapes([{ style: { elevation: "raised" } }, {}]);
+    expect(commandById("shadow")!.grid!(contextFor(board))!.current).toBe("");
+  });
+
+  it("is not offered for a sticky note, and is off for a locked shape", () => {
+    const notes = boardWith(["sticky_note"]);
+    expect(commandById("shadow")!.grid!(contextFor(notes))).toBeNull();
+    expect(commandById("shadow")!.enabled(contextFor(notes))).toBe(false);
+    const locked = shapes([{ locked: true }]);
+    expect(commandById("shadow")!.enabled(contextFor(locked))).toBe(false);
+  });
+
+});
+
+describe("a section's own rows are registry commands (T322 C4)", () => {
+  const frames = (patch: Partial<Widget> = {}) => {
+    const board = new BoardDocument();
+    createWidget(board, {
+      id: "f1",
+      type: "frame",
+      parentId: null,
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 300,
+      title: "Section",
+      ...patch,
+    } as Widget);
+    return board;
+  };
+
+  it("makes the section the room's cover and takes it back", () => {
+    const board = frames();
+    const ctx = contextFor(board, ["f1"]);
+    const cover = commandById("frame.cover")!;
+    expect(cover.label(ctx)).toBe("home.makeCover");
+    runCommand(cover, ctx);
+    expect(board.meta.get("coverFrameId")).toBe("f1");
+    expect(cover.label(ctx)).toBe("home.useBoardCover");
+    runCommand(cover, ctx);
+    expect(board.meta.get("coverFrameId")).toBeUndefined();
+  });
+
+  it("offers «to table» on a free section and «to section» on a table only", () => {
+    const free = { kind: "objects" as const, widgets: [...frames().widgets.values()] };
+    const table = {
+      kind: "objects" as const,
+      widgets: [
+        ...frames({ layout: { kind: "table", columns: [{ id: "c", title: "A" }], rows: [{ id: "r", title: "1" }], active: true } })
+          .widgets.values(),
+      ],
+    };
+    expect(commandById("frame.toTable")!.applies!(free)).toBe(true);
+    expect(commandById("frame.toFree")!.applies!(free)).toBe(false);
+    expect(commandById("frame.toTable")!.applies!(table)).toBe(false);
+    expect(commandById("frame.toFree")!.applies!(table)).toBe(true);
+  });
+
+  it("turns a table back into a section and says the cells are kept", () => {
+    const board = frames({
+      layout: { kind: "table", columns: [{ id: "c", title: "A" }], rows: [{ id: "r", title: "1" }], active: true },
+    });
+    const notice = vi.fn();
+    const ctx = { ...contextFor(board, ["f1"]), t: (key: string) => key, notice };
+    runCommand(commandById("frame.toFree")!, ctx as CommandContext);
+    expect(board.readWidget("f1")!.layout?.active).toBe(false);
+    expect(notice).toHaveBeenCalledWith("section.view.removed");
+  });
+
+  it("is refused on a locked section", () => {
+    const board = frames({ locked: true });
+    expect(commandById("frame.toTable")!.enabled(contextFor(board, ["f1"]))).toBe(false);
   });
 });
 

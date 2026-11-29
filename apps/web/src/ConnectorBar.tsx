@@ -2,7 +2,7 @@ import { Button, Icon, IconButton, Popover, Segmented } from "@remo/ui";
 import { LINE_PRESETS, type ConnectorRouting, type LinePreset } from "@remo/model";
 import { usePopover } from "./usePopover";
 import { useI18n } from "./i18n";
-import { ObjectBar } from "./object-panel/ObjectBar";
+import { BarControl, ObjectBar } from "./object-panel/ObjectBar";
 import { ColorGridSection, ColorRule, ColorWindow, InkWarning } from "./object-panel/ColorWindow";
 import { autoInk, colorName } from "./object-panel/colorWindowData";
 import { PanelWindow } from "./object-panel/PanelWindow";
@@ -49,7 +49,8 @@ export interface ConnectorBarActions {
   applyPreset: (preset: LinePreset) => void;
   remove: () => void;
   /** «⋯»: the one properties panel (T8). */
-  openProperties: () => void;
+  /** `⋯`: the line's menu beside the button (ADR-321). */
+  openMenu: (anchor: HTMLElement) => void;
 }
 
 type Open = "type" | "colour" | "width" | "dash" | "ends" | null;
@@ -108,255 +109,270 @@ export function ConnectorBar({
     target.arrow === "both" ? "↔" : target.arrow === "start" ? "←" : target.arrow === "end" ? "→" : "—";
 
   return (
-    <ObjectBar
+    <ObjectBar bar="connector"
       ref={ref}
       placement={target.placement}
       label={t("line.properties")}
       className="connector-bar"
     >
-      <span className="sb-anchor">
-        <Button
-          variant="ghost"
-          size="compact"
-          aria-label={`${t("line.type")}: ${t(routing.label)}`}
-          title={t("line.type")}
-          aria-expanded={open === "type"}
-          onClick={() => setOpen(open === "type" ? null : "type")}
-        >
-          <Icon name={`connector-${routing.value}`} size={20} />
-        </Button>
-        {open === "type" && (
-          <PanelWindow>
-            <Popover title={t("line.type")} width={320} onClose={() => setOpen(null)}>
-              <Segmented
-                label={t("line.type")}
-                value={target.routing}
-                options={ROUTINGS.map((entry) => ({
-                  value: entry.value,
-                  label: t(entry.label),
-                }))}
-                onChange={(value) => actions.setRouting(value as ConnectorRouting)}
-              />
-            </Popover>
-          </PanelWindow>
-        )}
-      </span>
+      <BarControl id="line.routing">
+        <span className="sb-anchor">
+          <Button
+            variant="ghost"
+            size="compact"
+            aria-label={`${t("line.type")}: ${t(routing.label)}`}
+            title={t("line.type")}
+            aria-expanded={open === "type"}
+            onClick={() => setOpen(open === "type" ? null : "type")}
+          >
+            <Icon name={`connector-${routing.value}`} size={20} />
+          </Button>
+          {open === "type" && (
+            <PanelWindow>
+              <Popover title={t("line.type")} width={320} onClose={() => setOpen(null)}>
+                <Segmented
+                  label={t("line.type")}
+                  value={target.routing}
+                  options={ROUTINGS.map((entry) => ({
+                    value: entry.value,
+                    label: t(entry.label),
+                  }))}
+                  onChange={(value) => actions.setRouting(value as ConnectorRouting)}
+                />
+              </Popover>
+            </PanelWindow>
+          )}
+        </span>
+      </BarControl>
 
-      <span className="sb-anchor">
-        <Button
-          variant="ghost"
-          size="compact"
-          className="sb-width"
-          aria-label={`${t("line.widthLabel")}: ${target.strokeWidth}`}
-          aria-expanded={open === "width"}
-          onClick={() => setOpen(open === "width" ? null : "width")}
-        >
-          {target.strokeWidth} px
-        </Button>
-        {open === "width" && (
-          <PanelWindow>
-            <Popover title={t("line.widthLabel")} width={172} onClose={() => setOpen(null)}>
-              <div className="sb-size-row" role="group" aria-label={t("line.widthLabel")}>
-                {WIDTHS.map((entry) => (
-                  <Button
-                    key={entry.value}
-                    variant="ghost"
-                    size="compact"
-                    aria-label={`${t(entry.label)} ${entry.value}`}
-                    selected={target.strokeWidth === entry.value}
-                    onClick={() => {
-                      actions.setWidth(entry.value);
-                      setOpen(null);
-                    }}
-                  >
-                    {entry.value} px
-                  </Button>
-                ))}
-              </div>
-            </Popover>
-          </PanelWindow>
-        )}
-      </span>
-
-      <span className="sb-anchor">
-        <Button
-          variant="ghost"
-          size="compact"
-          aria-label={`${t("line.dash")}: ${t(DASHES.find((entry) => entry.value === target.strokeStyle)?.label ?? DASHES[0].label)}`}
-          aria-expanded={open === "dash"}
-          onClick={() => setOpen(open === "dash" ? null : "dash")}
-        >
-          <Icon name="text-strike" size={20} />
-        </Button>
-        {open === "dash" && (
-          <PanelWindow>
-            <Popover title={t("line.dash")} width={220} onClose={() => setOpen(null)}>
-              <div className="sb-size-row" role="group" aria-label={t("line.dash")}>
-                {DASHES.map((entry) => (
-                  <Button
-                    key={entry.value}
-                    variant="ghost"
-                    size="compact"
-                    aria-label={t(entry.label)}
-                    selected={target.strokeStyle === entry.value}
-                    onClick={() => {
-                      actions.setDash(entry.value);
-                      setOpen(null);
-                    }}
-                  >
-                    <span className={`sb-dash ${entry.value}`} aria-hidden="true" />
-                  </Button>
-                ))}
-              </div>
-            </Popover>
-          </PanelWindow>
-        )}
-      </span>
-
-      <span className="sb-anchor">
-        <Button
-          variant="ghost"
-          size="compact"
-          aria-label={t("line.ends")}
-          aria-expanded={open === "ends"}
-          onClick={() => setOpen(open === "ends" ? null : "ends")}
-        >
-          {endsLabel}
-        </Button>
-        {open === "ends" && (
-          <PanelWindow>
-            <Popover title={t("line.ends")} width={220} onClose={() => setOpen(null)}>
-              <div className="sb-size-row" role="group" aria-label={t("line.ends")}>
-                <Button
-                  variant="ghost"
-                  size="compact"
-                  aria-label={t("line.start")}
-                  selected={startOn}
-                  onClick={() => setArrow(!startOn, endOn)}
-                >
-                  <StartEndGlyph at="start" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="compact"
-                  aria-label={t("line.swap")}
-                  onClick={actions.swapEnds}
-                >
-                  <SwapGlyph />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="compact"
-                  aria-label={t("line.end")}
-                  selected={endOn}
-                  onClick={() => setArrow(startOn, !endOn)}
-                >
-                  <StartEndGlyph at="end" />
-                </Button>
-              </div>
-            </Popover>
-          </PanelWindow>
-        )}
-      </span>
-
-      <span className="sb-anchor">
-        <Button
-          variant="ghost"
-          size="compact"
-          className="sb-colour sb-line-colour"
-          aria-label={colourLabel}
-          title={colourLabel}
-          aria-haspopup="dialog"
-          aria-expanded={open === "colour"}
-          selected={open === "colour"}
-          onClick={() => setOpen(open === "colour" ? null : "colour")}
-        >
-          <span className="sb-paint-sample" aria-hidden="true" style={{ background: target.strokeColor }} />
-        </Button>
-        {open === "colour" && (
-          <ColorWindow title={t("line.colour")} onClose={() => setOpen(null)}>
-            <section className="cw-section">
-              <div className="cw-head">
-                <span className="cw-label">{t("color.presets")}</span>
-                <span className="cw-value">
-                  {preset
-                    ? t(`preset.line.${preset.id}` as "preset.line.plain")
-                    : t("color.customStyle")}
-                </span>
-              </div>
-              <div className="cw-presets" role="group" aria-label={t("color.presets")}>
-                {LINE_PRESETS.map((entry) => {
-                  const name = t(`preset.line.${entry.id}` as "preset.line.plain");
-                  return (
+      <BarControl id="line.width">
+        <span className="sb-anchor">
+          <Button
+            variant="ghost"
+            size="compact"
+            className="sb-width"
+            aria-label={`${t("line.widthLabel")}: ${target.strokeWidth}`}
+            aria-expanded={open === "width"}
+            onClick={() => setOpen(open === "width" ? null : "width")}
+          >
+            {target.strokeWidth} px
+          </Button>
+          {open === "width" && (
+            <PanelWindow>
+              <Popover title={t("line.widthLabel")} width={172} onClose={() => setOpen(null)}>
+                <div className="sb-size-row" role="group" aria-label={t("line.widthLabel")}>
+                  {WIDTHS.map((entry) => (
                     <Button
-                      key={entry.id}
+                      key={entry.value}
                       variant="ghost"
                       size="compact"
-                      className={entry.id === preset?.id ? "cw-preset is-selected" : "cw-preset"}
-                      aria-label={name}
-                      selected={entry.id === preset?.id}
-                      title={name}
-                      onClick={() => actions.applyPreset(entry)}
+                      aria-label={`${t(entry.label)} ${entry.value}`}
+                      selected={target.strokeWidth === entry.value}
+                      onClick={() => {
+                        actions.setWidth(entry.value);
+                        setOpen(null);
+                      }}
                     >
-                      <LineChip preset={entry} />
+                      {entry.value} px
                     </Button>
-                  );
-                })}
-              </div>
-            </section>
-            <ColorRule />
-            <ColorGridSection
-              label={t("line.colour")}
-              ariaLabel={t("line.colour")}
-              levels={[600]}
-              value={autoInk(target.strokeColorStored) ?? null}
-              role="stroke"
-              auto
-              onAuto={() => actions.setColor(null)}
-              onPick={actions.setColor}
-              showKeys
-            />
-            <InkWarning
-              value={target.strokeColorStored}
-              ground={target.ground}
-              onAuto={() => actions.setColor(null)}
-            />
-            {target.hasLabel && (
-              <>
-                <ColorRule />
-                <ColorGridSection
-                  label={t("line.labelInk")}
-                  ariaLabel={t("line.labelInk")}
-                  levels={[600]}
-                  value={target.textColor ?? null}
-                  role="text"
-                  auto
-                  onAuto={() => actions.setInk(null)}
-                  onPick={actions.setInk}
-                />
-              </>
-            )}
-          </ColorWindow>
-        )}
-      </span>
+                  ))}
+                </div>
+              </Popover>
+            </PanelWindow>
+          )}
+        </span>
+      </BarControl>
 
-      <span className="sb-divider" aria-hidden="true" />
-      <IconButton
-        icon="text"
-        size="compact"
-        label={t("line.label")}
-        title={t("line.label")}
-        selected={target.hasLabel}
-        onClick={onEditLabel}
-      />
+      <BarControl id="line.dash">
+        <span className="sb-anchor">
+          <Button
+            variant="ghost"
+            size="compact"
+            aria-label={`${t("line.dash")}: ${t(DASHES.find((entry) => entry.value === target.strokeStyle)?.label ?? DASHES[0].label)}`}
+            aria-expanded={open === "dash"}
+            onClick={() => setOpen(open === "dash" ? null : "dash")}
+          >
+            <Icon name="text-strike" size={20} />
+          </Button>
+          {open === "dash" && (
+            <PanelWindow>
+              <Popover title={t("line.dash")} width={220} onClose={() => setOpen(null)}>
+                <div className="sb-size-row" role="group" aria-label={t("line.dash")}>
+                  {DASHES.map((entry) => (
+                    <Button
+                      key={entry.value}
+                      variant="ghost"
+                      size="compact"
+                      aria-label={t(entry.label)}
+                      selected={target.strokeStyle === entry.value}
+                      onClick={() => {
+                        actions.setDash(entry.value);
+                        setOpen(null);
+                      }}
+                    >
+                      <span className={`sb-dash ${entry.value}`} aria-hidden="true" />
+                    </Button>
+                  ))}
+                </div>
+              </Popover>
+            </PanelWindow>
+          )}
+        </span>
+      </BarControl>
 
-      <IconButton
-        icon="more"
-        size="compact"
-        label={t("line.more")}
-        aria-haspopup="dialog"
-        onClick={actions.openProperties}
-      />
+      <BarControl id="line.ends">
+        <span className="sb-anchor">
+          <Button
+            variant="ghost"
+            size="compact"
+            aria-label={t("line.ends")}
+            aria-expanded={open === "ends"}
+            onClick={() => setOpen(open === "ends" ? null : "ends")}
+          >
+            {endsLabel}
+          </Button>
+          {open === "ends" && (
+            <PanelWindow>
+              <Popover title={t("line.ends")} width={220} onClose={() => setOpen(null)}>
+                <div className="sb-size-row" role="group" aria-label={t("line.ends")}>
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    aria-label={t("line.start")}
+                    selected={startOn}
+                    onClick={() => setArrow(!startOn, endOn)}
+                  >
+                    <StartEndGlyph at="start" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    aria-label={t("line.swap")}
+                    onClick={actions.swapEnds}
+                  >
+                    <SwapGlyph />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    aria-label={t("line.end")}
+                    selected={endOn}
+                    onClick={() => setArrow(startOn, !endOn)}
+                  >
+                    <StartEndGlyph at="end" />
+                  </Button>
+                </div>
+              </Popover>
+            </PanelWindow>
+          )}
+        </span>
+      </BarControl>
+
+      <BarControl id="colour">
+        <span className="sb-anchor">
+          <Button
+            variant="ghost"
+            size="compact"
+            className="sb-colour sb-line-colour"
+            aria-label={colourLabel}
+            title={colourLabel}
+            aria-haspopup="dialog"
+            aria-expanded={open === "colour"}
+            selected={open === "colour"}
+            onClick={() => setOpen(open === "colour" ? null : "colour")}
+          >
+            <span className="sb-paint-sample" aria-hidden="true" style={{ background: target.strokeColor }} />
+          </Button>
+          {open === "colour" && (
+            <ColorWindow title={t("line.colour")} onClose={() => setOpen(null)}>
+              <section className="cw-section">
+                <div className="cw-head">
+                  <span className="cw-label">{t("color.presets")}</span>
+                  <span className="cw-value">
+                    {preset
+                      ? t(`preset.line.${preset.id}` as "preset.line.plain")
+                      : t("color.customStyle")}
+                  </span>
+                </div>
+                <div className="cw-presets" role="group" aria-label={t("color.presets")}>
+                  {LINE_PRESETS.map((entry) => {
+                    const name = t(`preset.line.${entry.id}` as "preset.line.plain");
+                    return (
+                      <Button
+                        key={entry.id}
+                        variant="ghost"
+                        size="compact"
+                        className={entry.id === preset?.id ? "cw-preset is-selected" : "cw-preset"}
+                        aria-label={name}
+                        selected={entry.id === preset?.id}
+                        title={name}
+                        onClick={() => actions.applyPreset(entry)}
+                      >
+                        <LineChip preset={entry} />
+                      </Button>
+                    );
+                  })}
+                </div>
+              </section>
+              <ColorRule />
+              <ColorGridSection
+                label={t("line.colour")}
+                ariaLabel={t("line.colour")}
+                levels={[600]}
+                value={autoInk(target.strokeColorStored) ?? null}
+                role="stroke"
+                auto
+                onAuto={() => actions.setColor(null)}
+                onPick={actions.setColor}
+                showKeys
+              />
+              <InkWarning
+                value={target.strokeColorStored}
+                ground={target.ground}
+                onAuto={() => actions.setColor(null)}
+              />
+              {target.hasLabel && (
+                <>
+                  <ColorRule />
+                  <ColorGridSection
+                    label={t("line.labelInk")}
+                    ariaLabel={t("line.labelInk")}
+                    levels={[600]}
+                    value={target.textColor ?? null}
+                    role="text"
+                    auto
+                    onAuto={() => actions.setInk(null)}
+                    onPick={actions.setInk}
+                  />
+                </>
+              )}
+            </ColorWindow>
+          )}
+        </span>
+      </BarControl>
+
+      <BarControl id="editText">
+        <span className="sb-divider" aria-hidden="true" />
+        <IconButton
+          icon="text"
+          size="compact"
+          label={t("line.label")}
+          title={t("line.label")}
+          selected={target.hasLabel}
+          onClick={onEditLabel}
+        />
+      </BarControl>
+
+      <BarControl id="more">
+        <IconButton
+          icon="more"
+          size="compact"
+          label={t("line.more")}
+          aria-haspopup="menu"
+          data-object-menu=""
+          onClick={(event) => actions.openMenu(event.currentTarget)}
+        />
+      </BarControl>
     </ObjectBar>
   );
 }

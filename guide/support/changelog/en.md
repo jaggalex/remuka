@@ -13,6 +13,12 @@ installations (ADR-254). A backup made by an older version still restores, and a
 written as `.remuka-backup.json`. An installation's own name is set with
 `REMO_PRODUCT_NAME`.
 
+## In the next release
+
+- **Object actions.** `⋯` and a right click open the same menu. Open **Properties…** from that menu, with `Alt+Enter`, or from `⌘K`.
+- **Canvas.** The rotation handle is by the lower-right corner. The bar hides while you drag, resize or rotate.
+- **Tables and kanbans.** Type a column or row size from its header menu. Hover over a kanban cell to add a card after the last one.
+
 ## Version 0.9.0
 
 Version 0.9.0 is the redesign of the interface: paper and ink, one tool rail, one side panel, a command search and the run panel. Schema 42.

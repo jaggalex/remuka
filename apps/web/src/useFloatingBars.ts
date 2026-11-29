@@ -20,7 +20,7 @@ export function useFloatingBars({
   viewport,
   settings,
   selectedIds,
-  readOnly,
+  hidden,
   noteMarks,
   editingId,
   resolve,
@@ -30,7 +30,7 @@ export function useFloatingBars({
   viewport: { width: number; height: number };
   settings: BoardSettings;
   selectedIds: readonly string[];
-  readOnly: boolean;
+  hidden: boolean;
   editingId: string | null;
   noteMarks: (id: string, side?: "front" | "back") => TextMarks | null;
   resolve: (id: string) => Widget | undefined;
@@ -46,37 +46,37 @@ export function useFloatingBars({
   const frame = useMemo<floating.Frame>(() => ({ camera, viewport }), [camera, viewport]);
 
   const stickyBar = useMemo<StickyBarTarget | null>(() => {
-    if (readOnly) return null;
+    if (hidden) return null;
     if (selectedIds.length !== 1) return null;
     const widget = resolve(selectedIds[0]!);
     if (!widget) return null;
     const marks = noteMarks(widget.id, widget.side ?? "front");
     return floating.noteBarTarget({ widget, frame, settings, marks, editing: editingId === widget.id, palette, resolve });
-  }, [frame, editingId, noteMarks, readOnly, selectedIds, settings, resolve, palette]);
+  }, [frame, editingId, noteMarks, hidden, selectedIds, settings, resolve, palette]);
 
   /** The arrange bar's target: two or more selected objects. */
   const arrangeBar = useMemo<ArrangeBarTarget | null>(
-    () => (readOnly ? null : floating.arrangeBarTarget({ selectedIds, frame, resolve })),
-    [frame, readOnly, selectedIds, resolve],
+    () => (hidden ? null : floating.arrangeBarTarget({ selectedIds, frame, resolve })),
+    [frame, hidden, selectedIds, resolve],
   );
 
   /** Where the connector bar goes: just above the selected line's box. */
   const connectorBar = useMemo<ConnectorBarTarget | null>(() => {
-    if (readOnly) return null;
+    if (hidden) return null;
     if (selectedIds.length !== 1) return null;
     const widget = resolve(selectedIds[0]!);
     if (!widget) return null;
     return floating.connectorBarTarget({ widget, frame, settings, resolve, palette });
-  }, [frame, readOnly, selectedIds, settings, resolve, palette]);
+  }, [frame, hidden, selectedIds, settings, resolve, palette]);
 
   /** The picture bar: one image, and not for a reader (every action is a write). */
   const imageBar = useMemo<ImageBarTarget | null>(() => {
-    if (readOnly) return null;
+    if (hidden) return null;
     if (selectedIds.length !== 1) return null;
     const widget = resolve(selectedIds[0]!);
     if (!widget) return null;
     return floating.imageBarTarget({ widget, frame });
-  }, [frame, readOnly, selectedIds, resolve]);
+  }, [frame, hidden, selectedIds, resolve]);
 
   return { stickyBar, arrangeBar, connectorBar, imageBar };
 }

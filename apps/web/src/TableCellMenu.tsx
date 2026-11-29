@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { executePartCommand, recordPartTarget } from "./selection-ui/commandExecution";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import { mergeCells, splitCell } from "@remo/doc";
 import { layoutTable, tableCellAt, type Camera } from "@remo/canvas";
 import type { Widget } from "@remo/model";
 import type { ContextTarget } from "./canvasTargets";
-import { Menu, type MenuItem } from "@remo/ui";
+import { ContextMenu, type MenuState } from "./ContextMenu";
+import { TABLE_CELL_COMMANDS } from "./commandsTableCell";
+import { configuredMenuGroups } from "./selection-ui/menuRows";
 import { useI18n } from "./i18n";
 import { duplicateAxisNear, insertAxisNear, mergeFailureText } from "./tableActions";
 import {
@@ -74,7 +77,8 @@ export function useTableCellMenu(
     return true;
   };
 
-  return { point, openForTarget, close: () => setPoint(null) };
+  const close = useCallback(() => setPoint(null), []);
+  return { point, openForTarget, close };
 }
 
 export function TableCellMenu({
@@ -93,111 +97,56 @@ export function TableCellMenu({
   onNotice?: (text: string) => void;
 }) {
   const { t } = useI18n();
-  const frame = widgets.find((widget) => widget.id === selection.frameId);
-  const layout = frame?.layout?.kind === "table" ? frame.layout : null;
-  if (!frame || !layout) return null;
-  const grid = layoutTable(frame, widgets);
-  const range = tableCellRangeIds(layout, selection.anchor, selection.focus);
-  const anchorCell = grid
-    ? tableCellAt(grid, selection.anchor.rowId, selection.anchor.columnId)
-    : null;
-  const merged = Boolean(anchorCell && (anchorCell.rowSpan > 1 || anchorCell.columnSpan > 1));
-  const rowTitle = t("section.axis.placeholderRow", { n: layout.rows.length + 1 });
-  const columnTitle = t("section.axis.placeholderColumn", { n: layout.columns.length + 1 });
-  const close = onClose;
+  useEffect(() => {
+    const table = board.readWidget(selection.frameId)?.layout;
+    const range = table?.kind === "table" ? tableCellRangeIds(table, selection.anchor, selection.focus) : [];
+    if (range.length) recordPartTarget(board, "table.cell", range.length);
+  }, [board, selection, point]);
+  const state = useMemo<MenuState | null>(() => {
+    const frame = widgets.find((widget) => widget.id === selection.frameId);
+    const layout = frame?.layout?.kind === "table" ? frame.layout : null;
+    if (!frame || !layout || frame.locked) return null;
 
-  const items: MenuItem[] = [
-    {
-      label: t("section.axis.insertAbove"),
-      onSelect: () => {
-        insertAxisNear(board, frame.id, "row", selection.anchor.rowId, "before", rowTitle);
-        close();
-      },
-    },
-    {
-      label: t("section.axis.insertBelow"),
-      onSelect: () => {
-        insertAxisNear(board, frame.id, "row", selection.anchor.rowId, "after", rowTitle);
-        close();
-      },
-    },
-    {
-      label: t("section.axis.insertLeft"),
-      onSelect: () => {
-        insertAxisNear(
-          board,
-          frame.id,
-          "column",
-          selection.anchor.columnId,
-          "before",
-          columnTitle,
-        );
-        close();
-      },
-    },
-    {
-      label: t("section.axis.insertRight"),
-      onSelect: () => {
-        insertAxisNear(
-          board,
-          frame.id,
-          "column",
-          selection.anchor.columnId,
-          "after",
-          columnTitle,
-        );
-        close();
-      },
-    },
-    { separator: true },
-    {
-      label: t("section.axis.duplicateRow"),
-      onSelect: () => {
-        duplicateAxisNear(board, frame.id, "row", selection.anchor.rowId, rowTitle);
-        close();
-      },
-    },
-    {
-      label: t("section.axis.duplicateColumn"),
-      onSelect: () => {
-        duplicateAxisNear(board, frame.id, "column", selection.anchor.columnId, columnTitle);
-        close();
-      },
-    },
-  ];
+    const grid = layoutTable(frame, widgets);
+    const range = tableCellRangeIds(layout, selection.anchor, selection.focus);
+    const anchorCell = grid
+      ? tableCellAt(grid, selection.anchor.rowId, selection.anchor.columnId)
+      : null;
+    const merged = Boolean(anchorCell && (anchorCell.rowSpan > 1 || anchorCell.columnSpan > 1));
+    const groups = configuredMenuGroups("table.cell", (id) => {
+      const command = TABLE_CELL_COMMANDS.find((entry) => entry.id === id);
+      if (!command) return null;
+      const operation = command.action;
+      if (operation.kind === "split" && !merged) return null;
+      if (operation.kind === "merge" && (merged || range.length <= 1)) return null;
 
-  if (merged) {
-    items.push(
-      { separator: true },
-      {
-        label: t("section.cell.split"),
-        onSelect: () => {
-          splitCell(board, frame.id, selection.anchor.rowId, selection.anchor.columnId);
-          close();
-        },
-      },
-    );
-  } else if (range.length > 1) {
-    items.push(
-      { separator: true },
-      {
-        label: t("section.cell.merge"),
-        onSelect: () => {
-          const result = mergeCells(board, frame.id, range);
-          if (result.ok) {
-            clearTableCellSelection();
+      return {
+        commandId: command.id,
+        icon: command.icon,
+        label: t(command.label),
+        action: () => executePartCommand(board, "table.cell", id, () => {
+          if (operation.kind === "insert" || operation.kind === "duplicate") {
+            const row = operation.axis === "row";
+            const axisId = row ? selection.anchor.rowId : selection.anchor.columnId;
+            const n = (row ? layout.rows.length : layout.columns.length) + 1;
+            const title = t(row ? "section.axis.placeholderRow" : "section.axis.placeholderColumn", { n });
+            if (operation.kind === "insert") {
+              insertAxisNear(board, frame.id, operation.axis, axisId, operation.side, title);
+            } else {
+              duplicateAxisNear(board, frame.id, operation.axis, axisId, title);
+            }
+          } else if (operation.kind === "split") {
+            splitCell(board, frame.id, selection.anchor.rowId, selection.anchor.columnId);
           } else {
-            onNotice?.(mergeFailureText(t, result.reason));
+            const result = mergeCells(board, frame.id, range);
+            if (result.ok) clearTableCellSelection();
+            else onNotice?.(mergeFailureText(t, result.reason));
           }
-          close();
-        },
-      },
-    );
-  }
+        }, "menu", range.length),
+      };
+    }, t);
+    return { ...point, title: t("section.cell.range"), groups };
+  }, [board, onNotice, point, selection, t, widgets]);
 
-  return (
-    <div className="table-cell-menu" style={{ left: point.x, top: point.y }}>
-      <Menu label={t("section.cell.range")} items={items} onClose={onClose} />
-    </div>
-  );
+  return <ContextMenu state={state} onClose={onClose} />;
 }

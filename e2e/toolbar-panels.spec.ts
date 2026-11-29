@@ -140,9 +140,13 @@ test("selection bars expose their full control set and More opens properties", a
   const bar = page.getByRole("toolbar", { name: "Object properties" });
   await addSticky(page);
   await expect(bar).toBeVisible();
-  // The note bar gained one button: the two-sided command (ADR-320).
-  expect(await bar.getByRole("button").count()).toBe(8);
+  // The link is in the text editor. The side command stays on the seven-button bar.
+  await expect(bar.getByRole("button")).toHaveCount(7);
+  await expect(bar.getByRole("button", { name: "Add back side", exact: true })).toBeVisible();
+  await expect(bar.getByRole("button").last()).toHaveAccessibleName("More actions");
+  // `⋯` opens the object's menu (ADR-321); the panel is its «Properties…» row.
   await bar.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Properties…", exact: true }).click();
   await expect(page.locator("aside.inspector")).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -242,7 +246,9 @@ test("a connector's bar is seven, and its More opens the same panel", async ({ p
     await page.keyboard.press("Escape");
     await expect(colour).toHaveAttribute("aria-expanded", "false");
   }
+  // `⋯` opens the line's menu (ADR-321); the panel is its «Properties…» row.
   await bar.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Properties…", exact: true }).click();
   await expect(page.locator("aside.inspector")).toBeVisible();
 });
 
@@ -295,7 +301,9 @@ test("one panel at a time: comments close properties, and a pin opens its thread
   await page.mouse.click(view.x, view.y);
   const bar = page.getByRole("toolbar", { name: "Object properties" });
   await expect(bar).toBeVisible();
+  // `⋯` opens the object's menu (ADR-321); the panel is its «Properties…» row.
   await bar.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Properties…", exact: true }).click();
   await expect(page.locator("aside.inspector")).toBeVisible();
   await expect(page.locator(".comments-panel")).toBeHidden();
 });

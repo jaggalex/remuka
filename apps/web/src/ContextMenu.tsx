@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon, IconButton, type IconName } from "@remo/ui";
+import { ContextSubmenu } from "./ContextSubmenu";
+import { useI18n } from "./i18n";
+import { areaAt, placeMenu } from "./selection-ui/placement";
 
 /** One swatch of a colour grid. */
 export interface MenuGridChoice {
@@ -10,6 +13,8 @@ export interface MenuGridChoice {
 /** The palette grid a row opens instead of acting (ADR-267 §3). */
 export interface MenuGrid {
   title: string;
+  /** Swatches (default) or a list of named values with the current one checked. */
+  layout?: "swatches" | "list";
   caption?: string;
   choices: MenuGridChoice[];
   /** The current value as lower-case hex, or "" when the selection disagrees. */
@@ -30,12 +35,19 @@ export interface MenuItem {
   icon?: IconName;
   /** The keys, already formatted for display. */
   shortcut?: string;
+  keyShortcuts?: string;
   disabled?: boolean;
+  checked?: boolean;
+  checkRole?: "menuitemcheckbox";
   danger?: boolean;
   action?: () => void;
   grid?: MenuGrid;
   stepper?: MenuStepper;
   pairedWithNext?: boolean;
+  /** Rows this row opens beside it (ADR-322 §3); a submenu may hold one more level. */
+  submenu?: { groups: MenuItem[][] };
+  /** One row of icon buttons — the clipboard row (ADR-322 §4); `label` names the group. */
+  iconRow?: MenuItem[];
 }
 
 interface MenuStepper {
@@ -45,7 +57,7 @@ interface MenuStepper {
   lower: string; higher: string; empty: string; hint: string;
 }
 
-function MenuStepControl({ item, control }: { item: MenuItem; control: MenuStepper }) {
+export function MenuStepControl({ item, control }: { item: MenuItem; control: MenuStepper }) {
   const value = useSyncExternalStore(control.subscribe, control.read);
   // A menu item stays focusable when its step reaches a boundary. Disabling a
   // focused native button would send focus to the page and lose the menu's Escape.
@@ -74,14 +86,55 @@ export interface MenuState {
   title: string;
   /** Separated groups in reading order (ADR-267 §3). */
   groups: MenuItem[][];
+  /**
+   * The button that opened the menu (`⋯`, ADR-321): Escape gives focus back to it. The bar
+   * keeps a click from moving focus (ObjectBar), so the focused element is not the opener.
+   */
+  returnFocus?: HTMLElement;
+  /** A pointer-opened part menu returns focus to its header but stays at the pointer. */
+  anchor?: HTMLElement | null;
 }
 
 /** Rows that can take focus: disabled ones stay reachable but do nothing. */
-const ROWS = '[role="menuitem"], [role="menuitemradio"]';
+const ROWS = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';
 
 function focusables(container: HTMLElement | null): HTMLElement[] {
   if (!container) return [];
-  return Array.from(container.querySelectorAll<HTMLElement>(ROWS)).filter(row => !row.hasAttribute("disabled"));
+  return Array.from(container.querySelectorAll<HTMLElement>(ROWS)).filter((row) => !row.hasAttribute("disabled"));
+}
+
+const available = (row: HTMLElement) => row.getAttribute("aria-disabled") !== "true";
+
+/**
+ * Where up and down stop in the main list: every row, but a row of icon buttons once —
+ * left and right move inside it (ADR-322 §4). The first plain row is where focus lands.
+ */
+function stops(container: HTMLElement | null): HTMLElement[] {
+  return focusables(container).filter((element) => {
+    const row = element.closest(".context-menu-icon-row");
+    return !row || focusables(row as HTMLElement)[0] === element;
+  });
+}
+
+function firstStop(container: HTMLElement | null): HTMLElement | undefined {
+  const list = stops(container).filter(available);
+  return list.find((element) => !element.closest(".context-menu-icon-row")) ?? list[0];
+}
+
+function moveStop(container: HTMLElement | null, step: number): void {
+  const list = stops(container);
+  if (!list.length) return;
+  const active = document.activeElement as HTMLElement | null;
+  const row = active?.closest(".context-menu-icon-row");
+  const current = row ? list.find((element) => row.contains(element)) : active;
+  const at = current ? list.indexOf(current) : -1;
+  const next = at === -1 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length;
+  for (let offset = 0; offset < list.length; offset += 1) {
+    const row = list[(next + offset * step + list.length) % list.length];
+    if (!row || !available(row)) continue;
+    row.focus();
+    return;
+  }
 }
 
 function move(container: HTMLElement | null, step: number): void {
@@ -92,7 +145,7 @@ function move(container: HTMLElement | null, step: number): void {
   list[next]?.focus();
 }
 
-function InlinePalette({ grid, disabled }: { grid: MenuGrid; disabled?: boolean }) {
+export function InlinePalette({ grid, disabled }: { grid: MenuGrid; disabled?: boolean }) {
   const current = useSyncExternalStore(grid.inline!.subscribe, grid.inline!.read);
   return <div className="context-menu-inline-palette" role="group" aria-label={grid.title}
     onKeyDown={event => {
@@ -121,6 +174,7 @@ function InlinePalette({ grid, disabled }: { grid: MenuGrid; disabled?: boolean 
  * title, grouped rows 36 px high, the dangerous row last — is ADR-267 §3.
  */
 export function ContextMenu({ state, onClose }: { state: MenuState | null; onClose: () => void }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   /** What held focus before the menu opened; Escape gives it back (T6). */
@@ -138,29 +192,25 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     }
     // Captured before the first row takes focus, so Escape can hand focus back to the
     // canvas (or the bar) that was active when the menu opened (T6).
-    opener.current = document.activeElement as HTMLElement | null;
+    opener.current = state.returnFocus ?? (document.activeElement as HTMLElement | null);
     setOpenGrid(null);
     setGridPlacement(null);
     const node = ref.current;
     if (!node) return;
-    const margin = 8;
-    const { width, height } = node.getBoundingClientRect();
-    const maxLeft = Math.max(margin, window.innerWidth - width - margin);
-    const maxTop = Math.max(margin, window.innerHeight - height - margin);
-    const left = Math.min(Math.max(margin, state.x), maxLeft);
-    // Prefer opening downwards from the click; flip above it when there is no room,
-    // which is what keeps the first items visible instead of just the last ones.
-    const top =
-      state.y + height + margin > window.innerHeight
-        ? Math.min(Math.max(margin, state.y - height), maxTop)
-        : Math.min(Math.max(margin, state.y), maxTop);
-    setPlacement({ left, top });
+    const anchor = state.anchor === null ? undefined : (state.anchor ?? state.returnFocus)?.getBoundingClientRect();
+    setPlacement(placeMenu(
+      anchor ?? areaAt(state.x, state.y, 0, 0),
+      node.getBoundingClientRect(),
+      { width: window.innerWidth, height: window.innerHeight },
+      "vertical",
+      anchor ? 6 : 0,
+    ));
   }, [state]);
 
   // The menu takes focus when it opens; without it a keyboard user reaches nothing.
-  useEffect(() => {
-    if (!state || !placement) return;
-    focusables(ref.current)[0]?.focus();
+  useLayoutEffect(() => {
+    if (!state || !placement || ref.current?.contains(document.activeElement)) return;
+    firstStop(ref.current)?.focus();
   }, [state, placement]);
 
   // Escape closes the grid first, then the menu; either way focus comes back to where
@@ -197,7 +247,9 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     setOpenGrid(null);
     setGridPlacement(null);
     if (at != null) {
-      ref.current?.querySelector<HTMLElement>(`[data-row="${at}"]`)?.focus();
+      const row = ref.current?.querySelector<HTMLElement>(`[data-row="${at}"]`);
+      row?.focus();
+      if (row && document.activeElement !== row) requestAnimationFrame(() => row.focus());
     }
   }, [openGrid]);
 
@@ -212,18 +264,18 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     if (openGrid == null || !gridRef.current) return;
     const row = ref.current?.querySelector<HTMLElement>(`[data-row="${openGrid}"]`);
     if (!row) return;
-    const anchor = row.getBoundingClientRect();
-    const { width, height } = gridRef.current.getBoundingClientRect();
-    const margin = 8;
-    let left = anchor.right + 4;
-    if (left + width > window.innerWidth - margin) left = anchor.left - width - 4;
-    const top = Math.min(Math.max(margin, anchor.top - 6), window.innerHeight - height - margin);
-    setGridPlacement({ left: Math.max(margin, left), top });
+    setGridPlacement(placeMenu(
+      row.getBoundingClientRect(),
+      gridRef.current.getBoundingClientRect(),
+      { width: window.innerWidth, height: window.innerHeight },
+      "horizontal",
+      4,
+    ));
   }, [openGrid]);
 
   // Placed and visible: only now can a swatch take focus (a hidden node cannot).
-  useEffect(() => {
-    if (openGrid == null || !gridPlacement) return;
+  useLayoutEffect(() => {
+    if (openGrid == null || !gridPlacement || gridRef.current?.contains(document.activeElement)) return;
     focusables(gridRef.current)[0]?.focus();
   }, [openGrid, gridPlacement]);
 
@@ -231,7 +283,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
 
   const run = (item: MenuItem, index: number) => {
     if (item.disabled) return;
-    if (item.grid) {
+    if (item.grid || item.submenu) {
       openGridAt(index);
       return;
     }
@@ -242,24 +294,34 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   const onMenuKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      move(ref.current, 1);
+      moveStop(ref.current, 1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      move(ref.current, -1);
+      moveStop(ref.current, -1);
     } else if (event.key === "Home") {
       event.preventDefault();
-      focusables(ref.current)[0]?.focus();
+      stops(ref.current).find(available)?.focus();
     } else if (event.key === "End") {
       event.preventDefault();
-      const list = focusables(ref.current);
+      const list = stops(ref.current).filter(available);
       list[list.length - 1]?.focus();
+    } else if (
+      (event.key === "ArrowRight" || event.key === "ArrowLeft") &&
+      (event.target as HTMLElement).closest(".context-menu-icon-row")
+    ) {
+      event.preventDefault();
+      const buttons = focusables((event.target as HTMLElement).closest(".context-menu-icon-row") as HTMLElement);
+      const at = buttons.indexOf(event.target as HTMLElement);
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      buttons[(at + step + buttons.length) % buttons.length]?.focus();
     } else if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ") {
       const row = (event.target as HTMLElement).closest<HTMLElement>("[data-row]");
       const index = row ? Number(row.dataset.row) : -1;
       const item = index >= 0 ? state.groups.flat()[index] : undefined;
-      if (item?.grid && !item.disabled) {
+      if (item && (event.key !== "ArrowRight" || item.grid || item.submenu)) {
         event.preventDefault();
-        openGridAt(index);
+        event.stopPropagation();
+        run(item, index);
       } else if (event.key === "ArrowRight") {
         // Nothing to open to the right: keep the key from scrolling the board.
         event.preventDefault();
@@ -276,6 +338,21 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   };
 
   const onGridKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // A list submenu reads like a menu: up and down step one row, left goes back.
+    const open = openGrid != null ? state.groups.flat()[openGrid] : undefined;
+    if (open?.grid?.layout === "list") {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        move(gridRef.current, event.key === "ArrowDown" ? 1 : -1);
+        return;
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeGrid();
+        return;
+      }
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowRight") {
       event.preventDefault();
       move(gridRef.current, event.key === "ArrowDown" ? 7 : 1);
@@ -299,30 +376,62 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     const index = indexOf(item);
     if (item.stepper) return <MenuStepControl key={item.commandId} item={item} control={item.stepper} />;
     if (item.grid?.inline) return <InlinePalette key={item.commandId} grid={item.grid} disabled={item.disabled} />;
+    if (item.iconRow) {
+      return (
+        <div key={`icons-${item.label}`} className="context-menu-icon-row" role="group" aria-label={item.label}>
+          {item.iconRow.map((button) => (
+            <IconButton
+              key={button.commandId}
+              role="menuitem"
+              tabIndex={-1}
+              data-command={button.commandId}
+              label={button.shortcut ? `${button.label} (${button.shortcut})` : button.label}
+              title={button.shortcut ? `${button.label} ${button.shortcut}` : button.label}
+              icon={button.icon ?? "more"}
+              variant="ghost"
+              disabled={button.disabled}
+              onClick={() => {
+                if (button.disabled) return;
+                button.action?.();
+                onClose();
+              }}
+            />
+          ))}
+        </div>
+      );
+    }
     return (
       <button
         key={`${index}-${item.label}`}
         type="button"
-        role="menuitem"
+        role={item.checkRole ?? "menuitem"}
         data-row={index}
         data-command={item.commandId}
         tabIndex={-1}
         className={item.danger ? "context-menu-item danger" : "context-menu-item"}
         aria-label={item.visibleLabel ? item.label : undefined}
         aria-disabled={item.disabled || undefined}
-        aria-haspopup={item.grid ? "menu" : undefined}
-        aria-expanded={item.grid ? openGrid === index : undefined}
+        aria-checked={item.checked}
+        aria-keyshortcuts={item.keyShortcuts}
+        aria-haspopup={item.grid || item.submenu ? "menu" : undefined}
+        aria-expanded={item.grid || item.submenu ? openGrid === index : undefined}
+        onPointerEnter={() => {
+          // A submenu opens on hover, as desktop menus do; a colour grid waits for a click.
+          if (window.matchMedia("(max-width: 600px), (hover: none)").matches) return;
+          if (item.submenu && !item.disabled) openGridAt(index);
+          else if (openGrid != null && flat[openGrid]?.submenu) setOpenGrid(null);
+        }}
         onClick={() => run(item, index)}
       >
         {!paired && <span className="context-menu-icon" aria-hidden="true">
-          {item.icon && <Icon name={item.icon} size={16} />}
+          {item.checked ? <Icon name="check" size={16} /> : item.icon && <Icon name={item.icon} size={16} />}
         </span>}
         <span className="context-menu-label">{item.visibleLabel ?? item.label}</span>
         {item.shortcut ? (
           <span className="context-menu-key" aria-hidden="true">
             {item.shortcut}
           </span>
-        ) : item.grid ? (
+        ) : item.grid || item.submenu ? (
           <span className="context-menu-icon" aria-hidden="true">
             <Icon name="chevron-right" size={16} />
           </span>
@@ -330,6 +439,10 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
       </button>
     );
   };
+  const submenuAnchor =
+    gridItem?.submenu && openGrid != null
+      ? ref.current?.querySelector<HTMLElement>(`[data-row="${openGrid}"]`) ?? null
+      : null;
 
   return (
     <>
@@ -345,6 +458,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         }}
         role="menu"
         aria-label={state.title}
+        data-has-child={gridItem ? "" : undefined}
         onKeyDown={onMenuKey}
       >
         <div className="context-menu-title" role="presentation">
@@ -367,6 +481,12 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
           </div>
         ))}
       </div>
+      {gridItem?.submenu && submenuAnchor && (
+        // A wrapper the outside-click check can ask "is it mine?" (display: contents).
+        <div ref={gridRef} className="context-menu-sub-host">
+          <ContextSubmenu key={openGrid} item={gridItem} anchor={submenuAnchor} onDone={onClose} onBack={closeGrid} />
+        </div>
+      )}
       {gridItem?.grid && (
         <div
           ref={gridRef}
@@ -381,8 +501,36 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
           onKeyDown={onGridKey}
         >
           <div className="context-menu-title" role="presentation">
+            <IconButton className="context-menu-back" variant="ghost" size="compact"
+              icon="chevron-right" label={t("menu.backToParent")} onClick={closeGrid} />
             {gridItem.grid.title}
           </div>
+          {gridItem.grid.layout === "list" ? (
+            <div className="context-menu-group" role="presentation">
+              {gridItem.grid.choices.map((choice) => {
+                const checked = choice.value.toLowerCase() === gridItem.grid!.current;
+                return (
+                  <button
+                    key={choice.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={checked}
+                    tabIndex={-1}
+                    className="context-menu-item"
+                    onClick={() => {
+                      gridItem.grid!.pick(choice.value);
+                      onClose();
+                    }}
+                  >
+                    <span className="context-menu-icon" aria-hidden="true">
+                      {checked && <Icon name="check" size={16} />}
+                    </span>
+                    <span className="context-menu-label">{choice.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
           <div className="context-menu-swatch-grid" role="presentation">
             {gridItem.grid.choices.map((choice) => (
               <button
@@ -403,6 +551,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
               />
             ))}
           </div>
+          )}
           {gridItem.grid.reset && (
             <button
               type="button"

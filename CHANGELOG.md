@@ -8,6 +8,74 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**Shift+F10 opens the selection's menu; every menu comes from `menus.json` (T322 C3–C4).**
+With objects selected, Shift+F10 or the Menu key opens their menu under the bar's `⋯` (in the
+middle of the canvas when there is no bar); a selected table cell, a field and the text editor keep
+the key. The axis menus of a table and a kanban, a kanban card, cell and body now take their rows
+and order from `menus.json` too. A section's «Сделать обложкой», «Показать как таблицу» and
+«Показать как раздел» are registry commands in «Раздел ›» and in the search; a free section offers
+only the table view and a table only the section view, instead of one greyed-out row each.
+
+**`⋯` on an object bar opens the object's menu (T322, ADR-321).** On a note, shape, line,
+picture or several objects `⋯` opens the same menu as a right click, under the button; Escape
+returns focus to `⋯`. The properties panel is its «Свойства…» row (or `⌥↵`). A picture's
+«Исходный размер» and «Скачать оригинал» are rows of that menu now and can be found with ⌘K;
+the download still needs export rights. While a note's text is open for typing, `⋯` on the
+text bar still opens the panel with the rarer formats.
+
+**Object menus are short and come from `menus.json` (T322, ADR-322).** The menu of a note,
+shape, text, line, picture, frame, table, kanban, card or several objects is built from one file
+the owner edits: the clipboard is one row of icons (copy, cut, duplicate, copy link), related
+commands sit in submenus — «Порядок ›», «Поворот ›», «Стиль ›», «Текст ›», «Группа ›» — that
+open on hover, → or Enter and close with ← or Escape, and «Удалить» is alone at the end. A note's
+menu is 11 rows instead of about 25. A frame's cover and table-view rows are in «Раздел ›». The
+empty canvas menu has «Вставить», «Снять все замки» and the search. «Инфо» stays only on a
+frame, whose card opens the agent's task; elsewhere «Свойства…» shows the id. A build check
+fails when a command that applies to an object is missing from its menu.
+
+**A new card in any kanban cell (T322, ADR-324 §4).** A right click in an empty place of a
+kanban cell opens that cell's menu: «Добавить карточку» puts a card in that cell, selected and in
+its editor, whether the cell is empty or not; the cell menu also keeps «Добавить колонку» and
+«Добавить дорожку». Before, the whole-kanban menu opened there and the only way into an occupied
+cell was duplicating a card. The kanban menu's rows now have registry ids, are greyed out for a
+reader, and a new column or lane gets a title in the interface language.
+
+**Table and kanban axes share one menu (T322, ADR-324).** A table column or row and a kanban
+column or swimlane open the same rows in the same order: rename, insert before, insert after,
+move back · forward on one row, the axis's own commands, delete. A kanban column can now be added
+to the left and a swimlane above. Table axis rows gain the icons the kanban rows had. The words
+stay as they were; making them the same is a later step (T322 F).
+
+**«Тень» is in the object menu and the search (T322, ADR-322).** A shape, frame or kanban
+has «Тень ›» / "Shadow ›" in its menu: a list of the four levels with the current one checked;
+a mixed selection checks none, and a choice sets one level for all in one undo step. The command
+search offers each level as its own row («Тень: Картон»). Value commands are a new kind in the
+registry; the shadow is the first of them. The properties panel still calls the shape's control
+«Подъём» until the bar and the panel move to the registry (T322 D).
+
+**Properties is a command (T322, ADR-321).** The object menu and the command search have
+«Свойства…» / "Properties…", and `⌥↵` opens the properties panel for the selection. A key
+without ⌥ of its own no longer fires with ⌥ held, so `⌥⌘]` is not "Bring forward" any more.
+`⌥↵` on a selected picture opens properties, not the viewer.
+
+**A long object menu shows that it scrolls (T322).** The canvas menu of a note or shape holds
+about 25 rows and scrolled on a laptop screen with nothing to say so, which read as a menu cut
+off at the edge. A soft shade now marks an edge with more rows past it, and on a phone the menu
+is limited to the height the browser actually shows (`dvh`). Shortening the menu is a separate
+step.
+
+**A selected section's name no longer reads doubled, and the "Table" badge no longer covers it
+(T322).** The invisible rename button over the painted name showed its own text when the section
+was selected, and it was narrower than the painted plate, so the view badge next to it started on
+the name. The button now stays transparent and takes the plate's width.
+
+**The object bar no longer covers the "+" (T322).** Since rotation returned (0.9.0) the top "+"
+of a sticky note or shape sat 24 px further out, and the bar, placed by a fixed 84 px reserve,
+lay over it; a bar moved below an object near the top edge covered the bottom "+" the same way.
+The bar is now placed against the hit areas actually drawn around the selection — the four "+",
+the rotation handle and the resize corners — and keeps the old position where nothing is drawn
+(a locked object, free text). Above a note or shape it now sits 55 px higher.
+
 ## [0.9.0] - 2026-11-27
 
 UI redesign: paper and ink, one rail and side panel, command search, the run panel.

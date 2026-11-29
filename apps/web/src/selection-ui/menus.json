@@ -1,0 +1,553 @@
+{
+  "$schema": "./menus.schema.json",
+  "$comment": "Composition and order of every object menu (ADR-322 §5, spec/selection-ui-build.md B). Edited by the owner; checked by menus.test.ts. A string is a registry command id, \"@name\" opens a submenu below, {\"icons\": [...]} is one row of icon buttons, {\"pair\": [a, b]} is two commands on one row.",
+  "auxiliaryBars": {
+    "textEditor": ["text.bold", "text.italic", "text.strike", "text.bullet", "text.checklist", "text.link", "more"],
+    "stickerSheet": ["section.back", "sticky.front", "sticky.back", "more"]
+  },
+  "submenus": {
+    "order": {
+      "label": "menu.group.order",
+      "icon": "layer-up",
+      "items": [
+        "front",
+        "forward",
+        "backward",
+        "back"
+      ]
+    },
+    "rotate": {
+      "label": "menu.group.rotate",
+      "icon": "redo",
+      "items": [
+        "rotate90",
+        "resetRotation"
+      ]
+    },
+    "style": {
+      "label": "menu.group.style",
+      "icon": "palette",
+      "items": [
+        "copyStyle",
+        "pasteStyle"
+      ]
+    },
+    "text": {
+      "label": "menu.group.text",
+      "icon": "text-size",
+      "items": [
+        "clearContent"
+      ]
+    },
+    "textStyle": {
+      "label": "menu.group.text",
+      "icon": "text-size",
+      "items": [
+        "text.size",
+        "text.align",
+        "text.colour",
+        "clearContent"
+      ]
+    },
+    "group": {
+      "label": "menu.group.group",
+      "icon": "group",
+      "items": [
+        "group",
+        "ungroup"
+      ]
+    },
+    "tableColumnMore": {
+      "label": "menu.group.axisMore",
+      "icon": "more",
+      "items": ["axis.duplicate", "axis.vertical"]
+    },
+    "tableRowMore": {
+      "label": "menu.group.axisMore",
+      "icon": "more",
+      "items": ["axis.duplicate"]
+    },
+    "frameSection": {
+      "label": "menu.group.section",
+      "icon": "frame",
+      "items": [
+        "frame.cover",
+        "frame.toTable"
+      ]
+    },
+    "tableSection": {
+      "label": "menu.group.section",
+      "icon": "table",
+      "items": [
+        "frame.cover",
+        "frame.toFree"
+      ]
+    }
+  },
+  "contexts": {
+    "sticky_note": {
+      "scope": "object",
+      "bar": ["colour", "text.size", "text.bold", "text.checklist", "connect", "sticky.back", "more"],
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "editText",
+          "colour",
+          "@textStyle",
+          "@rotate",
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "shape": {
+      "scope": "object",
+      "bar": ["colour", "shape.border", "shape.borderWidth", "shape.kind", "editText", "connect", "more"],
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "editText",
+          "colour",
+          "shadow",
+          "@textStyle",
+          "@rotate",
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "text": {
+      "scope": "object",
+      "bar": ["text.colour", "text.size", "text.bold", "text.italic", "text.link", "connect", "more"],
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "editText",
+          "@textStyle",
+          "@rotate",
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "connector": {
+      "scope": "object",
+      "bar": ["line.routing", "line.width", "line.dash", "line.ends", "colour", "editText", "more"],
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "editText",
+          "colour",
+          "@text",
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "image": {
+      "scope": "object",
+      "bar": ["image.description", "image.replace", "image.open", "more"],
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "image.naturalSize",
+          "image.downloadOriginal",
+          "@rotate",
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "frame": {
+      "scope": "object",
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "@frameSection",
+          "shadow",
+          "tidy",
+          "@rotate",
+          "@order",
+          "@style",
+          "lock",
+          "properties",
+          "info"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "table": {
+      "scope": "object",
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "@tableSection",
+          "shadow",
+          "tidy",
+          "@order",
+          "@style",
+          "lock",
+          "properties",
+          "info"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "kanban": {
+      "scope": "object",
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "shadow",
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "card": {
+      "scope": "object",
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "editText",
+          "@text",
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "multi": {
+      "scope": "object",
+      "bar": ["selection.types", "shape.kind", "selection.align", "tidy", "selection.group", "colour", "more"],
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate"
+          ]
+        },
+        [
+          "colour",
+          "@textStyle",
+          "@rotate",
+          "tidy",
+          "@group",
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "other": {
+      "scope": "object",
+      "menu": [
+        {
+          "icons": [
+            "copy",
+            "cut",
+            "duplicate",
+            "copyLink"
+          ]
+        },
+        [
+          "@order",
+          "@style",
+          "lock",
+          "properties"
+        ],
+        [
+          "search.open"
+        ],
+        [
+          "delete"
+        ]
+      ]
+    },
+    "canvas": {
+      "scope": "canvas",
+      "menu": [
+        [
+          "paste",
+          "unlockAll"
+        ],
+        [
+          "search.open"
+        ]
+      ]
+    },
+    "table.column": {
+      "scope": "table.column",
+      "menu": [
+        [
+          "axis.rename",
+          "axis.insertBefore",
+          "axis.insertAfter",
+          {
+            "pair": [
+              "axis.moveBack",
+              "axis.moveForward"
+            ]
+          }
+        ],
+        [
+          "axis.size",
+          "@tableColumnMore"
+        ],
+        [
+          "axis.delete"
+        ]
+      ]
+    },
+    "table.row": {
+      "scope": "table.row",
+      "menu": [
+        [
+          "axis.rename",
+          "axis.insertBefore",
+          "axis.insertAfter",
+          {
+            "pair": [
+              "axis.moveBack",
+              "axis.moveForward"
+            ]
+          }
+        ],
+        [
+          "axis.size",
+          "@tableRowMore"
+        ],
+        [
+          "axis.delete"
+        ]
+      ]
+    },
+    "table.cell": {
+      "scope": "table.cell",
+      "menu": [
+        [
+          "table.cell.insertAbove",
+          "table.cell.insertBelow",
+          "table.cell.insertLeft",
+          "table.cell.insertRight"
+        ],
+        ["table.cell.duplicateRow", "table.cell.duplicateColumn"],
+        ["table.cell.merge", "table.cell.split"]
+      ]
+    },
+    "kanban.column": {
+      "scope": "kanban.column",
+      "menu": [
+        [
+          "axis.rename",
+          "axis.insertBefore",
+          "axis.insertAfter",
+          {
+            "pair": [
+              "axis.moveBack",
+              "axis.moveForward"
+            ]
+          }
+        ],
+        [
+          "kanban.column.color",
+          "kanban.column.wip"
+        ],
+        [
+          "axis.delete"
+        ]
+      ]
+    },
+    "kanban.lane": {
+      "scope": "kanban.lane",
+      "menu": [
+        [
+          "axis.rename",
+          "axis.insertBefore",
+          "axis.insertAfter",
+          {
+            "pair": [
+              "axis.moveBack",
+              "axis.moveForward"
+            ]
+          }
+        ],
+        [
+          "axis.delete"
+        ]
+      ]
+    },
+    "kanban.card": {
+      "scope": "kanban.card",
+      "menu": [
+        [
+          "kanban.card.copy",
+          "kanban.card.duplicate"
+        ],
+        [
+          "kanban.card.color"
+        ],
+        [
+          "kanban.card.delete"
+        ]
+      ]
+    },
+    "kanban.cell": {
+      "scope": "kanban.cell",
+      "menu": [
+        [
+          "kanban.card.add"
+        ],
+        [
+          "kanban.column.add",
+          "kanban.lane.add"
+        ]
+      ]
+    },
+    "kanban.body": {
+      "scope": "kanban.body",
+      "menu": [
+        [
+          "kanban.column.add",
+          "kanban.lane.add"
+        ]
+      ]
+    }
+  }
+}

@@ -87,10 +87,9 @@ async function selectAt(page: Page, world: { x: number; y: number }): Promise<vo
   await page.mouse.click(point.x, point.y);
 }
 
-/** The round handle: 14 px stem plus a 5 px radius, above the middle of the top side. */
+/** The round handle beyond the lower-right corner, in the object's own axes. */
 function handleWorld(entry: ProbeWidget, zoom: number) {
-  const centre = { x: entry.x, y: entry.y };
-  const local = { x: 0, y: -entry.height / 2 - 19 / zoom };
+  const local = { x: entry.width / 2 + 26 / zoom, y: entry.height / 2 + 26 / zoom };
   return rotate(local, { x: 0, y: 0 }, entry.rotation);
 }
 
@@ -183,12 +182,15 @@ test("the handle turns a shape, Shift steps by 15°, the keys too, and one undo 
   // The registry is the menu: rotate 90 and reset are not hand-written items.
   const centre = { x: 0, y: 0 };
   const point = toClient(await view(page), centre);
+  // Both live in the «Rotate ›» submenu of the object menu (menus.json, ADR-322 §3).
   await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Rotate", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Rotate 90°", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Reset rotation", exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Rotate 90°", exact: true }).click();
   await expect.poll(async () => Math.round((await widget(page, id)).rotation)).toBe(60);
   await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Rotate", exact: true }).click();
   await page.getByRole("menuitem", { name: "Reset rotation", exact: true }).click();
   await expect.poll(async () => (await widget(page, id)).rotation).toBe(0);
 });
@@ -354,8 +356,8 @@ test("three objects turn about one common centre, and text turns with its object
   const before = await widgets(page);
   const members = before.filter((entry) => ids.includes(entry.id));
   const handle = {
-    x: 0,
-    y: Math.min(...members.map((entry) => entry.y - entry.height / 2)) - 19 / current.camera.zoom,
+    x: Math.max(...members.map((entry) => entry.x + entry.width / 2)) + 26 / current.camera.zoom,
+    y: Math.max(...members.map((entry) => entry.y + entry.height / 2)) + 26 / current.camera.zoom,
   };
   const start = toClient(current, handle);
   const end = toClient(current, rotate(handle, { x: 0, y: 0 }, 90));
@@ -549,6 +551,7 @@ test("a connector rebuilds while the handle is still held (T18 acceptance 4)", a
     return toClient(current, world);
   };
   const startClient = toClient(current, start);
+  const bar = page.getByRole("toolbar", { name: "Object properties" });
   const path = () =>
     page.evaluate(
       (id) =>
@@ -559,8 +562,10 @@ test("a connector rebuilds while the handle is still held (T18 acceptance 4)", a
     );
 
   await page.mouse.move(startClient.x, startClient.y);
+  await expect(bar).toBeVisible();
   await page.mouse.down();
   await page.mouse.move(point(-30).x, point(-30).y, { steps: 8 });
+  await expect(bar).toBeHidden();
   await page.waitForTimeout(120);
   const first = await path();
   await page.mouse.move(point(-60).x, point(-60).y, { steps: 8 });
@@ -574,6 +579,7 @@ test("a connector rebuilds while the handle is still held (T18 acceptance 4)", a
   ).toBeGreaterThan(10);
 
   await page.mouse.up();
+  await expect(bar).toBeVisible();
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   const settled = await path();
   expect(

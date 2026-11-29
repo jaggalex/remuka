@@ -65,6 +65,7 @@ import { canvasCursor } from "./cursorIcons";
 
 export { isEditable };
 import { contextTargetAt, type ContextTarget } from "./canvasTargets";
+import { KanbanAddCardLayer } from "./KanbanAddCardLayer";
 import { editorTargetFor } from "./editorTarget";
 import { ConnectorBar, type ConnectorBarActions } from "./ConnectorBar";
 import { StickyLayer } from "./StickyLayer";
@@ -548,18 +549,14 @@ export function BoardCanvas({
   const edgeBusy =
     gestures.dragIds.length > 0 || (edgeSource ? gestures.preview.has(edgeSource.id) : false);
 
-  /**
-   * The note toolbar's target: one note, in screen coordinates.
-   *
-   * It hides while the inline editor is open — the formatting toolbar of the editor
-   * is already there, and two rows of controls above the same note would fight.
-   */
+  // Selection bars hide through a move, resize or turn (ADR-323).
   const { stickyBar, arrangeBar, connectorBar, imageBar } = useFloatingBars({
     camera,
     viewport,
     settings,
     selectedIds: visibleSelection,
-    readOnly,
+    hidden: readOnly || gestures.dragIds.length > 0 || gestures.preview.size > 0 ||
+      gestures.rotationDraft !== null || gestures.dragPreview !== null,
     noteMarks,
     editingId,
     resolve: widgetById,
@@ -706,11 +703,14 @@ export function BoardCanvas({
         readOnly={Boolean(readOnly)}
         presenting={presenting}
         menu={cellMenu}
-        palette={palette}
+        palette={palette} fontFamily={settings.text.fontFamily}
       />
       {!presenting && !creationTool && <KanbanColumnMenus layouts={layouts} camera={camera} viewport={viewport}
         open={onContextMenu} openColumn={openColumn} resolve={widgetById} palette={palette}
         gestures={gestures} cancel={columnMenu.cancel} readOnly={readOnly} fontFamily={settings.text.fontFamily} />}
+      {!presenting && !creationTool && !readOnly && !edgeBusy && !gestures.draggedCardId &&
+        <KanbanAddCardLayer board={board} layouts={layouts} camera={camera} viewport={viewport} pointer={worldCursor}
+          selectedIds={selectedIds} resolve={widgetById} onAdd={onAddCard} onMenu={onContextMenu} />}
       <KanbanTitleEditor board={board} layouts={layouts} camera={camera} viewport={viewport} fontFamily={settings.text.fontFamily} />
       <TableHeaderLayer
         board={board}
@@ -738,7 +738,7 @@ export function BoardCanvas({
       <ImagePanel
         key={imageBar?.id ?? "no-image"}
         target={presenting ? null : imageBar}
-        board={board}
+        board={board} onMore={stickyActions.openMenu}
         onNotice={(text) => onNotice?.(text)}
       />
       <EditorSideTag target={presenting ? null : editorTarget} resolve={widgetById} answersVisible={answersVisible} zoom={camera.zoom} />

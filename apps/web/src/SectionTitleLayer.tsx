@@ -7,6 +7,8 @@ import { Icon, Menu, type MenuItem } from "@remo/ui";
 import { useI18n } from "./i18n";
 import { setSectionView } from "./sectionView";
 import { closeFrameLabelEdit, useFrameLabelEdit } from "./frameLabelEditStore";
+import { measureText } from "./KanbanTitleEditor";
+import { titleControlWidth } from "./sectionTitleGeometry";
 
 const VIEW_BADGE_HEIGHT = 22;
 
@@ -29,6 +31,7 @@ export function SectionTitleLayer({
   onSelect,
   onNotice,
   palette,
+  fontFamily,
 }: {
   board: BoardDocument;
   widgets: Widget[];
@@ -43,6 +46,8 @@ export function SectionTitleLayer({
   onNotice?: (text: string) => void;
   /** The canvas palette: an empty label's placeholder is the canvas ground's ink. */
   palette: CanvasPalette;
+  /** The board's text font: the painted name plate is measured in it. */
+  fontFamily: string;
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState<{ id: string; draft: string } | null>(null);
@@ -174,7 +179,17 @@ export function SectionTitleLayer({
                 <button
                   type="button"
                   className={`section-title${title ? " is-inked" : " is-empty"}`}
-                  style={title ? { height: Math.max(labelHeight, 20), fontSize: 13 * camera.zoom } : undefined}
+                  style={
+                    title
+                      ? {
+                          height: Math.max(labelHeight, 20),
+                          fontSize: 13 * camera.zoom,
+                          // Exactly the painted plate, so the badge after it clears the name.
+                          width: titleControlWidth(title, camera.zoom, fontFamily, measureText),
+                          maxWidth: "none",
+                        }
+                      : undefined
+                  }
                   aria-label={t("section.title.rename")}
                   title={title || undefined}
                   onKeyDown={(event) => {

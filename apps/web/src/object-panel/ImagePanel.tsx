@@ -1,16 +1,14 @@
+import { useSelectedCommand } from "../selection-ui/commandExecution";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
-import { fitImageToNaturalSize, setImageAlt } from "@remo/doc";
-import { Button, IconButton, Menu } from "@remo/ui";
+import { setImageAlt } from "@remo/doc";
+import { Button, IconButton } from "@remo/ui";
 import { useI18n } from "../i18n";
-import { IMAGE_ACCEPT, ImageUploadError, downloadOriginal, uploadImage } from "../apiFiles";
+import { IMAGE_ACCEPT, ImageUploadError, uploadImage } from "../apiFiles";
 import { currentRoom } from "../identity";
-import { useBoardCapability } from "../accessSnapshot";
 import { openImageViewer } from "../imageViewer";
-import { ObjectBar } from "./ObjectBar";
+import { BarControl, ObjectBar } from "./ObjectBar";
 import { usePopover } from "../usePopover";
-import { useMenuFocus } from "../useMenuFocus";
-import { PanelWindow } from "./PanelWindow";
 import { ImageAltWindow } from "./ImageAltWindow";
 
 /**
@@ -39,21 +37,23 @@ export interface ImageBarTarget {
   locked: boolean;
 }
 
-type PopoverName = "alt" | "more" | null;
+type PopoverName = "alt" | null;
 
 export function ImagePanel({
   target,
   board,
   onNotice,
+  onMore,
 }: {
   target: ImageBarTarget | null;
   board: BoardDocument;
   onNotice: (text: string) => void;
+  /** `⋯`: the picture's menu beside the button (ADR-321). */
+  onMore: (anchor: HTMLElement) => void;
 }) {
   const { t } = useI18n();
-  const canExport = useBoardCapability("board.export");
+  const run = useSelectedCommand(board, target ? [target.id] : []);
   const { open, setOpen, ref } = usePopover<PopoverName>(target?.id);
-  const moreRef = useMenuFocus(open, "more");
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
   const descriptionAnchor = useRef<HTMLSpanElement>(null);
@@ -98,7 +98,7 @@ export function ImagePanel({
   };
 
   return (
-    <ObjectBar ref={ref} className="image-selection-bar" placement={target.placement} label={t("tool.image")}>
+    <ObjectBar bar="image" ref={ref} className="image-selection-bar" placement={target.placement} label={t("tool.image")}>
       <input
         ref={input}
         type="file"
@@ -110,80 +110,61 @@ export function ImagePanel({
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
-          if (file) void replace(file);
+          if (file) void run("image.replace", () => replace(file));
         }}
       />
+
       <strong className="image-bar-title">{t("tool.image")}</strong>
-      <span className="sb-anchor" ref={descriptionAnchor}>
-        <Button
-          size="compact"
-          variant="ghost"
-          disabled={target.locked}
-          selected={open === "alt"}
-          aria-expanded={open === "alt"}
-          onClick={() => setOpen(open === "alt" ? null : "alt")}
-        >
-          {t("image.description")}
-        </Button>
-        {open === "alt" && (
-          <ImageAltWindow
-            alt={target.alt ?? ""}
-            onSave={(value) => setImageAlt(board, target.id, value)}
-            onClose={() => setOpen(null)}
-          />
+
+      <BarControl id="image.description">
+        <span className="sb-anchor" ref={descriptionAnchor}>
+          <Button
+            size="compact"
+            variant="ghost"
+            disabled={target.locked}
+            selected={open === "alt"}
+            aria-expanded={open === "alt"}
+            onClick={() => setOpen(open === "alt" ? null : "alt")}
+          >
+            {t("image.description")}
+          </Button>
+          {open === "alt" && (
+            <ImageAltWindow
+              alt={target.alt ?? ""}
+              onSave={(value) => run("image.description", () => setImageAlt(board, target.id, value))}
+              onClose={() => setOpen(null)}
+            />
+          )}
+        </span>
+      </BarControl>
+
+      <BarControl id="image.replace">
+        {/* A locked picture has no Replace at all: the lock is the answer, not a greyed
+            button that would explain itself on hover (§9.5). */}
+        {!target.locked && (
+          <Button size="compact" variant="ghost" loading={busy} onClick={() => input.current?.click()}>
+            {t("image.replace")}
+          </Button>
         )}
-      </span>
-      {/* A locked picture has no Replace at all: the lock is the answer, not a greyed
-          button that would explain itself on hover (§9.5). */}
-      {!target.locked && (
-        <Button size="compact" variant="ghost" loading={busy} onClick={() => input.current?.click()}>
-          {t("image.replace")}
+      </BarControl>
+
+      <BarControl id="image.open">
+        <Button size="compact" variant="ghost" onClick={() => run("image.open", () => openImageViewer(target.id))}>
+          {t("image.open")}
         </Button>
-      )}
-      <Button size="compact" variant="ghost" onClick={() => openImageViewer(target.id)}>
-        {t("image.open")}
-      </Button>
-      <span className="sb-more" ref={moreRef}>
+      </BarControl>
+
+      <BarControl id="more">
         <IconButton
           icon="more"
           size="compact"
           label={t("sticky.more")}
-          aria-expanded={open === "more"}
-          selected={open === "more"}
-          onClick={() => setOpen(open === "more" ? null : "more")}
+          aria-haspopup="menu"
+          // The picture's menu (ADR-321): natural size and the original are rows of it now.
+          data-object-menu=""
+          onClick={(event) => onMore(event.currentTarget)}
         />
-        {open === "more" && (
-          <PanelWindow>
-            <Menu
-              label={t("sticky.more")}
-              onClose={() => setOpen(null)}
-              items={[
-                ...(canExport && target.fileId
-                  ? [
-                      {
-                        label: t("image.downloadOriginal"),
-                        icon: "download" as const,
-                        onSelect: () => {
-                          downloadOriginal(target.fileId!);
-                          setOpen(null);
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  label: t("image.naturalSize"),
-                  icon: "fit" as const,
-                  disabled: target.locked,
-                  onSelect: () => {
-                    fitImageToNaturalSize(board, target.id);
-                    setOpen(null);
-                  },
-                },
-              ]}
-            />
-          </PanelWindow>
-        )}
-      </span>
+      </BarControl>
     </ObjectBar>
   );
 }

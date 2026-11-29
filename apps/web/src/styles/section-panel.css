@@ -41,11 +41,6 @@
   padding: 0 var(--space-2);
 }
 
-.section-axis-add {
-  display: flex;
-  gap: var(--space-1);
-}
-
 .section-axis-group {
   margin-top: var(--space-2);
 }
@@ -358,7 +353,8 @@
   justify-content: center;
   gap: var(--space-1);
   box-sizing: border-box;
-  min-height: 28px;
+  min-height: var(--space-8);
+  min-width: var(--space-8);
   padding: 0 var(--space-2);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-sm);
@@ -368,7 +364,7 @@
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
-  opacity: 0.72;
+  opacity: 0;
   transition: opacity var(--dur-1) var(--ease);
 }
 
@@ -376,6 +372,7 @@
   justify-content: flex-start;
 }
 
+.table-edge-add[data-reveal],
 .table-edge-add:hover,
 .table-edge-add:focus-visible {
   border-style: solid;
@@ -395,10 +392,10 @@
   position: absolute;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-left: -10px;
-  margin-top: -10px;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin-left: calc(var(--space-8) / -2);
+  margin-top: calc(var(--space-8) / -2);
   padding: 0;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
@@ -406,15 +403,21 @@
   color: var(--text-secondary);
   cursor: pointer;
   pointer-events: auto;
-  opacity: 0.6;
+  opacity: 0;
   transition: opacity var(--dur-1) var(--ease);
 }
 
+.table-insert[data-reveal],
 .table-insert:hover,
 .table-insert:focus-visible {
   border-color: var(--border-focus);
   color: var(--accent);
   opacity: 1;
+}
+
+@media (hover: none) {
+  .table-edge-add,
+  .table-insert { opacity: 1; }
 }
 
 .table-resize {
@@ -493,6 +496,7 @@
 
 .axis-size-portal {
   position: fixed;
+  inset: 0 auto auto 0;
   z-index: var(--z-popover);
 }
 
@@ -561,12 +565,6 @@
   font: var(--type-caption);
 }
 
-/* The cell menu opens at the pointer, above the canvas and the selection layer. */
-.table-cell-menu {
-  position: fixed;
-  z-index: var(--z-popover);
-}
-
 /* ------------------------------------------------ section title strip --- */
 
 .section-titles {
@@ -607,7 +605,10 @@
   color: transparent;
 }
 
-.section-title-strip.is-selected .section-title {
+/* The placeholder shows when its section is selected. A painted name keeps its button
+   transparent (T322): this rule outranked `.is-inked` and laid the button's own text
+   over the plate, so a selected section's name read doubled. */
+.section-title-strip.is-selected .section-title:not(.is-inked) {
   color: var(--ink, var(--sticker-ink));
 }
 

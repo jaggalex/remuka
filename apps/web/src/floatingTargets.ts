@@ -19,6 +19,7 @@ import {
   hasBackSide,
   isRotatable,
   kindOf,
+  scalesInBlock,
   rotatedBounds,
   routingOf,
   stickyFill,
@@ -36,8 +37,10 @@ import type { NoteDirection } from "@remo/doc";
 import { GATHERABLE_TYPES } from "@remo/doc";
 import type { BoardSettings } from "./settings";
 import type { ImageBarTarget } from "./object-panel/ImagePanel";
-import { BAR_GAP, BAR_ROOM, COMPACT_BAR_ROOM, barTop } from "./canvasGeometry";
+import { BAR_GAP, BAR_ROOM, COMPACT_BAR_ROOM, HANDLE_GAP, barTop } from "./canvasGeometry";
+import { frameCorners, rotationFrame, rotationHandle, ROTATE_HIT_RADIUS } from "./rotationGeometry";
 import { DEFAULT_FILL } from "./objectDefaults";
+import { areaAt, circleOverlapsArea, type ScreenArea } from "./selection-ui/placement";
 
 /**
  * Where the floating bars go, and what they show.
@@ -110,11 +113,12 @@ export interface EdgeContinueTarget {
  * Moving the quiet + out keeps the anchor on the edge and the + beside it.
  */
 export const EDGE_CONTINUE_OFFSET = 30;
+const EDGE_HIT = 44;
 
 export function edgeContinueTargets(widget: Widget, frame: Frame): EdgeContinueTarget[] {
-  const half = 22;
-  const gap = EDGE_CONTINUE_OFFSET;
+  const half = EDGE_HIT / 2;
   const viewport = { x: 0, y: 0, width: frame.viewport.width, height: frame.viewport.height };
+  const handles = selectionHandleTargets([widget], frame);
   const sides = [
     { direction: "left", side: "left" },
     { direction: "right", side: "right" },
@@ -125,19 +129,100 @@ export function edgeContinueTargets(widget: Widget, frame: Frame): EdgeContinueT
   return sides.map(({ direction, side }) => {
     const point = widgetAnchor(widget, side);
     const normal = widgetSideNormal(widget, side);
-    // The rotation handle sits between the top edge and the quiet "+" (T18). The top
-    // "+" steps out to keep its 44 px hit area from covering the round handle; the
-    // other three stay where they were, and all four ports still exist (ADR-195).
-    // `gap` and the extra room are screen pixels, as the buttons are: convert them
-    // into board units for the one conversion that puts them on the canvas.
-    const reach =
-      (direction === "up" && isRotatable(widget) ? gap + 24 : gap) / frame.camera.zoom;
-    const screen = worldToScreen(frame.camera, viewport, {
-      x: point.x + normal.x * reach,
-      y: point.y + normal.y * reach,
-    });
-    return { direction, left: screen.x - half, top: screen.y - half };
+    const screen = worldToScreen(frame.camera, viewport, point);
+    let offset = EDGE_CONTINUE_OFFSET;
+    const hitArea = () => areaAt(
+      screen.x + normal.x * offset - half, screen.y + normal.y * offset - half, EDGE_HIT, EDGE_HIT,
+    );
+    let area = hitArea();
+    // Tiny, turned objects may put a corner and the edge button almost at the same
+    // screen coordinates. Give the button just enough room along the same normal.
+    while (handles.some(({ centre, radius }) => circleOverlapsArea(centre, radius, area))) {
+      offset += 1;
+      area = hitArea();
+    }
+    return { direction, left: area.left, top: area.top };
   });
+}
+
+/** Painted bar heights from object-bars.css: the note and shape bars, and the text bar. */
+const OBJECT_BAR_HEIGHT = 51;
+const TEXT_BAR_HEIGHT = 40;
+/** Hit radii of the handles, as the gestures test them (`rotationHandleAt`, `frameCornerAt`). */
+const CORNER_HIT = 10;
+
+function squareAround(point: { x: number; y: number }, half: number): ScreenArea {
+  return areaAt(point.x - half, point.y - half, half * 2, half * 2);
+}
+
+function selectionHandleTargets(
+  widgets: readonly Widget[],
+  frame: Frame,
+): { centre: { x: number; y: number }; radius: number }[] {
+  const rotation = widgets.some(scalesInBlock) ? rotationFrame(widgets) : null;
+  if (!rotation) return [];
+  const viewport = { x: 0, y: 0, ...frame.viewport };
+  const toScreen = (point: { x: number; y: number }) => worldToScreen(frame.camera, viewport, point);
+  const targets = frameCorners(rotation, HANDLE_GAP / frame.camera.zoom)
+    .map((corner) => ({ centre: toScreen(corner), radius: CORNER_HIT }));
+  if (widgets.some(isRotatable)) {
+    targets.push({
+      centre: toScreen(rotationHandle(rotation, frame.camera.zoom).point),
+      radius: ROTATE_HIT_RADIUS,
+    });
+  }
+  return targets;
+}
+
+/**
+ * The hit areas painted around one selected object (T322): the edge "+" (ADR-195), the
+ * rotation handle (ADR-271) and the resize corners (ADR-211). A floating bar is placed
+ * against these, not against a reserve that guesses them: the fixed 84 px reserve was
+ * right until T18 moved the top "+" out for the rotation handle, and then the bar
+ * covered that "+" on every note and shape. Nothing is drawn while the text is edited
+ * or on a locked object, so there is nothing to clear.
+ */
+export function selectionControlAreas(widget: Widget, frame: Frame, editing: boolean): ScreenArea[] {
+  if (editing || widget.locked) return [];
+  const areas = selectionHandleTargets([widget], frame)
+    .map(({ centre, radius }) => squareAround(centre, radius));
+  if (widget.type === "sticky_note" || widget.type === "shape") {
+    for (const target of edgeContinueTargets(widget, frame)) {
+      areas.push(areaAt(target.left, target.top, EDGE_HIT, EDGE_HIT));
+    }
+  }
+  return areas;
+}
+
+/**
+ * `barTop` for a bar that must also clear the controls around the object (T322).
+ *
+ * Only the areas under the bar's own span count. They widen the box the bar is placed
+ * against, so "above" lands a `BAR_GAP` over the highest control and "below" a gap under
+ * the lowest one. The bar never comes closer than the old reserve, so an object with
+ * nothing around it keeps today's placement.
+ */
+export function clearBarTop(
+  box: { top: number; height: number },
+  areas: readonly ScreenArea[],
+  viewport: { height: number },
+  span: { left: number; width: number },
+  paintedHeight: number,
+  room = BAR_ROOM,
+): number {
+  const under = areas.filter((area) => area.right > span.left && area.left < span.left + span.width);
+  const top = Math.min(box.top, ...under.map((area) => area.top));
+  const bottom = Math.max(box.top + box.height, ...under.map((area) => area.bottom));
+  const reserve = Math.max(room - (box.top - top), paintedHeight + BAR_GAP);
+  const preferred = barTop({ top, height: bottom - top }, viewport, reserve, paintedHeight);
+  const clear = (at: number) => under.every((area) => at >= area.bottom || at + paintedHeight <= area.top);
+  if (clear(preferred)) return preferred;
+  // A large selection can fill the viewport. Fit the bar in the closest gap
+  // between real hit areas when there is no space over or under the object.
+  const lowest = viewport.height - paintedHeight - 8;
+  return [8, lowest, ...under.flatMap((area) => [area.top - paintedHeight, area.bottom])]
+    .filter((at) => at >= 8 && at <= lowest && clear(at))
+    .sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred))[0] ?? preferred;
 }
 
 /** The note/shape bar: colour, text and size controls for the object itself. */
@@ -162,11 +247,19 @@ export function noteBarTarget(args: {
   let barWidth = TEXT_BAR_HALF * 2;
   if (args.editing) barWidth = 298;
   else if (widget.type === "shape") barWidth = viewportWidth <= 480 ? 296 : 306;
-  else if (widget.type === "sticky_note") barWidth = viewportWidth <= 480 ? 316 : 344;
+  else if (widget.type === "sticky_note") barWidth = 382;
   const left = compactBarLeft(centre, viewportWidth, barWidth);
+  const paintedHeight =
+    args.editing || widget.type === "text" ? TEXT_BAR_HEIGHT : OBJECT_BAR_HEIGHT;
   const placement = {
     left,
-    top: barTop(screen, frame.viewport),
+    top: clearBarTop(
+      screen,
+      selectionControlAreas(widget, frame, Boolean(args.editing)),
+      frame.viewport,
+      { left, width: Math.min(barWidth, viewportWidth - 16) },
+      paintedHeight,
+    ),
   };
 
   const runs: TextRun[] = widget.runs?.length
@@ -299,9 +392,9 @@ export function arrangeBarTarget(args: {
 
   const barWidth = shapeKinds.length ? ARRANGE_BAR_WIDTH_SHAPES
     : frame.viewport.width <= 480 ? 292 : ARRANGE_BAR_WIDTH;
-  // A selection that can turn carries the round handle above its top side; the bar
-  // steps up to leave it clickable (ADR-271, T18).
-  const room = selected.some(isRotatable) ? BAR_ROOM : COMPACT_BAR_ROOM;
+  const barLeft = compactBarLeft(left + width / 2, frame.viewport.width, barWidth);
+  const areas = selectionHandleTargets(selected, frame)
+    .map(({ centre, radius }) => squareAround(centre, radius));
   return {
     units: units.size,
     objects: selected.length,
@@ -313,8 +406,10 @@ export function arrangeBarTarget(args: {
       .sort((a, b) => b.count - a.count || a.type.localeCompare(b.type)),
     colour: commonColour(selected),
     placement: {
-      left: compactBarLeft(left + width / 2, frame.viewport.width, barWidth),
-      top: barTop({ top, height }, frame.viewport, room),
+      left: barLeft,
+      top: clearBarTop({ top, height }, areas, frame.viewport, {
+        left: barLeft, width: Math.min(barWidth, frame.viewport.width - 16),
+      }, OBJECT_BAR_HEIGHT, COMPACT_BAR_ROOM),
     },
   };
 }

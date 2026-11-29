@@ -64,8 +64,8 @@ export const BUTTON_ALLOW = {
   "topbar-mark": "identity", "people-trigger": "identity",
   // A state that is also a shortcut to its section (ADR-266 amendment).
   "session-chip": "state",
-  // The DS menu row.
-  "rm-menu-item": "menu",
+  // Menu rows with dynamic roles (action, radio or checkbox).
+  "rm-menu-item": "menu", "context-menu-item": "menu",
 };
 /** Files whose every raw button is a swatch: the colour sample is the control. */
 const BUTTON_ALLOW_FILES = new Set(["apps/web/src/object-panel/ColorWindow.tsx"]);

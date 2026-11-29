@@ -67,6 +67,26 @@ describe("product metrics (ADR-082)", () => {
     ).toThrow(/only the control property/);
   });
 
+  it("accepts only registered dimensions and numeric timings for selection commands", () => {
+    const props = { commandId: "shadow", surface: "panel", objectType: "shape",
+      scope: "object", selectionCount: 1, selectionMs: 320 };
+    const input = { name: "command.run", orgId: "o", props };
+    expect(metricEvent(input)).toMatchObject({ actor_id: null, session_id: null, board_id: null, props });
+    for (const invalid of [
+      { ...props, objectId: "private" },
+      { ...props, commandId: "shadow:cardboard" },
+      { ...props, surface: "private" },
+      { ...props, selectionCount: 1.5 },
+      { ...props, selectionMs: -1 },
+    ]) {
+      expect(() => metricEvent({ ...input, props: invalid })).toThrow(/registered dimensions/);
+    }
+    expect(() => metricEvent({ ...input, boardId: "private" })).toThrow(/registered dimensions/);
+    const { selectionMs: _elapsed, ...command } = props;
+    expect(() => metricEvent({ ...input, name: "command.undo", props: { ...command, undoMs: 5001 } }))
+      .toThrow(/registered dimensions/);
+  });
+
   it("keeps people and room ids out of the catalog and the control list", () => {
     const forbidden = ["orgId", "actorId", "userId", "boardId", "roomId", "sessionId", "personId", "memberId"];
     for (const [name, definition] of Object.entries(METRIC_CATALOG)) {

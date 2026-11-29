@@ -7,12 +7,25 @@
   position: fixed;
   z-index: var(--z-popover);
   width: 270px;
-  /* A menu longer than the screen scrolls instead of running off it. */
+  /* A menu longer than the screen scrolls instead of running off it. `dvh` is the
+     height a phone actually shows; `vh` counts the space under its toolbars too. */
   max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   padding: var(--space-2);
-  background: var(--bg-raised);
+  /* Scroll cues (T322): a soft shade on an edge while there is more to scroll past it.
+     The two paper covers scroll with the rows ("local") and hide the shades once an end
+     is reached, so a menu that fits shows nothing. A long menu read as cut off. */
+  background:
+    linear-gradient(var(--bg-raised) 40%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--bg-raised) 60%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--border-ink) 28%, transparent), transparent)
+      top / 100% 12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--border-ink) 28%, transparent), transparent)
+      bottom / 100% 12px no-repeat scroll,
+    var(--bg-raised);
   color: var(--text-primary);
   border: var(--panel-border-width) solid var(--border-ink);
   border-radius: var(--radius-menu);
@@ -100,6 +113,31 @@
 }
 .kanban-column-menu:is(:focus-visible, [aria-expanded="true"]) .rm-btn-label { opacity: 1; }
 
+.kanban-add-cards {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-canvas-overlay);
+  pointer-events: none;
+}
+
+.kanban-add-card {
+  position: absolute;
+  visibility: hidden;
+  transform-origin: top left;
+  transform: scale(var(--kanban-add-scale));
+  min-width: 0;
+  min-height: var(--space-8);
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--bg-raised);
+}
+
+.kanban-add-card[data-visible] { visibility: visible; }
+
+@media (hover: none) {
+  .kanban-add-card[data-selected] { visibility: visible; }
+}
+
 .context-menu-group {
   padding: var(--space-1) 0;
 }
@@ -185,7 +223,7 @@
 
 .context-menu-swatch-grid {
   display: grid;
-  grid-template-columns: repeat(7, var(--space-7));
+  grid-template-columns: repeat(7, var(--space-8));
   gap: var(--space-2);
 }
 
@@ -210,14 +248,14 @@
   color: var(--text-column-menu-heading);
 }
 .context-menu-inline-palette .context-menu-swatch-grid {
-  grid-template-columns: repeat(7, minmax(0, var(--space-7)));
+  grid-template-columns: repeat(7, minmax(0, var(--space-8)));
   gap: calc(var(--space-2) - 1px);
 }
 .context-menu-inline-palette .context-menu-swatch { max-width: 100%; }
 
 .context-menu-swatch {
-  width: var(--space-7);
-  height: var(--space-7);
+  width: var(--space-8);
+  height: var(--space-8);
   padding: 0;
   border: var(--panel-border-width) solid var(--border-ink);
   border-radius: var(--radius-sm);
@@ -293,14 +331,12 @@
     }
 
     & .context-menu-swatch-grid {
-      grid-template-columns: repeat(7, var(--space-5));
+      grid-template-columns: repeat(7, var(--space-8));
       gap: calc(var(--space-3) / 2);
     }
 
     & .context-menu-swatch {
       box-sizing: border-box;
-      width: var(--space-5);
-      height: var(--space-5);
       border-width: thin;
     }
 
@@ -329,3 +365,34 @@
     }
   }
 }
+
+/* T322 C: the clipboard row of icon buttons at the top of an object menu (ADR-322 §4),
+   and the host of a submenu, which only exists so the outside-click check can find it. */
+.context-menu-icon-row {
+  display: flex;
+  gap: 2px;
+  padding: 0 var(--space-1) var(--space-1);
+}
+.context-menu-sub-host {
+  display: contents;
+}
+
+.context-menu-back,
+.context-menu-subheading { display: none; }
+.context-menu-back svg { transform: rotate(180deg); }
+
+/* On narrow screens one menu fits comfortably. Each submenu can return to its opener. */
+@media (max-width: 600px) {
+  .context-menu[data-has-child] { visibility: hidden; }
+  .context-menu-sub:not([data-has-child]) { visibility: visible; }
+  .context-menu-back { display: inline-flex; margin-inline-end: var(--space-2); }
+  .context-menu-subheading {
+    display: flex;
+    align-items: center;
+    padding-inline: var(--space-1);
+    font: var(--type-label);
+  }
+}
+
+.context-menu-icon-row .rm-iconbtn,
+.context-menu-back { min-width: var(--space-8); min-height: var(--space-8); }

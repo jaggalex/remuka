@@ -1,3 +1,5 @@
+import { SELECTION_METRICS_SCHEMA } from "./selection-metrics-schema.mjs";
+
 /**
  * Metrics sink: a separate PostgreSQL database (ADR-082).
  *
@@ -110,6 +112,7 @@ create table if not exists pulse_peers (
 create or replace view pulse_daily as
   select day, zone, metric, dims, value, status, basis, provenance, computed_at
     from metrics_daily;
+${SELECTION_METRICS_SCHEMA}
 `;
 
 export class MetricsStore {

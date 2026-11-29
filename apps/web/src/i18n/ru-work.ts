@@ -6,7 +6,23 @@
  */
 export const ruWork = {
   // The canvas context menu (ADR-267).
+  "menu.backToParent": "Назад в предыдущее меню",
   "menu.colour": "Цвет",
+  "menu.clipboard": "Буфер обмена",
+  "menu.group.order": "Порядок",
+  "menu.group.rotate": "Поворот",
+  "menu.group.style": "Стиль",
+  "menu.group.axisMore": "Ещё",
+  "menu.group.text": "Текст",
+  "text.sizeValue": "{size} пкс",
+  "kanban.card.addShort": "Карточка",
+  "kanban.card.addHere": "Добавить карточку в «{location}»",
+  "kanban.card.cellName": "{column}, {lane}",
+  "menu.deleteSwimlaneTitle": "Удалить дорожку «{name}»?",
+  "menu.moveCardsToColumn": "Карточки перейдут в первую оставшуюся колонку.",
+  "menu.moveCardsToSwimlane": "Карточки перейдут в первую оставшуюся дорожку.",
+  "menu.group.group": "Группа",
+  "menu.group.section": "Раздел",
   "menu.editText": "Править текст",
   "shape.kind": "Вид",
   "shape.kindTitle": "Вид фигуры",

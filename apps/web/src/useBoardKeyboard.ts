@@ -8,7 +8,7 @@ import {
   tableCellSelection,
 } from "./tableCellSelection";
 import { isEditable } from "./BoardCanvas";
-import { commandForShortcut, runCommand, type CommandContext } from "./commands";
+import { commandForShortcut, runCommand, runCommandAction, type CommandContext } from "./commands";
 import { openCommandSearch } from "./commandSearchStore";
 import type { RailTool } from "./ToolRail";
 import { openImageViewer } from "./imageViewer";
@@ -98,7 +98,8 @@ useEffect(() => {
     }
 
     // Native controls own activation even when a canvas object stays selected.
-    if ((event.key === "Enter" || event.key === " ") && target?.closest("button, a[href], summary, [role=button]")) return;
+    if (!event.altKey && (event.key === "Enter" || event.key === " ") &&
+      target?.closest("button, a[href], summary, [role=button]")) return;
 
     // A modal, an open menu or a popover owns the keyboard: a size popover must not let
     // Delete reach the section behind it, and arrows in a menu must not move a cell.
@@ -178,11 +179,11 @@ useEffect(() => {
 
     // Enter on a selected picture opens the viewer, and a reader may look: this answer
     // sits before the write gate for the same reason the double click does (§9.7).
-    if (event.key === "Enter" && !editingId && selectedIds.length === 1) {
+    if (event.key === "Enter" && !event.altKey && !editingId && selectedIds.length === 1) {
       const only = widgets.find((widget) => widget.id === selectedIds[0]);
       if (only?.type === "image") {
         event.preventDefault();
-        openImageViewer(only.id);
+        runCommandAction("image.open", commandContext, "key", () => openImageViewer(only.id));
         return;
       }
     }
@@ -192,12 +193,15 @@ useEffect(() => {
       return;
     }
 
+    const command = commandForShortcut(event, commandContext);
+
     // An offline overflow or a revoked write permission stops every mutating
-    // shortcut; copy, the board palette and Escape still work.
+    // shortcut; properties, copy, the board palette and Escape still work.
     if (
       writeBlocked &&
       !(mod && key === "c") &&
       !(mod && key === "k") &&
+      command?.id !== "properties" &&
       event.key !== "Escape"
     ) {
       return;
@@ -225,7 +229,8 @@ useEffect(() => {
           : undefined;
       if (block) {
         event.preventDefault();
-        onLineBlock(block);
+        const id = block === "check" ? "text.checklist" : block === "bullet" ? "text.bullet" : "text.block";
+        runCommandAction(id, commandContext, "key", () => onLineBlock(block));
         return;
       }
     }
@@ -273,10 +278,9 @@ useEffect(() => {
       }
     }
 
-    const command = commandForShortcut(event, commandContext);
-    if (command) {
+    if (command && (!writeBlocked || command.id === "properties" || command.id === "copy")) {
       event.preventDefault();
-      if (!event.repeat || command.id !== "delete") runCommand(command, commandContext);
+      if (!event.repeat || command.id !== "delete") runCommand(command, commandContext, "key");
       return;
     }
 
@@ -321,7 +325,7 @@ useEffect(() => {
       const only = widgets.find((w) => w.id === selectedIds[0]);
       if (only && (only.type === "sticky_note" || only.type === "text")) {
         event.preventDefault();
-        addConnectedNote(only.id, event.shiftKey ? "left" : "right");
+        runCommandAction("connect", commandContext, "key", () => addConnectedNote(only.id, event.shiftKey ? "left" : "right"));
       }
       return;
     }
@@ -330,7 +334,7 @@ useEffect(() => {
       const target = widgets.find((w) => w.id === selectedIds[0]);
       if (target && isEditable(target)) {
         event.preventDefault();
-        setEditingId(target.id);
+        runCommandAction("editText", commandContext, "key", () => setEditingId(target.id));
       }
       return;
     }

@@ -7,7 +7,6 @@ import {
   textClipped,
 } from "@remo/canvas";
 import type { Rect, ShapeKind } from "@remo/model";
-import type { MutableRefObject } from "react";
 import {
   addConnectorWaypoint,
   alignWidgets,
@@ -39,14 +38,10 @@ import {
   setWidgetDelta,
   setWidgetText,
   swapConnectorEnds,
-  type BoardDocument,
-  type BoardFragment,
   type AlignEdge,
-  type ConnectorOptions,
   type ConnectorPatch,
   type DistributeAxis,
   type NoteDirection,
-  type StyleSnapshot,
   type WidgetPosition,
   type WidgetRect,
   transformSelection,
@@ -56,7 +51,6 @@ import {
   newId,
   linePresetStyle,
   stickyFill,
-  type KanbanState,
   type LinePreset,
   type StickySide,
   type TextDeltaOp,
@@ -79,10 +73,11 @@ import { hoveredPoint, startImageUploads } from "./imageIntake";
 import { canEditNow } from "./accessSnapshot";
 import { isGroupable, selectionHasGroup, type CommandContext } from "./commands";
 import { useBoardCreation } from "./useBoardCreation";
+import type { BoardCommandDeps } from "./boardCommandDeps";
 import { rememberRouting } from "./toolDefaults";
-import type { BoardSettings } from "./settings";
 import { DEFAULT_FILL } from "./objectDefaults";
 import { useTextFormatCommands } from "./useTextFormatCommands";
+import { useSelectedCommand, useSelectionMetrics } from "./selection-ui/commandExecution";
 import { useStickyActions } from "./useStickyActions";
 
 /**
@@ -93,43 +88,7 @@ import { useStickyActions } from "./useStickyActions";
  * leaves the app with state, effects, the menu and the JSX.
  */
 
-export interface BoardCommandDeps {
-  board: BoardDocument;
-  widgets: Widget[];
-  selectedIds: string[];
-  /** Kanban matrices, so a card can be created into a real cell from the rail. */
-  kanbanStates: Record<string, KanbanState>;
-  settings: BoardSettings;
-  /** This tab's last copied fragment, for paste on plain HTTP. */
-  clipboardFragment: MutableRefObject<BoardFragment | null>;
-  /** The last line style the person used; new lines inherit it. */
-  lastConnector: MutableRefObject<ConnectorOptions>;
-  /** Copy style / paste style. */
-  styleClipboard: MutableRefObject<StyleSnapshot | null>;
-  setSelectedIds: (ids: string[]) => void;
-  setEditingId: (id: string | null, side?: StickySide) => void;
-  /** Opens the Info card; the app owns that state. */
-  openInfo: (widget: Widget, x: number, y: number) => void;
-  /** Ask before a delete that may take connectors with it. */
-  requestDelete: (ids: readonly string[]) => void;
-  /** Where the last context menu was opened, so Info can be anchored there. */
-  menuPoint: MutableRefObject<{ x: number; y: number } | null>;
-  /** Copy a board deep link to one object (ADR-103); the app owns the URL. */
-  copyLink: (id: string) => void;
-  /** The signed-in person, for the author lock (ADR-107). */
-  actor: { id: string | null; name: string };
-  /** `board.manage` on this board: the escape hatch for somebody else's lock. */
-  canManage: boolean;
-  /** Show why a lock could not be released; the app owns the notice. */
-  refuseUnlock: (authorName: string) => void;
-  /** Open the tidy dialog; the app owns the dialog, the preview and the plan. */
-  onTidy: (ids: readonly string[]) => void;
-  /** Words a new section needs (its title, the table's placeholder axes). */
-  t: (key: import("./i18n").TranslationKey, vars?: Record<string, string | number>) => string;
-  lang: "en" | "ru";
-  /** Open the one side panel on the selection's properties (T8). */
-  openProperties: () => void;
-}
+export type { BoardCommandDeps } from "./boardCommandDeps";
 
 export function useBoardCommands(deps: BoardCommandDeps) {
   const {
@@ -152,6 +111,8 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     refuseUnlock,
     onTidy,
   } = deps;
+
+  useSelectionMetrics(board, widgets, selectedIds);
 
   const {
     onAddCard,
@@ -495,6 +456,10 @@ export function useBoardCommands(deps: BoardCommandDeps) {
         setSelectedIds([id]);
         setEditingId(id);
       },
+      openProperties: deps.openProperties,
+      downloadOriginal: deps.downloadOriginal,
+      t: deps.t,
+      notice: deps.notice,
     }),
     [
       actor,
@@ -511,6 +476,10 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       selectedIds,
       setEditingId,
       widgets,
+      deps.openProperties,
+      deps.downloadOriginal,
+      deps.t,
+      deps.notice,
     ],
   );
 
@@ -542,6 +511,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     connectSelection,
     canJoinSelection,
     openProperties: deps.openProperties,
+    openMenu: deps.openObjectMenu,
     applyLineBlock,
     applyLineIndent,
     setEditingId,
@@ -553,30 +523,31 @@ export function useBoardCommands(deps: BoardCommandDeps) {
   );
 
   /** Everything the connector bar can do, bound to the selected line. */
+  const runSelected = useSelectedCommand(board, selectedIds);
   const connectorActions = useMemo<ConnectorBarActions>(
     () => ({
-      setRouting: (routing) => {
+      setRouting: (routing) => runSelected("line.routing", () => {
         lastConnector.current = { ...lastConnector.current, routing };
         rememberRouting(routing);
         setConnectorRouting(board, selectedIds, routing);
-      },
-      setWidth: (strokeWidth) => {
+      }),
+      setWidth: (strokeWidth) => runSelected("line.width", () => {
         lastConnector.current = { ...lastConnector.current, strokeWidth };
         setConnectorProps(board, selectedIds, { strokeWidth });
-      },
-      setDash: (strokeStyle) => {
+      }),
+      setDash: (strokeStyle) => runSelected("line.dash", () => {
         lastConnector.current = { ...lastConnector.current, strokeStyle };
         setConnectorProps(board, selectedIds, { strokeStyle });
-      },
-      setColor: (strokeColor: string | null) => {
+      }),
+      setColor: (strokeColor: string | null) => runSelected("colour", () => {
         lastConnector.current = { ...lastConnector.current, strokeColor: strokeColor ?? undefined };
         setConnectorProps(board, selectedIds, { strokeColor });
-      },
-      setArrow: (arrow) => {
+      }),
+      setArrow: (arrow) => runSelected("line.ends", () => {
         lastConnector.current = { ...lastConnector.current, arrow };
         setConnectorProps(board, selectedIds, { arrow });
-      },
-      swapEnds: () => swapConnectorEnds(board, selectedIds),
+      }),
+      swapEnds: () => runSelected("line.ends", () => swapConnectorEnds(board, selectedIds)),
       setFont: (size: number | null) => setNoteFontSize(board, selectedIds, size),
       setInk: (color: string | null) => setTextColor(board, selectedIds, color),
       applyPreset: (preset: LinePreset) => {
@@ -593,9 +564,9 @@ export function useBoardCommands(deps: BoardCommandDeps) {
         setConnectorProps(board, selectedIds, { ...linePresetStyle(preset), arrow: preset.arrow });
       },
       remove: () => requestDelete(selectedIds),
-      openProperties: deps.openProperties,
+      openMenu: deps.openObjectMenu,
     }),
-    [board, deps.openProperties, selectedIds],
+    [board, deps.openObjectMenu, runSelected, selectedIds],
   );
 
   /**
@@ -630,18 +601,18 @@ export function useBoardCommands(deps: BoardCommandDeps) {
    */
   const arrangeActions = useMemo<ArrangeBarActions>(
     () => ({
-      align: alignSelection,
-      distribute: distributeSelection,
-      group: () => groupIds([...selectedIds]),
-      ungroup: () => ungroupWidgets(board, [...selectedIds]),
+      align: (edge) => runSelected("selection.align", () => alignSelection(edge)),
+      distribute: (axis) => runSelected("selection.distribute", () => distributeSelection(axis)),
+      group: () => runSelected("group", () => groupIds([...selectedIds])),
+      ungroup: () => runSelected("ungroup", () => ungroupWidgets(board, [...selectedIds])),
       remove: () => requestDelete(selectedIds),
-      tidy: () => onTidy(selectedIds),
+      tidy: () => runSelected("tidy", () => onTidy(selectedIds)),
       canGroup: isGroupable(commandContext),
       canUngroup: selectionHasGroup(commandContext),
-      selectType,
-      setShapeKind: (kind: ShapeKind) => setShapeKind(board, selectedIds, kind),
-      openProperties: deps.openProperties,
-      setColour: (color) => {
+      selectType: (type) => runSelected("selection.types", () => selectType(type)),
+      setShapeKind: (kind: ShapeKind) => runSelected("shape.kind", () => setShapeKind(board, selectedIds, kind)),
+      openMenu: deps.openObjectMenu,
+      setColour: (color) => runSelected("colour", () => {
         const allConnectors =
           selectedIds.length > 0 &&
           selectedIds.every(
@@ -649,7 +620,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
           );
         if (allConnectors) setConnectorProps(board, selectedIds, { strokeColor: color });
         else setFillColor(board, selectedIds, color);
-      },
+      }),
     }),
     [
       alignSelection,
@@ -657,11 +628,13 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       commandContext,
       distributeSelection,
       groupIds,
-        onTidy,
+      onTidy,
       requestDelete,
+      runSelected,
       selectType,
       selectedIds,
       widgets,
+      deps.openObjectMenu,
     ],
   );
 
@@ -681,12 +654,12 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       if (!selected.length) return;
       if (selected.every((widget) => widget.type === "connector")) {
         const hex = toneColor(toneIndex, mainLevel("line", selected[0]!.style?.strokeColor));
-        if (hex) setConnectorProps(board, selectedIds, { strokeColor: hex });
+        if (hex) runSelected("colour", () => setConnectorProps(board, selectedIds, { strokeColor: hex }), "key");
         return;
       }
       if (selected.every((widget) => widget.type === "text")) {
         const hex = toneColor(toneIndex, mainLevel("text", selected[0]!.style?.color));
-        if (hex) setTextColor(board, selectedIds, hex);
+        if (hex) runSelected("text.colour", () => setTextColor(board, selectedIds, hex), "key");
         return;
       }
       if (!selected.every((widget) => widget.type === "sticky_note" || widget.type === "shape")) {
@@ -700,9 +673,9 @@ export function useBoardCommands(deps: BoardCommandDeps) {
           : (widget.style?.fillColor ?? DEFAULT_FILL),
       );
       const hex = toneColor(toneIndex, sharedFillLevel(fills));
-      if (hex) setFillColor(board, selectedIds, hex);
+      if (hex) runSelected("colour", () => setFillColor(board, selectedIds, hex), "key");
     },
-    [board, selectedIds, widgets],
+    [board, runSelected, selectedIds, widgets],
   );
 
   return {

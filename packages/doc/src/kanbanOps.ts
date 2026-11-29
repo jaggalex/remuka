@@ -100,6 +100,10 @@ export function addCard(
     if (board.readWidget(kanbanId)?.locked) return;
     const kanban = kanbanOf(board, kanbanId);
     if (!kanban) return;
+    const columns = columnsOf(kanban).toArray();
+    const swimlanes = swimlanesOf(kanban).toArray();
+    if (!columns.some((column) => column.get("id") === columnId) ||
+        !swimlanes.some((lane) => lane.get("id") === swimlaneId)) return;
     insertNewWidget(board.widgets, widget);
     seedTextField(board, widget, widget.title ?? widget.content ?? "");
 
@@ -292,6 +296,7 @@ export function deleteColumn(board: BoardDocument, kanbanId: string, columnId: s
     });
 
     resizeToColumns(board, kanbanId, kanban);
+    growKanbanToFit(board, kanbanId);
   });
 }
 
@@ -372,14 +377,15 @@ export function deleteSwimlane(
     if (index === -1) return;
 
     const remaining = entries.filter((_, i) => i !== index);
-    swimlanes.delete(index, 1);
     if (!remaining.length) return;
+    swimlanes.delete(index, 1);
 
     const fallbackId = String(remaining[0]!.get("id"));
     cardsOf(kanban).forEach((placement) => {
       if (String(placement.get("swimlaneId")) !== swimlaneId) return;
       placement.set("swimlaneId", fallbackId);
     });
+    growKanbanToFit(board, kanbanId);
   });
 }
 

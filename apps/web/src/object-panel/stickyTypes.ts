@@ -1,4 +1,5 @@
-import type { Elevation, LineFormat, ShapeKind, ShapePreset, StickySize, TextLine, TextMarks } from "@remo/model";
+import type { SelectionCommandSurface } from "@remo/metrics";
+import type { LineFormat, ShapeKind, ShapePreset, StickySize, TextLine, TextMarks } from "@remo/model";
 
 /** One line format of the object, ready for the bar (ADR-252 §2.2). */
 export type TextLineBlock = NonNullable<LineFormat["block"]>;
@@ -57,20 +58,19 @@ export interface StickyBarTarget {
 }
 
 export interface StickyBarActions {
-  setColor: (name: string) => void;
+  run: (id: string, action: () => void) => void;
+  setColor: (name: string, surface?: SelectionCommandSurface) => void;
   /** `null` restores the automatic colour that follows the fill. */
-  setInk: (color: string | null) => void;
+  setInk: (color: string | null, surface?: SelectionCommandSurface) => void;
   /** `null` restores the automatic outline that follows the shape's ground. */
-  setStroke: (color: string | null) => void;
-  setStrokeWidth: (width: number) => void;
-  setStrokeStyle: (style: "normal" | "dashed") => void;
+  setStroke: (color: string | null, surface?: SelectionCommandSurface) => void;
+  setStrokeWidth: (width: number, surface?: SelectionCommandSurface) => void;
+  setStrokeStyle: (style: "normal" | "dashed", surface?: SelectionCommandSurface) => void;
   /** Switch a shape's kind, keeping its text, size, style and connectors (ADR-271). */
-  setShapeKind: (kind: ShapeKind) => void;
-  /** The shape's lift level (ADR-245, ADR-267); set through the properties opened by More. */
-  setElevation: (level: Elevation | null) => void;
+  setShapeKind: (kind: ShapeKind, surface?: SelectionCommandSurface) => void;
   setSize: (size: StickySize) => void;
-  setFont: (size: number | null) => void;
-  toggleMark: (mark: keyof TextMarks) => void;
+  setFont: (size: number | null, surface?: SelectionCommandSurface) => void;
+  toggleMark: (mark: keyof TextMarks, surface?: SelectionCommandSurface) => void;
   /**
    * Set one line format on every line of the object — a heading, a list or a checklist;
    * pressing the format the object already has removes it. One command, one undo step.
@@ -80,7 +80,7 @@ export interface StickyBarActions {
   setLineIndent: (direction: 1 | -1) => void;
   /** Remove every mark and every line format from the object's text. */
   clearFormatting: () => void;
-  setAlign: (align: "left" | "center" | "right") => void;
+  setAlign: (align: "left" | "center" | "right", surface?: SelectionCommandSurface) => void;
   setVAlign: (vAlign: "top" | "middle" | "bottom") => void;
   /**
    * One chip, one preset, one undo step: the document writes fill, outline and width
@@ -94,7 +94,7 @@ export interface StickyBarActions {
   /** Two connectable objects are selected right now. */
   canConnect: boolean;
   /** Open the inline editor on the selected object. */
-  edit: () => void;
+  edit: (surface?: SelectionCommandSurface) => void;
   /** «Добавить оборот»: open an empty back editor; a non-empty text creates it. */
   addBack: () => void;
   /** «Редактировать оборот»: open the existing back side. */
@@ -102,5 +102,11 @@ export interface StickyBarActions {
   /** «Редактировать лицевую сторону»: open the front side from a shown back. */
   editFront: () => void;
   /** «⋯»: the one properties panel, not a second menu (ADR-266 §5, §10a). */
+  /** `⋯`: the object's menu beside the button (ADR-321); the panel is a row of it. */
+  openMenu: (anchor: HTMLElement) => void;
+  /**
+   * `⋯` while the text is open for typing: the rarer formats in the panel (T8, ADR-292).
+   * It continues the editing, so it is not the object menu (T322 C2, a question to the owner).
+   */
   openProperties: () => void;
 }

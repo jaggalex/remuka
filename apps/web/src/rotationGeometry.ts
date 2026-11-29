@@ -25,8 +25,10 @@ import {
  * the axis-aligned box around everything selected. Both the painter and the gesture
  * machine read this one frame, so the handle is drawn where it can be grabbed.
  */
-export const ROTATE_STEM = 14;
 export const ROTATE_RADIUS = 5;
+export const ROTATE_HIT_RADIUS = 12;
+/** Offset from the corner along each local axis, in screen pixels (T322-2, A′). */
+const ROTATE_CORNER_OFFSET = 26;
 
 export interface RotationFrame {
   /** The single turned object whose own axes the frame follows; absent for a block. */
@@ -130,25 +132,16 @@ export function frameCornerAt(
 export interface RotationHandle {
   /** The circle's centre. */
   point: Vec2;
-  /** Where the stem leaves the top edge. */
-  stemFrom: Vec2;
-  /** Where the stem meets the circle. */
-  stemTo: Vec2;
 }
 
-/**
- * The round handle above the middle of the top side: a 14 px stem and a 10 px circle,
- * both in screen pixels so they stay grabbable at every zoom.
- */
+/** The circle beyond the lower-right corner, on the object's own diagonal (ADR-323). */
 export function rotationHandle(frame: RotationFrame, zoom: number): RotationHandle {
-  const midX = frame.box.x + frame.box.width / 2;
-  const stem = ROTATE_STEM / zoom;
-  const radius = ROTATE_RADIUS / zoom;
-  const top = frame.box.y;
+  const offset = ROTATE_CORNER_OFFSET / zoom;
   return {
-    point: framePoint(frame, { x: midX, y: top - stem - radius }),
-    stemFrom: framePoint(frame, { x: midX, y: top }),
-    stemTo: framePoint(frame, { x: midX, y: top - stem }),
+    point: framePoint(frame, {
+      x: frame.box.x + frame.box.width + offset,
+      y: frame.box.y + frame.box.height + offset,
+    }),
   };
 }
 
@@ -157,7 +150,7 @@ export function rotationHandleAt(
   frame: RotationFrame,
   world: Vec2,
   zoom: number,
-  tolerance = 12,
+  tolerance = ROTATE_HIT_RADIUS,
 ): boolean {
   const { point } = rotationHandle(frame, zoom);
   return Math.hypot(point.x - world.x, point.y - world.y) * zoom <= tolerance;

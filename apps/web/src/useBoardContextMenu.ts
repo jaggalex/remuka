@@ -1,8 +1,9 @@
+import { recordPartTarget } from "./selection-ui/commandExecution";
 import { useCallback, useState } from "react";
 import type { MutableRefObject } from "react";
 import type { BoardDocument } from "@remo/doc";
 import type { KanbanState } from "@remo/model";
-import { buildBoardMenu } from "./boardMenu";
+import { buildBoardMenu, type AxisDeleteConfirmation } from "./boardMenu";
 import type { ContextTarget } from "./BoardCanvas";
 import type { MenuState } from "./ContextMenu";
 import type { TranslationKey } from "./i18n";
@@ -21,6 +22,7 @@ export function useBoardContextMenu({
   copyIds,
   duplicateIds,
   pasteSelection,
+  addCard,
   setSelectedIds,
   menuPoint,
   t,
@@ -34,6 +36,8 @@ export function useBoardContextMenu({
   copyIds: (ids: string[]) => Promise<boolean>;
   duplicateIds: (ids: string[]) => void;
   pasteSelection: (point?: { x: number; y: number }) => Promise<void>;
+  /** A new card in one kanban cell (ADR-324 §4). */
+  addCard?: (kanbanId: string, columnId: string, swimlaneId: string) => void;
   setSelectedIds: (ids: string[]) => void;
   /** Where the last menu was opened, so a command that needs a point can use it. */
   menuPoint: MutableRefObject<{ x: number; y: number } | null>;
@@ -42,11 +46,14 @@ export function useBoardContextMenu({
   onNotice?: (text: string) => void;
 }) {
   const [menu, setMenu] = useState<(MenuState & { column?: Extract<ContextTarget, {kind: "column"}> }) | null>(null);
+  const [axisDelete, setAxisDelete] = useState<AxisDeleteConfirmation | null>(null);
 
   const openMenu = useCallback(
     (
       target: ContextTarget,
       point: { x: number; y: number; world: { x: number; y: number } },
+      /** The button that opened the menu, if a button did (ADR-321): focus returns to it. */
+      returnFocus?: HTMLElement,
     ) => {
       const result = buildBoardMenu({
         target,
@@ -58,13 +65,24 @@ export function useBoardContextMenu({
         copyIds,
         duplicateIds,
         pasteSelection,
+        addCard,
+        confirmAxisDelete: setAxisDelete,
         t,
         count,
         onNotice,
       });
+      if (result.menu) {
+        const scope = {
+          column: "kanban.column", swimlane: "kanban.lane", card: "kanban.card",
+          cell: "kanban.cell", kanban: "kanban.body",
+        } as Partial<Record<ContextTarget["kind"], string>>;
+        const part = scope[target.kind];
+        if (part) recordPartTarget(board, part);
+      }
       if (result.select) setSelectedIds(result.select);
       if (result.point) menuPoint.current = result.point;
-      setMenu(result.menu && target.kind === "column" ? { ...result.menu, column: target } : result.menu);
+      const opened = result.menu && returnFocus ? { ...result.menu, returnFocus } : result.menu;
+      setMenu(opened && target.kind === "column" ? { ...opened, column: target } : opened);
     },
     [
       board,
@@ -73,6 +91,7 @@ export function useBoardContextMenu({
       duplicateIds,
       kanbanStates,
       pasteSelection,
+      addCard,
       setSelectedIds,
       t,
       count,
@@ -81,5 +100,5 @@ export function useBoardContextMenu({
     ],
   );
 
-  return { menu, openMenu, closeMenu: () => setMenu(null) };
+  return { menu, openMenu, closeMenu: () => setMenu(null), axisDelete, cancelAxisDelete: () => setAxisDelete(null) };
 }

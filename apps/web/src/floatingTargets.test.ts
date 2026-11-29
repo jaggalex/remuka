@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as canvas from "@remo/canvas";
 import type { Widget } from "@remo/model";
 import { arrangeBarTarget, commonColour, connectorBarTarget, edgeContinueTargets, noteBarTarget, type Frame } from "./floatingTargets";
-import { BAR_ROOM, COMPACT_BAR_ROOM } from "./canvasGeometry";
+import { BAR_GAP, BAR_ROOM } from "./canvasGeometry";
 import { DEFAULT_SETTINGS } from "./settings";
 
 /**
@@ -54,8 +54,21 @@ describe("the note bar", () => {
       marks: null,
     })!;
     expect(target.rect).toMatchObject({ left: 670, top: 250, width: 100, height: 100 });
-    expect(target.placement.left).toBe(720 - 172);
-    expect(target.placement.top).toBe(250 - BAR_ROOM);
+    expect(target.placement.left).toBe(720 - 191);
+    // The bar clears the top "+": its 44 px area is centred 30 px over the note,
+    // so it starts 52 px over it; the 51 px bar ends BAR_GAP above that (T322).
+    expect(target.placement.top).toBe(250 - (30 + 22) - BAR_GAP - 51);
+  });
+
+  it("keeps the old reserve where nothing is drawn above the object", () => {
+    const wide: Frame = { ...frame, viewport: { width: 1440, height: 600 } };
+    const locked = noteBarTarget({
+      widget: note("n", 0, 0, { locked: true }),
+      frame: wide,
+      settings: DEFAULT_SETTINGS,
+      marks: null,
+    })!;
+    expect(locked.placement.top).toBe(250 - BAR_ROOM);
   });
 
   it("goes below a note that is too close to the top", () => {
@@ -86,7 +99,7 @@ describe("the note bar", () => {
     const shapeBar = noteBarTarget({ widget: shape, frame: wide, settings: DEFAULT_SETTINGS, marks: null })!;
     const noteBar = noteBarTarget({ widget: note("n", 0, 0), frame: wide, settings: DEFAULT_SETTINGS, marks: null })!;
     expect(shapeBar.placement.left).toBe(720 - 153);
-    expect(noteBar.placement.left).toBe(720 - 172);
+    expect(noteBar.placement.left).toBe(720 - 191);
   });
 
   it("leaves the tool rail usable when a phone has room for both bars", () => {
@@ -163,9 +176,9 @@ describe("the arrange bar", () => {
     expect(target.canArrange).toBe(true);
     // A note selection's bar is 304 px wide; the 800 px frame still centres it.
     expect(target.placement.left).toBe(400 - 152);
-    // A selection that can turn leaves room for the round handle above its top side.
-    expect(target.placement.top).toBe(250 - BAR_ROOM);
-    // A kind that never turns keeps the compact room.
+    // Keep clear of the resize targets along the top edge.
+    expect(target.placement.top).toBe(250 - 80);
+    // For non-rotating objects the painted bar and its gap still clear the top edge.
     const boards = [
       { ...note("k", -150, 0), type: "kanban" as const, width: 600, height: 400 },
       { ...note("k2", 150, 0), type: "kanban" as const, width: 600, height: 400 },
@@ -175,7 +188,7 @@ describe("the arrange bar", () => {
       frame,
       resolve: resolveWith(boards),
     })!;
-    expect(compact.placement.top).toBe(100 - COMPACT_BAR_ROOM);
+    expect(compact.placement.top).toBe(100 - 51 - BAR_GAP);
   });
 
   it("names the selection by type, the biggest group first", () => {

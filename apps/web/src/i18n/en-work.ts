@@ -6,7 +6,23 @@
  */
 export const enWork = {
   // The canvas context menu (ADR-267).
+  "menu.backToParent": "Back to previous menu",
   "menu.colour": "Colour",
+  "menu.clipboard": "Clipboard",
+  "menu.group.order": "Order",
+  "menu.group.rotate": "Rotate",
+  "menu.group.style": "Style",
+  "menu.group.axisMore": "More",
+  "menu.group.text": "Text",
+  "text.sizeValue": "{size} px",
+  "kanban.card.addShort": "Card",
+  "kanban.card.addHere": "Add card in {location}",
+  "kanban.card.cellName": "{column}, {lane}",
+  "menu.deleteSwimlaneTitle": "Delete swimlane “{name}”?",
+  "menu.moveCardsToColumn": "The cards move to the first remaining column.",
+  "menu.moveCardsToSwimlane": "The cards move to the first remaining swimlane.",
+  "menu.group.group": "Grouping",
+  "menu.group.section": "Section",
   "menu.editText": "Edit text",
   "shape.kind": "Kind",
   "shape.kindTitle": "Shape kind",
