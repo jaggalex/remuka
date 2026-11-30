@@ -1,6 +1,7 @@
 export * from "./board";
 export * from "./html";
 export * from "./markdown";
+export * from "./quiz";
 export * from "./timer";
 export * from "./facilitation";
 export * from "./presence";

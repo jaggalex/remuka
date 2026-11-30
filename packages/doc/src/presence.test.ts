@@ -113,3 +113,44 @@ describe("comment pin colour (ADR-267)", () => {
     expect(PRESENCE_COLORS).toContain(colorForAccount("   "));
   });
 });
+
+describe("quiz state in awareness (ADR-326)", () => {
+  function state(presenting: Record<string, unknown>): AwarenessLike {
+    const map = new Map<number, Record<string, unknown>>();
+    map.set(1, { user: user(), presenting });
+    return {
+      clientID: 2,
+      getStates: () => map,
+      setLocalStateField: () => {},
+      on: () => {},
+      off: () => {},
+    };
+  }
+
+  it("carries the active card and the reveal", () => {
+    const entries = readPresence(
+      state({ frameId: "f1", index: 2, startedAt: 10, cardId: "c3", reveal: true }),
+      "session-b",
+    );
+    expect(entries[0]?.presenting).toEqual({
+      frameId: "f1",
+      index: 2,
+      startedAt: 10,
+      cardId: "c3",
+      reveal: true,
+    });
+  });
+
+  it("reads an old slide payload without the quiz fields", () => {
+    const entries = readPresence(state({ frameId: "f1", index: 0, startedAt: 10 }), null);
+    expect(entries[0]?.presenting).toEqual({ frameId: "f1", index: 0, startedAt: 10 });
+  });
+
+  it("drops a reveal that names no card", () => {
+    const entries = readPresence(
+      state({ frameId: "f1", index: 0, startedAt: 10, reveal: true }),
+      null,
+    );
+    expect(entries[0]?.presenting).not.toHaveProperty("reveal");
+  });
+});
