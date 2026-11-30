@@ -19,6 +19,7 @@ export function SelectionBadge({
   selectedWidgets = [],
   resizeLimit,
   textClipped,
+  peek,
 }: {
   selectedIds: readonly string[];
   selectedWidget: Widget | undefined;
@@ -34,6 +35,8 @@ export function SelectionBadge({
   resizeLimit?: { width: number; height: number } | null;
   /** The selected object's text does not fit (ADR-214); the word, not only the mark. */
   textClipped?: boolean | null;
+  /** This is a personal peek, not the room's side (ADR-325). */
+  peek?: boolean;
 }) {
   const { t, count, typeName } = useI18n();
   if (!selectedIds.length) return null;
@@ -74,6 +77,7 @@ export function SelectionBadge({
           {visibleText && (
             <span className="muted">{visibleText.slice(0, 48)}</span>
           )}
+          {peek && <span className="badge-peek">{t("sticky.peekOnlyYou")}</span>}
           {textClipped && (
             <span className="muted">{t("canvas.text.overflow")}</span>
           )}

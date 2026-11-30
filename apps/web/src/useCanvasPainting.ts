@@ -2,6 +2,7 @@ import type { Tag } from "@remo/model";
 import { CursorMotion } from "./cursorMotion";
 import { FlipMotion, type FlipReadout } from "./flipMotion";
 import { ObjectHand } from "./objectHand";
+import { usePeek } from "./peekStore";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   prepareLayer,
@@ -233,6 +234,8 @@ export function useCanvasPainting({
   const objectHand = useRef(new ObjectHand());
   /** The 220 ms turn of a two-sided note (ADR-320 §4): the frame is its clock. */
   const flipMotion = useRef(new FlipMotion());
+  /** A personal peek at one sticker's other side (ADR-325); it repaints this layer. */
+  const peek = usePeek();
   const boardAgain = useRef(false);
 
   const paintBoard = useCallback(() => {
@@ -267,7 +270,9 @@ export function useCanvasPainting({
       image: imageOf,
       imageUnavailable: imageIsUnavailable,
       hand: (id) => objectHand.current.handOf(id, started),
-      flip: (id) => flipMotion.current.frameOf(id, started),
+      // A peeked note draws its local side at once: the room's turn belongs to the room.
+      flip: (id) => (peek?.id === id ? null : flipMotion.current.frameOf(id, started)),
+      side: (id) => (peek?.id === id ? peek.side : null),
     };
     paintBoardLayer(input);
     boardAgain.current =
@@ -289,6 +294,7 @@ export function useCanvasPainting({
     isCardOfKanban,
     layouts,
     paintTheme,
+    peek,
     preview,
     selectedIds,
     settings,

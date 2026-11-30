@@ -46,6 +46,6 @@ With one action a facilitator shows the answers of every two-sided sticker in a 
 ## Limits
 
 - Showing works by section, not by selection and not by a single sticker. You cannot show one sticker’s answer.
-- There is no personal view: the facilitator chooses the side for the whole room.
+- There is no personal view of the whole section: the facilitator chooses the side for the whole room. To look at one answer yourself, press Space on the selected sticker.
 - Showing answers is not part of undo: use the opposite command.
 - Training, merging and splitting stickers, and CSV or Anki export of pairs are for later releases.

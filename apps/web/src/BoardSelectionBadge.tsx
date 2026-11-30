@@ -3,6 +3,7 @@ import { soleSelectedGroup, type Tag, type Widget } from "@remo/model";
 import { connectorPath, pathPolyline, textCapFor, textClipped } from "@remo/canvas";
 import type { BoardSettings } from "./settings";
 import { SelectionBadge } from "./SelectionBadge";
+import { usePeek } from "./peekStore";
 
 /**
  * The selection badge and the few facts it needs (ADR-211).
@@ -31,6 +32,11 @@ export function BoardSelectionBadge({
 }) {
   const selectedWidget =
     selectedIds.length === 1 ? widgets.find((widget) => widget.id === selectedIds[0]) : undefined;
+  const peek = usePeek();
+  const peeked = selectedWidget && peek?.id === selectedWidget.id ? peek : null;
+  // A peek is a local view of the other side; the badge names what the person sees.
+  const shownWidget =
+    peeked && selectedWidget ? { ...selectedWidget, side: peeked.side } : selectedWidget;
 
   /**
    * Size of the selected line as it is drawn, not as it was stored.
@@ -61,11 +67,11 @@ export function BoardSelectionBadge({
   // cap (ADR-216). Only the two kinds that paint text in a box are asked; a card's title
   // is a different layout.
   const clipped =
-    selectedWidget &&
-    (selectedWidget.type === "sticky_note" || selectedWidget.type === "shape")
+    shownWidget &&
+    (shownWidget.type === "sticky_note" || shownWidget.type === "shape")
       ? textClipped(
-          selectedWidget,
-          textCapFor(selectedWidget, settings.notes.fontCap),
+          shownWidget,
+          textCapFor(shownWidget, settings.notes.fontCap),
           settings.text.fontFamily,
         )
       : null;
@@ -73,13 +79,13 @@ export function BoardSelectionBadge({
   return (
     <SelectionBadge
       selectedIds={selectedIds}
-      selectedWidget={selectedWidget}
+      selectedWidget={shownWidget}
       selectedGroup={selectedGroup}
       selectedGroupName={selectedGroup ? groupNames[selectedGroup] : undefined}
       selectedTags={
-        selectedWidget?.tagIds?.map((id) => tags[id]).filter((tag): tag is Tag => Boolean(tag)) ??
-        []
+        shownWidget?.tagIds?.map((id) => tags[id]).filter((tag): tag is Tag => Boolean(tag)) ?? []
       }
+      peek={Boolean(peeked)}
       selectedLineSize={selectedLineSize}
       selectedWidgets={
         selectedIds.length > 1

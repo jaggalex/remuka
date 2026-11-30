@@ -16,6 +16,12 @@ A sticker can hold two sides: a question on the front and an answer on the back.
 
 A back side does not show by itself: the facilitator chooses the side for the whole section. See [“A section’s answers”](/help/en/facilitation.answers).
 
+## Looking at one answer
+
+- Select one two-sided sticker and press **Space**: you see its back side while the other stickers stay on the confirmed side.
+- The selection badge says **“Visible only to you”**. This is a personal view: other people, export, the cover and the room’s saved side do not change.
+- **Space** again or **Escape** brings the question back. The view also ends when the selection changes, an editor opens, or the confirmed side changes.
+
 ## Check
 
 - A two-sided sticker has a folded corner and the “Back side” label on the back.

@@ -9,6 +9,7 @@ import {
 } from "@remo/doc";
 import { rigidWaypoints, type StickySide } from "@remo/model";
 import { useBoardEditing } from "./useBoardEditing";
+import { usePeekReset } from "./usePeekReset";
 import { downloadOriginal } from "./apiFiles";
 import { useBoardContextMenu } from "./useBoardContextMenu";
 import { useObjectMenuKey } from "./useObjectMenuKey";
@@ -221,6 +222,7 @@ export function useBoardAppState() {
     };
   }, [settings.connectors]);
   const { editingId, editingSide, setEditingId, setEditingSide, editWithSide } = useBoardEditing(board);
+  usePeekReset(board, widgets, selectedIds, editingId);
   /** `⋯` on a bar opens the selection's menu; the menu is set up further down (ADR-321). */
   const openObjectMenuRef = useRef<(at: HTMLElement | { x: number; y: number }) => void>(() => {});
 
@@ -572,8 +574,6 @@ export function useBoardAppState() {
   });
 
   /** The armed shape tool as the canvas sees it (ADR-271). */
-
-
   /** Take an unprotected room: the first signed-in visitor becomes its owner. */
   const claimBoard = useCallback(async () => {
     try {

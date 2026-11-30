@@ -10,6 +10,7 @@ import {
 import { isEditable } from "./BoardCanvas";
 import { commandForShortcut, runCommand, runCommandAction, type CommandContext } from "./commands";
 import { openCommandSearch } from "./commandSearchStore";
+import { clearPeek, currentPeek, togglePeek } from "./peekStore";
 import type { RailTool } from "./ToolRail";
 import { openImageViewer } from "./imageViewer";
 import type { BarBlock } from "./textFormatBar";
@@ -188,6 +189,22 @@ useEffect(() => {
       }
     }
 
+    // Space peeks at one sticker's other side for this person only (ADR-325). It is a
+    // read, so it sits before the write gate and works in a read-only room.
+    if (
+      !mod &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !event.repeat &&
+      event.key === " " &&
+      !editingId
+    ) {
+      if (togglePeek(widgets, selectedIds)) {
+        event.preventDefault();
+        return;
+      }
+    }
+
     if (mod && key === "z" && replayPin(board, event.shiftKey)) {
       event.preventDefault();
       return;
@@ -310,6 +327,12 @@ useEffect(() => {
     }
 
     if (event.key === "Escape") {
+      // A personal peek closes first; the selection survives it (ADR-325).
+      if (currentPeek()) {
+        event.preventDefault();
+        clearPeek();
+        return;
+      }
       // An armed tool is a mode; Escape leaves the mode before it drops the selection.
       if (toolArmed) {
         event.preventDefault();

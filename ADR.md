@@ -12350,3 +12350,19 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 4. **A new card in any cell.** Under the last card of the hovered cell a ghost «+ Карточка» row appears; the cell's menu has «Добавить карточку». Every cell keeps room for that row, so a lane is one row taller than its cards. Owner: «ок».
 
 **Consequences.** Table axis actions move from `TableHeaderLayer.tsx` and `TableCellMenu.tsx` into registry commands shared with `KANBAN_COMMANDS`; `section.axis.moveToLeft` and its «Перенести» siblings are retired. Kanban gains `kanban.column.insertLeft` and `kanban.lane.insertAbove`. The kanban layout adds the add-card row to the lane height, which changes kanban baselines, templates' heights and PNG/PDF export; card placement in the matrix is unchanged (ADR-006). Visual baselines of the table section bar change.
+
+## ADR-325: Space peeks at one sticker’s back side for one person, never for the room
+
+**Status:** accepted (2026-11-29, owner: «начать с A»), T325. The owner chose between a personal peek (A), showing one sticker to the whole room (B) and a quiz mode with next/previous (C) in the T325 session: «начать с A».
+
+**Context.** ADR-320 shows answers by section: one `answers:<frameId>` state, one command, one audited change, and every direct two-sided note of that section turns. A facilitator working card by card could not look at one answer without showing the whole section, and a person reading a room could not check one answer privately. ADR-320 §9 deliberately kept per-person view and showing by selection out of the first release.
+
+**Decision.**
+1. **One key, one sticker.** `Space` on exactly one selected two-sided sticker toggles a preview of its other side. It is a read: no Yjs write, no server command, no audit, no rights check beyond the room already being visible. It works in a read-only room.
+2. **Personal.** Other clients, the room’s confirmed side, PNG/PDF, the cover and a backup never see the preview. The confirmed side stays whatever the section command made it.
+3. **It ends** on `Space` again, `Escape`, a selection change, opening an editor, a room change, the sticker losing its back, or any confirmed side change. `Escape` closes the preview before it drops the selection.
+4. **It says so.** While the preview is on, the selection badge names the previewed side and adds «Видно только вам» / “Visible only to you”; the same text is a polite live region.
+5. **No animation.** The preview changes at once; the 220 ms turn belongs to the room’s confirmed change (ADR-320 §4).
+6. **Out of scope.** Showing one sticker to the whole room (B) and a quiz mode with next/previous (C) need their own records, rights and audit rules.
+
+**Consequences.** A new `apps/web/src/peekStore.ts` holds the local peek and notifies its few readers (painter, selection badge, development probe) — the same small-store pattern as the image viewer. `useBoardKeyboard` handles `Space` before the write gate and closes the peek on `Escape`; `useCanvasPainting` passes a local `side` override to the sticky painter; `paintSticky` prefers it over the confirmed side and suppresses the room’s turn for that note. `__remo.peek` exposes the local state to browser tests. The help article `objects.back` explains the key and the “only you” badge. No change to `answers:<frameId>`, the server command, the audit trail or export.
