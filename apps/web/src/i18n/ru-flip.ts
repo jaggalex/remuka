@@ -9,6 +9,7 @@ export const ruFlip = {
   "sticky.backDraft": "Введите ответ",
   "sticky.backHint": "Esc — готово · пустой оборот не сохранится",
   "sticky.backVisible": "Оборот · ответ сейчас виден всем в комнате",
+  "sticky.peekOnlyYou": "Видно только вам",
   "sticky.backPrivate": "Оборот · участники видят вопрос",
   "section.showAnswers": "Показать ответы всем",
   "section.hideAnswers": "Скрыть ответы для всех",

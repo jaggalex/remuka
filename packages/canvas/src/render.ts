@@ -9,6 +9,7 @@ import {
   timerPhase,
   timerRemainingMs,
   type CardStatus,
+  type StickySide,
   type TagColor,
   type TextRun,
   type Widget,
@@ -174,6 +175,8 @@ export interface DrawWidgetOptions {
   shadowBoost?: boolean;
   /** The turn of a two-sided note in flight (ADR-320 §4); absent at rest. */
   flip?: FlipFrame | null;
+  /** A personal peek at this side (ADR-325); it wins over the room's confirmed side. */
+  side?: StickySide | null;
   /** The person's colour by account id, for a card's assignee circle (ADR-267 §2.1). */
   assigneeColor?: (accountId: string) => string;
   /**
@@ -423,6 +426,7 @@ function paintWidget(
         shadowBoost: options.shadowBoost === true,
         backLabel: theme.stickerBackLabel ?? "Back side",
         flip: options.flip ?? null,
+        side: options.side ?? null,
       });
       break;
     }

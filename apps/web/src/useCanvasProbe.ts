@@ -5,6 +5,7 @@ import type { TextDeltaOp, Widget } from "@remo/model";
 
 import type { Gestures } from "./useGestures";
 import { paintedProposal } from "./proposalStore";
+import { currentPeek } from "./peekStore";
 
 /**
  * The dev-only probe that lets tests and automation drive the canvas.
@@ -88,6 +89,10 @@ export function useCanvasProbe({
       /** The plan under review the overlay draws (ADR-188), read at call time. */
       get proposal() {
         return paintedProposal();
+      },
+      /** The local peek at one sticker's other side, or null (ADR-325). */
+      get peek() {
+        return currentPeek();
       },
       /** Paint counters, read by a scenario that measures the gesture cadence (ADR-213). */
       get paintStats() {

@@ -9,6 +9,7 @@ export const enFlip = {
   "sticky.backDraft": "Type the answer",
   "sticky.backHint": "Esc — done · an empty back side isn’t saved",
   "sticky.backVisible": "Back side · everyone in the room can see this answer",
+  "sticky.peekOnlyYou": "Visible only to you",
   "sticky.backPrivate": "Back side · others see the question",
   "section.showAnswers": "Show answers to everyone",
   "section.hideAnswers": "Hide answers from everyone",

@@ -6,6 +6,7 @@ import {
   PAPER_LADDER,
   shade,
   stickyFill,
+  type StickySide,
   type Widget,
 } from "@remo/model";
 import { drawClipMark } from "./clipMark";
@@ -179,6 +180,8 @@ export interface StickyPaint {
   backLabel: string;
   /** The turn in flight (ADR-320 §4): body scale, text opacity and the side on screen. */
   flip?: FlipFrame | null;
+  /** A personal peek at this side (ADR-325); it wins over the room's confirmed side. */
+  side?: StickySide | null;
 }
 
 export function paintSticky(
@@ -191,7 +194,7 @@ export function paintSticky(
   const left = widget.x - widget.width / 2;
   const top = widget.y - widget.height / 2;
   const fill = stickyFill(widget.style?.fillColor);
-  const side = paint.flip?.side ?? (widget.side === "back" ? "back" : "front");
+  const side = paint.side ?? paint.flip?.side ?? (widget.side === "back" ? "back" : "front");
   const flipScale = paint.flip?.scale ?? 1;
   const textAlpha = paint.flip?.textAlpha ?? 1;
   const twoSided = hasBackSide(widget);

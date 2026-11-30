@@ -48,6 +48,7 @@ import {
   rotatedBounds,
   scalesInBlock,
   soleSelectedGroup,
+  type StickySide,
   type Widget,
 } from "@remo/model";
 import {
@@ -110,6 +111,8 @@ export interface BoardPaintInput {
   hand?: (id: string) => number;
   /** The turn of a two-sided note in flight (ADR-320 §4); absent at rest. */
   flip?: (id: string) => FlipFrame | null;
+  /** The side this person peeks at locally (ADR-325); absent when nothing is peeked. */
+  side?: (id: string) => StickySide | null;
 }
 
 export function paintBoardLayer(input: BoardPaintInput): void {
@@ -234,6 +237,7 @@ export function paintBoardLayer(input: BoardPaintInput): void {
       hand: input.hand?.(widget.id) ?? 0,
       shadowBoost: dragging,
       flip: widget.type === "sticky_note" ? (input.flip?.(widget.id) ?? null) : null,
+      side: widget.type === "sticky_note" ? (input.side?.(widget.id) ?? null) : null,
       assigneeColor: theme.assigneeColor,
       image: input.image,
       imageUnavailable: input.imageUnavailable,

@@ -257,6 +257,11 @@
   min-width: 150px;
 }
 
+.selection-badge .badge-peek {
+  color: var(--text-muted);
+  font: var(--type-caption);
+}
+
 .selection-badge .badge-lock {
   font: var(--type-caption);
   line-height: 1;
