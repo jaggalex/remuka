@@ -444,6 +444,10 @@
 
 .present-bar {
   bottom: 18px;
+  /* A quiz adds a named action to the bar (ADR-326); wrap instead of leaving the screen. */
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - var(--space-6));
 }
 
 .present-follow,

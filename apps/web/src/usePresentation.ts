@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardConnection, Presence } from "@remo/doc";
-import { presentationSlides, presentationSteps } from "@remo/doc";
+import { presentationSlides, presentationSteps, quizSteps } from "@remo/doc";
 import type { BoardDocument } from "@remo/doc";
 import type { PresentationStep } from "@remo/doc";
 import {
@@ -52,18 +52,28 @@ function widgetsById(widgets: Widget[]): Map<string, Widget> {
   return new Map(widgets.map((widget) => [widget.id, widget]));
 }
 
-/** A stable key for one presentation step, used to avoid re-fitting the same cell. */
-function stepKey(step: Pick<PresentationStep, "frameId" | "cell">): string {
+/** A stable key for one presentation step, used to avoid re-fitting the same step. */
+function stepKey(step: Pick<PresentationStep, "frameId" | "cell" | "cardId">): string {
+  if (step.cardId) return `card:${step.cardId}`;
   return step.cell
     ? `${step.frameId}:${step.cell.rowId}:${step.cell.columnId}`
     : step.frameId;
 }
 
-/** The step described by an awareness payload; old payloads have no cell. */
+/** The step described by an awareness payload; old payloads have no cell or card. */
 function stepFromState(state: {
   frameId: string;
   cell?: { rowId: string; columnId: string };
+  cardId?: string;
 }): PresentationStep {
+  if (state.cardId) {
+    return {
+      id: state.cardId,
+      slideId: state.frameId,
+      frameId: state.frameId,
+      cardId: state.cardId,
+    };
+  }
   return state.cell
     ? {
         id: stepKey({ frameId: state.frameId, cell: state.cell }),
@@ -74,12 +84,22 @@ function stepFromState(state: {
     : { id: state.frameId, slideId: state.frameId, frameId: state.frameId };
 }
 
+/** The frame of a quiz payload, or null for a slide payload. */
+function quizFrameOf(state: { frameId: string; cardId?: string } | null): string | null {
+  return state?.cardId ? state.frameId : null;
+}
+
 /**
  * Presentation is slide order in the document and live state in awareness (ADR-108).
  *
  * The presenter writes `presenting = {frameId, index, startedAt}` to awareness; followers
  * fit the same slide locally instead of mirroring a pixel viewport. Nothing about "who is
  * presenting" is written to the board.
+ *
+ * A quiz is the same mechanism with two extra fields (ADR-326): `cardId` names the one
+ * two-sided sticker this step shows and `reveal` says whether its answer is up. The step
+ * source becomes the section's cards, and the painting reads `reveal` as a view override;
+ * the board's confirmed side and the audit trail are untouched.
  */
 export function usePresentation({
   board,
@@ -116,11 +136,32 @@ export function usePresentation({
   const remote = remotePeer?.presenting ?? null;
   const slides = presentationSlides(board);
 
-  const steps = useMemo<PresentationStep[]>(() => presentationSteps(board), [board, widgets]);
+  // A quiz takes its steps from the section it quizzes; a slide presentation keeps the
+  // document order (ADR-326 §2). The follower derives the same list from the payload.
+  const steps = useMemo<PresentationStep[]>(() => {
+    const frameId = quizFrameOf(local) ?? quizFrameOf(remote);
+    if (frameId) {
+      return quizSteps(board, frameId).map((step) => ({
+        id: step.cardId,
+        slideId: step.frameId,
+        frameId: step.frameId,
+        cardId: step.cardId,
+      }));
+    }
+    return presentationSteps(board);
+  }, [
+    board,
+    widgets,
+    local?.cardId,
+    local?.frameId,
+    remote?.cardId,
+    remote?.frameId,
+  ]);
 
   const fitStep = useCallback(
     (step: PresentationStep) => {
-      const slide = widgets.find((widget) => widget.id === step.frameId);
+      // A quiz fits the card itself; a slide fits its frame (or one table cell).
+      const slide = widgets.find((widget) => widget.id === (step.cardId ?? step.frameId));
       if (!slide) return;
       let box = slideBox(slide, widgetsById(widgets));
       if (step.cell) {
@@ -169,7 +210,14 @@ export function usePresentation({
     const step = stepFromState(remote);
     if (stepKey(step) === lastFit.current) return;
     fitStep(step);
-  }, [fitStep, remote?.cell?.rowId, remote?.cell?.columnId, remote?.frameId, watching]);
+  }, [
+    fitStep,
+    remote?.cell?.rowId,
+    remote?.cell?.columnId,
+    remote?.frameId,
+    remote?.cardId,
+    watching,
+  ]);
 
   // The presenter stopped: the follower stays where the last slide was.
   useEffect(() => {
@@ -177,6 +225,36 @@ export function usePresentation({
     setWatching(false);
     setNotice(t("presentation.ended"));
   }, [remote, t, watching]);
+
+  /** Refuse a second "now showing" state: the room has one audience (ADR-152). */
+  const busyWith = useCallback(
+    (): string | null => {
+      const other = presence.find((peer) => !peer.self && peer.presenting);
+      return other
+        ? t("presentation.busy", { name: other.label ?? t("presentation.someone") })
+        : null;
+    },
+    [presence, t],
+  );
+
+  const writeStep = useCallback(
+    (
+      step: PresentationStep,
+      index: number,
+      startedAt: number,
+      reveal = false,
+    ) => {
+      connection?.awareness?.setLocalStateField("presenting", {
+        frameId: step.frameId,
+        index,
+        ...(step.cell ? { cell: step.cell } : {}),
+        ...(step.cardId ? { cardId: step.cardId } : {}),
+        ...(step.cardId && reveal ? { reveal: true } : {}),
+        startedAt,
+      });
+    },
+    [connection],
+  );
 
   const start = useCallback(() => {
     if (!canFacilitate) {
@@ -187,27 +265,52 @@ export function usePresentation({
       setNotice(t("presentation.noSlides"));
       return;
     }
-    // One presentation per board (ADR-152): the audience has one "now showing" state,
-    // so a second session must not silently create a competing one.
-    const other = presence.find((peer) => !peer.self && peer.presenting);
-    if (other) {
-      setNotice(
-        t("presentation.busy", { name: other.label ?? t("presentation.someone") }),
-      );
+    const busy = busyWith();
+    if (busy) {
+      setNotice(busy);
       return;
     }
+    const first = steps[0];
+    if (!first) return;
     savedCamera.current = camera;
-    const first = steps[0]!;
-    connection?.awareness?.setLocalStateField("presenting", {
-      frameId: first.frameId,
-      index: 0,
-      ...(first.cell ? { cell: first.cell } : {}),
-      startedAt: Date.now(),
-    });
+    writeStep(first, 0, Date.now());
     fitStep(first);
     setPanelOpen(false);
     setNotice(null);
-  }, [camera, canFacilitate, connection, fitStep, presence, steps, t]);
+  }, [busyWith, camera, canFacilitate, fitStep, slides.length, steps, t, writeStep, setPanelOpen]);
+
+  /** Start a quiz over one section's two-sided cards (ADR-326 §5). */
+  const startQuiz = useCallback(
+    (frameId: string) => {
+      if (!canFacilitate) {
+        setNotice(t("presentation.forbidden"));
+        return;
+      }
+      const cards = quizSteps(board, frameId);
+      const first = cards[0];
+      if (!first) {
+        setNotice(t("quiz.empty"));
+        return;
+      }
+      const busy = busyWith();
+      if (busy) {
+        setNotice(busy);
+        return;
+      }
+      const step: PresentationStep = {
+        id: first.cardId,
+        slideId: first.frameId,
+        frameId: first.frameId,
+        cardId: first.cardId,
+      };
+      savedCamera.current = camera;
+      writeStep(step, 0, Date.now());
+      fitStep(step);
+      setPanelOpen(false);
+      setNotice(null);
+    },
+    [board, busyWith, camera, canFacilitate, fitStep, setPanelOpen, t, writeStep],
+  );
 
   const stop = useCallback(() => {
     if (!local) return;
@@ -223,16 +326,23 @@ export function usePresentation({
       if (!local || !steps.length) return;
       const index = (local.index + direction + steps.length) % steps.length;
       const step = steps[index]!;
-      connection?.awareness?.setLocalStateField("presenting", {
-        frameId: step.frameId,
-        index,
-        ...(step.cell ? { cell: step.cell } : {}),
-        startedAt: local.startedAt,
-      });
+      // Moving to another card always shows its question, never its answer.
+      writeStep(step, index, local.startedAt);
       fitStep(step);
     },
-    [connection, fitStep, local, steps],
+    [fitStep, local, steps, writeStep],
   );
+
+  /** Reveal the active card's answer; a revealed card advances instead (ADR-326 §4). */
+  const advance = useCallback(() => {
+    if (!local?.cardId) return;
+    if (local.reveal) {
+      go(1);
+      return;
+    }
+    const step = stepFromState(local);
+    writeStep(step, local.index, local.startedAt, true);
+  }, [go, local, writeStep]);
 
   const join = useCallback(() => {
     if (!remote) return;
@@ -249,6 +359,27 @@ export function usePresentation({
     }
   }, [fitStep, remote]);
 
+  const shownStep = local
+    ? stepFromState(local)
+    : watching && remote
+      ? stepFromState(remote)
+      : null;
+  const quizIndex = (() => {
+    if (!shownStep?.cardId) return 0;
+    const index = steps.findIndex((step) => step.cardId === shownStep.cardId);
+    return index < 0 ? 0 : index;
+  })();
+  const quiz = shownStep?.cardId
+    ? {
+        frameId: shownStep.frameId,
+        cardId: shownStep.cardId,
+        index: quizIndex,
+        total: steps.length,
+        reveal: Boolean((local ?? remote)?.reveal),
+        presenter: Boolean(local),
+      }
+    : null;
+
   return {
     panelOpen,
     setPanelOpen,
@@ -263,9 +394,12 @@ export function usePresentation({
     remoteStep: remote ? stepFromState(remote) : null,
     presenterName: local ? self?.label : remotePeer?.label,
     start,
+    startQuiz,
     stop,
     next: () => go(1),
     previous: () => go(-1),
+    advance,
+    quiz,
     join,
     leave,
     returnToPresenter,

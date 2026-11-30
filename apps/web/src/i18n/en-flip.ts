@@ -26,4 +26,11 @@ export const enFlip = {
   "section.rejected": "Answers weren’t shown: the server didn’t accept the request",
   "section.rejectedHide": "Answers weren’t hidden: the server didn’t accept the request",
   "section.retry": "Try again",
+  "quiz.start": "Quiz",
+  "quiz.card": "Card {current} of {total}",
+  "quiz.reveal": "Show answer",
+  "quiz.next": "Next",
+  "quiz.previous": "Previous card",
+  "quiz.answerShown": "Answer shown",
+  "quiz.empty": "No two-sided sticky notes in this section — nothing to quiz",
 };

@@ -15,6 +15,8 @@ import type { Widget } from "@remo/model";
 import { Button, IconButton, Input } from "@remo/ui";
 import { useI18n, type TranslationKey } from "./i18n";
 import { HelpLink } from "./help/HelpLink";
+import { onQuizStart } from "./quizStart";
+import { setQuizCard } from "./quizStore";
 import { usePresentation } from "./usePresentation";
 
 /** Kinds that can be a slide: a line between objects is not something to show by itself. */
@@ -83,6 +85,48 @@ export function PresentationLayer({
   useEffect(() => {
     onPresentingChange(Boolean(presentation.local || presentation.remote));
   }, [onPresentingChange, presentation.local, presentation.remote]);
+
+  // The section bar asks for a quiz; the presenter starts it (ADR-326 §5).
+  const { startQuiz } = presentation;
+  useEffect(() => onQuizStart((frameId) => startQuiz(frameId)), [startQuiz]);
+
+  // The painter reads the shown card from a small store, not from awareness (ADR-326).
+  const quiz = presentation.quiz;
+  const quizCardId = quiz?.cardId ?? null;
+  const quizReveal = quiz?.reveal ?? false;
+  useEffect(() => {
+    setQuizCard(quizCardId ? { cardId: quizCardId, side: quizReveal ? "back" : "front" } : null);
+  }, [quizCardId, quizReveal]);
+  useEffect(() => () => setQuizCard(null), []);
+
+  // A running quiz owns Space and the arrows: they must not nudge an object or open a
+  // personal peek. Capture on the window stops them before the board's own listener
+  // (ADR-326 §4). A focused control keeps its native Space activation.
+  const presenterQuiz = quiz?.presenter ?? false;
+  const { advance, next: quizNext, previous: quizPrevious, stop: quizStop } = presentation;
+  useEffect(() => {
+    if (!presenterQuiz) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (event.key === " " && target?.closest("button, a[href], summary, [role=button]")) {
+        return;
+      }
+      const forward =
+        event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === "PageDown";
+      const back =
+        event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp";
+      if (event.key !== " " && !forward && !back && event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === " ") advance();
+      else if (forward) quizNext();
+      else if (back) quizPrevious();
+      else quizStop();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [advance, presenterQuiz, quizNext, quizPrevious, quizStop]);
 
   // PageDown / PageUp page the presenter's steps (ADR-108). The arrow keys keep panning
   // the canvas and nudging objects, so a live edit never turns into a slide change.
@@ -182,16 +226,34 @@ export function PresentationLayer({
       {presentation.local && (
         <div className="present-bar" role="status">
           <span>
-            {t("presentation.slide", {
-              current: (presentation.local.index ?? 0) + 1,
-              total: presentation.steps.length,
-            })}
-            {cellLabel && <span className="present-cell-label">{cellLabel}</span>}
+            {quiz
+              ? t("quiz.card", { current: quiz.index + 1, total: quiz.total })
+              : t("presentation.slide", {
+                  current: (presentation.local.index ?? 0) + 1,
+                  total: presentation.steps.length,
+                })}
+            {quiz?.reveal && (
+              <span className="present-cell-label">{t("quiz.answerShown")}</span>
+            )}
+            {!quiz && cellLabel && <span className="present-cell-label">{cellLabel}</span>}
           </span>
-          <button type="button" onClick={presentation.previous} aria-label={t("presentation.previous")}>
+          <button
+            type="button"
+            onClick={presentation.previous}
+            aria-label={quiz ? t("quiz.previous") : t("presentation.previous")}
+          >
             ‹
           </button>
-          <button type="button" onClick={presentation.next} aria-label={t("presentation.next")}>
+          {quiz && (
+            <Button variant="primary" size="compact" onClick={presentation.advance}>
+              {quiz.reveal ? t("quiz.next") : t("quiz.reveal")}
+            </Button>
+          )}
+          <button
+            type="button"
+            onClick={presentation.next}
+            aria-label={quiz ? t("quiz.next") : t("presentation.next")}
+          >
             ›
           </button>
           <Button size="compact" onClick={presentation.stop}>
@@ -219,7 +281,14 @@ export function PresentationLayer({
             {t("presentation.watching", {
               name: presentation.presenterName ?? t("presentation.someone"),
             })}
-            {cellLabel && <span className="present-cell-label">{cellLabel}</span>}
+            {quiz ? (
+              <span className="present-cell-label">
+                {t("quiz.card", { current: quiz.index + 1, total: quiz.total })}
+                {quiz.reveal ? ` · ${t("quiz.answerShown")}` : ""}
+              </span>
+            ) : (
+              cellLabel && <span className="present-cell-label">{cellLabel}</span>
+            )}
           </span>
           <Button variant="primary" size="compact" onClick={presentation.returnToPresenter}>
             {t("presentation.return")}

@@ -2,6 +2,7 @@ import { Button, Icon } from "@remo/ui";
 import type { Widget } from "@remo/model";
 import { useI18n } from "./i18n";
 import { ObjectBar } from "./object-panel/ObjectBar";
+import { requestQuizStart } from "./quizStart";
 import type { AnswersTarget } from "./useSectionAnswers";
 
 /**
@@ -77,6 +78,17 @@ export function SectionAnswersBar({
           onClick={onRetry}
         >
           {t("section.retry")}
+        </Button>
+      )}
+      {count > 0 && (
+        <Button
+          variant="secondary"
+          size="compact"
+          icon="play"
+          aria-label={`${t("quiz.start")} · ${name}`}
+          onClick={() => requestQuizStart(frame.id)}
+        >
+          {t("quiz.start")}
         </Button>
       )}
       {canAct && <span className="sb-divider" aria-hidden="true" />}

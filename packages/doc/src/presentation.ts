@@ -40,6 +40,11 @@ export interface PresentationStep {
   frameId: string;
   /** Present when the slide is a table section; absent means the whole frame. */
   cell?: { rowId: string; columnId: string };
+  /**
+   * Quiz step (ADR-326): the two-sided sticker to show instead of a slide.
+   * `presentationSteps` never sets it; `quizSteps` does.
+   */
+  cardId?: string;
 }
 
 /**

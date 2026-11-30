@@ -6,6 +6,7 @@ import type { TextDeltaOp, Widget } from "@remo/model";
 import type { Gestures } from "./useGestures";
 import { paintedProposal } from "./proposalStore";
 import { currentPeek } from "./peekStore";
+import { currentQuizCard } from "./quizStore";
 
 /**
  * The dev-only probe that lets tests and automation drive the canvas.
@@ -93,6 +94,17 @@ export function useCanvasProbe({
       /** The local peek at one sticker's other side, or null (ADR-325). */
       get peek() {
         return currentPeek();
+      },
+      /** The quiz step any peer is presenting, or null (ADR-326). */
+      get quiz() {
+        const state = presence.find((peer) => peer.presenting?.cardId)?.presenting;
+        return state?.cardId
+          ? { frameId: state.frameId, cardId: state.cardId, reveal: state.reveal === true }
+          : null;
+      },
+      /** The card this client paints and its side, or null (ADR-326). */
+      get quizCard() {
+        return currentQuizCard();
       },
       /** Paint counters, read by a scenario that measures the gesture cadence (ADR-213). */
       get paintStats() {

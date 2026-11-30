@@ -26,4 +26,11 @@ export const ruFlip = {
   "section.rejected": "Ответы не показаны: сервер не принял команду",
   "section.rejectedHide": "Ответы не скрыты: сервер не принял команду",
   "section.retry": "Повторить",
+  "quiz.start": "Квиз",
+  "quiz.card": "Карточка {current} из {total}",
+  "quiz.reveal": "Показать ответ",
+  "quiz.next": "Дальше",
+  "quiz.previous": "Предыдущая карточка",
+  "quiz.answerShown": "Ответ показан",
+  "quiz.empty": "В разделе нет двусторонних стикеров — квиз не с чего начать",
 };
