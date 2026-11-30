@@ -3,6 +3,7 @@ import { CursorMotion } from "./cursorMotion";
 import { FlipMotion, type FlipReadout } from "./flipMotion";
 import { ObjectHand } from "./objectHand";
 import { usePeek } from "./peekStore";
+import { useQuizCard } from "./quizStore";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   prepareLayer,
@@ -236,6 +237,8 @@ export function useCanvasPainting({
   const flipMotion = useRef(new FlipMotion());
   /** A personal peek at one sticker's other side (ADR-325); it repaints this layer. */
   const peek = usePeek();
+  /** The card a quiz shows (ADR-326): the room's side for that one note. */
+  const quiz = useQuizCard();
   const boardAgain = useRef(false);
 
   const paintBoard = useCallback(() => {
@@ -270,9 +273,14 @@ export function useCanvasPainting({
       image: imageOf,
       imageUnavailable: imageIsUnavailable,
       hand: (id) => objectHand.current.handOf(id, started),
-      // A peeked note draws its local side at once: the room's turn belongs to the room.
-      flip: (id) => (peek?.id === id ? null : flipMotion.current.frameOf(id, started)),
-      side: (id) => (peek?.id === id ? peek.side : null),
+      // A peeked or quizzed note draws its side at once: the room's turn belongs to the
+      // room's own confirmed change (ADR-320 §4, ADR-326 §7).
+      flip: (id) =>
+        peek?.id === id || quiz?.cardId === id
+          ? null
+          : flipMotion.current.frameOf(id, started),
+      side: (id) =>
+        peek?.id === id ? peek.side : quiz?.cardId === id ? quiz.side : null,
     };
     paintBoardLayer(input);
     boardAgain.current =
@@ -295,6 +303,7 @@ export function useCanvasPainting({
     layouts,
     paintTheme,
     peek,
+    quiz,
     preview,
     selectedIds,
     settings,

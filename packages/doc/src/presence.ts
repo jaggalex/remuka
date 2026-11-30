@@ -45,6 +45,10 @@ export interface Presence {
     startedAt: number;
     /** Present when the slide is one cell of a table section. */
     cell?: { rowId: string; columnId: string };
+    /** Quiz: the two-sided sticker this step shows (ADR-326). Absent = a slide. */
+    cardId?: string;
+    /** Quiz: the active card draws its back (ADR-326). */
+    reveal?: boolean;
   } | null;
   /** The last live reaction, ephemeral and never persisted (ADR-104 amendment). */
   reaction: { emoji: string; at: number; x?: number; y?: number } | null;
@@ -152,7 +156,14 @@ export function readPresence(
           : null,
       presenting: (() => {
         const raw = state.presenting as
-          | { frameId?: unknown; index?: unknown; startedAt?: unknown; cell?: unknown }
+          | {
+              frameId?: unknown;
+              index?: unknown;
+              startedAt?: unknown;
+              cell?: unknown;
+              cardId?: unknown;
+              reveal?: unknown;
+            }
           | null
           | undefined;
         if (!raw || typeof raw.frameId !== "string" || typeof raw.startedAt !== "number") {
@@ -167,11 +178,15 @@ export function readPresence(
                 columnId: (raw.cell as { columnId: string }).columnId,
               }
             : undefined;
+        // Quiz fields (ADR-326): an old client sends neither and reads the frame as before.
+        const cardId = typeof raw.cardId === "string" && raw.cardId ? raw.cardId : undefined;
         return {
           frameId: raw.frameId,
           index: typeof raw.index === "number" ? raw.index : 0,
           startedAt: raw.startedAt,
           ...(cell ? { cell } : {}),
+          ...(cardId ? { cardId } : {}),
+          ...(cardId && raw.reveal === true ? { reveal: true } : {}),
         };
       })(),
       reaction:

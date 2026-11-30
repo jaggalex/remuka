@@ -15,6 +15,19 @@ With one action a facilitator shows the answers of every two-sided sticker in a 
 3. Wait for confirmation. While the server answers, the button says “Showing answers…”; once confirmed, the “Answers are visible” label appears.
 4. **Hide answers from everyone** brings the questions back. Stickers turn both ways in 220 ms.
 
+## Quiz: one card at a time
+
+The facilitator walks the section’s two-sided stickers one by one: the room sees the question, then the answer, then the next card.
+
+1. Select one section and choose **Quiz** on the section bar.
+2. `Space` reveals the answer. A second `Space` moves to the next card.
+3. `→` and `↓` go to the next card, `←` and `↑` to the previous one. `Esc` ends the quiz.
+
+- The order is the way a person reads: top to bottom, left to right inside a row. Stickers without a back are not part of the quiz.
+- While the quiz runs, the arrows and `Space` belong to it: the selection does not move and a personal peek does not open.
+- The room sees the same card and the same answer: a participant chooses **Watch**. The section’s confirmed side does not change, and after the quiz the section looks as it did before.
+- The quiz never reaches the document, export, the cover or a backup.
+
 ## What people see
 
 - Every visible two-sided sticker in the section turns at the same time. The camera, selection, connectors and layer order do not move.
@@ -45,7 +58,7 @@ With one action a facilitator shows the answers of every two-sided sticker in a 
 
 ## Limits
 
-- Showing works by section, not by selection and not by a single sticker. You cannot show one sticker’s answer.
+- Showing works by section, not by selection and not by a single sticker. The room sees one sticker’s answer only in a quiz, one card at a time; a personal look is `Space` on the selected sticker.
 - There is no personal view of the whole section: the facilitator chooses the side for the whole room. To look at one answer yourself, press Space on the selected sticker.
 - Showing answers is not part of undo: use the opposite command.
 - Training, merging and splitting stickers, and CSV or Anki export of pairs are for later releases.
