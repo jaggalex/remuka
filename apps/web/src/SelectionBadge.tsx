@@ -37,6 +37,12 @@ export function SelectionBadge({
 }) {
   const { t, count, typeName } = useI18n();
   if (!selectedIds.length) return null;
+  // The description names the side a person can see (ADR-320 §5): on the back it is the
+  // answer, not the question hidden underneath.
+  const visibleText =
+    selectedWidget?.type === "sticky_note" && selectedWidget.side === "back"
+      ? selectedWidget.backContent
+      : (selectedWidget?.title ?? selectedWidget?.content);
   return (
     <div className="selection-badge" role="status" aria-live="polite">
       {selectedIds.length === 1 && selectedWidget ? (
@@ -65,10 +71,8 @@ export function SelectionBadge({
               🔒
             </span>
           )}
-          {(selectedWidget.title ?? selectedWidget.content) && (
-            <span className="muted">
-              {(selectedWidget.title ?? selectedWidget.content ?? "").slice(0, 48)}
-            </span>
+          {visibleText && (
+            <span className="muted">{visibleText.slice(0, 48)}</span>
           )}
           {textClipped && (
             <span className="muted">{t("canvas.text.overflow")}</span>

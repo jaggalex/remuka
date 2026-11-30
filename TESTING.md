@@ -116,10 +116,10 @@ _Tree facts, checked by `pnpm state:check`; run facts are printed by the command
 |---|---|
 | ADR | 324, latest ADR-324 |
 | Schema version | 44 |
-| Browser scenarios | 414 in 87 files |
-| Help topics | 46 (RU + EN) |
+| Browser scenarios | 420 in 88 files |
+| Help topics | 48 (RU + EN) |
 | Portal pages | 86 |
-| Baselines | 85 product + 12 DS |
+| Baselines | 86 product + 12 DS |
 | Largest file | `apps/web/src/BillingPanel.tsx` — 800 lines |
 <!-- generated:state:end -->
 

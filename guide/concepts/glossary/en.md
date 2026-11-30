@@ -9,6 +9,7 @@ One term, one concept. If a word in the documentation differs from the word on s
 | **Room** | a document with objects and the unit of access. Code and the API keep the historical name `board` |
 | **Object** | a room element: sticky note, shape, text, frame, kanban, card, connector |
 | **Sticky note** | an object with text, moves freely |
+| **Back side** | the second side of a sticky note: a question on the front, an answer on the back |
 | **Shape** | a rectangle, ellipse or diamond; contains text |
 | **Frame** | a container: objects inside move together with it |
 | **Kanban** | a grid of columns and swimlanes |

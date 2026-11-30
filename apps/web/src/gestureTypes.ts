@@ -1,6 +1,6 @@
 import type { AlignmentGuide, Camera, KanbanLayout } from "@remo/canvas";
 import type { ConnectorPatch, NoteDirection, WidgetPosition, WidgetRect } from "@remo/doc";
-import type { ConnectorSide, Rect, ShapeKind, Vec2, TurnOptions, Widget } from "@remo/model";
+import type { ConnectorSide, Rect, ShapeKind, StickySide, Vec2, TurnOptions, Widget } from "@remo/model";
 import type { BoardSettings } from "./settings";
 
 /**
@@ -71,7 +71,7 @@ export interface GestureDeps {
     item: string,
     side?: ConnectorSide,
   ) => void;
-  onEdit: (id: string | null) => void;
+  onEdit: (id: string | null, side?: StickySide) => void;
   /**
    * Toggle a checkbox line in block text without opening the editor (ADR-252 §8).
    *
@@ -157,3 +157,4 @@ export interface Gestures {
     client: { x: number; y: number },
   ) => void;
 }
+
