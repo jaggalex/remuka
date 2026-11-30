@@ -233,3 +233,27 @@ test("a viewer gets no quiz button and only watches", async ({ page, browser }) 
     await viewer.close();
   }
 });
+
+test("the quiz bar fits a 390 px screen and the sheet opens it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { frameId } = await quizSection(page, "quiz-narrow");
+  await selectFrame(page, frameId);
+
+  // At 390 the section command lives in the bottom sheet.
+  await page
+    .locator(".section-answers-sheet")
+    .getByRole("button", { name: /^Quiz/ })
+    .click();
+
+  const bar = page.locator(".present-bar");
+  await expect(bar).toContainText("Card 1 of 3");
+  const overflow = await bar.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(overflow, "the bar never scrolls sideways").toBeLessThanOrEqual(1);
+  const box = await bar.boundingBox();
+  expect(box!.width, "the bar stays on the screen").toBeLessThanOrEqual(390);
+  expect(box!.x, "the bar stays on the screen").toBeGreaterThanOrEqual(0);
+
+  // The keys still work on a narrow screen.
+  await page.keyboard.press("Space");
+  await expect.poll(() => quiz(page)).toMatchObject({ reveal: true });
+});

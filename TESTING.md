@@ -116,7 +116,7 @@ _Tree facts, checked by `pnpm state:check`; run facts are printed by the command
 |---|---|
 | ADR | 326, latest ADR-326 |
 | Schema version | 44 |
-| Browser scenarios | 426 in 90 files |
+| Browser scenarios | 427 in 90 files |
 | Help topics | 48 (RU + EN) |
 | Portal pages | 86 |
 | Baselines | 86 product + 12 DS |
