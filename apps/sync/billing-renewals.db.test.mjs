@@ -275,9 +275,11 @@ describe.skipIf(!store)("db:billing renewals (ADR-247)", () => {
     const retryOrg = await organisation("retry");
 
     const due = await insertSubscription(dueOrg);
+    // A period end after now, not a fixed date: a hardcoded 1 Dec 2026 became due on
+    // that day and turned the test — and main — red for a reason unrelated to billing.
     const future = await insertSubscription(futureOrg, {
       start: "2026-11-01T00:00:00.000Z",
-      end: "2026-12-01T00:00:00.000Z",
+      end: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     });
     const retry = await insertSubscription(retryOrg, {
       status: "past_due",
