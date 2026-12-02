@@ -12385,3 +12385,19 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 8. **Out of scope.** Shuffled order, scoring, per-card timers, a quiz private to one viewer, and exporting a deck.
 
 **Consequences.** New `packages/doc/src/quiz.ts` with `quizSteps(board, frameId)` and a test beside it; `presence.ts` parses `cardId` and `reveal`. `usePresentation` gains the card step source, the reveal and the keys; `PresentationLayer` shows the card counter and the reveal button. A small `apps/web/src/quizStore.ts` carries the active card and its side to `useCanvasPainting` (the `peekStore` pattern, ADR-325) so the painter needs no awareness knowledge. `SectionAnswersBar` gains «Квиз», and a small start request connects it to the presenter. RU/EN strings, a help paragraph in `facilitation.answers` and a guide paragraph follow the feature; `e2e/quiz.spec.ts` covers the presenter, a second page, the reveal, the keys and a viewer. No change to the command layer, the audit trail, `answers:<frameId>`, export or backup.
+
+## ADR-327: A double-click on empty canvas adds a sticker in any room
+
+**Status:** accepted (2026-12-02, owner: «после того как на холсте есть хотя бы один элемент — двойной клик на холсте уже не срабатывает, похоже на багу»), T327.
+
+**Context.** The empty room has taught the gesture since ADR-197 and the one-time hint registry (ADR-266 §6): a double-click on the canvas places the first sticker and opens it for typing. The code made that literal — `widgets.length === 0` — so the same gesture stopped working the moment the room had one object, and nothing told a person why. The onboarding plate promises a gesture the product then ignores; it reads as a broken control, not as a deliberate limit.
+
+**Decision.**
+
+1. **The gesture works everywhere.** A double-click where no object, connector, group member, frame label or kanban cell owns the point creates a sticker at that point and opens its editor — in an empty room and in a full one.
+2. **Precedence is unchanged.** An editable object under the pointer opens its editor, a connector opens its label, a group member becomes the selection (ADR-047), a frame label renames the section, a kanban cell adds a card, and an armed creation tool owns the gesture. Creation is the fallback when nothing else claims the point.
+3. **The existing rules create the object.** The sticker follows the frame under the point by the membership rule, one undo removes it, an empty sticker left untyped disappears when the editor closes, and a read-only room creates nothing.
+4. **The empty room keeps its plate and its hint.** They teach a gesture that now works for the rest of the room's life; the help text says so. No second hint, no new onboarding.
+5. **The callback keeps its job, not its old name.** `onCreateFirstSticker` becomes `onCreateSticker`; the name said "first" and that is no longer the rule.
+
+**Consequences.** `apps/web/src/gestureDoubleClick.ts` moves creation from the top guard to the fallback after the kanban branch; `gestureTypes`, `gestureEnv`, `BoardCanvas` and `BoardApp` follow the rename. `e2e/empty-room.spec.ts` keeps the empty-room case and gains a room with an existing object. Help `room.hints` and the guide's canvas page describe the gesture without the "first" limit.

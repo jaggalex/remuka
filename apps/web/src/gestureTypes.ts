@@ -52,7 +52,7 @@ export interface GestureDeps {
     ids: string[],
     offset: { x: number; y: number },
   ) => void;
-  onCreateFirstSticker: (at: Vec2) => void;
+  onCreateSticker: (at: Vec2) => void;
   onAddCard: (kanbanId: string, columnId: string, swimlaneId: string) => void;
   onConnect: (
     fromId: string,

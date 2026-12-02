@@ -109,7 +109,7 @@ interface Props {
   /** Commit a turn gesture: one transaction for the whole selection (ADR-271). */
   onRotateMany: (ids: readonly string[], delta: number, options?: TurnOptions) => void;
   onMoveCard: (kanbanId: string, cardId: string, columnId: string, swimlaneId: string, beforeCardId: string | null) => void;
-  onCreateFirstSticker: (at: Vec2) => void;
+  onCreateSticker: (at: Vec2) => void;
   onAddCard: (kanbanId: string, columnId: string, swimlaneId: string) => void;
   onAddColumn: (kanbanId: string) => void;
   /** Join two objects; the canvas starts this from the selection's anchor. */
@@ -225,7 +225,7 @@ export function BoardCanvas({
   onResizeMany,
   onRotateMany,
   onMoveCard,
-  onCreateFirstSticker,
+  onCreateSticker,
   onAddCard,
   onAddColumn,
   onConnect,
@@ -384,7 +384,7 @@ export function BoardCanvas({
     onResizeMany,
     onRotateMany,
     onMoveCard,
-    onCreateFirstSticker,
+    onCreateSticker,
     onAddCard,
     onConnect,
     onConnectorPatch,
