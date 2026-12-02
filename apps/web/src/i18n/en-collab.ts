@@ -545,6 +545,7 @@ export const enCollab = {
   "share.linkOff": "Off — only members can open the room",
   "share.copy": "Copy",
   "share.copied": "Copied",
+  "iam.canComment": "Can comment",
   "iam.readOnly": "View only",
   "iam.gateHome": "Go to home",
   "iam.gateSignIn": "Sign in to open the room",

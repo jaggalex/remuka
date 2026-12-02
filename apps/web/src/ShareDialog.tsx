@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Banner, Button, Checkbox, Dialog, Input, Select, Switch } from "@remo/ui";
 import { api, type Grant, type OrgMember } from "./api";
+import { planLimitFrom } from "./apiBilling";
+import { PlanNotice } from "./PlanNotice";
 import { formatMoment } from "./format";
 import { useI18n } from "./i18n";
 import { EmailVerificationNeeded, InviteSent } from "./InviteFeedback";
@@ -27,6 +29,7 @@ export function ShareDialog({
   viewerSources,
   onClose,
   onChange,
+  onOpenBilling,
 }: {
   open: boolean;
   boardId: string;
@@ -43,6 +46,7 @@ export function ShareDialog({
   viewerSources: string[];
   /** Called after a change, so the app can refresh its own access view. */
   onChange: () => void;
+  onOpenBilling: () => void;
   onClose: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -61,6 +65,7 @@ export function ShareDialog({
   const [confirmDraftSharing, setConfirmDraftSharing] = useState(false);
   const [linkPassword, setLinkPassword] = useState("");
   const [linkExpiry, setLinkExpiry] = useState("");
+  const [planNotice, setPlanNotice] = useState<ReturnType<typeof planLimitFrom>>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Field-level refusals: a link error belongs next to the link control, not the header. */
@@ -108,6 +113,7 @@ export function ShareDialog({
 
   useEffect(() => {
     if (!open) return;
+    setPlanNotice(null);
     setTransferTo("");
     setConfirmTransfer(false);
     setConfirmDraftSharing(false);
@@ -150,7 +156,9 @@ export function ShareDialog({
       await refresh();
       onChange();
     } catch (failure) {
-      onError(failureText(failure));
+      const notice = planLimitFrom(failure);
+      if (notice) setPlanNotice(notice);
+      else onError(failureText(failure));
     } finally {
       setBusy(false);
     }
@@ -203,6 +211,10 @@ export function ShareDialog({
     value,
     label: t(`role.${value}`),
   }));
+
+  if (planNotice) {
+    return <PlanNotice notice={planNotice} orgId={orgId} onSeePlans={onOpenBilling} onDismiss={() => setPlanNotice(null)} />;
+  }
 
   return (
     <Dialog

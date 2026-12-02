@@ -432,6 +432,7 @@ export function BoardApp() {
         renameBoard={renameBoard}
         boardId={currentRoom()}
         role={access?.role ?? null}
+        canComment={canComment}
         writeBlocked={writeBlocked}
         readOnly={readOnly}
         onOpenHome={openHome}

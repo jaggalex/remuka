@@ -12401,3 +12401,13 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 5. **The callback keeps its job, not its old name.** `onCreateFirstSticker` becomes `onCreateSticker`; the name said "first" and that is no longer the rule.
 
 **Consequences.** `apps/web/src/gestureDoubleClick.ts` moves creation from the top guard to the fallback after the kanban branch; `gestureTypes`, `gestureEnv`, `BoardCanvas` and `BoardApp` follow the rename. `e2e/empty-room.spec.ts` keeps the empty-room case and gains a room with an existing object. Help `room.hints` and the guide's canvas page describe the gesture without the "first" limit.
+
+## ADR-328: Room handoff feedback — the header names commenting and a plan refusal keeps the invitation
+
+**Status:** proposed (2026-12-02), T328. The branch was written against the tail of ADR-325; renumbered after ADR-326 (quiz) and ADR-327 (double-click) landed on main.
+
+**Context.** A commenter can discuss a room while its header says “View only”. A plan refusal on a room invitation can surface as a generic request failure.
+
+**Decision.** Show comment access in the read-only header when the access response grants commenting. Present structured plan refusals from the sharing dialog through the existing plan notice and billing entry point.
+
+**Consequences.** The server continues to decide access. The dialog preserves the intended role when an invitation is refused.

@@ -561,6 +561,7 @@ export const ruCollab = {
   "share.linkOff": "Выключена — комнату открывают только участники",
   "share.copy": "Копировать",
   "share.copied": "Скопировано",
+  "iam.canComment": "Можно комментировать",
   "iam.readOnly": "Только просмотр",
   "iam.gateHome": "На главную",
   "iam.gateSignIn": "Войдите, чтобы открыть комнату",

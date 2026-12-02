@@ -4,6 +4,8 @@ The person gets access to the room with the chosen role, and you can see where t
 from: directly, through a team or through the organisation. The guest link opens the room
 without an account, view only.
 
+Recipients with comment access see “Can comment” in the room header. If the organisation’s plan restricts the selected role, the invitation dialog explains the limit. Dismiss the notice to return to the address and role you entered.
+
 ## Before you start
 
 - You need the Invite permission in the room. Only an owner or co-owner can change a team role

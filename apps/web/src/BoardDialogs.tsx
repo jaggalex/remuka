@@ -226,6 +226,10 @@ function DialogsBody({
         canManage={canManage}
         viewerRole={access?.role ?? null}
         viewerSources={access?.sources ?? []}
+        onOpenBilling={() => {
+          setShareOpen(false);
+          requestBillingTab(boardOrgId);
+        }}
         onClose={() => setShareOpen(false)}
         onChange={() => void onRefreshAccess()}
       />

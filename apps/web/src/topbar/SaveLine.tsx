@@ -21,9 +21,11 @@ const TEXT: Record<Exclude<SaveNoticeKind, "none">, TranslationKey> = {
 export function SaveLine({
   saveState,
   readOnly,
+  canComment,
 }: {
   saveState: SaveState;
   readOnly: boolean;
+  canComment: boolean;
 }) {
   const { t } = useI18n();
   const kind = useSaveNotice(saveState);
@@ -34,7 +36,7 @@ export function SaveLine({
   const label = showCount ? t("sync.offlineCount", { n: saveState.pending }) : kind !== "none" ? t(TEXT[kind]) : "";
   return (
     <div className="topbar-save">
-      {readOnly && <ReadOnlyBadge />}
+      {readOnly && <ReadOnlyBadge>{canComment ? t("iam.canComment") : undefined}</ReadOnlyBadge>}
       <span
         className={kind === "none" ? "save-state" : `save-state is-${kind}`}
         data-state={saveState.state}
