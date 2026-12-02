@@ -12404,7 +12404,7 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 
 ## ADR-328: Room handoff feedback — the header names commenting and a plan refusal keeps the invitation
 
-**Status:** proposed (2026-12-02), T328. The branch was written against the tail of ADR-325; renumbered after ADR-326 (quiz) and ADR-327 (double-click) landed on main.
+**Status:** accepted (2026-12-02, owner: «ADR-328 - принято»), T328. The branch was written against the tail of ADR-325; renumbered after ADR-326 (quiz) and ADR-327 (double-click) landed on main.
 
 **Context.** A commenter can discuss a room while its header says “View only”. A plan refusal on a room invitation can surface as a generic request failure.
 
