@@ -53,6 +53,7 @@ export interface BoardTopbarProps {
   role: string | null;
   writeBlocked: boolean;
   readOnly: boolean;
+  canComment: boolean;
   planFrozen: boolean;
   onOpenBilling: () => void;
   onOpenHome: () => void;
@@ -340,7 +341,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
             unreadCount={commentsUnread}
             unreadLabel={unreadLabel}
           />
-          <SaveLine saveState={saveState} readOnly={readOnly} />
+          <SaveLine saveState={saveState} readOnly={readOnly} canComment={props.canComment} />
         </div>
 
         {/* The centre of the header stays empty: identity left, session right. */}

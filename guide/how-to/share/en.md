@@ -2,6 +2,8 @@
 
 A colleague needs access to the room, someone outside the team needs to view it without an account, and after the project access has to be closed.
 
+Recipients with comment access see “Can comment” in the room header. If the organisation’s plan restricts the selected role, the invitation dialog explains the limit. Dismiss the notice to return to the address and role you entered.
+
 ## Before you start
 
 - Permission to share the room (`board.share`): the owner and co-owner always have it, an editor has it unless the organisation policy forbids it (allowed by default).

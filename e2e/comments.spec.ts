@@ -73,6 +73,7 @@ test("a commenter on another account sees the pin and replies live", async ({ pa
   await openBoard(commenterPage, account.boardId, { user: "Commenter" });
   await expect(commenterPage.locator(".comment-pin")).toHaveCount(1, { timeout: 10_000 });
 
+  await expect(commenterPage.locator(".topbar-save .rm-readonly")).toHaveText("Can comment");
   await commenterPage.locator(".comment-pin").click();
   await expect(commenterPage.locator(".comments-thread")).toContainText("From the owner");
   await commenterPage.locator(".comment-reply textarea").fill("From the commenter");

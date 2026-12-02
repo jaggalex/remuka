@@ -55,3 +55,21 @@ test("room access invites, opens the link and puts an error on its field", async
   expect(type.title).toBeGreaterThan(type.group);
   expect(type.sizes.length, `body sizes: ${type.sizes.join(", ")}`).toBeLessThanOrEqual(3);
 });
+
+test("a refused role explains the plan limit and preserves the invitation", async ({ page }) => {
+  await freshBoard(page, "share-plan");
+  await page.route("**/grants", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fulfill({ status: 402, json: { error: "PLAN_FEATURE", feature: "roles.advanced", plan: "free" } });
+  });
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite to the room" });
+  await dialog.getByRole("textbox", { name: "Who to invite" }).fill("colleague@example.com");
+  await dialog.getByLabel("Role", { exact: true }).selectOption("commenter");
+  await dialog.getByRole("button", { name: "Invite", exact: true }).click();
+  const notice = page.getByRole("dialog", { name: "Plan limit" });
+  await expect(notice).toContainText("Advanced roles");
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Who to invite" })).toHaveValue("colleague@example.com");
+  await expect(dialog.getByLabel("Role", { exact: true })).toHaveValue("commenter");
+});
