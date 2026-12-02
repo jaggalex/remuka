@@ -550,7 +550,7 @@ export function BoardApp() {
           onResizeMany={resizeSelection}
           onRotateMany={rotateSelection}
           onMoveCard={onMoveCard}
-          onCreateFirstSticker={(at) => addStickyAndEdit(undefined, at)}
+          onCreateSticker={(at) => addStickyAndEdit(undefined, at)}
           onAddCard={onAddCard}
           onAddColumn={onAddColumn}
           onConnect={onConnect}

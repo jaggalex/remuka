@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { enableLink, freshBoard, openBoard, register, setAccountTheme } from "./helpers";
+import {
+  enableLink,
+  freshBoard,
+  objectCount,
+  openBoard,
+  register,
+  seedObject,
+  setAccountTheme,
+  waitForBoardEditor,
+} from "./helpers";
 
 test("an empty room starts with a note or a shape and the inspector closed", async ({ page }) => {
   await freshBoard(page, "empty-start", { template: "empty" });
@@ -99,4 +108,41 @@ test("an invitation hint yields to a teammate and the replacement stays for that
   await expect(page.getByRole("button", { name: "People in the room: 1" })).toBeVisible({ timeout: 40_000 });
   expect(await page.evaluate(() => performance.timeOrigin), "The owner must still be on the same page visit").toBe(ownerVisit);
   await expect(title).toHaveText("It's quiet in here");
+});
+
+test("a double click on empty canvas adds a sticker in a room that already has objects", async ({
+  page,
+}) => {
+  const account = await freshBoard(page, "double-click-anywhere", { template: "empty" });
+  await seedObject(page, account.boardId, {
+    type: "sticky_note",
+    x: 0,
+    y: 0,
+    width: 160,
+    height: 180,
+    content: "Already here",
+  });
+  await page.reload();
+  await waitForBoardEditor(page);
+  await page.getByRole("button", { name: "Fit", exact: true }).click();
+  await page.waitForTimeout(400);
+  const before = await objectCount(page, "sticky_note");
+  expect(before).toBe(1);
+
+  // A point on the canvas away from the only note: the gesture must not depend on the
+  // room being empty (ADR-327).
+  const point = await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(".layer.overlay")!;
+    const rect = canvas.getBoundingClientRect();
+    return { x: rect.left + rect.width * 0.8, y: rect.top + rect.height * 0.8 };
+  });
+  await page.mouse.dblclick(point.x, point.y);
+
+  await expect(page.locator(".inline-editor")).toBeVisible();
+  await expect.poll(() => objectCount(page, "sticky_note")).toBe(before + 1);
+
+  await page.locator(".inline-editor").fill("Second note");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".inline-editor")).toHaveCount(0);
+  await expect.poll(() => objectCount(page, "sticky_note")).toBe(before + 1);
 });

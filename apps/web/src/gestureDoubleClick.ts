@@ -41,10 +41,6 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
   }
 
   if (readOnly) return;
-  if (widgets.length === 0 && !env.creationTool) {
-    env.onCreateFirstSticker(world);
-    return;
-  }
   if (hit && layouts.has(hit.id)) {
     const layout = layouts.get(hit.id)!;
     const placement = placementAt(layout, world);
@@ -122,4 +118,9 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
     if (cell) onAddCard(kanbanId, cell.columnId, cell.swimlaneId);
     return;
   }
+
+  // Nothing on top and no armed tool: a double-click on empty canvas adds a sticker in
+  // any room, not only in an empty one (ADR-327). The frame under the point takes it by
+  // the membership rule, and an empty sticker is dropped when its editor closes.
+  if (!env.creationTool) env.onCreateSticker(world);
 }
