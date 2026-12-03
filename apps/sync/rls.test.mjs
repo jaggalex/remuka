@@ -192,6 +192,50 @@ suite("row-level security (ADR-178 stage 2)", () => {
     }
   });
 
+  it("bootstraps an external grant as remo_app while forcing tenant isolation on grant rows", async () => {
+    await setupPolicies();
+    const { orgA, orgB, boardA, boardB, userId } = await seed();
+    const hashA = randomBytes(32);
+    const hashB = randomBytes(32);
+    const expires = new Date(Date.now() + 3600_000);
+    await store.pool.query(
+      `insert into external_agent_grants
+         (org_id, board_id, issuer_id, token_hash, mode, expires_at)
+       values ($1, $2, $3, $4, 'append', $5), ($6, $7, $3, $8, 'read_append', $5)`,
+      [orgA, boardA, userId, hashA, expires, orgB, boardB, hashB],
+    );
+    const client = await store.pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("set local role remo_app");
+      await client.query("select set_config('app.org_id', '', true)");
+      const policy = await client.query(
+        "select relrowsecurity, relforcerowsecurity from pg_class where oid = 'external_agent_grants'::regclass",
+      );
+      expect(policy.rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
+      const noTenant = await client.query("select board_id from external_agent_grants");
+      expect(noTenant.rows).toEqual([]);
+      const bootstrap = await client.query("select remo_external_agent_org($1) as org_id", [hashA]);
+      expect(bootstrap.rows).toEqual([{ org_id: orgA }]);
+      await client.query("select set_config('app.org_id', $1, true)", [orgB]);
+      const wrongTenant = await client.query(
+        "select board_id from external_agent_grants where token_hash = $1", [hashA],
+      );
+      expect(wrongTenant.rows).toEqual([]);
+      await client.query("select set_config('app.org_id', $1, true)", [orgA]);
+      const valid = await client.query("select board_id from external_agent_grants");
+      expect(valid.rows).toEqual([{ board_id: boardA }]);
+      await client.query(
+        "update external_agent_grants set revoked_at = now() where token_hash = $1", [hashA],
+      );
+      const revoked = await client.query("select remo_external_agent_org($1) as org_id", [hashA]);
+      expect(revoked.rows).toEqual([{ org_id: null }]);
+    } finally {
+      await client.query("rollback");
+      client.release();
+    }
+  });
+
   it("runs the service as remo_app while migrations use the owner", async () => {
     await setupPolicies();
     await store.pool.query("alter role remo_app login password 'rls-test'");

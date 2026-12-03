@@ -161,6 +161,7 @@ export type ChromeAbility =
   | "duplicate"
   | "delete"
   | "access"
+  | "externalAgent"
   | "facilitate"
   | "agents"
   | "askAgents"
@@ -346,6 +347,7 @@ const CHROME_GROUP: Record<string, string> = {
   "room.settings": "main",
   "room.properties": "main",
   "room.access": "main",
+  "room.externalAgent": "main",
   "room.export": "document",
   "room.restore": "document",
   "room.duplicate": "document",

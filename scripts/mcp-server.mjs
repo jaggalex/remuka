@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 /**
- * A small MCP façade over the agent API.
+ * A small MCP façade over the agent and room-grant APIs.
  *
- * It deliberately exposes only what an external agent needs to prepare deterministic
- * work: the boards its owner can open, the published skills, and change sets. It does
- * not expose board text, SQL, files or arbitrary HTTP; content still travels only inside
- * a task the server executes (spec/AI-agents-architecture.md §7).
+ * A room grant is an alternative to an agent key. The server derives access and the
+ * target room from the grant itself. No board ID is accepted by the room tools.
  *
  *   REMO_API_URL=https://boards.example.com/api \
  *   REMO_AGENT_TOKEN=remo_agent_… \
@@ -19,15 +17,19 @@ import { pathToFileURL } from "node:url";
 import { BRAND } from "../packages/brand/src/index.mjs";
 
 const API = String(process.env.REMO_API_URL ?? "http://localhost:1234").replace(/\/$/, "");
-const TOKEN = process.env.REMO_AGENT_TOKEN ?? "";
+const AGENT_TOKEN = process.env.REMO_AGENT_TOKEN ?? "";
+const ROOM_TOKEN = process.env.REMO_ROOM_TOKEN ?? "";
 const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 async function api(path, init = {}) {
-  if (!TOKEN) throw new Error("REMO_AGENT_TOKEN is not set");
+  if (ROOM_TOKEN && AGENT_TOKEN) throw new Error("Set only one of REMO_ROOM_TOKEN and REMO_AGENT_TOKEN");
+  const token = ROOM_TOKEN || AGENT_TOKEN;
+  if (!token) throw new Error("Set REMO_AGENT_TOKEN or REMO_ROOM_TOKEN");
   const response = await fetch(`${API}${path}`, {
     ...init,
+    ...(ROOM_TOKEN ? { redirect: "error" } : {}),
     headers: {
-      Authorization: `Bearer ${TOKEN}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       ...(init.headers ?? {}),
     },
@@ -40,12 +42,18 @@ async function api(path, init = {}) {
     body = { raw: text };
   }
   if (!response.ok) {
+    if (ROOM_TOKEN) {
+      const code = typeof body?.error === "string" && /^[A-Z][A-Z0-9_]{0,79}$/.test(body.error.trim())
+        ? ` (${body.error.trim()})`
+        : "";
+      throw new Error(`Room request failed: HTTP ${response.status}${code}`);
+    }
     throw new Error(body?.message ?? body?.error ?? `HTTP ${response.status}`);
   }
   return body;
 }
 
-const tools = [
+const agentTools = [
   {
     name: "list_boards",
     description: "Boards this agent's owner can open in the agent's organisation.",
@@ -174,8 +182,112 @@ const tools = [
   },
 ];
 
+const localId = { type: "string", minLength: 1, maxLength: 100, pattern: "^[!-~]+$" };
+const roomTools = [
+  {
+    name: "append_objects",
+    description:
+      "Add a single package of new objects to the authorized room. Coordinates are canvas coordinates. Parent and connector identifiers refer to objects in the same package. Reuse the same idempotency key and payload when retrying.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        idempotencyKey: { type: "string", minLength: 1, maxLength: 128, pattern: "^[!-~]+$" },
+        objects: {
+          type: "array",
+          minItems: 1,
+          maxItems: 200,
+          items: {
+            type: "object",
+            properties: {
+              id: localId,
+              type: { type: "string", enum: ["frame", "sticky_note", "text", "shape"] },
+              x: { type: "number" },
+              y: { type: "number" },
+              width: { type: "number", exclusiveMinimum: 0 },
+              height: { type: "number", exclusiveMinimum: 0 },
+              content: { type: "string" },
+              title: { type: "string" },
+              parentId: localId,
+            },
+            required: ["id", "type", "x", "y"],
+            additionalProperties: false,
+          },
+        },
+        connectors: {
+          type: "array",
+          maxItems: 200,
+          items: {
+            type: "object",
+            properties: { from: localId, to: localId },
+            required: ["from", "to"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["idempotencyKey", "objects"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "read_objects",
+    description:
+      "Read one page of objects from the authorized room. Requires a Read and append grant. Use nextCursor from the previous page to continue.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cursor: { type: "string", minLength: 1 },
+        limit: { type: "integer", minimum: 1, maximum: 200 },
+      },
+      additionalProperties: false,
+    },
+  },
+];
+
+function assertKeys(args, allowedKeys) {
+  if (!args || typeof args !== "object" || Array.isArray(args)) {
+    throw new Error("Tool arguments must be an object");
+  }
+  if (Object.keys(args).some((key) => !allowedKeys.includes(key))) {
+    throw new Error("Unexpected tool argument");
+  }
+}
+
+async function callRoomTool(name, args) {
+  if (name === "append_objects") {
+    assertKeys(args, ["idempotencyKey", "objects", "connectors"]);
+    const { idempotencyKey, objects, connectors } = args;
+    if (typeof idempotencyKey !== "string" || !idempotencyKey ||
+      idempotencyKey.length > 128 || /[^!-~]/.test(idempotencyKey)) {
+      throw new Error("idempotencyKey must be 1–128 printable ASCII characters without spaces");
+    }
+    return api("/external-agent/append", {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ objects, connectors }),
+    });
+  }
+  if (name === "read_objects") {
+    assertKeys(args, ["cursor", "limit"]);
+    const query = new URLSearchParams();
+    if (args.cursor !== undefined) {
+      if (typeof args.cursor !== "string" || !args.cursor) throw new Error("Invalid cursor");
+      query.set("cursor", args.cursor);
+    }
+    if (args.limit !== undefined) {
+      if (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 200) {
+        throw new Error("limit must be an integer from 1 to 200");
+      }
+      query.set("limit", String(args.limit));
+    }
+    const suffix = query.size ? `?${query}` : "";
+    return api(`/external-agent/objects${suffix}`);
+  }
+  throw new Error("Unknown room tool");
+}
+
 /** Tool handlers are exported for tests and keep the transport below tiny. */
 export async function callTool(name, args = {}) {
+  if (ROOM_TOKEN) return callRoomTool(name, args);
   if (name === "list_boards") return api("/agent/boards");
   if (name === "list_skills") return api("/agent/skills");
   if (name === "create_cards_change_set") {
@@ -281,7 +393,9 @@ export async function handleRequest(message, { callToolImpl = callTool } = {}) {
     return null;
   }
   if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
-  if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools } };
+  if (method === "tools/list") {
+    return { jsonrpc: "2.0", id, result: { tools: ROOM_TOKEN ? roomTools : agentTools } };
+  }
   if (method === "tools/call") {
     const name = params?.name;
     const args = params?.arguments ?? {};

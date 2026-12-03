@@ -23,6 +23,7 @@ export const RLS_TABLES = [
   "org_apps",
   "invitations",
   "integration_tokens",
+  "external_agent_grants",
   "agents",
   "agent_tasks",
   "agent_schedules",

@@ -633,6 +633,7 @@ files.set("assets/remo-logo.svg", MARK_LIGHT);
 files.set("assets/remuka-mark.svg", MARK_LIGHT);
 files.set("assets/remuka-mark-dark.svg", MARK_DARK);
 files.set("assets/apple-touch-icon.png", readFileSync(APPLE_TOUCH));
+files.set("assets/remuka-mcp.SKILL.md", readFileSync(join(ROOT, "skills/remuka-mcp/SKILL.md")));
 for (const name of readdirSync(join(GUIDE, "assets"))) {
   const path = join(GUIDE, "assets", name);
   if (!statSync(path).isFile()) continue;

@@ -16,6 +16,7 @@ import { recordChromeUse } from "./chromeUse";
 import { useChromeSurfaceRegistration } from "./chromeSurfaces";
 import { openCommandSearch } from "./commandSearchStore";
 import { RoomAppearance } from "./RoomAppearance";
+import { ExternalAgentDialog } from "./ExternalAgentDialog";
 import { BoardTitleMenu } from "./topbar/BoardTitleMenu";
 import { AccountMenu } from "./topbar/AccountMenu";
 import { PeopleMenu } from "./topbar/PeopleMenu";
@@ -71,6 +72,7 @@ export interface BoardTopbarProps {
   canBackup: boolean;
   canImport: boolean;
   canDuplicate: boolean;
+  canConnectExternalAgent: boolean;
   canDelete: boolean;
   canFacilitate: boolean;
   canAskAgents: boolean;
@@ -136,6 +138,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [externalAgentRoom, setExternalAgentRoom] = useState<string | null>(null);
   // Opening a menu moves focus inside it, so Escape and the arrow keys work; closing
   // returns focus to the trigger (ADR-124).
   const runAnchor = useMenuFocus(menu, "run");
@@ -205,6 +208,10 @@ export function BoardTopbar(props: BoardTopbarProps) {
       close();
       if (canShare) setShareOpen(true);
       else copyShareLink();
+    },
+    "room.externalAgent": () => {
+      close();
+      if (props.canConnectExternalAgent) setExternalAgentRoom(boardId);
     },
     "room.export": () => {
       close();
@@ -285,6 +292,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
       duplicate: canDuplicate,
       delete: canDelete,
       access: canShare,
+      externalAgent: props.canConnectExternalAgent,
       facilitate: canFacilitate,
       agents: agentVisible,
       askAgents: canAskAgents,
@@ -310,6 +318,9 @@ export function BoardTopbar(props: BoardTopbarProps) {
 
   return (
     <>
+      {props.canConnectExternalAgent && externalAgentRoom === boardId && (
+        <ExternalAgentDialog boardId={boardId} onClose={() => setExternalAgentRoom(null)} />
+      )}
       {appearanceOpen && <RoomAppearance boardId={boardId} onClose={() => setAppearanceOpen(false)}
         onSaved={props.onAppearanceSaved} />}
       <header

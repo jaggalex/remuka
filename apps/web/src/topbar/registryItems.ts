@@ -43,7 +43,7 @@ export function menuItemsFrom(
   return items;
 }
 
-const ROOM_PRIMARY = ["room.rename", "room.properties", "room.access", "room.export", "room.copyLink", "room.trash"];
+const ROOM_PRIMARY = ["room.rename", "room.properties", "room.access", "room.externalAgent", "room.export", "room.copyLink", "room.trash"];
 
 /** Each action uses the same capability and handler as its command-palette entry (ADR-309). */
 export function roomMenuRows(
@@ -65,7 +65,7 @@ export function roomMenuRows(
       : item);
   return {
     rename: rows("room.rename"),
-    propertiesAccess: rows("room.properties", "room.access"),
+    propertiesAccess: rows("room.properties", "room.access", "room.externalAgent"),
     document: [
       ...titled("room.export", t("board.menuExport", { formats: formatNames })),
       ...titled("room.copyLink", t("board.menuCopyLink")),

@@ -147,9 +147,10 @@ export function projectProps(widget, markdown = null) {
 }
 
 /** @returns visible widgets of a board document. */
-export function projectWidgets(doc) {
+export function projectWidgets(doc, ids) {
   const widgets = [];
-  doc.getMap("widgets").forEach((widget, id) => {
+  const source = doc.getMap("widgets");
+  function project(widget, id) {
     if (!widget || typeof widget !== "object") return;
     const text = widgetText(doc, id, widget);
     widgets.push({
@@ -169,7 +170,12 @@ export function projectWidgets(doc) {
       rotation: num(widget.rotation) ?? 0,
       props: projectProps(widget, widgetMarkdown(doc, id)),
     });
-  });
+  }
+  if (ids) {
+    for (const id of ids) project(source.get(id), id);
+    return widgets;
+  }
+  source.forEach(project);
   return widgets.sort((a, b) => a.id.localeCompare(b.id));
 }
 

@@ -10,6 +10,7 @@
  */
 import { insertNewWidget } from "@remo/model/stacking";
 import { createHash, randomUUID } from "node:crypto";
+import { externalAppendCommand } from "./external-agent-command.mjs";
 import { displayTextOf } from "@remo/text";
 import {
   MARKDOWN_TYPES,
@@ -154,6 +155,7 @@ function waypointList(value) {
 }
 
 export const COMMANDS = {
+  "board.external.append": externalAppendCommand(runCommand),
   /**
    * An image object (ADR-249, `spec/images.md` §3.2, §5.1).
    *

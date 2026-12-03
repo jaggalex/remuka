@@ -1989,5 +1989,47 @@ create index if not exists boards_cover_due_idx on boards (cover_next_at, id)
   where owner_id is not null and archived_at is null
     and (cover_source_at is null or cover_source_at < cover_dirty_at);
 
-insert into schema_meta (id, version) values (1, 44)
+-- An external MCP credential belongs to one board and inherits its issuer's access.
+create table if not exists external_agent_grants (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs(id) on delete cascade,
+  board_id text not null references boards(id) on delete cascade,
+  issuer_id uuid not null references users(id) on delete cascade,
+  token_hash bytea not null unique,
+  mode text not null check (mode in ('append', 'read_append')),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  revoked_at timestamptz
+);
+create index if not exists external_agent_grants_board_idx
+  on external_agent_grants (board_id, created_at desc);
+create index if not exists external_agent_grants_issuer_idx
+  on external_agent_grants (issuer_id);
+
+-- Only the tenant can be bootstrapped before a tenant connection exists.
+create or replace function remo_external_agent_org(hashed bytea)
+returns uuid language sql stable security definer set search_path = public as $$
+  select org_id from external_agent_grants
+   where token_hash = hashed and revoked_at is null and expires_at > now()
+$$;
+revoke all on function remo_external_agent_org(bytea) from public;
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'remo_app') then
+    grant select, insert, update, delete on external_agent_grants to remo_app;
+    grant execute on function remo_external_agent_org(bytea) to remo_app;
+  end if;
+  -- Deployments that already enabled RLS must protect the new table during migration.
+  if (select relrowsecurity from pg_class where oid = 'boards'::regclass) then
+    alter table external_agent_grants enable row level security;
+    alter table external_agent_grants force row level security;
+    drop policy if exists external_agent_grants_tenant on external_agent_grants;
+    create policy external_agent_grants_tenant on external_agent_grants
+      using (org_id = nullif(current_setting('app.org_id', true), '')::uuid)
+      with check (org_id = nullif(current_setting('app.org_id', true), '')::uuid);
+  end if;
+end $$;
+
+insert into schema_meta (id, version) values (1, 45)
 on conflict (id) do update set version = excluded.version, updated_at = now();

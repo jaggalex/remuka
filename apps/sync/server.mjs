@@ -23,6 +23,7 @@ import { discoverableBoardIds, discoverableBoards } from "./discovery.mjs";
 import { handleAgents } from "./agent-api.mjs";
 import { handleVotes } from "./vote-api.mjs";
 import { handleCommands } from "./commands-api.mjs";
+import { handleExternalAgentRoutes } from "./external-agent-api.mjs";
 import { AiClient, bindAiMetrics } from "./ai.mjs";
 import { fakeModelEnabled, fakePlanClient } from "./ai-fake.mjs";
 import { createDiskStore } from "./sync-disk-store.mjs";
@@ -535,6 +536,8 @@ async function routeRequest(request, response, url) {
    * tenant, so the module reads tenant tables under the same policy as everything else.
    */
   if (await handleBilling({ request, response, url, store })) return;
+
+  if (await handleExternalAgentRoutes({ request, response, url, store })) return;
 
   // Accounts, organisations and sharing (spec/IAM-v1.md). The module reads its own
   // body and answers its own errors; `true` means this request was one of its routes.

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleRequest } from "../../scripts/mcp-server.mjs";
 
 describe("MCP façade", () => {
@@ -20,6 +20,8 @@ describe("MCP façade", () => {
     expect(names).toContain("create_connector_change_set");
     expect(names).toContain("set_connector_change_set");
     expect(names).toContain("cancel_change_set");
+    expect(names).not.toContain("append_objects");
+    expect(names).not.toContain("read_objects");
   });
 
   it("wraps tool results and errors in MCP content", async () => {
@@ -45,5 +47,84 @@ describe("MCP façade", () => {
   it("rejects an unknown method", async () => {
     const response = await handleRequest({ jsonrpc: "2.0", id: 5, method: "nope" });
     expect(response.error.code).toBe(-32601);
+  });
+});
+
+describe("MCP room grant", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  async function connect(...responses) {
+    vi.resetModules();
+    vi.stubEnv("REMO_ROOM_TOKEN", "room-test-secret");
+    vi.stubEnv("REMO_AGENT_TOKEN", "");
+    vi.stubEnv("REMO_API_URL", "https://boards.example.test/api/");
+    const fetch = vi.fn();
+    for (const [body, status = 200] of responses) {
+      fetch.mockResolvedValueOnce(Response.json(body, { status }));
+    }
+    vi.stubGlobal("fetch", fetch);
+    const { handleRequest } = await import("../../scripts/mcp-server.mjs");
+    const request = (method, params) => handleRequest({ jsonrpc: "2.0", id: 1, method, params });
+    const call = (name, args) => request("tools/call", { name, arguments: args });
+    return { fetch, request, call };
+  }
+
+  it("uses only the room tools and maps append and paginated reads to the grant API", async () => {
+    const { fetch, request, call } = await connect(
+      [{ result: { ids: { map: "frame-1", leaf: "sticky-1" }, connectorIds: [] }, version: 3 }],
+      [{ objects: [{ id: "frame-1" }], nextCursor: "next&a?" }],
+      [{ objects: [], nextCursor: null }],
+    );
+    const tools = await request("tools/list");
+    expect(tools.result.tools.map(({ name }) => name)).toEqual(["append_objects", "read_objects"]);
+
+    const objects = [
+      { id: "map", type: "frame", x: 0, y: 0, title: "Product feature map" },
+      { id: "leaf", type: "sticky_note", x: 80, y: 90, parentId: "map", content: "Research" },
+    ];
+    const written = await call("append_objects", { idempotencyKey: "seed-1", objects });
+    expect(written.result.isError).toBe(false);
+    expect(JSON.parse(written.result.content[0].text).result.ids.leaf).toBe("sticky-1");
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      "https://boards.example.test/api/external-agent/append",
+      expect.objectContaining({
+        method: "POST",
+        redirect: "error",
+        body: JSON.stringify({ objects }),
+        headers: expect.objectContaining({
+          Authorization: "Bearer room-test-secret",
+          "Idempotency-Key": "seed-1",
+        }),
+      }),
+    );
+
+    const page = await call("read_objects", { limit: 1 });
+    const { nextCursor } = JSON.parse(page.result.content[0].text);
+    await call("read_objects", { cursor: nextCursor, limit: 1 });
+    expect(fetch.mock.calls.slice(1).map(([url]) => url)).toEqual([
+      "https://boards.example.test/api/external-agent/objects?limit=1",
+      "https://boards.example.test/api/external-agent/objects?cursor=next%26a%3F&limit=1",
+    ]);
+  });
+
+  it("blocks board selection and agent-tool calls and reports a read refusal from the server", async () => {
+    const { fetch, call } = await connect([{ error: "ROOM_GRANT_READ_REQUIRED", message: "room-test-secret" }, 403]);
+    for (const [name, args] of [
+      ["list_boards", {}],
+      ["read_objects", { boardId: "another-board" }],
+      ["append_objects", { idempotencyKey: "bad\nkey", objects: [] }],
+    ]) {
+      expect((await call(name, args)).result.isError).toBe(true);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    const read = await call("read_objects");
+    expect(read.result.isError).toBe(true);
+    expect(read.result.content[0].text).toContain("HTTP 403");
+    expect(read.result.content[0].text).not.toContain("room-test-secret");
   });
 });

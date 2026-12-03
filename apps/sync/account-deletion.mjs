@@ -80,6 +80,7 @@ export const USER_REFERENCES = {
   "mail_outbox.user_id": "delete",
   "integration_tokens.owner_id": "delete",
   "integration_tokens.created_by": "keep",
+  "external_agent_grants.issuer_id": "delete",
   "org_apps.installed_by": "keep",
   "comment_threads.resolved_by": "keep",
   // The thread stays with the room; the copied names are cleared by the purge.

@@ -14,14 +14,15 @@ import { widgetMarkdown } from "./project.mjs";
 /** One command at a time per board: Yjs merges, but a stale check needs a queue. */
 const locks = new Map();
 
-async function withBoardLock(boardId, task) {
+export async function withBoardLock(boardId, task) {
   const previous = (locks.get(boardId) ?? Promise.resolve()).catch(() => {});
   const run = previous.then(task);
-  locks.set(boardId, run.catch(() => {}));
+  const tail = run.catch(() => {});
+  locks.set(boardId, tail);
   try {
     return await run;
   } finally {
-    // The chain keeps the lock alive for the next caller; nothing to release here.
+    if (locks.get(boardId) === tail) locks.delete(boardId);
   }
 }
 
