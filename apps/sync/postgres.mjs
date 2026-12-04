@@ -34,6 +34,7 @@ import { voteMethods } from "./pg/votes.mjs";
 import { commentMethods } from "./pg/comments.mjs";
 import { roomMergeMethods } from "./pg/room-merge.mjs";
 import { fileMethods } from "./pg/files.mjs";
+import { versionMethods } from "./pg/versions.mjs";
 import { billingMethods } from "./pg/billing.mjs";
 import { billingChangeMethods } from "./pg/billing-change.mjs";
 import { billingLetterMethods } from "./pg/billing-letters.mjs";
@@ -422,6 +423,7 @@ Object.assign(
   commentMethods,
   roomMergeMethods,
   fileMethods,
+  versionMethods,
   billingMethods,
   billingRenewalMethods,
   billingChangeMethods,

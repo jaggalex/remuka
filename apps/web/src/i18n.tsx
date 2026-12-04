@@ -65,6 +65,8 @@ import { enOperator } from "./i18n/en-operator";
 import { ruOperator } from "./i18n/ru-operator";
 import { enMfa } from "./i18n/en-mfa";
 import { ruMfa } from "./i18n/ru-mfa";
+import { enVersion } from "./i18n/en-version";
+import { ruVersion } from "./i18n/ru-version";
 
 const en = {
   ...hintStrings("en"),
@@ -85,6 +87,7 @@ const en = {
   ...enLegal,
   ...enOperator,
   ...enMfa,
+  ...enVersion,
 };
 
 type Key = keyof typeof en;
@@ -110,6 +113,7 @@ const ru: Record<Key, string> = {
   ...ruLegal,
   ...ruOperator,
   ...ruMfa,
+  ...ruVersion,
 };
 
 const STRINGS: Record<Lang, Record<Key, string>> = { en, ru };

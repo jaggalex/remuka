@@ -79,6 +79,11 @@ export function roomFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get("room");
 }
 
+/** `?version=` selects a saved snapshot inside the room (ADR-333). */
+export function versionFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get("version");
+}
+
 /** Room name, overridable with `?room=` for parallel experiments. */
 export function currentRoom(fallback = "board-main"): string {
   return roomFromUrl() ?? fallback;

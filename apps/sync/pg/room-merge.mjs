@@ -29,6 +29,8 @@ const SIMPLE = [
   "audit_events",
   "board_link_unlocks",
   "board_updates",
+  "board_version_copies",
+  "board_versions",
   "comment_threads",
   "comments",
   "files",

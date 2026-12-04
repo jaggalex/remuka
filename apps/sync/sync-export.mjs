@@ -41,6 +41,50 @@ export function backupDisposition(title) {
   return `attachment; filename="board.remuka-backup.json"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
+/**
+ * Export jobs are in-memory: they die with the process, like a download prompt.
+ *
+ * Kept at module scope because the version export route (`iam-api-versions.mjs`) creates
+ * a job through the same registry the completion route drains: one mechanism, two
+ * sources of work, not a second job table.
+ */
+const exportJobs = new Map();
+
+function pruneExportJobs() {
+  const cutoff = Date.now() - 60 * 60_000;
+  for (const [id, job] of exportJobs) {
+    if (job.createdAt < cutoff) exportJobs.delete(id);
+  }
+}
+
+/**
+ * Record one export job and return its id. `versionId` is present only for an export of
+ * a snapshot; the completion route then carries it into the audit row.
+ */
+export function createExportJob({
+  boardId,
+  orgId,
+  userId,
+  scope,
+  format,
+  objectCount = 0,
+  versionId = null,
+}) {
+  pruneExportJobs();
+  const jobId = randomUUID();
+  exportJobs.set(jobId, {
+    boardId,
+    orgId,
+    userId,
+    scope,
+    format,
+    objectCount,
+    versionId,
+    createdAt: Date.now(),
+  });
+  return jobId;
+}
+
 export function createExportRoutes({
   store,
   docs,
@@ -52,16 +96,6 @@ export function createExportRoutes({
   linkUnlockToken,
   emitMetric,
 }) {
-  /** Export jobs are in-memory: they die with the process, like a download prompt. */
-  const exportJobs = new Map();
-
-  function pruneExportJobs() {
-    const cutoff = Date.now() - 60 * 60_000;
-    for (const [id, job] of exportJobs) {
-      if (job.createdAt < cutoff) exportJobs.delete(id);
-    }
-  }
-
   /**
    * Board access for a request. `caller` is set when the command route already resolved
    * who is asking (a session or an integration token, ADR-096); export routes call this
@@ -409,17 +443,14 @@ export function createExportRoutes({
           return true;
         }
       }
-      pruneExportJobs();
-      const jobId = randomUUID();
       const objectCount = Number(body.objectCount ?? 0);
-      exportJobs.set(jobId, {
+      const jobId = createExportJob({
         boardId,
         orgId,
         userId: actorId,
         scope,
         format,
         objectCount,
-        createdAt: Date.now(),
       });
       await store.recordAudit?.({
         actorId,
@@ -458,14 +489,24 @@ export function createExportRoutes({
         boardId,
         action: "export.completed",
         subject: job.format,
-        after: { scope: job.scope, format: job.format, bytes },
+        after: {
+          scope: job.scope,
+          format: job.format,
+          bytes,
+          ...(job.versionId ? { versionId: job.versionId } : {}),
+        },
       });
       emitMetric({
         name: "export.completed",
         orgId,
         actorId,
         boardId,
-        props: { scope: job.scope, format: job.format, bytes },
+        props: {
+          scope: job.scope,
+          format: job.format,
+          bytes,
+          ...(job.versionId ? { versionId: job.versionId } : {}),
+        },
       });
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(JSON.stringify({ ok: true }));

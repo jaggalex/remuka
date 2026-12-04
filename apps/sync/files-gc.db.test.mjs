@@ -83,6 +83,18 @@ async function addImage(boardId, fileId) {
   );
 }
 
+/** A version row is the second kind of reference the collector has to honour (ADR-333). */
+async function addVersion(orgId, boardId, fileIds) {
+  const id = randomUUID();
+  await store.pool.query(
+    `insert into board_versions
+       (id, org_id, board_id, name, state, frame_count, file_ids)
+     values ($1, $2, $3, 'Held by a version', $4, 1, $5::uuid[])`,
+    [id, orgId, boardId, Buffer.from([0, 0]), fileIds],
+  );
+  return id;
+}
+
 async function putKeys(orgId, fileId) {
   for (const variant of FILE_VARIANTS) {
     await fileStore.put(fileKey(orgId, fileId, variant), Buffer.from("bytes"), {
@@ -206,5 +218,38 @@ suite("files GC (ADR-249 §5.4)", () => {
     expect(second).toMatchObject({ deleted: 0 });
     expect(after.unreferenced_since).toEqual(first.unreferenced_since);
     expect(after.status).toBe("ready");
+  });
+
+  it("keeps a file a version holds and releases it after the version is deleted", async () => {
+    const orgId = await createOrg("GC versions");
+    const roomId = await createRoom(orgId, "versions");
+    // Not uploaded to this room: the only thing that can hold it is the snapshot.
+    const fileId = await createFile(orgId, null);
+    await putKeys(orgId, fileId);
+    const versionId = await addVersion(orgId, roomId, [fileId]);
+
+    const gc = createFilesGc({ store, fileStore, log: { log() {}, error() {} } });
+    await gc.runOnce();
+
+    expect((await rows([fileId])).get(fileId)).toMatchObject({
+      status: "ready",
+      unreferenced_since: null,
+    });
+    expect(await store.fileUsedInBoard(fileId, roomId)).toBe(true);
+
+    await store.pool.query("delete from board_versions where id = $1", [versionId]);
+    await gc.runOnce();
+    expect((await rows([fileId])).get(fileId).unreferenced_since).not.toBeNull();
+
+    // Past the month-long grace window, the next pass removes keys and then the row.
+    await store.pool.query(
+      "update files set unreferenced_since = now() - interval '40 days' where id = $1",
+      [fileId],
+    );
+    const released = await gc.runOnce();
+    expect(released.deleted).toBeGreaterThanOrEqual(1);
+    expect((await rows([fileId])).get(fileId).status).toBe("deleted");
+    expect(await fileStore.list(`orgs/${orgId}/files/${fileId}/`)).toEqual([]);
+    expect(await store.fileUsedInBoard(fileId, roomId)).toBe(false);
   });
 });

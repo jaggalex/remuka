@@ -43,6 +43,7 @@ declare
 begin
   foreach t in array array[
     'boards', 'widgets', 'board_grants',
+    'board_versions', 'board_version_copies',
     'board_updates', 'kanban_cards', 'kanban_columns', 'kanban_swimlanes',
     'comments', 'comment_threads', 'board_links', 'board_link_unlocks',
     'command_runs', 'vote_sessions', 'agent_actions',

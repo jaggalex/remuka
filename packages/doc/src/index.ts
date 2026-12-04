@@ -1,4 +1,5 @@
 export * from "./board";
+export * from "./snapshot";
 export * from "./html";
 export * from "./markdown";
 export * from "./quiz";

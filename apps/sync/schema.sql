@@ -2039,5 +2039,74 @@ begin
   end if;
 end $$;
 
-insert into schema_meta (id, version) values (1, 47)
+/* ---------------------------------------------------------- versions (48) -- */
+-- A room version is an immutable snapshot, never a branch (ADR-333). The row keeps the
+-- authoritative Yjs document encoded at save time plus the two facts the list needs
+-- without opening it: how many frames it holds and which image files it still needs.
+-- There is no update path and no own grants, link or socket.
+alter table boards add column if not exists versions_enabled boolean not null default false;
+-- `{versionId, versionName, savedAt}` for a room created from a version. It is a plain
+-- label that survives deletion of the version row, so it is never re-read from it.
+alter table boards add column if not exists version_origin jsonb;
+
+create table if not exists board_versions (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs (id) on delete cascade,
+  board_id text not null references boards (id) on delete cascade,
+  name text not null,
+  created_by uuid references users (id) on delete set null,
+  created_at timestamptz not null default now(),
+  state bytea not null,
+  frame_count int not null,
+  -- The image files this snapshot needs (ADR-333, §"Images outlive the live document").
+  file_ids uuid[] not null default '{}'
+);
+
+create index if not exists board_versions_board_idx
+  on board_versions (board_id, created_at desc);
+-- The files collector asks "does any version hold this file?"; the GIN index answers it.
+create index if not exists board_versions_file_ids_idx
+  on board_versions using gin (file_ids);
+
+-- One row per successful "create a room from a version" call, so a retry with the same
+-- Idempotency-Key returns the room the first call created instead of a second copy.
+create table if not exists board_version_copies (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs (id) on delete cascade,
+  version_id uuid not null references board_versions (id) on delete cascade,
+  actor_id uuid references users (id) on delete set null,
+  idempotency_key text not null,
+  board_id text references boards (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (version_id, actor_id, idempotency_key)
+);
+create index if not exists board_version_copies_version_idx
+  on board_version_copies (version_id);
+create index if not exists board_version_copies_board_idx
+  on board_version_copies (board_id);
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'remo_app') then
+    grant select, insert, update, delete on board_versions, board_version_copies to remo_app;
+  end if;
+  -- Deployments that already enabled RLS must protect the new tables during migration.
+  if (select relrowsecurity from pg_class where oid = 'boards'::regclass) then
+    alter table board_versions enable row level security;
+    alter table board_versions force row level security;
+    drop policy if exists board_versions_tenant on board_versions;
+    create policy board_versions_tenant on board_versions
+      using (org_id = nullif(current_setting('app.org_id', true), '')::uuid)
+      with check (org_id = nullif(current_setting('app.org_id', true), '')::uuid);
+
+    alter table board_version_copies enable row level security;
+    alter table board_version_copies force row level security;
+    drop policy if exists board_version_copies_tenant on board_version_copies;
+    create policy board_version_copies_tenant on board_version_copies
+      using (org_id = nullif(current_setting('app.org_id', true), '')::uuid)
+      with check (org_id = nullif(current_setting('app.org_id', true), '')::uuid);
+  end if;
+end $$;
+
+insert into schema_meta (id, version) values (1, 48)
 on conflict (id) do update set version = excluded.version, updated_at = now();

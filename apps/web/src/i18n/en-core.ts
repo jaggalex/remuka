@@ -61,7 +61,7 @@ export const enCore = {
   "board.menuCopyLink": "Copy link",
   "board.menuTrash": "Delete room…",
   "board.rename": "Rename",
-  "board.boardSettings": "Room settings",
+  "board.boardSettings": "My canvas settings",
   "board.exportAction": "Export…",
   "board.restoreAction": "Restore from backup…",
   "board.duplicateAction": "Create a copy",
@@ -576,7 +576,7 @@ export const enCore = {
   "continue.tip.above": "Note above · Enter · drag for a line",
   "continue.tip.below": "Note below · Enter · drag for a line",
   "sticky.more": "More",
-  "settings.title": "Room settings",
+  "settings.title": "My canvas settings",
   "settings.close": "Close settings",
   "settings.note":
     "These are your own preferences: they are not written to the room and never reach a teammate. The JSON holds the same values.",

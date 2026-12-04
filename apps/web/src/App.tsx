@@ -12,6 +12,8 @@ import { roomFromUrl } from "./identity";
 import { readMailLinks } from "./mailLinks";
 import { Contained } from "./ErrorBoundary";
 import { ExternalAgentConsent } from "./ExternalAgentConsent";
+import { VersionViewer } from "./VersionViewer";
+import { versionFromUrl } from "./identity";
 
 /**
  * The room id selects the canvas. Invitation links start on the home route (ADR-179).
@@ -87,7 +89,9 @@ export function App() {
   return (
     <Contained scope="room">
       <LegalProvider>
-        {!inviteToken && roomFromUrl() ? (
+        {!inviteToken && roomFromUrl() && versionFromUrl() ? (
+          <VersionViewer roomId={roomFromUrl()!} versionId={versionFromUrl()!} />
+        ) : !inviteToken && roomFromUrl() ? (
           <BoardApp />
         ) : (
           <WorkspaceHome inviteToken={inviteToken} mail={mail} />
