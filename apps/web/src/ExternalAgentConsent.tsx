@@ -52,7 +52,6 @@ export function ExternalAgentConsent({ requestId }: { requestId: string }) {
   const [signInOpen, setSignInOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [mode, setMode] = useState<ExternalAgentMode>("append");
   const [duration, setDuration] = useState("60");
   const [error, setError] = useState<TranslationKey | null>(null);
   const [copied, setCopied] = useState(false);
@@ -64,7 +63,6 @@ export function ExternalAgentConsent({ requestId }: { requestId: string }) {
     void call<ConsentRequest>(route).then((body) => {
       if (!active) return;
       setRequest(body);
-      setMode(body.allowedModes.includes("append") ? "append" : "read_append");
       setNeedsSignIn(!body.signedIn);
     }).catch((failure: unknown) => {
       if (!active) return;
@@ -118,7 +116,7 @@ export function ExternalAgentConsent({ requestId }: { requestId: string }) {
     try {
       const result = await call<{ redirectUri?: string; status?: Decision }>(route, {
         method: "POST",
-        body: { decision, mode, expiresInMinutes: Number(duration) },
+        body: { decision, mode: "collaborate", expiresInMinutes: Number(duration) },
       });
       if (request.delegated && result.status) {
         setDelegatedDecision(result.status);
@@ -159,7 +157,7 @@ export function ExternalAgentConsent({ requestId }: { requestId: string }) {
         <Button
           variant="primary"
           onClick={() => void respond("allow")}
-          disabled={sending || !request.canIssue || !request.allowedModes.includes(mode) || !validExternalAgentDuration(duration)}
+          disabled={sending || !request.canIssue || !request.allowedModes.includes("collaborate") || !validExternalAgentDuration(duration)}
         >{t("externalAgent.allow")}</Button>
       </> : undefined}
     >
@@ -182,10 +180,8 @@ export function ExternalAgentConsent({ requestId }: { requestId: string }) {
             <p>{t("externalAgent.consentReturn", { origin: new URL(request.redirectUri).origin })}</p>
             {canDecide && request.canIssue && <>
               <ExternalAgentPermissionFields
-                modes={request.allowedModes} mode={mode} onMode={setMode}
                 duration={duration} onDuration={setDuration} disabled={sending}
               />
-              <p>{t("externalAgent.consentScope")}</p>
             </>}
             {canDecide && !request.canIssue && <Banner tone="info">{t("externalAgent.paid")}</Banner>}
             {request.delegated && request.signedIn && !request.canManage && (

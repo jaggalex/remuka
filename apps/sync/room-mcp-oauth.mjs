@@ -10,7 +10,7 @@ import { boardForResource, consentLifetime, openState, pendingSecret, pkceChalle
 
 export { roomMcpOrigin };
 const base = "/room-mcp-oauth";
-const scopes = ["room.append", "room.read"];
+const scopes = ["room.collaborate"];
 const opaque = () => randomBytes(32).toString("base64url");
 const oauthError = (res, error, status = 400) => json(res, status, { error });
 
@@ -56,11 +56,11 @@ function authorization(requestUrl, response, origin) {
       !/^[\w-]{43}$/.test(challenge ?? "") || (state && state.length > 512)) {
     return oauthError(response, "invalid_request");
   }
-  if (!requested.includes("room.append") || requested.some(s => !scopes.includes(s))) {
+  if (requested.length !== 1 || requested[0] !== scopes[0]) {
     return oauthError(response, "invalid_scope");
   }
   const ctx = { clientId, clientName: client.client_name, callback, resource, challenge, state,
-    roomId, read: requested.includes("room.read"), code: opaque(), expires: Date.now() + consentLifetime };
+    roomId, scope: scopes[0], code: opaque(), expires: Date.now() + consentLifetime };
   return redirect(response, consentUrl(origin, ctx, false));
 }
 
@@ -94,7 +94,7 @@ async function consent({ request, response, store }, origin, operation, ticket) 
     const resolved = orgId && session && await accessForBoard({ store, boardId: ctx.roomId, userId: session.user.id });
     const caps = resolved?.access?.capabilities ?? [];
     const canManage = Boolean(resolved?.access?.allowed && caps.includes("board.manage") && caps.includes("board.edit"));
-    const allowedModes = ctx.read ? ["append", "read_append"] : ["append"];
+    const allowedModes = ctx.scope === scopes[0] ? ["collaborate"] : [];
     if (request.method === "GET") {
       const room = canManage && await store.getIamBoard(ctx.roomId);
       return json(response, 200, {
@@ -110,7 +110,7 @@ async function consent({ request, response, store }, origin, operation, ticket) 
     if (!ctx.delegated && data.decision === "deny" && !canManage) return json(response, 200, result(ctx, false));
     if (!canManage) return fail(response, session ? 403 : 401, session ? "FORBIDDEN" : "AUTH_REQUIRED", "room manager required");
     const approved = data.decision === "allow";
-    if (approved && !allowedModes.includes(data.mode)) return oauthError(response, "invalid_scope");
+    if (approved && !allowedModes.includes(data.mode ?? "collaborate")) return oauthError(response, "invalid_scope");
     const secret = pendingSecret(ctx.code, ctx.clientId, ctx.callback, ctx.resource, ctx.challenge);
     try {
       if (approved) {
@@ -118,7 +118,7 @@ async function consent({ request, response, store }, origin, operation, ticket) 
           expiresInMinutes: data.expiresInMinutes ?? 60, secret, oauthRequestHash: requestHash });
       } else {
         const denied = await store.createExternalAgentGrant({ boardId: ctx.roomId, orgId, issuerId: session.user.id,
-          mode: "append", minutes: 1, hash: hashToken(secret), oauthRequestHash: requestHash, denied: true });
+          mode: "collaborate", minutes: 1, hash: hashToken(secret), oauthRequestHash: requestHash, denied: true });
         await store.recordAudit({ actorId: session.user.id, actorType: "user", sessionId: session.sessionId,
           orgId, boardId: ctx.roomId, action: "external_agent.grant.revoked", subject: denied.id });
       }
@@ -168,7 +168,7 @@ async function token(request, response, store, origin) {
     const grant = await store.exchangeRoomMcpCode(boardId, hash, hashToken(token));
     if (!grant) return oauthError(response, "invalid_grant");
     return json(response, 200, { access_token: token, token_type: "Bearer",
-      scope: grant.mode === "read_append" ? scopes.join(" ") : scopes[0],
+      scope: grant.mode === "collaborate" ? scopes[0] : grant.mode === "read_append" ? "room.append room.read" : "room.append",
       expires_in: Math.max(0, Math.floor((new Date(grant.expires_at).getTime() - Date.now()) / 1000)) });
   });
 }

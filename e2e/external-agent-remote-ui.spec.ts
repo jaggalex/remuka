@@ -22,7 +22,7 @@ async function authorizeEndpoint(page: Page, boardId: string): Promise<string> {
   url.search = new URLSearchParams({
     client_id: clientId, response_type: "code", redirect_uri: callback, resource: remote.href,
     code_challenge_method: "S256", code_challenge: createHash("sha256").update("v".repeat(43)).digest("base64url"),
-    state: "acceptance", scope: "room.append room.read",
+    state: "acceptance", scope: "room.collaborate",
   }).toString();
   return url.href;
 }
@@ -81,8 +81,7 @@ test("the signed-out OAuth flow preserves its consent ticket and returns to the 
     await expect(consent).toContainText("Product feature map");
     await expect(consent).toContainText("Remuka acceptance client");
     expect(guest.url() === request.href).toBe(true);
-    await expect(consent.getByRole("combobox", { name: "Permission" })).toHaveValue("append");
-    await consent.getByRole("combobox", { name: "Permission" }).selectOption("read_append");
+    await expect(consent.getByText(/edit the objects it creates/)).toBeVisible();
     await consent.getByRole("button", { name: "Allow access" }).click();
     await expect(guest.getByText("Authorization returned")).toBeVisible();
     expect(returned).toBe(true);
@@ -159,6 +158,7 @@ test("the manager of a frozen Free room can revoke a grant from before the downg
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "External agent" });
   await expect(dialog.getByText(/requires a plan with integrations/)).toBeVisible();
+  await expect(dialog.getByRole("listitem")).toContainText("Add only");
   await dialog.getByRole("button", { name: "Revoke access" }).click();
   await expect(dialog.getByText("No external sessions have active access.")).toBeVisible();
 });
