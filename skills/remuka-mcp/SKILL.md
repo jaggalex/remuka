@@ -1,11 +1,13 @@
 ---
 name: remuka-mcp
+metadata:
+  version: "1.1.0"
 description: Seed or extend a Remuka room through MCP. Use when asked to map product features by stream and team, develop a feature canvas, or continue work from objects already on a Remuka board.
 ---
 
 # Work on a Remuka board
 
-Use the connected Remuka MCP server for the selected room. If the tools are missing, ask for a room from the user and for the corresponding Remuka connection. The room manager issues and configures the grant. Keep grant secrets in the MCP client's configuration.
+Use the connected Remuka MCP server for the selected room. If the tools are missing, ask for a room from the user and for the corresponding Remuka connection. In SaaS, use the room MCP URL from Invite → External agent. The manager approves scope and expiry in the browser. The room organisation supplies the paid plan. Keep OAuth credentials in the client. A local stdio connection uses the grant in its private configuration.
 
 ## Seed a board
 

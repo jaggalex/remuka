@@ -48,7 +48,7 @@ describe("the stand's edge template", () => {
     }
   });
 
-  it("opens only the two application paths the stand itself needs", () => {
+  it("opens the provider, health and room MCP machine paths", () => {
     const open = LOCATIONS.filter((location) => /auth_basic off;/.test(location.body)).map(
       (location) => location.name,
     );
@@ -56,6 +56,7 @@ describe("the stand's edge template", () => {
     expect(open.sort()).toEqual(
       [
         "= /api/health",
+        "~ ^/(?:[.]well-known/oauth-authorization-server|api/room-mcp-oauth/(?:register|token|resource/[^/]+)|api/room-mcp/[^/]+)$",
         "/api/billing/webhooks/",
         "^~ /.well-known/acme-challenge/",
         "^~ /.well-known/acme-challenge/",
@@ -63,7 +64,10 @@ describe("the stand's edge template", () => {
       ].sort(),
     );
     // `/mcp` and the agent routes are not exempt: the catch-all keeps the login.
-    expect(APP).not.toMatch(/mcp[^{]*\{[^}]*auth_basic off/);
+    const machine = new RegExp(open.find((name) => name.startsWith("~ "))?.slice(2));
+    expect(machine.test("/api/room-mcp-oauth/authorize")).toBe(false);
+    expect(machine.test("/api/room-mcp-oauth/consent/1")).toBe(false);
+    expect(machine.test("/api/boards/1/external-agent-grants")).toBe(false);
   });
 
   it("keeps WebSocket upgrades on the socket location", () => {

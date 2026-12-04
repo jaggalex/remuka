@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
+import { roomTools, validateRoomTool } from "../apps/sync/room-mcp-tools.mjs";
 import { BRAND } from "../packages/brand/src/index.mjs";
 
 const API = String(process.env.REMO_API_URL ?? "http://localhost:1234").replace(/\/$/, "");
@@ -191,107 +192,20 @@ const agentTools = [
   },
 ];
 
-const localId = { type: "string", minLength: 1, maxLength: 100, pattern: "^[!-~]+$" };
-const roomTools = [
-  {
-    name: "append_objects",
-    description:
-      "Add a single package of new objects to the authorized room. For every object including frames, x and y locate its centre in absolute canvas coordinates. parentId sets membership only. Parent and connector identifiers refer to objects in the same package. Use notes, text or shapes as connector endpoints; frames cannot be endpoints. Reuse the same idempotency key and payload when retrying.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        idempotencyKey: { type: "string", minLength: 1, maxLength: 128, pattern: "^[!-~]+$" },
-        objects: {
-          type: "array",
-          minItems: 1,
-          maxItems: 200,
-          items: {
-            type: "object",
-            properties: {
-              id: localId,
-              type: { type: "string", enum: ["frame", "sticky_note", "text", "shape"] },
-              x: { type: "number", description: "Absolute canvas X of the object centre." },
-              y: { type: "number", description: "Absolute canvas Y of the object centre." },
-              width: { type: "number", exclusiveMinimum: 0 },
-              height: { type: "number", exclusiveMinimum: 0 },
-              content: { type: "string" },
-              title: { type: "string" },
-              parentId: localId,
-            },
-            required: ["id", "type", "x", "y"],
-            additionalProperties: false,
-          },
-        },
-        connectors: {
-          type: "array",
-          maxItems: 200,
-          items: {
-            type: "object",
-            properties: { from: localId, to: localId },
-            required: ["from", "to"],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ["idempotencyKey", "objects"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "read_objects",
-    description:
-      "Read one page of objects from the authorized room. Requires a Read and append grant. Use nextCursor from the previous page to continue.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        cursor: { type: "string", minLength: 1 },
-        limit: { type: "integer", minimum: 1, maximum: 200 },
-      },
-      additionalProperties: false,
-    },
-  },
-];
-
-function assertKeys(args, allowedKeys) {
-  if (!args || typeof args !== "object" || Array.isArray(args)) {
-    throw new Error("Tool arguments must be an object");
-  }
-  if (Object.keys(args).some((key) => !allowedKeys.includes(key))) {
-    throw new Error("Unexpected tool argument");
-  }
-}
-
 async function callRoomTool(name, args) {
+  validateRoomTool(name, args);
   if (name === "append_objects") {
-    assertKeys(args, ["idempotencyKey", "objects", "connectors"]);
     const { idempotencyKey, objects, connectors } = args;
-    if (typeof idempotencyKey !== "string" || !idempotencyKey ||
-      idempotencyKey.length > 128 || /[^!-~]/.test(idempotencyKey)) {
-      throw new Error("idempotencyKey must be 1–128 printable ASCII characters without spaces");
-    }
     return api("/external-agent/append", {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
       body: JSON.stringify({ objects, connectors }),
     });
   }
-  if (name === "read_objects") {
-    assertKeys(args, ["cursor", "limit"]);
-    const query = new URLSearchParams();
-    if (args.cursor !== undefined) {
-      if (typeof args.cursor !== "string" || !args.cursor) throw new Error("Invalid cursor");
-      query.set("cursor", args.cursor);
-    }
-    if (args.limit !== undefined) {
-      if (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 200) {
-        throw new Error("limit must be an integer from 1 to 200");
-      }
-      query.set("limit", String(args.limit));
-    }
-    const suffix = query.size ? `?${query}` : "";
-    return api(`/external-agent/objects${suffix}`);
-  }
-  throw new Error("Unknown room tool");
+  const query = new URLSearchParams();
+  if (args.cursor !== undefined) query.set("cursor", args.cursor);
+  if (args.limit !== undefined) query.set("limit", String(args.limit));
+  return api(`/external-agent/objects${query.size ? `?${query}` : ""}`);
 }
 
 /** Tool handlers are exported for tests and keep the transport below tiny. */

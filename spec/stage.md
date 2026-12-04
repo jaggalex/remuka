@@ -136,7 +136,8 @@ REMO_DOCS_ORIGIN=https://docs.stage.remuka.ru
   - `/api/billing/webhooks/` — уведомления провайдеров; они проверяются подписью
     (`apps/sync/billing-catalog-api.mjs`), а провайдер не умеет basic auth.
   - `/api/health` — проверка `release.sh` после выкладки.
-- Маршруты агентов закрыты HTTP Basic. Локальный MCP-сеанс отправляет учётные данные стенда и отдельный токен комнаты (ADR-330). [Выкладка и проверка внешнего агента](../docs/operations/stage.md#external-room-agent-acceptance).
+  - Для удалённого MCP открыты метаданные OAuth, регистрация клиента, обмен кода и URL ресурса комнаты. Ресурс требует OAuth-токен комнаты. Экран согласия и подтверждение менеджером остаются за HTTP Basic (ADR-331).
+- Маршруты локального адаптера закрыты HTTP Basic. Локальный MCP-сеанс отправляет учётные данные стенда и отдельный токен комнаты (ADR-330). [Выкладка и проверка внешнего агента](../docs/operations/stage.md#external-room-agent-acceptance).
 - `add_header X-Robots-Tag "noindex, nofollow" always;` на всех хостах; `/robots.txt` —
   `Disallow: /`.
 - WebSocket `/sync` за basic auth: браузеры передают сохранённые учётные данные в запросе
@@ -207,9 +208,10 @@ REMO_DOCS_ORIGIN=https://docs.stage.remuka.ru
       `/api/health` обоих — `"stage": true`, свои `commit` и `schema`.
 - [ ] Аккаунт, созданный на `app.stage.remuka.ru`, не входит на `app.stage.remuka.com`
       (S-15); базы физически разные (`stage-ru-postgres`, `stage-eu-postgres`).
-- [ ] Без логина basic auth любой хост стенда отвечает 401; `/api/health` и
+- [ ] Без логина basic auth браузерный вход на хост стенда отвечает 401; `/api/health` и
       `/api/billing/webhooks/...` — без него. Тестовый вебхук ЮKassa доходит и меняет статус
       платежа.
+- [ ] На URL удалённого MCP клиент получает OAuth challenge, проходит авторизацию и добавляет объект. После отзыва следующий вызов отклоняется.
 - [ ] Работа вдвоём в комнате (S-32) идёт по WebSocket в Chrome, Firefox и Safari за basic
       auth.
 - [ ] Cookie `app.remuka.ru` не отправляются на `app.stage.remuka.ru` (DevTools → Cookies).
