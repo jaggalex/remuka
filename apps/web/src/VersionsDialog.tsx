@@ -11,6 +11,7 @@ import {
   Spinner,
   type MenuItem,
 } from "@remo/ui";
+import { HelpLink } from "./help/HelpLink";
 import { useI18n } from "./i18n";
 import { useMenuFocus } from "./useMenuFocus";
 import { defaultVersionName, formatVersionStamp } from "./version";
@@ -231,6 +232,7 @@ export function VersionsDialog({
         title={heading}
         description={t("version.description")}
         size="md"
+        help={<HelpLink topicId="room.versions" />}
         onClose={onClose}
         footer={
           canSave ? (

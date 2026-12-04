@@ -1,0 +1,26 @@
+{
+  "id": "room.versions",
+  "type": "how-to",
+  "title": {
+    "ru": "Версии комнаты",
+    "en": "Room versions"
+  },
+  "summary": {
+    "ru": "Сохранить снимок комнаты, открыть его для просмотра и начать с него отдельную комнату.",
+    "en": "Save a room snapshot, open it for viewing and start a separate room from it."
+  },
+  "related": [
+    "room.panel",
+    "export.backup",
+    "access.roles"
+  ],
+  "verifiedAgainst": "2026-12-04",
+  "audience": "public",
+  "sourceLocale": "ru",
+  "translations": {
+    "en": {
+      "sourceHash": "sha256:ce685034cd9f0203b1815ef0cfdadde84eb34e07b882ba3320d8ff109a8a16e4",
+      "targetHash": "sha256:3bc9d3c79f52a2f3e269b0ad1ea94807b535c1ae6102b22a6e4edfe4afb7db46"
+    }
+  }
+}

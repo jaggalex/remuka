@@ -117,8 +117,8 @@ _Tree facts, checked by `pnpm state:check`; run facts are printed by the command
 | ADR | 333, latest ADR-333 |
 | Schema version | 48 |
 | Browser scenarios | 439 in 94 files |
-| Help topics | 48 (RU + EN) |
-| Portal pages | 86 |
+| Help topics | 49 (RU + EN) |
+| Portal pages | 87 |
 | Baselines | 86 product + 12 DS |
 | Largest file | `apps/web/src/BillingPanel.tsx` — 800 lines |
 <!-- generated:state:end -->

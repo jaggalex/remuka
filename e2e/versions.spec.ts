@@ -49,6 +49,14 @@ test("a manager saves a version, opens it read-only and creates a room from it",
     .toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  // The export paints the snapshot through the audited version job.
+  await page.getByRole("button", { name: "Экспорт…" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Скачать PNG" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.png$/);
+
   await page.getByRole("button", { name: "Создать комнату из версии" }).click();
   const create = page.getByRole("dialog", { name: "Создать комнату из версии" });
   await create.getByLabel("Название комнаты").fill("Версии — эксперимент");
@@ -91,6 +99,18 @@ test("a frame copied in a version pastes into another room, and deletion closes 
   await page.mouse.click(600, 400);
   await page.keyboard.press("Meta+v");
   await expect(page.locator(".rm-toaster")).toContainText("Вставлено");
+
+  // Turning versions off keeps the history readable and hides saving.
+  await openBoard(page, account.boardId, { template: "empty", lang: "ru" });
+  await openBoardMenu(page, "propertiesAccess");
+  await page.getByRole("menuitem", { name: "Настройки комнаты…" }).click();
+  const roomSettings = page.getByRole("dialog", { name: "Настройки комнаты" });
+  await roomSettings.locator(".rm-switch").first().click();
+  await roomSettings.getByRole("button", { name: "Открыть версии…" }).click();
+  const offList = page.getByRole("dialog", { name: "Версии комнаты" });
+  await expect(offList.getByRole("button", { name: "Сохранить версию" })).toHaveCount(0);
+  await expect(offList).toContainText("Снимок для переноса");
+  await offList.getByRole("button", { name: "Закрыть" }).click();
 
   // Deleting the version closes its link and leaves the created room alone.
   const listed = await page.request.get(`/api/boards/${account.boardId}/versions`);

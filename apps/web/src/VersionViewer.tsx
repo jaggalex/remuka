@@ -6,7 +6,7 @@ import { rotatedBounds } from "@remo/model";
 import { api } from "./api";
 import { encodeFragment, writeClipboard } from "./clipboard";
 import { canvasPaletteFromTokens } from "./canvasPalette";
-import { buildPdfFromJpeg, canvasToBlob, renderScope } from "./exportRender";
+import { buildPdfFromJpeg, canvasToBlob, preloadExportImages, renderScope } from "./exportRender";
 import { useI18n } from "./i18n";
 import { useNotices } from "./notices";
 import { loadSettings } from "./settings";
@@ -81,6 +81,15 @@ export function VersionViewer({ roomId, versionId }: { roomId: string; versionId
             done: t("card.status.done"),
           },
         };
+        // Pictures are held by the version's file ids; the file route accepts them
+        // because the collector and the read path both know about a version's holds.
+        const images = await preloadExportImages({
+          widgets: snapshot.widgets,
+          kanbanStates: snapshot.kanbanStates,
+          selectedIds: [],
+          scope: "board",
+          scale: 1.5,
+        });
         const result = renderScope({
           widgets: snapshot.widgets,
           kanbanStates: snapshot.kanbanStates,
@@ -89,6 +98,8 @@ export function VersionViewer({ roomId, versionId }: { roomId: string; versionId
           settings,
           theme: theme as never,
           scale: 1.5,
+          image: images.image,
+          imageUnavailable: images.unavailable,
         });
         if (!result) {
           if (alive) setStatus("ready");
@@ -181,6 +192,13 @@ export function VersionViewer({ roomId, versionId }: { roomId: string; versionId
         scope: "board",
         objectCount: snapshot.widgets.length,
       });
+      const images = await preloadExportImages({
+        widgets: snapshot.widgets,
+        kanbanStates: snapshot.kanbanStates,
+        selectedIds: [],
+        scope: "board",
+        scale: 2,
+      });
       const paintedView = renderScope({
         widgets: snapshot.widgets,
         kanbanStates: snapshot.kanbanStates,
@@ -189,6 +207,8 @@ export function VersionViewer({ roomId, versionId }: { roomId: string; versionId
         settings: loadSettings(),
         theme: theme as never,
         scale: 2,
+        image: images.image,
+        imageUnavailable: images.unavailable,
       });
       if (!paintedView) throw new Error("EMPTY_BOARD");
       let blob: Blob;
