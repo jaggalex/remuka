@@ -7,6 +7,7 @@ import { formatMoment } from "./format";
 import { useI18n } from "./i18n";
 import { EmailVerificationNeeded, InviteSent } from "./InviteFeedback";
 import { HelpLink } from "./help/HelpLink";
+import { useChromeSurface } from "./chromeSurfaces";
 import { roleSourceLine } from "./roleSource";
 
 /**
@@ -50,6 +51,7 @@ export function ShareDialog({
   onClose: () => void;
 }) {
   const { t, lang } = useI18n();
+  const chrome = useChromeSurface();
   const [grants, setGrants] = useState<Grant[]>([]);
   const [members, setMembers] = useState<OrgMember[]>([]);
   const [email, setEmail] = useState("");
@@ -226,6 +228,14 @@ export function ShareDialog({
       onClose={onClose}
     >
       <div className="share-body">
+        {chrome.can.externalAgent && (
+          <Button variant="ghost" icon="agent" onClick={() => {
+            onClose();
+            chrome.run("room.externalAgent");
+          }}>
+            {t("externalAgent.title")}
+          </Button>
+        )}
         {error && <Banner tone="danger">{error}</Banner>}
 
         <section className="share-group" aria-labelledby="share-invite-title">

@@ -534,3 +534,20 @@ on production (`spec/stage.md` §5, §8).
 
 After part B, `spec/stage.md` §8 is the complete acceptance list; this section is the
 deployment view of the same checks.
+
+## External room agent acceptance
+
+Deploy the same CI-approved `main` revision to both stage installations. From the clean product checkout run these commands in order, waiting for each to report `Published`.
+
+```sh
+REMO_DEPLOY_ENV_FILE=.config/remo/stage-ru.env.local bash deploy/release.sh
+REMO_DEPLOY_ENV_FILE=.config/remo/stage-eu.env.local bash deploy/release.sh
+```
+
+1. On each application host read `/api/health`. Check `stage: true`, compare `commit` with `git rev-parse HEAD` and `schema` with `apps/sync/schema-version.mjs`. The external room grants table first ships in schema 45. The release controller applies the migration.
+2. Sign in through the stage edge and open an empty test room as its manager. In the room header select **Invite → External agent → Read and add → Create access**. Copy the configuration into a private MCP client on your own computer. Replace the script placeholder with an absolute path from the same checkout. Keep the HTTPS API URL of the zone that issued the grant.
+3. In the MCP server’s environment set `REMO_STAGE_HTTP_AUTH` to your own stage edge login and password joined by a colon. Retain the issued `REMO_ROOM_TOKEN`. The local stdio process sends HTTP Basic to the edge and the room token to the stage API. The edge configuration already forwards these request headers.
+4. Start a new external session with the [Remuka skill and client setup](../../guide/how-to/connect-integration/en.md). Ask it to read the room, add a frame with two feature notes, then read the result. Inspect the same objects in the browser. Add a note by hand and ask the session to quote it. Check the notes fit inside the frame.
+5. Revoke the grant in **Invite → External agent**. A new read with the same session must return HTTP 401. Repeat with a fresh grant from the other zone. Record the zone, commit and results. Keep credentials out of evidence.
+
+A 401 with a Basic challenge comes from the edge. A JSON error with `ROOM_GRANT_INVALID` comes from the room service. A 403 with `SCOPE_REQUIRED` on read means the grant was issued in add-only mode.

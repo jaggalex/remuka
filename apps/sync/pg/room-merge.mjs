@@ -35,7 +35,7 @@ const SIMPLE = [
   "vote_sessions",
 ];
 
-/** Tables with their own uniqueness on top of `board_id`; duplicates are dropped first. */
+/** Tables with separate merge rules or whose source rows are removed by cascade. */
 const SPECIAL = [
   "widgets",
   "kanban_columns",
@@ -48,6 +48,9 @@ const SPECIAL = [
   "agent_change_sets",
   "agent_tasks",
   "board_agents",
+  // Keep the grant bound to the exact room issued. Its source-room row expires
+  // with the duplicate board, and grants already on the canonical board stay.
+  "external_agent_grants",
 ];
 
 /** An empty Yjs state update is two bytes; anything longer carries content. */

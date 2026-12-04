@@ -223,6 +223,7 @@ export const accountMethods = {
         await client.query("delete from sessions where user_id = $1", [userId]);
         await client.query("delete from auth_tokens where user_id = $1", [userId]);
         await client.query("delete from integration_tokens where owner_id = $1", [userId]);
+        await client.query("delete from external_agent_grants where issuer_id = $1", [userId]);
         await client.query(
           `delete from agent_tokens
             where agent_id in (select id from agents where owner_id = $1)`,
@@ -435,6 +436,7 @@ export const accountMethods = {
         // The shell lock's rows are a counter, not history (schema 39): they go too.
         await client.query("delete from mfa_cli_attempts where user_id = $1", [userId]);
         await client.query("delete from integration_tokens where owner_id = $1", [userId]);
+        await client.query("delete from external_agent_grants where issuer_id = $1", [userId]);
         await client.query("delete from admin_roles where user_id = $1", [userId]);
         await client.query("delete from org_memberships where user_id = $1", [userId]);
         await client.query("delete from team_memberships where user_id = $1", [userId]);

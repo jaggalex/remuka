@@ -19,8 +19,8 @@
   "sourceLocale": "ru",
   "translations": {
     "en": {
-      "sourceHash": "sha256:ee03c823a2e8352c683813f35fa6aac4cf40a800df7353b436d48206dea1b194",
-      "targetHash": "sha256:f1bc83b4ef12591eca6939b2b28ab07ca25ddc08ef9d86757dde8818d0a7dded"
+      "sourceHash": "sha256:345c996bb1f3eb32db6f1c5b555716d35964c500dfa0f1392215b706620485d7",
+      "targetHash": "sha256:ed5a4341e41924e2652c01b1295c9832cc2ac2e08242453111ef4e996456e647"
     }
   }
 }

@@ -150,6 +150,17 @@ const REGISTERED_CHROME_COMMANDS: readonly ChromeCommand[] = [
     run: (ctx) => ctx.run("room.access"),
   },
   {
+    id: "room.externalAgent",
+    title: "externalAgent.title",
+    icon: "agent",
+    synonyms: { ru: ["mcp", "внешний агент"], en: ["mcp", "external agent"] },
+    intent: "room",
+    surfaces: ["header", "palette"],
+    hideWhenUnavailable: true,
+    available: allow("externalAgent", "share.forbidden"),
+    run: (ctx) => ctx.run("room.externalAgent"),
+  },
+  {
     id: "room.export",
     title: "board.exportAction",
     icon: "download",

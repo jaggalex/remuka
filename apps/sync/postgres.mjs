@@ -28,6 +28,7 @@ import { eventMethods } from "./pg/events.mjs";
 import { mailMethods } from "./pg/mail.mjs";
 import { webhookMethods } from "./pg/webhooks.mjs";
 import { integrationMethods } from "./pg/integrations.mjs";
+import { externalAgentMethods } from "./pg/external-agent.mjs";
 import { appMethods } from "./pg/apps.mjs";
 import { voteMethods } from "./pg/votes.mjs";
 import { commentMethods } from "./pg/comments.mjs";
@@ -415,6 +416,7 @@ Object.assign(
   mailMethods,
   webhookMethods,
   integrationMethods,
+  externalAgentMethods,
   appMethods,
   voteMethods,
   commentMethods,

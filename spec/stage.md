@@ -136,8 +136,7 @@ REMO_DOCS_ORIGIN=https://docs.stage.remuka.ru
   - `/api/billing/webhooks/` — уведомления провайдеров; они проверяются подписью
     (`apps/sync/billing-catalog-api.mjs`), а провайдер не умеет basic auth.
   - `/api/health` — проверка `release.sh` после выкладки.
-- `/mcp` и маршруты агентов (`nginx-remo-agents.conf`) остаются за basic auth: внешние клиенты
-  на стенде не нужны. Нужны будут — отдельное решение.
+- Маршруты агентов закрыты HTTP Basic. Локальный MCP-сеанс отправляет учётные данные стенда и отдельный токен комнаты (ADR-330). [Выкладка и проверка внешнего агента](../docs/operations/stage.md#external-room-agent-acceptance).
 - `add_header X-Robots-Tag "noindex, nofollow" always;` на всех хостах; `/robots.txt` —
   `Disallow: /`.
 - WebSocket `/sync` за basic auth: браузеры передают сохранённые учётные данные в запросе

@@ -12411,3 +12411,21 @@ A downgrade stores a scheduled price snapshot on the subscription. At the old pe
 **Decision.** Show comment access in the read-only header when the access response grants commenting. Present structured plan refusals from the sharing dialog through the existing plan notice and billing entry point.
 
 **Consequences.** The server continues to decide access. The dialog preserves the intended role when an invitation is refused.
+
+## ADR-329: An external MCP session can append to one room
+
+**Context.** Seed a product feature map from an external AI session, then let a collaborator give another session enough context to extend the map.
+
+**Decision.** A room manager issues and revokes an opaque grant for one room. It expires after one hour by default and at most 24 hours. Store its hash. The modes are append and read plus append. Recheck the issuer's current room management and editing rights on every request. Keep the existing agent key and integration token contracts. The local stdio server selects this mode through `REMO_ROOM_TOKEN`, held in its environment.
+
+The scoped service uses `GET/POST /boards/:id/external-agent-grants`, `DELETE /boards/:id/external-agent-grants/:grantId`, `POST /external-agent/append` and `GET /external-agent/objects`. The two data routes derive their room from the grant. Grant creation accepts `{mode, expiresInMinutes?}`, returns `{grant, secret}`, and lists return `{grants}`. The modes on the wire are `append` and `read_append`. List records include ID, mode, expiry and revocation. Append accepts `{objects, connectors?}` and an `Idempotency-Key`. Objects use client-local `id`, type, x/y, optional width/height/content and optional parentId. Links use local `from` and `to`; parent IDs must refer to a frame in this package. The result maps client IDs to new room IDs. Read returns `{objects, nextCursor}` and accepts cursor and limit. Expose precisely the corresponding MCP tools and keep the existing agent tools in their own mode.
+
+Validate the complete package before committing a single room update. Reuse normal item and connector semantics. Bound package and read page sizes. Audit issuance, revocation and data use without logging the secret or document content. Access remains unavailable after revocation, including retries. Incremental collaboration projects current room objects from the live document. A legacy room merge removes grants belonging to the deleted duplicate, keeping grants on the surviving room.
+
+## ADR-330: Open external room access from Invite and authenticate the stage edge
+
+**Context.** Room managers look for access controls under Invite. On the test stand, nginx needs the Authorization header for the tester's HTTP Basic credentials while the room API ordinarily uses it for the bearer grant.
+
+**Decision.** Invite opens the existing external-agent command when that command is available. For a stage room behind HTTP Basic, the local MCP client can send the tester's credentials over HTTPS in Authorization and the room grant in X-Remo-Room-Token. Only the two room data routes on a stage installation accept this combination. The normal bearer contract remains available. The stage edge continues to require its own credentials.
+
+**Consequences.** Stage testers configure their private edge credentials locally. Browser-issued grants and the room's permissions, expiry and revocation work the same way on both transports.

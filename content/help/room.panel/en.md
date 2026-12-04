@@ -37,3 +37,7 @@ There are no **Shadow** items when the selection holds a sticky note or a card: 
 - One panel at a time: opening comments or the agent closes this one; `Esc` closes the open one.
 - On an object bar, `⋯` opens the same menu as a right click. Choose **Properties…** to open the panel.
 - The card filter shows only with nothing selected: after **Select cards** the found cards are selected, and the panel shows them.
+
+## External agent
+
+In the room header, click **Invite**, then **External agent**. You can also use **Find an action**. To seed the room from an external MCP session, grant add access and copy the configuration. To let the agent see the current map and your team's edits, grant read and add access. You can revoke access in the same dialog.

@@ -69,6 +69,7 @@ export const CHROME_CONTROLS = Object.freeze([
   { id: "room.properties", where: "menu" },
   { id: "room.access", where: "menu" },
   { id: "room.export", where: "menu" },
+  { id: "room.externalAgent", where: "menu" },
   { id: "room.restore", where: "menu" },
   { id: "room.duplicate", where: "menu" },
   { id: "room.copyLink", where: "menu" },

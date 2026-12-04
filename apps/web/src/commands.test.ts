@@ -300,6 +300,7 @@ describe("the chrome registry", () => {
       duplicate: true,
       delete: true,
       access: true,
+      externalAgent: true,
       facilitate: true,
       agents: true,
       askAgents: true,
@@ -408,7 +409,7 @@ describe("the chrome registry", () => {
   });
 
   it("partitions each room command once and keeps its permission policy at either level", () => {
-    const can: ChromeContext["can"] = { rename: true, access: true, export: true, import: true,
+    const can: ChromeContext["can"] = { rename: true, access: true, externalAgent: true, export: true, import: true,
       duplicate: true, delete: true, templates: true, apps: true };
     for (const abilities of [can, {}]) {
       const ctx = { can: abilities, run: vi.fn() };
@@ -416,7 +417,9 @@ describe("the chrome registry", () => {
         { png: !!abilities.export, pdf: !!abilities.export, backup: !!abilities.import });
       const ids = (group: typeof rows.more) => group.flatMap(item => "commandId" in item ? [item.commandId] : []);
       expect(Object.values(rows).flatMap(ids).sort()).toEqual(menuCommands(["room"], ctx).map(c => c.id).sort());
-      expect(ids(rows.propertiesAccess)).toEqual(["room.properties", "room.access"]);
+      expect(ids(rows.propertiesAccess)).toEqual([
+        "room.properties", "room.access", ...("externalAgent" in abilities ? ["room.externalAgent"] : []),
+      ]);
       const access = rows.propertiesAccess.find(item => "commandId" in item && item.commandId === "room.access");
       expect(access).toMatchObject({ disabled: !("access" in abilities) });
       expect(ids(rows.document)).toEqual("export" in abilities ? ["room.export", "room.copyLink"] : ["room.copyLink"]);

@@ -4,12 +4,12 @@
   "status": "available",
   "order": 30,
   "title": {
-    "ru": "Подключить интеграцию: токен, команда, вебхук",
-    "en": "Connect an integration: token, command, webhook"
+    "ru": "Подключить внешнего агента или интеграцию",
+    "en": "Connect an external agent or integration"
   },
   "summary": {
-    "ru": "Выпустить токен, выполнить первую команду, настроить вебхук и проверить подпись — по шагам.",
-    "en": "Issue a token, run the first command, configure the webhook and verify the signature — step by step."
+    "ru": "Подключить внешнего агента к комнате, выпустить токен интеграции и настроить вебхук.",
+    "en": "Connect an external agent to a room, issue an integration token and configure a webhook."
   },
   "related": [
     "capabilities/tokens",
@@ -17,11 +17,11 @@
     "reference/api",
     "reference/events"
   ],
-  "updated": "2026-10-28",
+  "updated": "2026-12-03",
   "translations": {
     "en": {
-      "sourceHash": "sha256:e184854915914a253e53ebeec218128a9138e74331f1888daa9b81f3bef7ff96",
-      "targetHash": "sha256:00e066f01bf67f6f7dbd2589d3480b013fb41640aed1ac202c6851d4cc412a32"
+      "sourceHash": "sha256:b5712b3250eb718797bfc2d10eac99c689e1ed196bee7ac1a9c5d69f383efc7a",
+      "targetHash": "sha256:b68df9d583ef81077974b7200728d5a4524192d59e6add92915e1df3f8dba058"
     }
   }
 }

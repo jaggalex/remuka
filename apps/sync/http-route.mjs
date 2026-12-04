@@ -13,6 +13,7 @@ const ROUTE_FAMILIES = new Set([
   "auth",
   "boards",
   "chrome",
+  "external-agent",
   "files",
   "health",
   "home",
