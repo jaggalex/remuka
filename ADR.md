@@ -12442,7 +12442,7 @@ New room grants allow reading, rendering, appending and correcting objects creat
 
 ## ADR-333: A room version is an immutable snapshot, never a branch
 
-**Status:** proposed (2026-12-04). Scope: the first delivery of «Версии комнаты» (`remuka-internal/spec/canvas-versions-ux.md`).
+**Status:** accepted (2026-12-04, owner instructed the branch to be merged into main). Scope: the first delivery of «Версии комнаты» (`remuka-internal/spec/canvas-versions-ux.md`).
 
 **Context.** A team agrees a decision on the canvas and needs to return to exactly that state later, while the live room keeps moving. Treating each saved state as a room would create branches, merges and conflicts. The owner chose a snapshot model and named the boundaries. On images: «Да в Д1». On deletion: «нужно еще добавить возможность удаления версии автором». On creating a room from a version: «Как «Создать копию»». On notifications: «Уведомлять не будем». On plan limits: «нет».
 
