@@ -436,7 +436,7 @@ function legendHeight(threads: readonly ExportCommentThread[]): number {
  * and still leaves the board readable at a low alpha. It is drawn after the comment
  * legend so the whole exported sheet carries it (`spec/stage.md` §5).
  */
-function paintWatermark(
+export function paintWatermark(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,

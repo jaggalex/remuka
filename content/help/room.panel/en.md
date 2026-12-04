@@ -40,4 +40,4 @@ There are no **Shadow** items when the selection holds a sticky note or a card: 
 
 ## External agent
 
-In the room header, click **Invite**, then **External agent**. You can also use **Find an action**. To seed the room from an external MCP session, grant add access and copy the configuration. To let the agent see the current map and your team's edits, grant read and add access. You can revoke access in the same dialog.
+In the room header, click **Invite**, then **External agent**. Copy the room’s MCP URL into a Streamable HTTP client and authorize it in the browser. The agent can read the room, render the room or a frame, add objects and correct its own additions. A room manager with edit rights can issue access when the organisation plan includes integrations. Use the same dialog to download the skill, copy an example or revoke access.

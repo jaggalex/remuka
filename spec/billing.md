@@ -160,7 +160,7 @@ type Entitlements = {
 | `export.no_watermark` | PNG без водяного знака | `sync-export.mjs` (клиент рисует знак, сервер решает, нужен ли он) |
 | `link.protect` | пароль и срок действия публичной ссылки | `iam-api-boards.mjs` |
 | `roles.advanced` | роли «комментатор», «совладелец» и команды | `iam-api-boards.mjs`, `iam-api-org.mjs` |
-| `integrations` | вебхук, токены интеграций, MCP, панели приложений | `webhook-api.mjs`, `integration-api.mjs`, `app-api.mjs` |
+| `integrations` | вебхук, токены интеграций, MCP, панели приложений | `webhook-api.mjs`, `integration-api.mjs`, `app-api.mjs`, `external-agent-api.mjs` |
 | `agents.unlimited` | агенты без месячного лимита задач | `agent-api*.mjs` |
 
 Лимиты:

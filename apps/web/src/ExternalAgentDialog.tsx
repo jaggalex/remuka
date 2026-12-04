@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
-import { Banner, Button, Dialog, Input, Select, Textarea } from "@remo/ui";
+import { Banner, Button, Dialog, Input, Textarea } from "@remo/ui";
+import skillUrl from "../../../skills/remuka-mcp/SKILL.md?url";
 import { ApiError, call } from "./apiCall";
 import { writeClipboard } from "./clipboard";
 import { useI18n } from "./i18n";
-
-type GrantMode = "append" | "read_append";
+import {
+  ExternalAgentPermissionFields,
+  type ExternalAgentMode,
+  validExternalAgentDuration,
+} from "./ExternalAgentPermissionFields";
 
 interface RoomGrant {
   id: string;
-  mode: GrantMode;
+  mode: ExternalAgentMode;
   expiresAt: string;
   revokedAt: string | null;
 }
@@ -28,11 +32,17 @@ function clientConfig(secret: string) {
   }, null, 2);
 }
 
-export function ExternalAgentDialog({ boardId, onClose }: { boardId: string; onClose: () => void }) {
+export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
+  boardId: string;
+  onClose: () => void;
+  onSeePlans: () => void;
+}) {
   const { t, lang } = useI18n();
   const route = `/boards/${encodeURIComponent(boardId)}/external-agent-grants`;
   const [grants, setGrants] = useState<RoomGrant[] | null>(null);
-  const [mode, setMode] = useState<GrantMode>("append");
+  const [canIssue, setCanIssue] = useState(false);
+  const [requiresUpgrade, setRequiresUpgrade] = useState(false);
+  const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [duration, setDuration] = useState("60");
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<string | null>(null);
@@ -41,13 +51,20 @@ export function ExternalAgentDialog({ boardId, onClose }: { boardId: string; onC
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [copiedItem, setCopiedItem] = useState<"url" | "example" | null>(null);
+  const example = t("externalAgent.example");
 
   useEffect(() => {
     if (!loading) return;
     let active = true;
-    void call<{ grants: RoomGrant[] }>(route)
-      .then(({ grants }) => {
-        if (active) setGrants(grants);
+    void call<{ grants: RoomGrant[]; canIssue: boolean; requiresUpgrade: boolean; remoteUrl: string | null }>(route)
+      .then((result) => {
+        if (active) {
+          setGrants(result.grants);
+          setCanIssue(result.canIssue);
+          setRequiresUpgrade(result.requiresUpgrade);
+          setRemoteUrl(result.remoteUrl);
+        }
       })
       .catch((failure: unknown) => {
         if (active) setError(failure instanceof ApiError && failure.status === 403 ? "share.forbidden" : "externalAgent.failed");
@@ -65,7 +82,11 @@ export function ExternalAgentDialog({ boardId, onClose }: { boardId: string; onC
     try {
       await operation();
     } catch (failure) {
-      setError(failure instanceof ApiError && failure.status === 403 ? "share.forbidden" : "externalAgent.failed");
+      if (failure instanceof ApiError && failure.status === 402) {
+        setCanIssue(false);
+        setRequiresUpgrade(true);
+      }
+      else setError(failure instanceof ApiError && failure.status === 403 ? "share.forbidden" : "externalAgent.failed");
     } finally {
       setPending(null);
     }
@@ -73,7 +94,7 @@ export function ExternalAgentDialog({ boardId, onClose }: { boardId: string; onC
   const issue = () => change("issue", async () => {
     const { grant, secret } = await call<{ grant: RoomGrant; secret: string }>(route, {
       method: "POST",
-      body: { mode, expiresInMinutes: Number(duration) },
+      body: { mode: "collaborate", expiresInMinutes: Number(duration) },
     });
     setGrants((current) => [grant, ...(current ?? [])]);
     setIssued({ id: grant.id, secret });
@@ -87,8 +108,7 @@ export function ExternalAgentDialog({ boardId, onClose }: { boardId: string; onC
     if (issued?.id === id) setIssued(null);
   });
 
-  const minutes = Number(duration);
-  const validDuration = Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440;
+  const validDuration = validExternalAgentDuration(duration);
   const visibleGrants = grants?.filter((grant) => !grant.revokedAt && Date.parse(grant.expiresAt) > Date.now());
   const formatDate = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
 
@@ -110,57 +130,77 @@ export function ExternalAgentDialog({ boardId, onClose }: { boardId: string; onC
             </Button>
           </div>
         )}
-        {grants && (
-          <form className="external-agent-content" onSubmit={(event) => {
-            event.preventDefault();
-            if (validDuration) void issue();
-          }}>
-            <Select
-              label={t("externalAgent.mode")}
-              value={mode}
-              options={[
-                { value: "append", label: t("externalAgent.append") },
-                { value: "read_append", label: t("externalAgent.readAppend") },
-              ]}
-              disabled={Boolean(pending)}
-              onChange={(event) => setMode(event.target.value === "read_append" ? "read_append" : "append")}
-            />
-            <Input
-              label={t("externalAgent.duration")}
-              type="number" min={1} max={1440} required
-              value={duration} disabled={Boolean(pending)}
-              onChange={(event) => setDuration(event.target.value)}
-            />
-            <div>
-              <Button type="submit" variant="primary" loading={pending === "issue"} disabled={Boolean(pending) || !validDuration}>
-                {t("externalAgent.issue")}
-              </Button>
-            </div>
-          </form>
-        )}
-        {issued && (
+        {grants && !canIssue && (
           <section className="external-agent-content">
-            <Banner tone="info">{t("externalAgent.once")}</Banner>
-            <Textarea
-              label={t("externalAgent.config")}
-              hint={t("externalAgent.path")}
-              readOnly
-              rows={8}
-              value={clientConfig(revealed ? issued.secret : "••••••••")}
-            />
-            <div className="external-agent-actions">
-              <Button onClick={async () => {
-                const success = await writeClipboard(clientConfig(issued.secret));
-                setCopied(success);
-                setCopyFailed(!success);
-              }}>{t(copied ? "agents.copied" : "externalAgent.copy")}</Button>
-              <Button onClick={() => setRevealed((value) => !value)}>
-                {t(revealed ? "externalAgent.hideSecret" : "externalAgent.showSecret")}
-              </Button>
-            </div>
-            {copyFailed && <Banner tone="info">{t("agents.copyManually")}</Banner>}
+            <Banner tone="info">{t(requiresUpgrade ? "externalAgent.paid" : "externalAgent.frozen")}</Banner>
+            {requiresUpgrade && <div><Button onClick={onSeePlans}>{t("billing.seePlans")}</Button></div>}
           </section>
         )}
+        {canIssue && remoteUrl && (
+          <section className="external-agent-content">
+            <Input readOnly label={t("externalAgent.url")} value={remoteUrl} onFocus={(event) => event.target.select()} />
+            <div><Button variant="primary" onClick={async () => {
+              const copied = await writeClipboard(remoteUrl);
+              setCopiedItem(copied ? "url" : null);
+            }}>{t(copiedItem === "url" ? "agents.copied" : "externalAgent.copyUrl")}</Button></div>
+            <p className="muted">{t("externalAgent.remoteInstructions")}</p>
+          </section>
+        )}
+        {canIssue && !remoteUrl && <Banner tone="info">{t("externalAgent.remoteUnavailable")}</Banner>}
+        <section className="external-agent-content">
+          <a href={skillUrl} download="SKILL.md">{t("externalAgent.downloadSkill")}</a>
+          <details>
+            <summary>{t("externalAgent.exampleTitle")}</summary>
+            <p>{example}</p>
+            <Button onClick={async () => {
+              const copied = await writeClipboard(example);
+              setCopiedItem(copied ? "example" : null);
+            }}>{t(copiedItem === "example" ? "agents.copied" : "externalAgent.copyExample")}</Button>
+          </details>
+        </section>
+        {canIssue ? (
+          <details>
+            <summary>{t("externalAgent.local")}</summary>
+            <div className="external-agent-content">
+              <form className="external-agent-content" onSubmit={(event) => {
+                event.preventDefault();
+                if (validDuration) void issue();
+              }}>
+                <ExternalAgentPermissionFields
+                  duration={duration} onDuration={setDuration} disabled={Boolean(pending)}
+                />
+                <div>
+                  <Button type="submit" variant="primary" loading={pending === "issue"} disabled={Boolean(pending) || !validDuration}>
+                    {t("externalAgent.issue")}
+                  </Button>
+                </div>
+              </form>
+              {issued && (
+                <section className="external-agent-content">
+                  <Banner tone="info">{t("externalAgent.once")}</Banner>
+                  <Textarea
+                    label={t("externalAgent.config")}
+                    hint={t("externalAgent.path")}
+                    readOnly
+                    rows={8}
+                    value={clientConfig(revealed ? issued.secret : "••••••••")}
+                  />
+                  <div className="external-agent-actions">
+                    <Button onClick={async () => {
+                      const success = await writeClipboard(clientConfig(issued.secret));
+                      setCopied(success);
+                      setCopyFailed(!success);
+                    }}>{t(copied ? "agents.copied" : "externalAgent.copy")}</Button>
+                    <Button onClick={() => setRevealed((value) => !value)}>
+                      {t(revealed ? "externalAgent.hideSecret" : "externalAgent.showSecret")}
+                    </Button>
+                  </div>
+                  {copyFailed && <Banner tone="info">{t("agents.copyManually")}</Banner>}
+                </section>
+              )}
+            </div>
+          </details>
+        ) : null}
         {visibleGrants && (
           <section className="external-agent-content" aria-label={t("externalAgent.active")}>
             <strong>{t("externalAgent.active")}</strong>
@@ -170,7 +210,7 @@ export function ExternalAgentDialog({ boardId, onClose }: { boardId: string; onC
                 {visibleGrants.map((grant) => (
                   <li key={grant.id} className="external-agent-grant">
                     <span>
-                      {t(grant.mode === "append" ? "externalAgent.append" : "externalAgent.readAppend")}
+                      {t(({ append: "externalAgent.append", read_append: "externalAgent.readAppend", collaborate: "externalAgent.collaborate" } as const)[grant.mode])}
                       <br />
                       <span className="muted">{t("externalAgent.expires", { at: formatDate.format(new Date(grant.expiresAt)) })}</span>
                     </span>

@@ -10,6 +10,7 @@
  */
 import { insertNewWidget } from "@remo/model/stacking";
 import { createHash, randomUUID } from "node:crypto";
+import { externalUpdateCommand } from "./external-agent-update.mjs";
 import { externalAppendCommand } from "./external-agent-command.mjs";
 import { displayTextOf } from "@remo/text";
 import {
@@ -155,6 +156,7 @@ function waypointList(value) {
 }
 
 export const COMMANDS = {
+  "board.external.update": externalUpdateCommand(() => COMMANDS["board.item.update"]),
   "board.external.append": externalAppendCommand(runCommand),
   /**
    * An image object (ADR-249, `spec/images.md` §3.2, §5.1).
@@ -697,14 +699,15 @@ export function commandNames() {
 /**
  * Rules that need the database, checked before a command touches the document.
  *
- * `runCommand` stays pure so the registry can be tested without a store. An image is the
- * one command whose input points at a row outside the document, so its invariant — the
- * file belongs to this organisation and is already part of this room — lives here and is
- * called by the one shared runner (`applyBoardCommand` in `commands-api.mjs`).
- *
- * Returns the facts the document edit needs (the file row), never the row's bytes.
+ * The database attests file scope and which objects a grant created. The
+ * command receives those facts and checks the live document before mutation.
  */
-export async function authorizeCommand({ name, input, store, boardId }) {
+export async function authorizeCommand({ name, input, store, boardId, actor }) {
+  if (name === "board.external.update") {
+    if (actor?.type !== "external_agent") throw new CommandError("FORBIDDEN", "room agent grant required", 403);
+    const { objects } = COMMANDS[name].validate(input);
+    return { owned: await store.externalAgentOwnedObjects(boardId, actor.id, objects.map(({ id }) => id)) };
+  }
   if (name !== "board.image.create" && name !== "board.image.replace") return null;
   const fileId = typeof input?.fileId === "string" ? input.fileId : "";
   // A malformed id is the same answer as an unknown one, and never reaches the database

@@ -21,14 +21,13 @@ test("the room manager configures and revokes an external agent grant", async ({
   await page.getByRole("dialog", { name: "Invite to the room" })
     .getByRole("button", { name: "External agent", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "External agent" });
-  const mode = dialog.getByRole("combobox", { name: "Permission" });
-  await expect(mode).toHaveValue("append");
+  await dialog.getByText("Local setup with Node.js", { exact: true }).click();
+  await expect(dialog.getByText(/edit the objects it creates/)).toBeVisible();
   const duration = dialog.getByRole("spinbutton", { name: "Duration in minutes (1–1440)" });
   await expect(duration).toHaveValue("60");
   await duration.fill("1441");
   await expect(dialog.getByRole("button", { name: "Create access" })).toBeDisabled();
   await duration.fill("120");
-  await mode.selectOption("read_append");
 
   const issued = page.waitForResponse(response => response.url().endsWith(room) && response.request().method() === "POST");
   await dialog.getByRole("button", { name: "Create access" }).click();
@@ -43,7 +42,7 @@ test("the room manager configures and revokes an external agent grant", async ({
   await dialog.getByRole("button", { name: "Copy configuration" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-remo-test-copied", "true");
   const activeAccess = dialog.getByRole("region", { name: "Active access" });
-  await expect(activeAccess.getByRole("listitem")).toContainText("Read and add");
+  await expect(activeAccess.getByRole("listitem")).toContainText("Room collaboration");
 
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -84,7 +83,7 @@ test("a room editor cannot issue external agent grants", async ({ page, browser 
     await openBoardMenu(peer, "propertiesAccess");
     await expect(peer.getByRole("menuitem", { name: "External agent", exact: true })).toHaveCount(0);
     const issued = await peer.request.post(`/api/boards/${owner.boardId}/external-agent-grants`, {
-      data: { mode: "append" },
+      data: { mode: "collaborate" },
     });
     expect(issued.status()).toBe(403);
   } finally {

@@ -4,18 +4,18 @@ Connect an external AI session to one room or set up an integration that can wor
 
 ## Connect an external agent to one room
 
-1. In the room header, click **Invite**, then **External agent**. You can also use **Find an action**. You need permission to manage access to the room.
-2. Select **Add only** to fill the board from material the external session already has. Select **Read and add** to let it take the team's work on the canvas into account. Set the duration and click **Create access**. The default is one hour and the maximum is one day.
-3. Copy the configuration when you issue access and add it to your local MCP client. Set the path to `scripts/mcp-server.mjs` in the Remuka checkout on the machine running the client. Keep the configuration private. If you lose the secret, revoke access and issue it again.
-4. Ask the agent to organise product streams in frames and add feature notes, for example. Check that the new objects appear on the canvas. Both modes can create objects and connections between those objects.
-5. To collaborate, add a note yourself and ask a session with read access to take it into account when extending the map. Issue a new read-and-add grant if the previous grant allowed adding only.
+1. In the room header, click **Invite**, then **External agent**. You can also use **Find an action**. The room’s organisation needs a plan with integrations. Approval requires a room manager with edit access.
+2. Click **Copy MCP URL**. In the desktop app that runs Codex, open **Settings → MCP servers → Add server**. Name the server, choose **Streamable HTTP**, paste the URL and save. If asked, select **Restart**, then **Authenticate**. [Connect Codex to an MCP server](https://learn.chatgpt.com/docs/extend/mcp)
+3. If you manage the room, sign in to Remuka, confirm the room and client, set the duration and approve collaboration. The default duration is one hour and the maximum is one day. If another person manages the room, copy the approval link and send it to them from the request page. They sign in on their own device and approve the request. You can leave the client’s original browser page open while signed out. After approval, that page returns to the MCP client.
+4. Ask the agent to build a map from the brief and inspect it with `render_view`. It can request a particular frame for a closer look.
+5. The agent reads saved IDs and revisions with `read_objects`, corrects its own objects in place with `update_objects` and renders again. Concurrent edits cause a revision conflict. Objects created by colleagues or other grants remain available for inspection.
 6. When the session is finished, revoke the grant in the External agent dialog.
 
-The result appears in the room for which you issued access. If the client reports a refusal, check the grant's expiry, mode and the issuer's current access.
+Earlier grants retain their original scope until revoked or expired. Approve a new connection to render the room and correct objects added through that grant.
 
-### Set up a local session
+### Use the local fallback with Node.js
 
-The machine running the MCP client needs Node.js and a Remuka checkout containing the MCP script. Replace the path in `args` with the absolute path to the script. Keep the address of your server with `/api` at the end. Load the configuration, open a session and check that the client shows `append_objects` and `read_objects`. The server checks the mode on each call even if the client lists both tools.
+In **External agent**, expand **Local setup with Node.js** and create access. Copy the configuration and keep it private. The machine running the MCP client needs Node.js and a Remuka checkout containing the MCP script. Replace the path in `args` with the absolute path to the script. Keep the address of your server with `/api` at the end. A new grant exposes four tools — `read_objects`, `append_objects`, `render_view`, `update_objects`.
 
 ```json
 {
@@ -32,11 +32,11 @@ The machine running the MCP client needs Node.js and a Remuka checkout containin
 }
 ```
 
-### Connect to a test stand
+### Use the local fallback on a test stand
 
 Issue the grant in a room on the stand. On the computer running Codex, use the MCP script from the same revision as the stand. Keep the HTTPS URL ending in `/api` and the room token from the issued configuration. If the stand requires HTTP Basic, add `REMO_STAGE_HTTP_AUTH` to the same `env` block with the tester’s edge credentials in `username:password` format. Your Remuka account has its own sign-in. Keep both secrets in the client's private configuration.
 
-### Set up Codex
+### Configure the local fallback in Codex
 
 Use TOML in your private `~/.codex/config.toml`. Copy the address and secret from the room configuration.
 
@@ -52,7 +52,7 @@ REMO_ROOM_TOKEN = "<room grant>"
 
 Run `codex mcp list` to check the entry and open a new session. If the client cannot find Node.js, use its absolute path in `command`. [Configure MCP in Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 
-In an interactive session, approve the tool call when Codex asks. For an unattended `codex exec` run, you can preapprove the two tools for this connection in the same configuration. This works for a test room with a Read and add grant. The room grant controls access and expiry.
+In an interactive session, approve tool calls when prompted. For an unattended test in a dedicated room you can preapprove the four tools.
 
 ```toml
 [mcp_servers.remuka.tools.read_objects]
@@ -60,23 +60,33 @@ approval_mode = "approve"
 
 [mcp_servers.remuka.tools.append_objects]
 approval_mode = "approve"
+
+[mcp_servers.remuka.tools.render_view]
+approval_mode = "approve"
+
+[mcp_servers.remuka.tools.update_objects]
+approval_mode = "approve"
 ```
 
 ### Give the agent the skill
 
-Save the [skill file](/guide/assets/remuka-mcp.SKILL.md) as `SKILL.md` in a folder named `remuka-mcp`. Add the folder through your client's skills menu or place it in the client's skills directory. If the client has no skill installation, attach the file to the session and ask the agent to follow it. Supply the product materials it may use separately. Keep the secret in the MCP configuration.
+The remote MCP server sends the skill’s guidance when the client connects. For clients without support for server instructions, or to invoke the skill explicitly in a session, download it from the External agent dialog or save the [skill file](/guide/assets/remuka-mcp.SKILL.md) as `SKILL.md` in a folder named `remuka-mcp`. Add the folder through your client’s skills menu or attach the file to the session. Supply the product materials separately. With the local fallback, keep the secret in the MCP configuration.
 
 In a Codex working repository, save the file as `.agents/skills/remuka-mcp/SKILL.md` and invoke it with `$remuka-mcp`. [Build skills in Codex](https://learn.chatgpt.com/docs/build-skills)
 
 ### Example prompts
 
-**Seed an empty board · Add only**
+**Seed an empty board**
 
 > Use the remuka-mcp skill and the attached brief. On the connected board, create a frame for each product stream and place its features on sticky notes. Mark confirmed teams and leave unknown owners open. Give Guest invitation its own canvas with the problem, hypothesis, main open question and a proposed next assignment. After writing, list the frames you created.
 
-**Continue existing work · Read and add**
+**Continue existing work**
 
 > Read the Access stream on the connected board. A colleague added a note about an expired guest link. Check whether it already has a canvas. If one is missing, add a separate frame next to the note with the original observation, one question for the team and a completion criterion for the next step. Preserve your colleagues' work on the canvas.
+
+**Review and repair a feature map**
+
+> Inspect the room overview and zoom in on crowded frames. Correct overlaps in your own cards in place. Preserve colleagues’ work, render again and name the cards you changed.
 
 Give the agent the source material, a specific area or topic on the board, and an outcome you can verify on the canvas.
 

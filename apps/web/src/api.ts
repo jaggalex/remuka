@@ -9,11 +9,13 @@ import { authApi } from "./authApi";
 import { ApiError, call } from "./apiCall";
 import { roomAgentApi } from "./roomAgentApi";
 import { backupFilename } from "./backupFormat";
+import type { Access } from "./boardAccess";
 import type { SessionUser } from "./sessionUser";
 import type { VoteSession } from "./vote/voteTypes";
 import type { LegalAcceptanceInput } from "./legal/accountLegal";
 
 export { ApiError, call } from "./apiCall";
+export type { Access } from "./boardAccess";
 export type {
   VoteBreakdown,
   VoteBreakdownGuests,
@@ -35,20 +37,6 @@ export interface OrgSummary {
   state: string;
   /** Organisation-level capabilities; `board.create` for an active member (ADR-100). */
   capabilities?: string[];
-}
-
-export interface Access {
-  allowed: boolean;
-  /** Identity used by the server for this room decision. Null identifies a guest. */
-  principalId?: string | null;
-  pdfExportAvailable?: boolean;
-  role: string | null;
-  capabilities: string[];
-  sources: string[];
-  reason: string;
-  aclVersion?: number;
-  /** The operator's public reason, when a measure restricts this room (ADR-259). */
-  notice?: { kind: string; reason: string };
 }
 
 /** A node in a declarative app panel (ADR-098). The host draws these, never HTML. */

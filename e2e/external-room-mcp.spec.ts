@@ -44,11 +44,11 @@ test("external MCP seeds a feature map and a reading session extends it after a 
     });
   });
   const grants = `/api/boards/${boardId}/external-agent-grants`;
-  const grant = async (mode: string) => {
+  const grant = async () => {
     await openBoardMenu(page, "propertiesAccess");
     await page.getByRole("menuitem", { name: "External agent" }).click();
     const dialog = page.getByRole("dialog", { name: "External agent" });
-    await dialog.getByRole("combobox", { name: "Permission" }).selectOption(mode);
+    await dialog.getByText("Local setup with Node.js", { exact: true }).click();
     const issued = page.waitForResponse(response => response.url().endsWith(grants) && response.request().method() === "POST");
     await dialog.getByRole("button", { name: "Create access" }).click();
     const response = await issued;
@@ -67,10 +67,10 @@ test("external MCP seeds a feature map and a reading session extends it after a 
   };
   await openBoard(page, boardId, { template: "empty" });
   await seedNote(page, boardId, { x: -850, y: 0 }, undefined, "Human control");
-  const writer = await grant("append");
+  const writer = await grant();
   const tool = (secret: string, name: string, args: Record<string, unknown> = {}) =>
     callRoomMcp(baseURL!, secret, name, args);
-  expect((await tool(writer.secret, "read_objects")).isError).toBe(true);
+  expect((await tool(writer.secret, "read_objects")).isError).toBe(false);
   const map = {
     idempotencyKey: "feature-map",
     objects: [
@@ -87,7 +87,7 @@ test("external MCP seeds a feature map and a reading session extends it after a 
   expect(JSON.parse(replay.content[0].text).result).toEqual(JSON.parse(seeded.content[0].text).result);
   await seedNote(page, boardId, { x: 950, y: 0 }, undefined, "Human: check guest welcome");
 
-  const reader = await grant("read_append");
+  const reader = await grant();
   await expect.poll(async () => (await tool(reader.secret, "read_objects")).content[0].text)
     .toContain("Human: check guest welcome");
   const before = await tool(reader.secret, "read_objects");

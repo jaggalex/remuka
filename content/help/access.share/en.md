@@ -49,4 +49,4 @@ in or create an account with the invited email address, then click **Accept invi
 - **The link will not turn on.** Unassign the agent first: a public link and an agent cannot
   work in one room.
 
-For an external AI session, click **External agent** in this dialog. Choose its permissions and duration, then copy the MCP configuration. The button is available to people who can manage and edit the room.
+For an external AI session, click **External agent** in this dialog and copy the room’s MCP URL. Add it to the client and approve collaboration and its duration in the browser, or pass the approval link to a room manager. Approval requires a manager with edit access and a plan with integrations. Room managers can review and revoke access in the same dialog.

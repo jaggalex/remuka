@@ -1,12 +1,21 @@
+import { fileURLToPath } from "node:url";
 import { parentPort } from "node:worker_threads";
-import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
 import { coverScene } from "./dist/room-cover.mjs";
 
 let scene;
+let view;
+
 parentPort.on("message", async (job) => {
   try {
     if (job.state) {
-      scene = coverScene(job.state);
+      view = job.view;
+      if (view) GlobalFonts.loadFontsFromDir(fileURLToPath(new URL("../../packages/ui/src/fonts/", import.meta.url)));
+      scene = coverScene(job.state, view);
+      if (!scene) {
+        parentPort.postMessage({ error: "frame not found", code: "FRAME_NOT_FOUND" });
+        return;
+      }
       parentPort.postMessage({ fileIds: scene.fileIds });
       return;
     }
@@ -16,6 +25,11 @@ parentPort.on("message", async (job) => {
     }
     const canvas = createCanvas(scene.width, scene.height);
     scene.paint(canvas.getContext("2d"), images);
+    if (view) {
+      const { width, height, scale, box } = scene;
+      parentPort.postMessage({ data: await canvas.encode("png"), width, height, scale, box });
+      return;
+    }
     for (const quality of [82, 65, 45, 25]) {
       const data = await canvas.encode("webp", quality);
       if (data.length <= 150 * 1024) {
