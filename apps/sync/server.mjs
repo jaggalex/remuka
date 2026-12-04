@@ -538,8 +538,8 @@ async function routeRequest(request, response, url) {
    */
   if (await handleBilling({ request, response, url, store })) return;
 
-  if (await handleRoomMcpRoute({ request, response, url, store })) return;
-  if (await handleExternalAgentRoutes({ request, response, url, store })) return;
+  if (await handleRoomMcpRoute({ request, response, url, store, fileStore })) return;
+  if (await handleExternalAgentRoutes({ request, response, url, store, fileStore })) return;
 
   // Accounts, organisations and sharing (spec/IAM-v1.md). The module reads its own
   // body and answers its own errors; `true` means this request was one of its routes.

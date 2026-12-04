@@ -11,7 +11,7 @@ import { insertEvents } from "./events.mjs";
 export const commandMethods = {
 async findCommandRun(boardId, actorId, idempotencyKey) {
   const { rows } = await this.pool.query(
-    `select result, version, created_at from command_runs
+    `select command, result, version, created_at from command_runs
       where board_id = $1 and actor_id = $2 and idempotency_key = $3`,
     [boardId, actorId, idempotencyKey],
   );

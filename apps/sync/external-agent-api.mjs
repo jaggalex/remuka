@@ -8,6 +8,9 @@ import { applyBoardCommand, withBoardLock } from "./commands-api.mjs";
 import { readJsonBodyResult } from "./http-body.mjs";
 import { pathSegments } from "./http-boundary.mjs";
 import { accessForBoard, fail, json, sessionFromRequest } from "./iam-http.mjs";
+import { Y } from "./y.mjs";
+import { renderRoomView } from "./room-covers.mjs";
+import { objectRevision } from "./external-agent-update.mjs";
 import { projectWidgets } from "./project.mjs";
 
 const grantResponse = (row) => ({
@@ -42,13 +45,13 @@ async function requireRoomPlan(store, orgId) {
   }
 }
 
-export async function issueRoomGrant({ store, boardId, session, mode, expiresInMinutes, secret, oauthRequestHash }) {
+export async function issueRoomGrant({ store, boardId, session, mode = "collaborate", expiresInMinutes, secret, oauthRequestHash }) {
   const { facts } = await grantManager(store, boardId, session);
   const orgId = facts.board.orgId;
   await requireRoomPlan(store, orgId);
-  if (!["append", "read_append"].includes(mode) ||
+  if (mode !== "collaborate" ||
       !Number.isInteger(expiresInMinutes) || expiresInMinutes < 1 || expiresInMinutes > 1440) {
-    throw new CommandError("BAD_INPUT", "choose a grant mode and an expiration between 1 and 1440 minutes");
+    throw new CommandError("BAD_INPUT", "use collaborate access and an expiration between 1 and 1440 minutes");
   }
   const row = await store.createExternalAgentGrant({
     orgId, boardId, issuerId: session.user.id, hash: hashOf(secret), mode, minutes: expiresInMinutes, oauthRequestHash,
@@ -110,8 +113,9 @@ async function authorizeGrant(store, hash, expectedBoardId) {
   return grant;
 }
 
-async function handleGrantRequest({ store, request, response, url, parts }) {
-  const reading = parts[1] === "objects";
+async function handleGrantRequest({ store, request, response, url, parts, fileStore }) {
+  const operation = parts[1];
+  const reading = ["objects", "capabilities"].includes(operation);
   if (request.method !== (reading ? "GET" : "POST")) {
     return fail(response, 405, "METHOD_NOT_ALLOWED", reading ? "use GET" : "use POST");
   }
@@ -124,17 +128,18 @@ async function handleGrantRequest({ store, request, response, url, parts }) {
 
   const hash = hashOf(secret);
   const principal = await roomPrincipal(store, hash);
+  if (operation === "capabilities") return json(response, 200, { mode: principal.mode });
   const args = { cursor: url.searchParams.get("cursor"), limit: url.searchParams.get("limit") };
   if (!reading) {
     args.idempotencyKey = request.headers["idempotency-key"];
-    if (typeof args.idempotencyKey !== "string" || !/^[!-~]{1,128}$/.test(args.idempotencyKey)) {
+    if (operation !== "render" && (typeof args.idempotencyKey !== "string" || !/^[!-~]{1,128}$/.test(args.idempotencyKey))) {
       return fail(response, 400, "IDEMPOTENCY_KEY_REQUIRED", "send an Idempotency-Key header");
     }
     const body = await readJsonBodyResult(request);
     if (!body.ok) return fail(response, body.error === "TOO_LARGE" ? 413 : 400, body.error, "expected a JSON body");
     args.input = body.value;
   }
-  return json(response, 200, await roomOperation(store, principal, reading, args));
+  return json(response, 200, await roomOperation(store, principal, operation, args, fileStore));
 }
 
 export async function roomPrincipal(store, hash, expectedBoardId) {
@@ -150,21 +155,39 @@ export function remoteRoomPrincipal(store, request, boardId) {
   return roomPrincipal(store, hashOf(secret), boardId);
 }
 
-export function remoteRoomTool(store, principal, name, args) {
-  if (name === "read_objects") return roomOperation(store, principal, true, args);
-  if (name !== "append_objects") throw new CommandError("BAD_INPUT", "unsupported room tool");
+const operations = { read_objects: "objects", append_objects: "append", update_objects: "update", render_view: "render" };
+
+export function remoteRoomTool(store, principal, name, args, fileStore) {
+  if (!Object.hasOwn(operations, name)) throw new CommandError("BAD_INPUT", "unsupported room tool");
   const { idempotencyKey, ...input } = args;
-  return roomOperation(store, principal, false, { idempotencyKey, input });
+  return roomOperation(store, principal, operations[name], { ...args, idempotencyKey, input }, fileStore);
 }
 
-async function roomOperation(store, { orgId, boardId, hash }, reading, args) {
+async function roomOperation(store, { orgId, boardId, hash }, operation, args, fileStore) {
   return store.withTenant(orgId, async () => {
     const initial = await authorizeGrant(store, hash, boardId);
     const audit = (action, subject) => store.recordAudit({
       actorId: initial.id, actorType: "external_agent", orgId, boardId, action, subject,
     });
-    if (reading) {
-      if (initial.mode !== "read_append") {
+    if (["render", "update"].includes(operation) && initial.mode !== "collaborate") {
+      throw new CommandError("SCOPE_REQUIRED", "this operation requires a collaboration grant", 403);
+    }
+    if (operation === "render") {
+      const input = args.input;
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => key !== "frameId") ||
+          (input.frameId !== undefined && (typeof input.frameId !== "string" || !input.frameId || input.frameId.length > 200))) {
+        throw new CommandError("BAD_INPUT", "expected an optional frame ID");
+      }
+      const doc = await store.roomDocument(boardId);
+      const view = await renderRoomView({ state: Y.encodeStateAsUpdate(doc), frameId: input.frameId,
+        orgId, boardId, store, fileStore });
+      await authorizeGrant(store, hash, boardId);
+      await audit("external_agent.room.render", input.frameId ?? boardId);
+      return view;
+    }
+    if (operation === "objects") {
+      if (initial.mode === "append") {
         throw new CommandError("SCOPE_REQUIRED", "the room grant does not allow reading", 403);
       }
       const cursor = args.cursor ?? null;
@@ -180,10 +203,13 @@ async function roomOperation(store, { orgId, boardId, hash }, reading, args) {
         .filter((id) => cursor === null || id > cursor)
         .sort()
         .slice(0, limit + 1);
-      const objects = projectWidgets(doc, ids.slice(0, limit)).map(({
+      const page = ids.slice(0, limit);
+      const owned = initial.mode === "collaborate" ? await store.externalAgentOwnedObjects(boardId, initial.id, page) : null;
+      const objects = projectWidgets(doc, page).map(({
         id, type, parentId, x, y, width, height, rotation, title, content, props,
       }) => ({
         id, type, parentId, x, y, width, height, rotation, title, content,
+        ...(owned ? { editable: owned.has(id), revision: objectRevision(doc, id) } : {}),
         name: props?.name ?? null, from: props?.startItem ?? null, to: props?.endItem ?? null,
       }));
       await audit("external_agent.objects.read", initial.id);
@@ -194,22 +220,22 @@ async function roomOperation(store, { orgId, boardId, hash }, reading, args) {
       const grant = await authorizeGrant(store, hash, boardId);
       return applyBoardCommand({
         store, orgId, boardId, actor: { type: "external_agent", id: grant.id },
-        command: "board.external.append", input: args.input, idempotencyKey: args.idempotencyKey,
+        command: operation === "update" ? "board.external.update" : "board.external.append", input: args.input, idempotencyKey: args.idempotencyKey,
         capabilities: ["board.edit"], getDocument: (id) => store.roomDocument(id), lock: false,
       });
     });
-    await audit("external_agent.objects.append", initial.id);
+    await audit("external_agent.objects." + operation, initial.id);
     return outcome;
   });
 }
 
-export async function handleExternalAgentRoutes({ request, response, url, store }) {
+export async function handleExternalAgentRoutes({ request, response, url, store, fileStore }) {
   if (!/^\/(?:external-agent\/|boards\/[^/]+\/external-agent-grants(?:\/|$))/.test(url.pathname)) {
     return false;
   }
   const parts = pathSegments(url);
   const data = parts.length === 2 && parts[0] === "external-agent" &&
-    ["append", "objects"].includes(parts[1]);
+    ["append", "objects", "capabilities", "render", "update"].includes(parts[1]);
   const management = parts[0] === "boards" && parts[2] === "external-agent-grants" &&
     (parts.length === 3 || parts.length === 4);
   if (!data && !management) return false;
@@ -219,7 +245,7 @@ export async function handleExternalAgentRoutes({ request, response, url, store 
     return true;
   }
   try {
-    const input = { request, response, url, store, parts };
+    const input = { request, response, url, store, parts, fileStore };
     if (data) await handleGrantRequest(input);
     else await manageGrant(input);
   } catch (error) {

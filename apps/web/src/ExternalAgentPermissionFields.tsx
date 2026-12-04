@@ -1,8 +1,7 @@
-import { Input, Select } from "@remo/ui";
+import { Input } from "@remo/ui";
 import { useI18n } from "./i18n";
 
-export type ExternalAgentMode = "append" | "read_append";
-export const EXTERNAL_AGENT_MODES: readonly ExternalAgentMode[] = ["append", "read_append"];
+export type ExternalAgentMode = "append" | "read_append" | "collaborate";
 
 export function validExternalAgentDuration(duration: string): boolean {
   const minutes = Number(duration);
@@ -10,11 +9,8 @@ export function validExternalAgentDuration(duration: string): boolean {
 }
 
 export function ExternalAgentPermissionFields({
-  modes, mode, onMode, duration, onDuration, disabled,
+  duration, onDuration, disabled,
 }: {
-  modes: readonly ExternalAgentMode[];
-  mode: ExternalAgentMode;
-  onMode: (mode: ExternalAgentMode) => void;
   duration: string;
   onDuration: (duration: string) => void;
   disabled: boolean;
@@ -22,16 +18,7 @@ export function ExternalAgentPermissionFields({
   const { t } = useI18n();
   return (
     <>
-      <Select
-        label={t("externalAgent.mode")}
-        value={mode}
-        options={modes.map((value) => ({
-          value,
-          label: t(value === "append" ? "externalAgent.append" : "externalAgent.readAppend"),
-        }))}
-        disabled={disabled}
-        onChange={(event) => onMode(event.target.value === "read_append" ? "read_append" : "append")}
-      />
+      <p>{t("externalAgent.consentScope")}</p>
       <Input
         label={t("externalAgent.duration")}
         type="number" min={1} max={1440} required

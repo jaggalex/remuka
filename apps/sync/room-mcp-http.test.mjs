@@ -70,6 +70,17 @@ describe("room MCP over HTTP", () => {
     expect(append.callTool).not.toHaveBeenCalled();
   });
 
+  it("delivers a native image with view metadata on a collaboration grant", async () => {
+    const view = { data: "aGVsbG8=", mimeType: "image/png", revision: "v1", width: 120, height: 80 };
+    const options = { authenticate: () => ({ mode: "collaborate" }), callTool: vi.fn().mockResolvedValue(view) };
+    const result = await post(request("tools/call", { name: "render_view", arguments: { frameId: "frame" } }), options);
+    expect(result.body.result.content[0]).toEqual({ type: "image", data: view.data, mimeType: "image/png" });
+    expect(JSON.parse(result.body.result.content[1].text)).toEqual({ width: 120, height: 80, revision: "v1" });
+    const legacy = await post(request("tools/call", { name: "render_view" }), { callTool: options.callTool });
+    expect(legacy.body.error.code).toBe(-32602);
+    expect(options.callTool).toHaveBeenCalledTimes(1);
+  });
+
   it("dispatches validated arguments with the requesting principal and returns a tool result", async () => {
     const callTool = vi.fn().mockResolvedValue({ objects: [], nextCursor: null });
     const args = { limit: 1 };

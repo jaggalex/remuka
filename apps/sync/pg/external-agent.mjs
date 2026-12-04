@@ -1,4 +1,17 @@
 export const externalAgentMethods = {
+  // Ownership comes from the durable server command log. Board content can be
+  // imported or edited by clients and cannot attest who created an object.
+  async externalAgentOwnedObjects(boardId, grantId, ids) {
+    const { rows } = await this.pool.query(
+      `select item.value as id from command_runs r,
+              lateral jsonb_each_text(r.result->'ids') item
+        where r.board_id = $1 and r.actor_type = 'external_agent' and r.actor_id = $2
+          and r.command = 'board.external.append' and item.value = any($3::text[])`,
+      [boardId, grantId, ids],
+    );
+    return new Set(rows.map(({ id }) => id));
+  },
+
   async externalAgentOrg(hash) {
     const { rows } = await this.pool.query("select remo_external_agent_org($1) as org_id", [hash]);
     return rows[0]?.org_id ?? null;

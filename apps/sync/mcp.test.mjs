@@ -98,12 +98,13 @@ describe("MCP room grant", () => {
 
   it("uses only the room tools and maps append and paginated reads to the grant API", async () => {
     const { fetch, request, call } = await connect(
+      [{ mode: "collaborate" }],
       [{ result: { ids: { map: "frame-1", leaf: "sticky-1" }, connectorIds: [] }, version: 3 }],
       [{ objects: [{ id: "frame-1" }], nextCursor: "next&a?" }],
       [{ objects: [], nextCursor: null }],
     );
     const tools = await request("tools/list");
-    expect(tools.result.tools.map(({ name }) => name)).toEqual(["append_objects", "read_objects"]);
+    expect(tools.result.tools.map(({ name }) => name)).toEqual(["append_objects", "read_objects", "render_view", "update_objects"]);
 
     const objects = [
       { id: "map", type: "frame", x: 0, y: 0, title: "Product feature map" },
@@ -113,7 +114,7 @@ describe("MCP room grant", () => {
     expect(written.result.isError).toBe(false);
     expect(JSON.parse(written.result.content[0].text).result.ids.leaf).toBe("sticky-1");
     expect(fetch).toHaveBeenNthCalledWith(
-      1,
+      2,
       "https://boards.example.test/api/external-agent/append",
       expect.objectContaining({
         method: "POST",
@@ -129,7 +130,7 @@ describe("MCP room grant", () => {
     const page = await call("read_objects", { limit: 1 });
     const { nextCursor } = JSON.parse(page.result.content[0].text);
     await call("read_objects", { cursor: nextCursor, limit: 1 });
-    expect(fetch.mock.calls.slice(1).map(([url]) => url)).toEqual([
+    expect(fetch.mock.calls.slice(2).map(([url]) => url)).toEqual([
       "https://boards.example.test/api/external-agent/objects?limit=1",
       "https://boards.example.test/api/external-agent/objects?cursor=next%26a%3F&limit=1",
     ]);
