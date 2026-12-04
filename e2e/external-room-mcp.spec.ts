@@ -48,6 +48,7 @@ test("external MCP seeds a feature map and a reading session extends it after a 
     await openBoardMenu(page, "propertiesAccess");
     await page.getByRole("menuitem", { name: "External agent" }).click();
     const dialog = page.getByRole("dialog", { name: "External agent" });
+    await dialog.getByText("Local setup with Node.js", { exact: true }).click();
     await dialog.getByRole("combobox", { name: "Permission" }).selectOption(mode);
     const issued = page.waitForResponse(response => response.url().endsWith(grants) && response.request().method() === "POST");
     await dialog.getByRole("button", { name: "Create access" }).click();

@@ -18,6 +18,7 @@ WORKDIR /app/apps/sync
 COPY --from=build --chown=node:node /runtime/ ./
 COPY --from=build --chown=node:node /src/apps/sync/dist/room-cover.mjs ./dist/room-cover.mjs
 COPY --from=build --chown=node:node /src/scripts /app/scripts
+COPY --from=build --chown=node:node /src/skills/remuka-mcp/SKILL.md /app/skills/remuka-mcp/SKILL.md
 RUN ln -s /app/apps/sync/node_modules /app/node_modules
 # The registry and texts of the installation's legal documents (ADR-256). The service
 # reads `content/legal/` at start; shipping it with the image keeps the hash a person

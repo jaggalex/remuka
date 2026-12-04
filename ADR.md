@@ -12429,3 +12429,9 @@ Validate the complete package before committing a single room update. Reuse norm
 **Decision.** Invite opens the existing external-agent command when that command is available. For a stage room behind HTTP Basic, the local MCP client can send the tester's credentials over HTTPS in Authorization and the room grant in X-Remo-Room-Token. Only the two room data routes on a stage installation accept this combination. The normal bearer contract remains available. The stage edge continues to require its own credentials.
 
 **Consequences.** Stage testers configure their private edge credentials locally. Browser-issued grants and the room's permissions, expiry and revocation work the same way on both transports.
+
+## ADR-331: Paid organisations connect external MCP clients over HTTPS
+
+Room managers can connect a client by copying the room's HTTPS MCP URL and authorizing it in a browser. The client uses Streamable HTTP. OAuth authorization code with S256 PKCE binds the consent to the requesting client, redirect URI and room resource. A manager selects the scope and lifetime. Room tools operate through the grant and the existing room command and audit paths. The room organisation's integrations entitlement applies at issuance and use, including local stdio access. Managers can still list and revoke grants after downgrade. Installations with billing disabled follow the existing self-host entitlement. The skill is publicly distributable independently of room access.
+
+A consultant can start OAuth and send a separate approval link to the room manager. The original browser receives the callback after approval. Schema 46 binds the one-time authorization to a single grant across replicas. A billing freeze preserves the manager’s ability to inspect and revoke grants. On stage, machine discovery, registration, token exchange and the protected room resource pass the HTTP Basic perimeter. Browser consent and approval remain behind it.

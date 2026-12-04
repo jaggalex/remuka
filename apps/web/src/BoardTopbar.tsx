@@ -273,6 +273,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
     "invite.open": () => {
       close();
       if (canShare) setShareOpen(true);
+      else if (props.canConnectExternalAgent) setExternalAgentRoom(boardId);
       else copyShareLink();
     },
   };
@@ -319,7 +320,14 @@ export function BoardTopbar(props: BoardTopbarProps) {
   return (
     <>
       {props.canConnectExternalAgent && externalAgentRoom === boardId && (
-        <ExternalAgentDialog boardId={boardId} onClose={() => setExternalAgentRoom(null)} />
+        <ExternalAgentDialog
+          boardId={boardId}
+          onClose={() => setExternalAgentRoom(null)}
+          onSeePlans={() => {
+            setExternalAgentRoom(null);
+            props.onOpenBilling();
+          }}
+        />
       )}
       {appearanceOpen && <RoomAppearance boardId={boardId} onClose={() => setAppearanceOpen(false)}
         onSaved={props.onAppearanceSaved} />}
@@ -474,7 +482,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
           )}
 
           <Tooltip
-            label={copied ? t("board.copied") : canShare ? t("share.title") : t("board.copyLinkTitle")}
+            label={copied ? t("board.copied") : canShare ? t("share.title") : props.canConnectExternalAgent ? t("externalAgent.title") : t("board.copyLinkTitle")}
             align="end"
           >
             <Button

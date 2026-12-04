@@ -11,6 +11,7 @@ import { WorkspaceHome } from "./WorkspaceHome";
 import { roomFromUrl } from "./identity";
 import { readMailLinks } from "./mailLinks";
 import { Contained } from "./ErrorBoundary";
+import { ExternalAgentConsent } from "./ExternalAgentConsent";
 
 /**
  * The room id selects the canvas. Invitation links start on the home route (ADR-179).
@@ -26,6 +27,11 @@ export function App() {
   const fakePay = params.get("fake_pay");
   const inviteToken = params.get("invite");
   const mail = readMailLinks();
+  const roomMcpConsent = params.get("roomMcpConsent");
+
+  if (roomMcpConsent) {
+    return <Contained scope="panel"><LegalProvider><ExternalAgentConsent requestId={roomMcpConsent} /></LegalProvider></Contained>;
+  }
 
   // Registration is a page of its own (ADR-265 stage 3, ADR-286): the paper aside and the
   // consents are part of the screen, not a dialog over a home. A stale `?room=` must not

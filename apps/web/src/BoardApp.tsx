@@ -448,7 +448,7 @@ export function BoardApp() {
         canBackup={canBackup}
         canImport={canImport}
         canDuplicate={canManage}
-        canConnectExternalAgent={Boolean(me && canManage && !writeBlocked)}
+        canConnectExternalAgent={Boolean(me && (canManage || access?.canRevokeExternalAgentGrants))}
         canDelete={Boolean(access?.capabilities.includes("board.delete"))}
         canFacilitate={canFacilitate}
         canAskAgents={canAskAgents}
