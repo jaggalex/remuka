@@ -25,11 +25,17 @@ async function api(path, init = {}) {
   if (ROOM_TOKEN && AGENT_TOKEN) throw new Error("Set only one of REMO_ROOM_TOKEN and REMO_AGENT_TOKEN");
   const token = ROOM_TOKEN || AGENT_TOKEN;
   if (!token) throw new Error("Set REMO_AGENT_TOKEN or REMO_ROOM_TOKEN");
+  const stageAuth = ROOM_TOKEN && process.env.REMO_STAGE_HTTP_AUTH;
+  if (stageAuth && (new URL(API).protocol !== "https:" || !stageAuth.includes(":"))) {
+    throw new Error("Stage access requires an HTTPS API URL and REMO_STAGE_HTTP_AUTH=user:password");
+  }
   const response = await fetch(`${API}${path}`, {
     ...init,
     ...(ROOM_TOKEN ? { redirect: "error" } : {}),
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(stageAuth
+        ? { Authorization: `Basic ${Buffer.from(stageAuth).toString("base64")}`, "X-Remo-Room-Token": token }
+        : { Authorization: `Bearer ${token}` }),
       "Content-Type": "application/json",
       ...(init.headers ?? {}),
     },
@@ -43,6 +49,9 @@ async function api(path, init = {}) {
   }
   if (!response.ok) {
     if (ROOM_TOKEN) {
+      if (response.status === 401 && /^Basic\b/i.test(response.headers.get("www-authenticate") ?? "")) {
+        throw new Error("Stage HTTP Basic authentication required. Check REMO_STAGE_HTTP_AUTH for this HTTPS stand.");
+      }
       const code = typeof body?.error === "string" && /^[A-Z][A-Z0-9_]{0,79}$/.test(body.error.trim())
         ? ` (${body.error.trim()})`
         : "";
@@ -187,7 +196,7 @@ const roomTools = [
   {
     name: "append_objects",
     description:
-      "Add a single package of new objects to the authorized room. Coordinates are canvas coordinates. Parent and connector identifiers refer to objects in the same package. Reuse the same idempotency key and payload when retrying.",
+      "Add a single package of new objects to the authorized room. For every object including frames, x and y locate its centre in absolute canvas coordinates. parentId sets membership only. Parent and connector identifiers refer to objects in the same package. Use notes, text or shapes as connector endpoints; frames cannot be endpoints. Reuse the same idempotency key and payload when retrying.",
     inputSchema: {
       type: "object",
       properties: {
@@ -201,8 +210,8 @@ const roomTools = [
             properties: {
               id: localId,
               type: { type: "string", enum: ["frame", "sticky_note", "text", "shape"] },
-              x: { type: "number" },
-              y: { type: "number" },
+              x: { type: "number", description: "Absolute canvas X of the object centre." },
+              y: { type: "number", description: "Absolute canvas Y of the object centre." },
               width: { type: "number", exclusiveMinimum: 0 },
               height: { type: "number", exclusiveMinimum: 0 },
               content: { type: "string" },

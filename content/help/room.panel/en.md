@@ -40,4 +40,4 @@ There are no **Shadow** items when the selection holds a sticky note or a card: 
 
 ## External agent
 
-Open the room menu and choose **Properties and access → External agent**. To seed the room from an external MCP session, grant add access and copy the configuration. To let the agent see the current map and your team's edits, grant read and add access. You can revoke access in the same dialog.
+In the room header, click **Invite**, then **External agent**. You can also use **Find an action**. To seed the room from an external MCP session, grant add access and copy the configuration. To let the agent see the current map and your team's edits, grant read and add access. You can revoke access in the same dialog.

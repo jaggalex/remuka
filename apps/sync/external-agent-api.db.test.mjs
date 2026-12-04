@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { handleExternalAgentRoutes } from "./external-agent-api.mjs";
 import { runCommand } from "./commands.mjs";
 import { hashToken } from "./iam.mjs";
@@ -79,6 +79,15 @@ async function request(method, path, headers = {}, body, tenant) {
     expect((await store.roomDocument(other.boardId)).getMap("widgets").size).toBe(0);
 
     const readable = await issue("read_append");
+    const stageHeaders = { authorization: "Basic dGVzdDpwYXNz", "x-remo-room-token": readable.secret };
+    try {
+      vi.stubEnv("REMO_STAGE", "0");
+      expect((await request("GET", "/external-agent/objects", stageHeaders)).status).toBe(401);
+      vi.stubEnv("REMO_STAGE", "1");
+      expect((await request("GET", "/external-agent/objects", stageHeaders)).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
     await expect.poll(async () => (await use("GET", "/external-agent/objects?limit=1", readable)).body)
       .toMatchObject({ objects: [{ content: "Product map" }], nextCursor: null });
     const doc = await store.withTenant(owner.orgId, () => store.roomDocument(owner.boardId));

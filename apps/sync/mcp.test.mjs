@@ -73,6 +73,29 @@ describe("MCP room grant", () => {
     return { fetch, request, call };
   }
 
+  it("sends the stage edge and room credentials separately over HTTPS", async () => {
+    vi.stubEnv("REMO_STAGE_HTTP_AUTH", "tester:fixture");
+    const { fetch, call } = await connect([{ objects: [], nextCursor: null }]);
+    await call("read_objects", {});
+    expect(fetch).toHaveBeenCalledWith("https://boards.example.test/api/external-agent/objects",
+      expect.objectContaining({ redirect: "error", headers: expect.objectContaining({
+        Authorization: `Basic ${Buffer.from("tester:fixture").toString("base64")}`,
+        "X-Remo-Room-Token": "room-test-secret",
+      }) }));
+  });
+
+  it("keeps the stage credentials off a plaintext connection", async () => {
+    vi.stubEnv("REMO_STAGE_HTTP_AUTH", "tester:fixture");
+    const { fetch } = await connect();
+    vi.stubEnv("REMO_API_URL", "http://boards.example.test/api");
+    vi.resetModules();
+    const { handleRequest } = await import("../../scripts/mcp-server.mjs");
+    const response = await handleRequest({ jsonrpc: "2.0", id: 1, method: "tools/call",
+      params: { name: "read_objects", arguments: {} } });
+    expect(response.result.isError).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("uses only the room tools and maps append and paginated reads to the grant API", async () => {
     const { fetch, request, call } = await connect(
       [{ result: { ids: { map: "frame-1", leaf: "sticky-1" }, connectorIds: [] }, version: 3 }],

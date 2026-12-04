@@ -17,8 +17,9 @@ test("the room manager configures and revokes an external agent grant", async ({
   });
   const owner = await freshBoard(page, "external-agent-dialog", { template: "empty" });
   const room = `/api/boards/${owner.boardId}/external-agent-grants`;
-  await openBoardMenu(page, "propertiesAccess");
-  await page.getByRole("menuitem", { name: "External agent", exact: true }).click();
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await page.getByRole("dialog", { name: "Invite to the room" })
+    .getByRole("button", { name: "External agent", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "External agent" });
   const mode = dialog.getByRole("combobox", { name: "Permission" });
   await expect(mode).toHaveValue("append");
@@ -53,8 +54,9 @@ test("the room manager configures and revokes an external agent grant", async ({
   }
   await configField.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await openBoardMenu(page, "propertiesAccess");
-  await page.getByRole("menuitem", { name: "External agent", exact: true }).click();
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await page.getByRole("dialog", { name: "Invite to the room" })
+    .getByRole("button", { name: "External agent", exact: true }).click();
   await expect(activeAccess.getByRole("listitem")).toHaveCount(1);
   await expect(configField).toHaveCount(0);
 

@@ -48,3 +48,5 @@ in or create an account with the invited email address, then click **Accept invi
   and that access was not revoked.
 - **The link will not turn on.** Unassign the agent first: a public link and an agent cannot
   work in one room.
+
+For an external AI session, click **External agent** in this dialog. Choose its permissions and duration, then copy the MCP configuration. The button is available to people who can manage and edit the room.

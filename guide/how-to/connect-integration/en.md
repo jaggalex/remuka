@@ -4,12 +4,12 @@ Connect an external AI session to one room or set up an integration that can wor
 
 ## Connect an external agent to one room
 
-1. Open the room menu and select **Properties and access → External agent**. You need permission to manage access to the room.
+1. In the room header, click **Invite**, then **External agent**. You can also use **Find an action**. You need permission to manage access to the room.
 2. Select **Add only** to fill the board from material the external session already has. Select **Read and add** to let it take the team's work on the canvas into account. Set the duration and click **Create access**. The default is one hour and the maximum is one day.
 3. Copy the configuration when you issue access and add it to your local MCP client. Set the path to `scripts/mcp-server.mjs` in the Remuka checkout on the machine running the client. Keep the configuration private. If you lose the secret, revoke access and issue it again.
 4. Ask the agent to organise product streams in frames and add feature notes, for example. Check that the new objects appear on the canvas. Both modes can create objects and connections between those objects.
 5. To collaborate, add a note yourself and ask a session with read access to take it into account when extending the map. Issue a new read-and-add grant if the previous grant allowed adding only.
-6. When the session is finished, revoke the grant in the same room menu.
+6. When the session is finished, revoke the grant in the External agent dialog.
 
 The result appears in the room for which you issued access. If the client reports a refusal, check the grant's expiry, mode and the issuer's current access.
 
@@ -32,6 +32,10 @@ The machine running the MCP client needs Node.js and a Remuka checkout containin
 }
 ```
 
+### Connect to a test stand
+
+Issue the grant in a room on the stand. On the computer running Codex, use the MCP script from the same revision as the stand. Keep the HTTPS URL ending in `/api` and the room token from the issued configuration. If the stand requires HTTP Basic, add `REMO_STAGE_HTTP_AUTH` to the same `env` block with the tester’s edge credentials in `username:password` format. Your Remuka account has its own sign-in. Keep both secrets in the client's private configuration.
+
 ### Set up Codex
 
 Use TOML in your private `~/.codex/config.toml`. Copy the address and secret from the room configuration.
@@ -47,6 +51,16 @@ REMO_ROOM_TOKEN = "<room grant>"
 ```
 
 Run `codex mcp list` to check the entry and open a new session. If the client cannot find Node.js, use its absolute path in `command`. [Configure MCP in Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+In an interactive session, approve the tool call when Codex asks. For an unattended `codex exec` run, you can preapprove the two tools for this connection in the same configuration. This works for a test room with a Read and add grant. The room grant controls access and expiry.
+
+```toml
+[mcp_servers.remuka.tools.read_objects]
+approval_mode = "approve"
+
+[mcp_servers.remuka.tools.append_objects]
+approval_mode = "approve"
+```
 
 ### Give the agent the skill
 

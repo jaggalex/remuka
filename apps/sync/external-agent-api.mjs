@@ -1,3 +1,4 @@
+import { isStage } from "./stage.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { CommandError } from "./command-error.mjs";
 import { applyBoardCommand, withBoardLock } from "./commands-api.mjs";
@@ -82,7 +83,11 @@ async function handleGrantRequest({ store, request, response, url, parts }) {
   if (request.method !== (reading ? "GET" : "POST")) {
     return fail(response, 405, "METHOD_NOT_ALLOWED", reading ? "use GET" : "use POST");
   }
-  const secret = /^Bearer (remo_room_[A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? "")?.[1];
+  const authorization = request.headers.authorization ?? "";
+  const credential = isStage() && /^Basic /i.test(authorization)
+    ? `Bearer ${request.headers["x-remo-room-token"] ?? ""}`
+    : authorization;
+  const secret = /^Bearer (remo_room_[A-Za-z0-9_-]{43})$/i.exec(credential)?.[1];
   if (!secret) return fail(response, 401, "ROOM_GRANT_INVALID", "send a room grant bearer token");
 
   const hash = hashOf(secret);
