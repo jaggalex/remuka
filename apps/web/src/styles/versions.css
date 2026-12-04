@@ -52,9 +52,23 @@
   flex: 1;
   min-height: 0;
   padding: var(--space-4);
-  display: grid;
-  place-items: start center;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
   overflow: auto;
+}
+
+.version-canvas-wrap {
+  position: relative;
+  flex: none;
+}
+
+.version-selection {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 2px var(--bg-panel) inset;
 }
 
 .version-canvas {
@@ -89,4 +103,19 @@
   .version-stage {
     padding: var(--space-2);
   }
+}
+
+.version-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.board-title-sub {
+  display: block;
+  margin-top: 2px;
+  font: var(--type-caption);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }

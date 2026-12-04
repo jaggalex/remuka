@@ -273,7 +273,7 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi,
   access: (boardId: string) =>
     call<{
       access: Access;
-      board?: { id: string; title: string; claimed: boolean; icon?: string; coverUpdatedAt?: string | null; orgId?: string; team?: { id: string; name: string }; visibility?: string };
+      board?: { id: string; title: string; claimed: boolean; icon?: string; coverUpdatedAt?: string | null; orgId?: string; team?: { id: string; name: string }; visibility?: string; versionsEnabled?: boolean; versionOrigin?: { versionId: string; versionName: string; savedAt: string } | null };
     }>(`/boards/${encodeURIComponent(boardId)}/access`),
   boardPeople: (boardId: string) =>
     call<{ people: Array<{ id: string; name: string }> }>(

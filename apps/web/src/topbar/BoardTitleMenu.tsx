@@ -24,6 +24,7 @@ export function BoardTitleMenu({
   onOpen,
   items,
   readOnly,
+  subtitle,
 }: {
   title: string;
   icon?: string;
@@ -40,6 +41,8 @@ export function BoardTitleMenu({
   onOpen: (value: boolean) => void;
   items: RoomMenuRows;
   readOnly: boolean;
+  /** A second line under the name: a version origin (ADR-333). */
+  subtitle?: string;
 }) {
   const { t } = useI18n();
   const anchor = useRef<HTMLSpanElement>(null);
@@ -140,6 +143,7 @@ export function BoardTitleMenu({
         {unreadLabel && <Badge tone="info" icon="comment" count={unreadCount} />}
         {icon && <span aria-hidden="true">{icon} </span>}{shown}
       </Button>
+      {subtitle && <span className="board-title-sub">{subtitle}</span>}
       {open && (
         <Menu
           label={t(level === "more" ? "more.menu" : level === "propertiesAccess" ? "board.propertiesAccess" : "board.menu")}

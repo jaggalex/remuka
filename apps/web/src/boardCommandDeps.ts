@@ -51,4 +51,9 @@ export interface BoardCommandDeps {
   downloadOriginal?: (fileId: string) => void;
   /** A short notice after a command; the app owns where it shows. */
   notice?: (text: string) => void;
+  /** A paste that came from a saved version says so, with its Undo (ADR-333). */
+  notifyPaste?: (info: {
+    count: number;
+    origin?: { versionId: string; versionName: string; roomTitle: string };
+  }) => void;
 }

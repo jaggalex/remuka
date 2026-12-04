@@ -81,6 +81,8 @@ export interface BoardTopbarProps {
   canConnectExternalAgent: boolean;
   /** Owner or co-owner: room-level settings and «Создать комнату из версии». */
   canManage: boolean;
+  /** The saved version this room was created from, shown under its name. */
+  versionOrigin?: { versionName: string; savedAt: string } | null;
   canDelete: boolean;
   canFacilitate: boolean;
   canAskAgents: boolean;
@@ -435,8 +437,8 @@ export function BoardTopbar(props: BoardTopbarProps) {
           canCreateRoom={props.canManage && Boolean(versionList?.canCreateRoom)}
           onRetry={() => void loadVersions()}
           onSave={(name) => void saveVersion(name)}
-          onOpen={(version) => window.location.assign(versionLink(boardId, version.id))}
-          onExport={(version) => window.location.assign(versionLink(boardId, version.id))}
+          onOpen={(version) => window.location.assign(versionLink(boardId, version.id) + `&lang=${lang}`)}
+          onExport={(version) => window.location.assign(versionLink(boardId, version.id) + `&lang=${lang}&export=1`)}
           onCopyLink={copyVersionLink}
           onCreateRoom={startCreateRoom}
           onDelete={(version) => void deleteVersion(version)}
@@ -520,6 +522,12 @@ export function BoardTopbar(props: BoardTopbarProps) {
             onOpen={(open) => setMenu(open ? "board" : null)}
             readOnly={writeBlocked}
             items={roomItems}
+        subtitle={props.versionOrigin
+          ? t("version.origin", {
+              name: props.versionOrigin.versionName,
+              date: new Date(props.versionOrigin.savedAt).toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "short" }),
+            })
+          : undefined}
             unreadCount={commentsUnread}
             unreadLabel={unreadLabel}
           />

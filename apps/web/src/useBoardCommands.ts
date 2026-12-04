@@ -62,6 +62,7 @@ import type { ArrangeBarActions } from "./ArrangeBar";
 import type { ConnectorBarActions } from "./ConnectorBar";
 import { mainLevel, sharedFillLevel, toneColor } from "./object-panel/colorWindowData";
 import {
+  decodeEnvelope,
   decodeFragment,
   encodeFragment,
   readClipboard,
@@ -374,10 +375,17 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       }
 
       const text = await readClipboard();
-      const fragment = (text ? decodeFragment(text) : null) ?? clipboardFragment.current;
+      const envelope = text ? decodeEnvelope(text) : null;
+      const fragment = envelope?.fragment ?? (text ? decodeFragment(text) : null) ?? clipboardFragment.current;
       if (fragment) {
         const roots = pasteFragment(board, fragment, at ? { at } : {});
-        if (roots.length) setSelectedIds(roots);
+        if (roots.length) {
+          setSelectedIds(roots);
+          deps.notifyPaste?.({
+            count: fragment.widgets.length,
+            ...(envelope?.origin ? { origin: envelope.origin } : {}),
+          });
+        }
         return;
       }
 

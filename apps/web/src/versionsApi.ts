@@ -85,6 +85,21 @@ export const versionsApi = {
     });
   },
 
+  /**
+   * An export job for the snapshot. Rendering happens in the browser; the job is the
+   * audited request and the same completion route as a live-room export.
+   */
+  exportJob(
+    boardId: string,
+    versionId: string,
+    body: { format: "png" | "pdf"; scope: "board"; objectCount: number },
+  ): Promise<{ job: { id: string } }> {
+    return call<{ job: { id: string } }>(`${versionPath(boardId, versionId)}/export`, {
+      method: "POST",
+      body,
+    });
+  },
+
   setEnabled(boardId: string, enabled: boolean): Promise<{ enabled: boolean }> {
     return call<{ enabled: boolean }>(`/boards/${encodeURIComponent(boardId)}/versions-settings`, {
       method: "PATCH",

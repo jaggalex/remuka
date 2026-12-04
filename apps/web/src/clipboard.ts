@@ -14,24 +14,48 @@ import type { BoardFragment } from "@remo/doc";
 const KIND = "remo/fragment";
 const VERSION = 1;
 
-export function encodeFragment(fragment: BoardFragment): string {
-  return JSON.stringify({ kind: KIND, version: VERSION, fragment });
+/**
+ * Where a copied fragment came from, when it came from a saved version (ADR-333).
+ *
+ * The envelope carries it so a paste in another room can say which version it came
+ * from without a second store. Older readers ignore the extra key.
+ */
+export interface FragmentOrigin {
+  versionId: string;
+  versionName: string;
+  roomTitle: string;
 }
 
-export function decodeFragment(text: string): BoardFragment | null {
+export function encodeFragment(fragment: BoardFragment, origin?: FragmentOrigin): string {
+  return JSON.stringify({ kind: KIND, version: VERSION, fragment, ...(origin ? { origin } : {}) });
+}
+
+export function decodeEnvelope(
+  text: string,
+): { fragment: BoardFragment; origin?: FragmentOrigin } | null {
   try {
     const parsed = JSON.parse(text) as {
       kind?: string;
       version?: number;
       fragment?: BoardFragment;
+      origin?: FragmentOrigin;
     };
     if (parsed.kind !== KIND || parsed.version !== VERSION) return null;
     const fragment = parsed.fragment;
     if (!fragment || fragment.version !== 1 || !Array.isArray(fragment.widgets)) return null;
-    return fragment;
+    const origin = parsed.origin;
+    const validOrigin = origin && typeof origin.versionId === "string" &&
+      typeof origin.versionName === "string" && typeof origin.roomTitle === "string"
+      ? origin
+      : undefined;
+    return { fragment, ...(validOrigin ? { origin: validOrigin } : {}) };
   } catch {
     return null;
   }
+}
+
+export function decodeFragment(text: string): BoardFragment | null {
+  return decodeEnvelope(text)?.fragment ?? null;
 }
 
 export async function writeClipboard(text: string): Promise<boolean> {
