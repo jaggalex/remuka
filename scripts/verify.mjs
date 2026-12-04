@@ -63,7 +63,7 @@ if (withE2e) {
   steps.push({
     name: "billing e2e",
     cmd: pnpm,
-    args: ["e2e", "--billing", "e2e/billing.spec.ts"],
+    args: ["e2e", "--billing", "e2e/billing.spec.ts", "e2e/external-agent-remote-ui.spec.ts"],
   });
   steps.push({
     name: "plan changes e2e",

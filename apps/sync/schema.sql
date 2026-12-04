@@ -2001,6 +2001,10 @@ create table if not exists external_agent_grants (
   expires_at timestamptz not null,
   revoked_at timestamptz
 );
+-- One durable decision per OAuth browser handoff. Legacy grants have no request hash.
+alter table external_agent_grants add column if not exists oauth_request_hash bytea;
+create unique index if not exists external_agent_grants_oauth_request_idx
+  on external_agent_grants (oauth_request_hash) where oauth_request_hash is not null;
 create index if not exists external_agent_grants_board_idx
   on external_agent_grants (board_id, created_at desc);
 create index if not exists external_agent_grants_issuer_idx
@@ -2031,5 +2035,5 @@ begin
   end if;
 end $$;
 
-insert into schema_meta (id, version) values (1, 45)
+insert into schema_meta (id, version) values (1, 46)
 on conflict (id) do update set version = excluded.version, updated_at = now();

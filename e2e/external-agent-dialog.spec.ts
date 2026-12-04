@@ -21,6 +21,7 @@ test("the room manager configures and revokes an external agent grant", async ({
   await page.getByRole("dialog", { name: "Invite to the room" })
     .getByRole("button", { name: "External agent", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "External agent" });
+  await dialog.getByText("Local setup with Node.js", { exact: true }).click();
   const mode = dialog.getByRole("combobox", { name: "Permission" });
   await expect(mode).toHaveValue("append");
   const duration = dialog.getByRole("spinbutton", { name: "Duration in minutes (1–1440)" });

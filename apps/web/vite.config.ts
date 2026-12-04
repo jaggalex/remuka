@@ -52,6 +52,7 @@ export default defineConfig({
     proxy: {
       // Both the read API and the live websocket go through the dev server, so a
       // teammate on another machine only needs this one port to reach everything.
+      "/.well-known/oauth-authorization-server": { target: syncTarget, changeOrigin: false },
       "/api": {
         target: syncTarget,
         // Keep the browser's `Host`: the CSRF origin check compares it with `Origin`,

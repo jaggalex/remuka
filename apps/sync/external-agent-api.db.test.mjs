@@ -45,6 +45,38 @@ async function request(method, path, headers = {}, body, tenant) {
 }
 
 (store ? describe : describe.skip)("external room agent API", () => {
+  it("applies the room organisation's plan on issue and use, and allows revocation after downgrade", async () => {
+    const owner = await actorWithRoom();
+    const grants = `/boards/${owner.boardId}/external-agent-grants`;
+    const manage = (method, body, path = grants) =>
+      request(method, path, { cookie: owner.cookie }, body, owner.orgId);
+    vi.stubEnv("REMO_BILLING", "on");
+    try {
+      expect((await manage("GET")).body.canIssue).toBe(false);
+      expect(await manage("POST", { mode: "read_append" })).toMatchObject({
+        status: 402, body: { error: "PLAN_FEATURE", feature: "integrations", plan: "free" },
+      });
+      const sql = (statement) => store.withTenant(owner.orgId, () => store.pool.query(statement, [owner.orgId]));
+      await sql(`insert into subscriptions
+        (org_id, plan, price_id, amount, currency, interval, status, current_period_start, current_period_end)
+        values ($1, 'pro', 'fixture', 100, 'USD', 'month', 'active', now(), now() + interval '1 month')`);
+      const made = await manage("POST", { mode: "read_append" });
+      expect(made.status).toBe(201);
+      const headers = { authorization: `Bearer ${made.body.secret}`, "idempotency-key": "downgrade" };
+      expect((await request("GET", "/external-agent/objects", headers)).status).toBe(200);
+      await sql("update subscriptions set status = 'suspended' where org_id = $1");
+      expect((await request("GET", "/external-agent/objects", headers)).status).toBe(402);
+      expect((await request("POST", "/external-agent/append", headers, { objects: [] })).status).toBe(402);
+      await sql("update boards set frozen_at = now() where org_id = $1");
+      expect((await manage("POST", { mode: "append" })).status).toBe(403);
+      const listed = await manage("GET");
+      expect(listed.body).toMatchObject({ canIssue: false, requiresUpgrade: true, grants: [{ id: made.body.grant.id }] });
+      expect((await manage("DELETE", undefined, `${grants}/${made.body.grant.id}`)).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("isolates grants, supports add then collaboration and closes expired or revoked grants", async () => {
     const owner = await actorWithRoom();
     const other = await actorWithRoom();
