@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { roomTools, validateRoomTool } from "../apps/sync/room-mcp-tools.mjs";
+import { toolsForRoomMode, roomToolContent, validateRoomTool } from "../apps/sync/room-mcp-tools.mjs";
 import { BRAND } from "../packages/brand/src/index.mjs";
 
 const API = String(process.env.REMO_API_URL ?? "http://localhost:1234").replace(/\/$/, "");
@@ -202,6 +202,10 @@ async function callRoomTool(name, args) {
       body: JSON.stringify({ objects, connectors }),
     });
   }
+  if (name === "render_view") return api("/external-agent/render", { method: "POST", body: JSON.stringify(args) });
+  if (name === "update_objects") return api("/external-agent/update", {
+    method: "POST", headers: { "Idempotency-Key": args.idempotencyKey }, body: JSON.stringify({ objects: args.objects }),
+  });
   const query = new URLSearchParams();
   if (args.cursor !== undefined) query.set("cursor", args.cursor);
   if (args.limit !== undefined) query.set("limit", String(args.limit));
@@ -317,7 +321,12 @@ export async function handleRequest(message, { callToolImpl = callTool } = {}) {
   }
   if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
   if (method === "tools/list") {
-    return { jsonrpc: "2.0", id, result: { tools: ROOM_TOKEN ? roomTools : agentTools } };
+    try {
+      const tools = ROOM_TOKEN ? toolsForRoomMode((await api("/external-agent/capabilities")).mode) : agentTools;
+      return { jsonrpc: "2.0", id, result: { tools } };
+    } catch (error) {
+      return { jsonrpc: "2.0", id, error: { code: -32000, message: error.message } };
+    }
   }
   if (method === "tools/call") {
     const name = params?.name;
@@ -328,7 +337,7 @@ export async function handleRequest(message, { callToolImpl = callTool } = {}) {
         jsonrpc: "2.0",
         id,
         result: {
-          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          content: roomToolContent(name, result),
           isError: false,
         },
       };

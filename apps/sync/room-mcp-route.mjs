@@ -5,7 +5,7 @@ import { boardForResource, roomMcpOrigin } from "./room-mcp-oauth-state.mjs";
 import { handleRoomMcpOAuth } from "./room-mcp-oauth.mjs";
 
 /** The resource URL selects one room. Authentication independently binds the grant to it. */
-export async function handleRoomMcpRoute({ request, response, url, store }) {
+export async function handleRoomMcpRoute({ request, response, url, store, fileStore }) {
   if (await handleRoomMcpOAuth({ request, response, url, store })) return true;
   const match = /^\/room-mcp\/([^/]+)$/.exec(url.pathname);
   if (!match) return false;
@@ -23,7 +23,7 @@ export async function handleRoomMcpRoute({ request, response, url, store }) {
     request, response, publicOrigin: origin,
     resourceMetadataUrl: `${origin}/api/room-mcp-oauth/resource/${encodeURIComponent(boardId)}`,
     authenticate: () => remoteRoomPrincipal(store, request, boardId),
-    callTool: (principal, name, args) => remoteRoomTool(store, principal, name, args),
+    callTool: (principal, name, args) => remoteRoomTool(store, principal, name, args, fileStore),
   });
   return true;
 }

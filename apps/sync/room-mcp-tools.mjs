@@ -47,7 +47,7 @@ export const roomTools = [
   {
     name: "read_objects",
     description:
-      "Read one page of objects from the authorized room. Requires a Read and append grant. Use nextCursor from the previous page to continue.",
+      "Read one page of objects from the authorized room. For collaboration, inspect editable and revision before correcting an object. Use nextCursor from the previous page to continue.",
     inputSchema: {
       type: "object",
       properties: {
@@ -57,7 +57,36 @@ export const roomTools = [
       additionalProperties: false,
     },
   },
+  {
+    name: "render_view",
+    description: "See the room as an image. Omit frameId for the overview, or pass a saved frame ID for detail.",
+    inputSchema: { type: "object", properties: { frameId: { type: "string", minLength: 1 } }, additionalProperties: false },
+  },
+  {
+    name: "update_objects",
+    description: "Correct this grant's own objects in place. Use saved IDs and revisions from read_objects. Coordinates locate absolute centres. On conflict read again and preserve the human edit.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        idempotencyKey: { type: "string", minLength: 1, maxLength: 128, pattern: "^[!-~]+$" },
+        objects: { type: "array", minItems: 1, maxItems: 200, items: {
+          type: "object", required: ["id", "expectedRevision"], additionalProperties: false,
+          properties: {
+            id: { type: "string" }, expectedRevision: { type: "string" }, x: { type: "number" },
+            y: { type: "number" }, width: { type: "number", exclusiveMinimum: 0 },
+            height: { type: "number", exclusiveMinimum: 0 }, content: { type: "string" },
+          },
+        } },
+      },
+      required: ["idempotencyKey", "objects"], additionalProperties: false,
+    },
+  },
 ];
+
+export function toolsForRoomMode(mode) {
+  return roomTools.filter(({ name }) => mode === "collaborate" || name === "append_objects" ||
+    (mode === "read_append" && name === "read_objects"));
+}
 
 function assertKeys(args, allowedKeys) {
   if (!args || typeof args !== "object" || Array.isArray(args)) {
@@ -70,8 +99,13 @@ function assertKeys(args, allowedKeys) {
 
 /** The domain command also validates the complete append package before applying it. */
 export function validateRoomTool(name, args) {
-  if (name === "append_objects") {
-    assertKeys(args, ["idempotencyKey", "objects", "connectors"]);
+  if (name === "render_view") {
+    assertKeys(args, ["frameId"]);
+    if (args.frameId !== undefined && (typeof args.frameId !== "string" || !args.frameId || args.frameId.length > 256)) throw new TypeError("Invalid frameId");
+    return;
+  }
+  if (name === "append_objects" || name === "update_objects") {
+    assertKeys(args, name === "update_objects" ? ["idempotencyKey", "objects"] : ["idempotencyKey", "objects", "connectors"]);
     if (typeof args.idempotencyKey !== "string" || !/^[!-~]{1,128}$/.test(args.idempotencyKey)) {
       throw new TypeError("idempotencyKey must be 1–128 printable ASCII characters without spaces");
     }
@@ -89,4 +123,12 @@ export function validateRoomTool(name, args) {
     return;
   }
   throw new TypeError("Unknown room tool");
+}
+
+export function roomToolContent(name, result) {
+  if (name === "render_view") {
+    const { data, mimeType, ...view } = result;
+    return [{ type: "image", data, mimeType }, { type: "text", text: JSON.stringify(view) }];
+  }
+  return [{ type: "text", text: JSON.stringify(result) }];
 }

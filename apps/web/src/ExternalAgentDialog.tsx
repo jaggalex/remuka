@@ -5,7 +5,6 @@ import { ApiError, call } from "./apiCall";
 import { writeClipboard } from "./clipboard";
 import { useI18n } from "./i18n";
 import {
-  EXTERNAL_AGENT_MODES,
   ExternalAgentPermissionFields,
   type ExternalAgentMode,
   validExternalAgentDuration,
@@ -44,7 +43,6 @@ export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
   const [canIssue, setCanIssue] = useState(false);
   const [requiresUpgrade, setRequiresUpgrade] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
-  const [mode, setMode] = useState<ExternalAgentMode>("append");
   const [duration, setDuration] = useState("60");
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<string | null>(null);
@@ -96,7 +94,7 @@ export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
   const issue = () => change("issue", async () => {
     const { grant, secret } = await call<{ grant: RoomGrant; secret: string }>(route, {
       method: "POST",
-      body: { mode, expiresInMinutes: Number(duration) },
+      body: { mode: "collaborate", expiresInMinutes: Number(duration) },
     });
     setGrants((current) => [grant, ...(current ?? [])]);
     setIssued({ id: grant.id, secret });
@@ -169,7 +167,6 @@ export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
                 if (validDuration) void issue();
               }}>
                 <ExternalAgentPermissionFields
-                  modes={EXTERNAL_AGENT_MODES} mode={mode} onMode={setMode}
                   duration={duration} onDuration={setDuration} disabled={Boolean(pending)}
                 />
                 <div>
@@ -213,7 +210,7 @@ export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
                 {visibleGrants.map((grant) => (
                   <li key={grant.id} className="external-agent-grant">
                     <span>
-                      {t(grant.mode === "append" ? "externalAgent.append" : "externalAgent.readAppend")}
+                      {t(({ append: "externalAgent.append", read_append: "externalAgent.readAppend", collaborate: "externalAgent.collaborate" } as const)[grant.mode])}
                       <br />
                       <span className="muted">{t("externalAgent.expires", { at: formatDate.format(new Date(grant.expiresAt)) })}</span>
                     </span>

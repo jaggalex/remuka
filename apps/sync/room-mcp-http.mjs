@@ -4,7 +4,7 @@ import { CommandError } from "./command-error.mjs";
 import { readJsonBodyResult } from "./http-body.mjs";
 import { json } from "./iam-http.mjs";
 import { productName } from "./product-name.mjs";
-import { roomTools, validateRoomTool } from "./room-mcp-tools.mjs";
+import { toolsForRoomMode, roomToolContent, validateRoomTool } from "./room-mcp-tools.mjs";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const instructions = readFileSync(new URL("../../skills/remuka-mcp/SKILL.md", import.meta.url), "utf8")
@@ -87,7 +87,7 @@ export async function handleRoomMcpHttp({
       });
     }
     if (message.method === "ping") return rpcResult(response, id, {});
-    const tools = principal.mode === "read_append" ? roomTools : roomTools.filter((tool) => tool.name === "append_objects");
+    const tools = toolsForRoomMode(principal.mode);
     if (message.method === "tools/list") return rpcResult(response, id, { tools });
     if (message.method !== "tools/call") return rpcError(response, 200, id, -32601, "Method not found");
     if (!tools.some((tool) => tool.name === params.name)) {
@@ -101,7 +101,7 @@ export async function handleRoomMcpHttp({
       return rpcError(response, 200, id, -32602, error.message);
     }
     const value = await callTool(principal, params.name, args);
-    return rpcResult(response, id, { content: [{ type: "text", text: JSON.stringify(value) }] });
+    return rpcResult(response, id, { content: roomToolContent(params.name, value) });
   } catch (error) {
     if (!(error instanceof CommandError)) throw error;
     if (error.status === 401) {

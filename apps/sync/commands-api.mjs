@@ -7,6 +7,7 @@
  * idempotency key and writes an audit row.
  */
 import { COMMANDS, CommandError, authorizeCommand, runCommand } from "./commands.mjs";
+import { externalFingerprint } from "./external-agent-update.mjs";
 import { callerFromRequest, callerReachesOrg, hasScope } from "./integrations.mjs";
 import { readJsonBody } from "./http-body.mjs";
 import { widgetMarkdown } from "./project.mjs";
@@ -60,10 +61,14 @@ export async function applyBoardCommand({
     // Re-checked inside the lock: two identical requests may have arrived together.
     const existing = await store.findCommandRun(boardId, actor.id, idempotencyKey);
     if (existing) {
+      if (actor.type === "external_agent" && (existing.command !== command ||
+          (command === "board.external.update" && existing.result.fingerprint !== externalFingerprint(input)))) {
+        throw new CommandError("IDEMPOTENCY_CONFLICT", "this key belongs to a different request", 409);
+      }
       return { result: existing.result, version: existing.version, replayed: true };
     }
 
-    const facts = await authorizeCommand({ name: command, input, store, boardId });
+    const facts = await authorizeCommand({ name: command, input, store, boardId, actor });
     const ydoc = await getDocument(boardId);
     const ran = runCommand({
       ydoc,

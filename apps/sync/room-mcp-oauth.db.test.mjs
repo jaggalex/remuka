@@ -73,7 +73,7 @@ describe.skipIf(!store)("room OAuth for a native client", () => {
     const path = prefix + "/consent/" + approval;
     expect((await request("GET", path, undefined, room.cookie)).body).toMatchObject({
       canIssue: true, delegated: true, title: "Test map", clientName: "Codex" });
-    const data = { decision: "allow", mode: "read_append", expiresInMinutes: 45 };
+    const data = { decision: "allow", mode: "collaborate", expiresInMinutes: 45 };
     expect((await request("POST", path, data)).status).toBe(401);
     expect((await request("POST", path, data, room.cookie)).body).toEqual({status: "approved"});
     expect((await request("GET", prefix + "/result/" + approval)).status).toBe(403);
@@ -91,7 +91,7 @@ describe.skipIf(!store)("room OAuth for a native client", () => {
     expect(results.map(r => r.status).sort()).toEqual([200,400]);
     const bearer = results.find(r => r.status === 200).body;
     expect(bearer.access_token).toMatch(/^remo_mcp_[A-Za-z0-9_-]{43}$/);
-    expect(bearer.scope).toBe("room.append room.read");
+    expect(bearer.scope).toBe("room.collaborate");
     expect((await request("POST", path, data, room.cookie)).body.status).toBe("approved");
     expect((await exchange()).status).toBe(400);
   });
@@ -131,12 +131,13 @@ describe.skipIf(!store)("room OAuth for a native client", () => {
     const clientId = await registration();
     expect((await authorize(room.id, clientId, { redirect_uri: "https://example.test/elsewhere" })).response.status).toBe(400);
     expect((await authorize(room.id, clientId, { code_challenge_method: "plain" })).response.status).toBe(400);
-    const { ticket } = await authorize(room.id, clientId, { scope: "room.append" });
+    expect((await authorize(room.id, clientId, { scope: "room.append" })).response.status).toBe(400);
+    const { ticket } = await authorize(room.id, clientId);
     const path = prefix + "/consent/" + ticket;
     expect((await request("POST", path, {decision: "allow", mode: "read_append"}, room.cookie)).status).toBe(400);
     const denied = await request("POST", path, {decision: "deny"}, room.cookie);
     expect(new URL(denied.body.redirectUri).searchParams.get("error")).toBe("access_denied");
-    expect((await request("POST", path, {decision: "allow", mode: "append"}, room.cookie)).body.status).toBe("denied");
+    expect((await request("POST", path, {decision: "allow", mode: "collaborate"}, room.cookie)).body.status).toBe("denied");
     expect((await request("GET", prefix + "/result/" + ticket)).body.status).toBe("denied");
   });
 });
