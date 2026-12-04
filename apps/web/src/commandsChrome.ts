@@ -204,6 +204,33 @@ const REGISTERED_CHROME_COMMANDS: readonly ChromeCommand[] = [
     run: (ctx) => ctx.run("room.copyLink"),
   },
   {
+    id: "room.versions",
+    title: "version.menu",
+    icon: "journal",
+    synonyms: {
+      ru: ["версии", "версия", "история", "снимок"],
+      en: ["versions", "version", "history", "snapshot"],
+    },
+    intent: "room",
+    surfaces: ["header", "palette"],
+    available: () => true,
+    run: (ctx) => ctx.run("room.versions"),
+  },
+  {
+    id: "room.roomSettings",
+    title: "roomSettings.menu",
+    icon: "settings",
+    synonyms: {
+      ru: ["настройки комнаты", "версии", "внешний агент"],
+      en: ["room settings", "versions", "external agent"],
+    },
+    intent: "room",
+    surfaces: ["header", "palette"],
+    hideWhenUnavailable: true,
+    available: allow("manage", "share.forbidden"),
+    run: (ctx) => ctx.run("room.roomSettings"),
+  },
+  {
     id: "room.template",
     title: "more.templates",
     icon: "template",

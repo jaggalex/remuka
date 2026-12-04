@@ -29,7 +29,7 @@ Input: a room with three objects. Action: delete an object, press undo, then mak
 
 ## Practical instructions
 
-[Export a result and restore a room](/guide/how-to/export-backup) — a backup as insurance.
+[Export a result and restore a room](/guide/how-to/export-backup) — a backup as insurance. [Save a room version](/guide/how-to/room-versions) — a snapshot of what the team agreed, at a chosen moment.
 
 ## Related capabilities
 

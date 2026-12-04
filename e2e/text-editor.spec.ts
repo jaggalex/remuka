@@ -218,8 +218,8 @@ test("the settings switch turns the Markdown rules off", async ({ page }) => {
   await freshBoard(page, "text-editor-markdown-off", { template: "empty" });
 
   await openBoardMenu(page, "more");
-  await page.getByRole("menuitem", { name: "Room settings" }).click();
-  const dialog = page.getByRole("dialog", { name: "Room settings" });
+  await page.getByRole("menuitem", { name: "My canvas settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "My canvas settings" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("checkbox", { name: "Markdown rules while typing" }).uncheck();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();

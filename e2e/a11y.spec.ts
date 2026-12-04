@@ -274,10 +274,10 @@ test("modal dialogs keep the keyboard inside and return focus", async ({ page })
       opener: () => page.getByRole("button", { name: /^Room menu:/ }),
     },
     {
-      name: "Room settings",
+      name: "My canvas settings",
       open: async () => {
         await openBoardMenu(page, "more");
-        await page.getByRole("menuitem", { name: "Room settings" }).click();
+        await page.getByRole("menuitem", { name: "My canvas settings" }).click();
       },
       opener: () => page.getByRole("button", { name: /^Room menu:/ }),
     },

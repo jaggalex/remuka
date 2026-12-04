@@ -21,6 +21,10 @@ export function useBoardAccess(room: string | null = currentRoom()) {
   const [boardIcon, setBoardIcon] = useState("");
   const [boardTeam, setBoardTeam] = useState<{ id: string; name: string }>();
   const [boardTitle, setBoardTitle] = useState<string | undefined>(undefined);
+  /** Set when this room was created from a saved version (ADR-333). */
+  const [boardVersionOrigin, setBoardVersionOrigin] = useState<
+    { versionId: string; versionName: string; savedAt: string } | null
+  >(null);
   const currentUser = useRef<SessionUser | null>(null);
   const identityEpoch = useRef(0);
   const accessSeq = useRef(0);
@@ -99,6 +103,7 @@ export function useBoardAccess(room: string | null = currentRoom()) {
       setAccess(result.access);
       setBoardOrgId(result.board?.orgId);
       setBoardTitle(result.board?.title);
+      setBoardVersionOrigin(result.board?.versionOrigin ?? null);
       setBoardTeam(result.board?.team);
       setBoardIcon(result.board?.icon ?? "");
     } catch (failure) {
@@ -180,6 +185,7 @@ export function useBoardAccess(room: string | null = currentRoom()) {
     boardOrgId,
     boardTeam, boardIcon,
     boardTitle,
+    boardVersionOrigin,
     authOpen,
     setAuthOpen,
     canShare,

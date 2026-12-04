@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import type { Presence, SaveState } from "@remo/doc";
 import { BrandMark, Button, ConfirmDialog, Icon, Menu, Popover, Tooltip } from "@remo/ui";
@@ -17,6 +17,12 @@ import { useChromeSurfaceRegistration } from "./chromeSurfaces";
 import { openCommandSearch } from "./commandSearchStore";
 import { RoomAppearance } from "./RoomAppearance";
 import { ExternalAgentDialog } from "./ExternalAgentDialog";
+import { RoomSettingsDialog } from "./RoomSettingsDialog";
+import { VersionsDialog } from "./VersionsDialog";
+import { VersionCreateRoomDialog } from "./VersionCreateRoomDialog";
+import { useNotices } from "./notices";
+import { versionLink } from "./version";
+import { versionsApi, type VersionList, type VersionSummary } from "./versionsApi";
 import { BoardTitleMenu } from "./topbar/BoardTitleMenu";
 import { AccountMenu } from "./topbar/AccountMenu";
 import { PeopleMenu } from "./topbar/PeopleMenu";
@@ -73,6 +79,10 @@ export interface BoardTopbarProps {
   canImport: boolean;
   canDuplicate: boolean;
   canConnectExternalAgent: boolean;
+  /** Owner or co-owner: room-level settings and «Создать комнату из версии». */
+  canManage: boolean;
+  /** The saved version this room was created from, shown under its name. */
+  versionOrigin?: { versionName: string; savedAt: string } | null;
   canDelete: boolean;
   canFacilitate: boolean;
   canAskAgents: boolean;
@@ -139,6 +149,16 @@ export function BoardTopbar(props: BoardTopbarProps) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [externalAgentRoom, setExternalAgentRoom] = useState<string | null>(null);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [roomSettingsOpen, setRoomSettingsOpen] = useState(false);
+  const [versionList, setVersionList] = useState<VersionList | null>(null);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionsError, setVersionsError] = useState(false);
+  const [createRoomFor, setCreateRoomFor] = useState<VersionSummary | null>(null);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createFailed, setCreateFailed] = useState(false);
+  const createKey = useRef("");
+  const { notify } = useNotices();
   // Opening a menu moves focus inside it, so Escape and the arrow keys work; closing
   // returns focus to the trigger (ADR-124).
   const runAnchor = useMenuFocus(menu, "run");
@@ -212,6 +232,15 @@ export function BoardTopbar(props: BoardTopbarProps) {
     "room.externalAgent": () => {
       close();
       if (props.canConnectExternalAgent) setExternalAgentRoom(boardId);
+    },
+    "room.versions": () => {
+      close();
+      openVersions();
+    },
+    "room.roomSettings": () => {
+      close();
+      setRoomSettingsOpen(true);
+      void loadVersions();
     },
     "room.export": () => {
       close();
@@ -293,6 +322,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
       duplicate: canDuplicate,
       delete: canDelete,
       access: canShare,
+      manage: props.canManage,
       externalAgent: props.canConnectExternalAgent,
       facilitate: canFacilitate,
       agents: agentVisible,
@@ -308,6 +338,83 @@ export function BoardTopbar(props: BoardTopbarProps) {
   // every handler; this menu owns the room, Run, Agent and Invite rows (T7).
   useChromeSurfaceRegistration("topbar", ctx);
 
+  const loadVersions = useCallback(async () => {
+    setVersionsLoading(true);
+    setVersionsError(false);
+    try {
+      setVersionList(await versionsApi.list(boardId));
+    } catch {
+      setVersionsError(true);
+    } finally {
+      setVersionsLoading(false);
+    }
+  }, [boardId]);
+
+  const openVersions = () => {
+    setVersionsOpen(true);
+    void loadVersions();
+  };
+
+  const saveVersion = async (name: string) => {
+    try {
+      await versionsApi.save(boardId, name);
+      notify("success", { body: t("version.saved", { name }) });
+      await loadVersions();
+    } catch {
+      notify("error", { body: t("version.saveError") });
+    }
+  };
+
+  const deleteVersion = async (version: VersionSummary) => {
+    try {
+      await versionsApi.remove(boardId, version.id);
+      notify("success", { body: t("version.deleted", { name: version.name }) });
+      await loadVersions();
+    } catch {
+      notify("error", { body: t("version.deleteError") });
+    }
+  };
+
+  const toggleVersions = async (enabled: boolean) => {
+    try {
+      await versionsApi.setEnabled(boardId, enabled);
+      await loadVersions();
+      props.onAppearanceSaved();
+    } catch {
+      notify("error", { body: t("roomSettings.toggleError") });
+    }
+  };
+
+  const copyVersionLink = (version: VersionSummary) => {
+    void navigator.clipboard
+      ?.writeText(window.location.origin + versionLink(boardId, version.id))
+      .catch(() => {});
+    notify("success", { body: t("version.linkCopied") });
+  };
+
+  const startCreateRoom = (version: VersionSummary) => {
+    createKey.current = crypto.randomUUID();
+    setCreateFailed(false);
+    setCreateRoomFor(version);
+  };
+
+  const confirmCreateRoom = async (name: string) => {
+    if (!createRoomFor) return;
+    setCreateBusy(true);
+    setCreateFailed(false);
+    try {
+      const result = await versionsApi.duplicate(boardId, createRoomFor.id, {
+        name,
+        idempotencyKey: createKey.current,
+      });
+      window.location.assign(`/?room=${encodeURIComponent(result.board.id)}`);
+    } catch {
+      setCreateFailed(true);
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
   const unreadLabel = commentsUnread ? t("board.unreadComments", { n: commentsUnread }) : undefined;
   const roomItems = roomMenuRows(ctx, t, unreadLabel, commentsOpen, {
     png: canExport, pdf: props.canExportPdf, backup: canBackup,
@@ -319,6 +426,64 @@ export function BoardTopbar(props: BoardTopbarProps) {
 
   return (
     <>
+      {versionsOpen && (
+        <VersionsDialog
+          open
+          boardTitle={title}
+          list={versionList}
+          loading={versionsLoading}
+          error={versionsError}
+          currentUserId={me?.id ?? null}
+          canCreateRoom={props.canManage && Boolean(versionList?.canCreateRoom)}
+          onRetry={() => void loadVersions()}
+          onSave={(name) => void saveVersion(name)}
+          onOpen={(version) => window.location.assign(versionLink(boardId, version.id) + `&lang=${lang}`)}
+          onExport={(version) => window.location.assign(versionLink(boardId, version.id) + `&lang=${lang}&export=1`)}
+          onCopyLink={copyVersionLink}
+          onCreateRoom={startCreateRoom}
+          onDelete={(version) => void deleteVersion(version)}
+          onClose={() => setVersionsOpen(false)}
+        />
+      )}
+      {roomSettingsOpen && (
+        <RoomSettingsDialog
+          open
+          roomTitle={title}
+          versionsEnabled={versionList?.enabled ?? false}
+          versionCount={versionList?.versions.length ?? 0}
+          canManage={props.canManage}
+          onToggleVersions={(enabled) => void toggleVersions(enabled)}
+          onOpenVersions={() => {
+            setRoomSettingsOpen(false);
+            openVersions();
+          }}
+          agentSummary={props.canConnectExternalAgent ? t("roomSettings.agentConnected") : null}
+          onConfigureAgent={() => {
+            setRoomSettingsOpen(false);
+            setExternalAgentRoom(boardId);
+          }}
+          onDisableAgent={() => {
+            setRoomSettingsOpen(false);
+            setExternalAgentRoom(boardId);
+          }}
+          onClose={() => setRoomSettingsOpen(false)}
+        />
+      )}
+      {createRoomFor && (
+        <VersionCreateRoomDialog
+          open
+          roomTitle={title}
+          teamName={props.teamName}
+          version={createRoomFor}
+          busy={createBusy}
+          failed={createFailed}
+          onConfirm={(name) => void confirmCreateRoom(name)}
+          onClose={() => {
+            setCreateRoomFor(null);
+            setCreateFailed(false);
+          }}
+        />
+      )}
       {props.canConnectExternalAgent && externalAgentRoom === boardId && (
         <ExternalAgentDialog
           boardId={boardId}
@@ -357,6 +522,12 @@ export function BoardTopbar(props: BoardTopbarProps) {
             onOpen={(open) => setMenu(open ? "board" : null)}
             readOnly={writeBlocked}
             items={roomItems}
+        subtitle={props.versionOrigin
+          ? t("version.origin", {
+              name: props.versionOrigin.versionName,
+              date: new Date(props.versionOrigin.savedAt).toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "short" }),
+            })
+          : undefined}
             unreadCount={commentsUnread}
             unreadLabel={unreadLabel}
           />

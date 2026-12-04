@@ -38,6 +38,10 @@ export function deletionDueAt(requestedAt) {
 export const USER_REFERENCES = {
   // The author of a room stays its author; the column keeps pointing at the tombstone.
   "boards.created_by": "keep",
+  // A version's author is history like the room's (ADR-333): the tombstone keeps the
+  // reference, and the list shows an empty author rather than inventing one.
+  "board_versions.created_by": "keep",
+  "board_version_copies.actor_id": "keep",
   "hint_texts.updated_by": "keep",
   "sessions.user_id": "delete",
   "auth_tokens.user_id": "delete",

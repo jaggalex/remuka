@@ -173,6 +173,8 @@ export type ChromeAbility =
   | "docs"
   /** This is a room screen: the command search exists here (T7). */
   | "search"
+  /** The person may change room-level settings (owner or co-owner). */
+  | "manage"
   /** The person may create objects on the canvas (T8 «More»). */
   | "create"
   /** The person may take part in comments (T8 «More»). */
@@ -352,6 +354,8 @@ const CHROME_GROUP: Record<string, string> = {
   "room.restore": "document",
   "room.duplicate": "document",
   "room.copyLink": "document",
+  "room.versions": "document",
+  "room.roomSettings": "main",
   "room.template": "add",
   "room.apps": "add",
   "room.replace": "danger",

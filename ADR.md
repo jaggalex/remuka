@@ -12439,3 +12439,34 @@ A consultant can start OAuth and send a separate approval link to the room manag
 ## ADR-332: External agents review the canvas and repair their own additions
 
 New room grants allow reading, rendering, appending and correcting objects created through that grant. Earlier grants retain their original scope. Corrections compare the observed object revision and preserve human edits. A room or frame render is returned as MCP image content for visual review.
+
+## ADR-333: A room version is an immutable snapshot, never a branch
+
+**Status:** accepted (2026-12-04, owner instructed the branch to be merged into main). Scope: the first delivery of «Версии комнаты» (`remuka-internal/spec/canvas-versions-ux.md`).
+
+**Context.** A team agrees a decision on the canvas and needs to return to exactly that state later, while the live room keeps moving. Treating each saved state as a room would create branches, merges and conflicts. The owner chose a snapshot model and named the boundaries. On images: «Да в Д1». On deletion: «нужно еще добавить возможность удаления версии автором». On creating a room from a version: «Как «Создать копию»». On notifications: «Уведомлять не будем». On plan limits: «нет».
+
+**Decision.**
+
+- **A version is a record, not a room.** A row in `board_versions` holds `org_id`, `board_id`, `name`, `created_by`, `created_at`, `state bytea`, `frame_count` and `file_ids uuid[]`. `state` is the authoritative Yjs document encoded at save time. The row has no own grants, links, participants, socket or title. There is no update path: a saved version never changes, and deleting it is permanent.
+- **Saving.** Requires `board.edit` and `boards.versions_enabled = true`. The server flushes the live room, encodes one state update, counts frames and collects the image `fileId`s the document references. The response is the list summary.
+- **The room flag.** `boards.versions_enabled boolean not null default false`. Toggling requires `board.manage` (owner or co-owner), takes effect immediately, and only controls saving new versions: existing versions stay readable and copyable either way. A room created from a version starts with the flag off.
+- **Origin label.** `boards.version_origin jsonb` keeps `{versionId, versionName, savedAt}` for a room created from a snapshot. The label survives deletion of the version as plain text; it is never re-read from the version row.
+- **Reading.** List, open and export require `board.read` on the room. A public link is never a source for versions: the link visitor gets no list, no snapshot and no export. Every open re-checks current access, so revoking access also closes historical links.
+- **Deleting.** Only `created_by`, and only while that person still has access to the room. Hard delete, audited. Room owners cannot delete someone else's version in this delivery; that remains an open question.
+- **Creating a room from a version** reuses the copy path of ADR-083: requires `board.manage` — the effective rule of the existing «Создать копию» path, which is owner and co-owner in the product and in its test; ADR-083's wording says `board.share`, and this delivery follows the shipped behaviour rather than widening copying to editors. It copies the snapshot into a new board, copies the member, team and organisation grants, never copies the link, makes the creator the owner, and stores the origin. The call accepts an idempotency key recorded in `board_version_copies (version_id, actor_id, idempotency_key, board_id)` with a unique key, so a retry returns the room created by the first attempt. The source room is untouched.
+- **Viewing is local by construction.** The viewer route (`?room=<id>&version=<id>`) loads the snapshot into a detached `Y.Doc` and never joins the live room socket, so no write into the live document is possible through the viewer. It has no toolbar, participants, facilitation, agent or invite. Pan, zoom, selection without resize handles and copy work; paste and every edit do not. Escape returns to the live room.
+- **Copy and paste** stay the existing `remo/fragment` clipboard (ADR-023). Components are copied with their contents and internal connectors, ids are remapped, the paste cascades and selects the roots. There is no second transfer mechanism and no merge.
+- **Images outlive the live document.** `file_ids` holds the image files the snapshot needs. The files collector treats a file referenced by any version as used, so deleting the picture from the live room does not remove it from an old version. Deleting a version releases its hold; the file is collected only when nothing else references it.
+- **Audit and events.** `version.saved`, `version.deleted`, `version.roomCreated`, `room.versionsToggled`. Payloads carry ids and counts, never the name or the content.
+- **API.** `GET /boards/:id/versions` (list), `POST /boards/:id/versions` (save), `GET /boards/:id/versions/:versionId` (metadata), `GET /boards/:id/versions/:versionId/state` (snapshot bytes), `DELETE /boards/:id/versions/:versionId`, `POST /boards/:id/versions/:versionId/duplicate`. All are session routes; integration tokens are not widened.
+- **Schema.** `SCHEMA_VERSION` 47 → 48 for `board_versions`, `board_version_copies` and the two board columns. Both new tables are tenant tables keyed by `org_id` and join the RLS inventory; the legacy room merge treats `board_versions` as a simple board table so an encoded duplicate still merges, and account deletion keeps `board_versions.created_by` as a historical reference.
+- **Out of scope for this delivery:** renaming versions, restoring a version into a live room, merging rooms, MCP or agent access to versions, notifications, plan limits, and an owner deleting another author's version.
+
+**Consequences.**
+
+- Storage grows by one full document state per version. Nothing is shared between snapshots in this delivery; a later delta or packing decision must not change what a version resolves to.
+- The viewer cannot corrupt the live room by design, so it needs no write permission, no socket and no undo.
+- A version survives changes in access, room copying and image deletion, and disappears with its room (cascade) or when its author deletes it.
+- Versions are not part of the room backup (ADR-085): a backup restores the live room, not its history.
+- Tests: saving is refused without edit or with the flag off; every role and the public link are checked for list, open, delete, duplicate and export; the flag needs `board.manage`; the file collector keeps a version-only image and releases it after deletion; the viewer route cannot write; a duplicate retry returns the same room; an old percent-encoded room still merges.

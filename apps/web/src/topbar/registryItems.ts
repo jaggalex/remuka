@@ -43,7 +43,13 @@ export function menuItemsFrom(
   return items;
 }
 
-const ROOM_PRIMARY = ["room.rename", "room.properties", "room.access", "room.externalAgent", "room.export", "room.copyLink", "room.trash"];
+/**
+ * Rows the main room menu owns, wherever they are rendered. `room.externalAgent` is
+ * absent since T329: its command stays in the palette, and the room settings dialog
+ * opens the existing agent dialog. `room.versions` and `room.roomSettings` are placed
+ * explicitly below, so this list only decides what falls through to «More».
+ */
+const ROOM_PRIMARY = ["room.rename", "room.properties", "room.access", "room.roomSettings", "room.export", "room.copyLink", "room.versions", "room.trash"];
 
 /** Each action uses the same capability and handler as its command-palette entry (ADR-309). */
 export function roomMenuRows(
@@ -58,17 +64,21 @@ export function roomMenuRows(
   const formatNames = [formats.png && "PNG", formats.png && formats.pdf && "PDF", formats.backup && t("board.menuBackup")]
     .filter(Boolean).join(" · ");
   const titled = (id: string, label: string) => rows(id).map(item => "label" in item ? { ...item, label } : item);
-  const additional = commands.filter(command => !ROOM_PRIMARY.includes(command.id));
+  // The external agent moved into «Настройки комнаты» (T329); its command stays in the
+  // palette and is dispatched from the dialog, so it is not a «More» row.
+  const additional = commands.filter(command =>
+    !ROOM_PRIMARY.includes(command.id) && command.id !== "room.externalAgent");
   const more = menuItemsFrom(additional, ctx, t).map(item =>
     "commandId" in item && item.commandId === "header.comments"
       ? { ...item, label: unreadLabel ?? item.label, checked: commentsOpen }
       : item);
   return {
     rename: rows("room.rename"),
-    propertiesAccess: rows("room.properties", "room.access", "room.externalAgent"),
+    propertiesAccess: rows("room.properties", "room.access", "room.roomSettings"),
     document: [
       ...titled("room.export", t("board.menuExport", { formats: formatNames })),
       ...titled("room.copyLink", t("board.menuCopyLink")),
+      ...rows("room.versions"),
     ],
     more,
     trash: titled("room.trash", t("board.menuTrash")),

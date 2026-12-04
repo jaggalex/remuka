@@ -27,6 +27,7 @@ import { handleWebhookRoutes } from "./webhook-api.mjs";
 import { handleIntegrationRoutes } from "./integration-api.mjs";
 import { handleAppRoutes } from "./app-api.mjs";
 import { handleBoardRoutes } from "./iam-api-boards.mjs";
+import { handleVersionsRoutes } from "./iam-api-versions.mjs";
 import { handleComments } from "./comments-api.mjs";
 
 export {
@@ -140,6 +141,8 @@ export async function handleIam({
   if (await handleInvitations(ctx)) return true;
   if (await handleAdminRoutes(ctx)) return true;
   if (await handleComments(ctx)) return true;
+  // Versions are a room sub-route; they answer before the board module's catch-alls.
+  if (await handleVersionsRoutes(ctx)) return true;
   if (await handleBoardRoutes(ctx)) return true;
   return false;
 }

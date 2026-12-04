@@ -99,8 +99,9 @@ export const fileMethods = {
 
   /**
    * May this room show the file? Either an `image` object in its projection points at
-   * it, or the file was uploaded here and the object is about to be created (§4.3).
-   * Both halves are tenant rows, so a file from another organisation can never match.
+   * it, the file was uploaded here and the object is about to be created (§4.3), or a
+   * version of this room holds it (ADR-333: a snapshot keeps its pictures alive).
+   * All halves are tenant rows, so a file from another organisation can never match.
    */
   async fileUsedInBoard(fileId, boardId) {
     const { rows } = await this.pool.query(
@@ -109,6 +110,9 @@ export const fileMethods = {
                  where board_id = $2 and type = 'image' and props->>'fileId' = $1
               ) or exists (
                 select 1 from files where id = $1::uuid and board_id = $2
+              ) or exists (
+                select 1 from board_versions
+                 where board_id = $2 and file_ids @> array[$1::uuid]
               ) as used`,
       [fileId, boardId],
     );
@@ -158,7 +162,7 @@ export const fileMethods = {
 
   /**
    * Every `ready` file with the one fact the collector needs: does any `image` widget
-   * point at it?
+   * point at it, or does a room version hold it (ADR-333)?
    *
    * The collector runs on a timer, not in a request, so there is no tenant to read under.
    * One owner connection answers the whole installation in a single repeatable-read
@@ -175,6 +179,9 @@ export const fileMethods = {
                   exists (
                     select 1 from widgets w
                      where w.type = 'image' and w.props->>'fileId' = f.id::text
+                  ) or exists (
+                    select 1 from board_versions v
+                     where v.org_id = f.org_id and v.file_ids @> array[f.id]
                   ) as referenced
              from files f
             where f.status = 'ready'

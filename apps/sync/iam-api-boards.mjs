@@ -162,6 +162,10 @@ export async function handleBoardRoutes(ctx) {
           claimed: true,
           orgId: board.org_id,
           visibility: board.visibility,
+          // The room settings and the origin label for a room created from a version
+          // (ADR-333). The label is plain text and survives deletion of the version.
+          versionsEnabled: Boolean(board.versions_enabled),
+          versionOrigin: board.version_origin ?? null,
         },
       });
       return true;

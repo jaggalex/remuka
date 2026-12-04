@@ -410,19 +410,26 @@ describe("the chrome registry", () => {
 
   it("partitions each room command once and keeps its permission policy at either level", () => {
     const can: ChromeContext["can"] = { rename: true, access: true, externalAgent: true, export: true, import: true,
-      duplicate: true, delete: true, templates: true, apps: true };
+      duplicate: true, delete: true, templates: true, apps: true, manage: true };
     for (const abilities of [can, {}]) {
       const ctx = { can: abilities, run: vi.fn() };
       const rows = roomMenuRows(ctx, key => key, "Comments: 3 new", true,
         { png: !!abilities.export, pdf: !!abilities.export, backup: !!abilities.import });
       const ids = (group: typeof rows.more) => group.flatMap(item => "commandId" in item ? [item.commandId] : []);
-      expect(Object.values(rows).flatMap(ids).sort()).toEqual(menuCommands(["room"], ctx).map(c => c.id).sort());
+      // The external agent now lives in «Настройки комнаты» (T329): its command stays in
+      // the palette and is dispatched from that dialog, so it is no menu row at all.
+      expect(Object.values(rows).flatMap(ids).sort()).toEqual(
+        menuCommands(["room"], ctx).map(c => c.id).filter(id => id !== "room.externalAgent").sort());
       expect(ids(rows.propertiesAccess)).toEqual([
-        "room.properties", "room.access", ...("externalAgent" in abilities ? ["room.externalAgent"] : []),
+        "room.properties", "room.access", ...("manage" in abilities ? ["room.roomSettings"] : []),
       ]);
+      expect(Object.values(rows).flatMap(ids)).not.toContain("room.externalAgent");
       const access = rows.propertiesAccess.find(item => "commandId" in item && item.commandId === "room.access");
       expect(access).toMatchObject({ disabled: !("access" in abilities) });
-      expect(ids(rows.document)).toEqual("export" in abilities ? ["room.export", "room.copyLink"] : ["room.copyLink"]);
+      expect(ids(rows.document)).toEqual(
+        "export" in abilities
+          ? ["room.export", "room.copyLink", "room.versions"]
+          : ["room.copyLink", "room.versions"]);
       expect(ids(rows.trash)).toEqual("delete" in abilities ? ["room.trash"] : []);
       expect(rows.more).toContainEqual(expect.objectContaining({ commandId: "room.replace", disabled: !("rename" in abilities), danger: true }));
       expect(rows.more).toContainEqual(expect.objectContaining({ commandId: "header.comments", label: "Comments: 3 new", checked: true }));

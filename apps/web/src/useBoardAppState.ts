@@ -27,6 +27,7 @@ import { useGatherSelection } from "./useGatherSelection";
 import { useBoardVote } from "./useBoardVote";
 import { useFollowAttention } from "./useFollowAttention";
 import { useBoardAccess } from "./useBoardAccess";
+import { useVersionPasteNotice } from "./versionPaste";
 import { useBoardKeyboard } from "./useBoardKeyboard";
 import { useBoardSession, useRoomDocument } from "./useBoardSession";
 import { useBoardTemplates } from "./useBoardTemplates";
@@ -105,6 +106,7 @@ export function useBoardAppState() {
     boardOrgId,
     boardTeam, boardIcon,
     boardTitle,
+    boardVersionOrigin,
     authOpen,
     setAuthOpen,
     canShare,
@@ -346,7 +348,6 @@ export function useBoardAppState() {
     setCommentsOpen(false);
     roomAgent.openPanel();
   }, [closeInspector, roomAgent.openPanel, setCommentsOpen]);
-
   const { active, addTemplate, replaceBoard } = useBoardTemplates({
     board,
     widgets,
@@ -359,18 +360,15 @@ export function useBoardAppState() {
   });
 
   // Keyboard handling lives below the commands it invokes (see `onKeyDown`).
-
   const counts = useMemo(() => {
     const map = new Map<string, number>();
     for (const widget of widgets) map.set(widget.type, (map.get(widget.type) ?? 0) + 1);
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   }, [widgets]);
-
   const onCursor = useCallback(
     (cursor: { x: number; y: number } | null) => connection?.setCursor(cursor),
     [connection],
   );
-
   const { undo, redo, forceRender, pinUndo, pinRedo } = useBoardHistory(board);
   const { info, openInfo, closeInfo } = useInfoCard(typeName, t);
 
@@ -383,6 +381,7 @@ export function useBoardAppState() {
     skippedMessage: (count) => t("selection.gather.skipped", { n: String(count) }),
   });
 
+  const versionPasteNotice = useVersionPasteNotice(board);
   const commands = useBoardCommands({
     board,
     widgets,
@@ -408,6 +407,7 @@ export function useBoardAppState() {
     openProperties,
     openObjectMenu: (anchor) => openObjectMenuRef.current(anchor),
     notice: showNotice,
+    notifyPaste: versionPasteNotice,
     downloadOriginal: canExport ? (fileId) => downloadOriginal(fileId) : undefined,
   });
 
@@ -664,6 +664,7 @@ export function useBoardAppState() {
     boardOrgId,
     boardTeam, boardIcon,
     boardTitle,
+    boardVersionOrigin,
     authOpen,
     setAuthOpen,
     canShare,

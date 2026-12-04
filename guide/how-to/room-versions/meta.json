@@ -1,0 +1,25 @@
+{
+  "id": "how-to/room-versions",
+  "type": "how-to",
+  "status": "available",
+  "order": 31,
+  "title": {
+    "ru": "Сохранить версию комнаты",
+    "en": "Save a room version"
+  },
+  "summary": {
+    "ru": "Зафиксировать состояние доски, открыть его позже и начать с него отдельную комнату.",
+    "en": "Capture the board as it is, return to it later and start a separate room from it."
+  },
+  "related": [
+    "how-to/export-backup",
+    "how-to/share"
+  ],
+  "updated": "2026-12-04",
+  "translations": {
+    "en": {
+      "sourceHash": "sha256:e63d85ccc18f2df6cf3566a320d02b65296e35e979192b06d5d0e90ce3298421",
+      "targetHash": "sha256:2dc594e5cddef1c9efa747e53c84b568e46d30ada9677e55a272fd7e8a1a6045"
+    }
+  }
+}

@@ -1,0 +1,121 @@
+/* Room versions: the viewer screen and the create-room facts (T329, ADR-333). */
+.version-viewer {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas, var(--bg-panel));
+}
+
+.version-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-bar);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-panel);
+  border-bottom: var(--panel-border-width) solid var(--border-subtle);
+}
+
+.version-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.version-heading strong {
+  font: var(--type-subtitle);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.version-caption {
+  font: var(--type-caption);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.version-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.version-stage {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: auto;
+}
+
+.version-canvas-wrap {
+  position: relative;
+  flex: none;
+}
+
+.version-selection {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 2px var(--bg-panel) inset;
+}
+
+.version-canvas {
+  max-width: 100%;
+  height: auto;
+  border: var(--panel-border-width) solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-bar);
+}
+
+.version-loading {
+  font: var(--type-body);
+  color: var(--text-secondary);
+  padding: var(--space-8);
+}
+
+.version-create-facts {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-4);
+  font: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 700px) {
+  .version-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .version-stage {
+    padding: var(--space-2);
+  }
+}
+
+.version-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.board-title-sub {
+  display: block;
+  margin-top: 2px;
+  font: var(--type-caption);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}

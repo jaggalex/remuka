@@ -59,7 +59,7 @@ export const ruCore = {
   "board.menuCopyLink": "Скопировать ссылку",
   "board.menuTrash": "Удалить комнату…",
   "board.rename": "Переименовать",
-  "board.boardSettings": "Настройки комнаты",
+  "board.boardSettings": "Мои настройки холста",
   "board.exportAction": "Экспорт…",
   "board.restoreAction": "Восстановить из бэкапа…",
   "board.duplicateAction": "Создать копию",
@@ -573,7 +573,7 @@ export const ruCore = {
   "continue.tip.above": "Заметка сверху · Enter · тяните — связь",
   "continue.tip.below": "Заметка снизу · Enter · тяните — связь",
   "sticky.more": "Ещё",
-  "settings.title": "Настройки комнаты",
+  "settings.title": "Мои настройки холста",
   "settings.close": "Закрыть настройки",
   "settings.note":
     "Это ваши личные настройки: они не пишутся в комнату и не попадают к коллегам. В JSON те же значения.",

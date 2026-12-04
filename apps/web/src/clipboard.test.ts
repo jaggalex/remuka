@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardFragment } from "@remo/doc";
-import { decodeFragment, encodeFragment } from "./clipboard";
+import { decodeEnvelope, decodeFragment, encodeFragment } from "./clipboard";
 
 /**
  * The clipboard envelope (ADR-053).
@@ -36,6 +36,14 @@ describe("clipboard fragments", () => {
     expect(
       decodeFragment(JSON.stringify({ kind: "remo/fragment", version: 1, fragment: {} })),
     ).toBeNull();
+  });
+
+  it("keeps the version a fragment came from, and ignores a broken origin", () => {
+    const origin = { versionId: "v1", versionName: "Согласовали MVP", roomTitle: "Карта" };
+    expect(decodeEnvelope(encodeFragment(fragment, origin))).toEqual({ fragment, origin });
+    const broken = JSON.parse(encodeFragment(fragment, origin));
+    delete broken.origin.versionName;
+    expect(decodeEnvelope(JSON.stringify(broken))).toEqual({ fragment });
   });
 
   it("does not mistake a note's text for a fragment", () => {

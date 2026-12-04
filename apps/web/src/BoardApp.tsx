@@ -87,6 +87,7 @@ export function BoardApp() {
     refreshAccess,
     boardOrgId,
     boardTitle,
+    boardVersionOrigin,
     authOpen,
     setAuthOpen,
     canShare,
@@ -449,6 +450,8 @@ export function BoardApp() {
         canImport={canImport}
         canDuplicate={canManage}
         canConnectExternalAgent={Boolean(me && (canManage || access?.canRevokeExternalAgentGrants))}
+        canManage={canManage}
+        versionOrigin={boardVersionOrigin}
         canDelete={Boolean(access?.capabilities.includes("board.delete"))}
         canFacilitate={canFacilitate}
         canAskAgents={canAskAgents}

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { openBoard, openBoardMenu, register, seedNote } from "./helpers";
+import { openBoard, openExternalAgent, register, seedNote } from "./helpers";
 
 type ToolReply = { isError: boolean; content: Array<{ text: string }> };
 
@@ -45,8 +45,7 @@ test("external MCP seeds a feature map and a reading session extends it after a 
   });
   const grants = `/api/boards/${boardId}/external-agent-grants`;
   const grant = async () => {
-    await openBoardMenu(page, "propertiesAccess");
-    await page.getByRole("menuitem", { name: "External agent" }).click();
+    await openExternalAgent(page);
     const dialog = page.getByRole("dialog", { name: "External agent" });
     await dialog.getByText("Local setup with Node.js", { exact: true }).click();
     const issued = page.waitForResponse(response => response.url().endsWith(grants) && response.request().method() === "POST");

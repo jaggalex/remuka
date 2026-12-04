@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { Client } from "pg";
-import { freshBoard, openBoardMenu, PASSWORD, register } from "./helpers";
+import { freshBoard, openExternalAgent, PASSWORD, register } from "./helpers";
 import { E2E_DATABASE_URL } from "./ports";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -35,8 +35,7 @@ test("the room exposes its remote URL, standalone skill and copyable product exa
     } });
   });
   const owner = await freshBoard(page, "remote-mcp-room", { template: "empty" });
-  await openBoardMenu(page, "propertiesAccess");
-  await page.getByRole("menuitem", { name: "External agent" }).click();
+  await openExternalAgent(page);
   const dialog = page.getByRole("dialog", { name: "External agent" });
   const urlInput = dialog.getByRole("textbox", { name: "Room MCP URL" });
   await expect(urlInput).toBeVisible();
@@ -121,8 +120,7 @@ test("a manager can approve on another device while the original browser returns
 test("Free room managers can discover the connector and download the skill", async ({ page }) => {
   test.skip(!billingEnabled, "Requires pnpm e2e --billing");
   await freshBoard(page, "free-remote-mcp", { template: "empty" });
-  await openBoardMenu(page, "propertiesAccess");
-  await page.getByRole("menuitem", { name: "External agent" }).click();
+  await openExternalAgent(page);
   const dialog = page.getByRole("dialog", { name: "External agent" });
   await expect(dialog.getByText(/requires a plan with integrations/)).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Download the Remuka MCP skill" })).toBeVisible();

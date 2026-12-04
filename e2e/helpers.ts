@@ -218,6 +218,19 @@ export async function agentBoard(page: Page, tag: string): Promise<AgentBoard> {
  * The header's menus (ADR-266). They are DS menus: opening one moves focus inside,
  * Escape closes it and returns focus to the trigger.
  */
+/**
+ * The external-agent dialog moved into «Room settings» (T329, ADR-333).
+ *
+ * The room menu keeps one row for room-level settings; the agent section opens the
+ * existing dialog from there. Tests that need that dialog start with this path.
+ */
+export async function openExternalAgent(page: Page): Promise<void> {
+  await openBoardMenu(page, "propertiesAccess");
+  await page.getByRole("menuitem", { name: /Room settings/ }).click();
+  const settings = page.getByRole("dialog", { name: "Room settings" });
+  await settings.getByRole("button", { name: "Configure…" }).click();
+}
+
 export async function openBoardMenu(page: Page, group?: "more" | "propertiesAccess"): Promise<void> {
   await page.getByRole("button", { name: /^(?:Room menu|Меню комнаты):/ }).click();
   if (group) await page.getByRole("menu").locator(`[data-command="room.${group}"]`).click();
