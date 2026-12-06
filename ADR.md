@@ -12470,3 +12470,18 @@ New room grants allow reading, rendering, appending and correcting objects creat
 - A version survives changes in access, room copying and image deletion, and disappears with its room (cascade) or when its author deletes it.
 - Versions are not part of the room backup (ADR-085): a backup restores the live room, not its history.
 - Tests: saving is refused without edit or with the flag off; every role and the public link are checked for list, open, delete, duplicate and export; the flag needs `board.manage`; the file collector keeps a version-only image and releases it after deletion; the viewer route cannot write; a duplicate retry returns the same room; an old percent-encoded room still merges.
+
+## ADR-335: Compress versioned JavaScript and CSS at the web origin
+
+**Context.** Versioned assets already use immutable caching. The container
+origin can serve JavaScript and CSS uncompressed when the edge leaves
+compression to nginx.
+
+**Decision.** Enable gzip for JavaScript and CSS in the existing asset
+locations. Vary responses by Accept-Encoding and retain the cache and
+security headers. In the container, allow gzip on proxied asset requests
+so a Via header does not disable compression.
+
+**Consequences.** Compatible clients transfer fewer bytes on a cold visit.
+Compression is scoped to build assets. The API and WebSocket locations
+retain their existing behavior.
