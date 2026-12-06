@@ -375,7 +375,11 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi, ...roomAddressAp
   /* ------------------------------------------------------------- export -- */
   createExportJob: (
     boardId: string,
-    body: { scope: "selection" | "frame" | "board"; format: "png" | "pdf"; objectCount: number },
+    body: {
+      scope: "selection" | "frame" | "board" | "deck";
+      format: "png" | "pdf";
+      objectCount: number;
+    },
   ) =>
     call<{ jobId: string }>(`/boards/${encodeURIComponent(boardId)}/export-jobs`, {
       method: "POST",

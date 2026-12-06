@@ -9,6 +9,7 @@ import {
   type TableBorder,
   type Widget,
 } from "@remo/model";
+import type { DeckPaint } from "./deck";
 import { groundOfWidget } from "./ground";
 import type { CanvasPalette } from "./palette";
 import { fillWithHalo } from "./textPaint";
@@ -40,10 +41,11 @@ export function tableHeaderGround(
   kind: "column" | "row",
   axisId: string,
   palette: CanvasPalette,
+  fallback = palette.tableHead,
 ): string {
   const appearance = frame.layout?.kind === "table" ? frame.layout.appearance : undefined;
   const own = kind === "column" ? appearance?.columns?.[axisId] : appearance?.rows?.[axisId];
-  return own ?? appearance?.headers ?? appearance?.table ?? palette.tableHead;
+  return own ?? appearance?.headers ?? appearance?.table ?? fallback;
 }
 
 /** A title shortened until it fits in one line, with an ellipsis. */
@@ -106,6 +108,7 @@ export function drawTable(
   zoom: number,
   palette: CanvasPalette,
   fontFamily: string,
+  deck?: DeckPaint,
 ): void {
   const layout = frame.layout;
   if (layout?.kind !== "table" || layout.active === false) return;
@@ -115,8 +118,8 @@ export function drawTable(
   const appearance = layout.appearance;
   // The body the table stands on, then its own fills: every line and header takes the ink
   // of the surface it is actually painted on (ADR-273 §2.1).
-  const body = groundOfWidget(frame, palette);
-  const headerFill = appearance?.headers ?? appearance?.table ?? palette.tableHead;
+  const body = groundOfWidget(frame, palette, { deck });
+  const headerFill = appearance?.headers ?? appearance?.table ?? deck?.surface ?? palette.tableHead;
   const tableFill = appearance?.table;
   const tableGround = tableFill ?? body;
   const line = 1 / zoom;
@@ -162,7 +165,7 @@ export function drawTable(
     const rect = columnHeaderRect(grid, column.axis.id)!;
     ctx.fillStyle = appearance?.columns?.[column.axis.id] ?? headerFill;
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
-    const headerGround = tableHeaderGround(frame, "column", column.axis.id, palette);
+    const headerGround = tableHeaderGround(frame, "column", column.axis.id, palette, headerFill);
     const border =
       borders?.columns?.[column.axis.id] ?? borders?.headers ?? borders?.table;
     if (stroke(border, inkOn(headerGround, "line"))) {
@@ -226,7 +229,7 @@ export function drawTable(
     const rect = rowHeaderRect(grid, row.axis.id)!;
     ctx.fillStyle = appearance?.rows?.[row.axis.id] ?? headerFill;
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
-    const rowGround = tableHeaderGround(frame, "row", row.axis.id, palette);
+    const rowGround = tableHeaderGround(frame, "row", row.axis.id, palette, headerFill);
     const border = borders?.rows?.[row.axis.id] ?? borders?.headers ?? borders?.table;
     if (stroke(border, inkOn(rowGround, "line"))) {
       ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);

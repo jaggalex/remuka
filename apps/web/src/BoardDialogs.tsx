@@ -50,6 +50,7 @@ function DialogsBody({
   setAuthOpen,
   exportOpen,
   setExportOpen,
+  deckExportRequest,
   restoreRequest,
   canExport,
   canBackup,
@@ -107,6 +108,8 @@ function DialogsBody({
   setAuthOpen: (value: boolean) => void;
   exportOpen: boolean;
   setExportOpen: (value: boolean) => void;
+  /** Increments when the deck panel asks for the deck PDF handout (ADR-337). */
+  deckExportRequest: number;
   restoreRequest: number;
   canExport: boolean;
   canBackup: boolean;
@@ -157,6 +160,7 @@ function DialogsBody({
         orgId={boardOrgId}
         open={exportOpen}
         restoreRequest={restoreRequest}
+        deckExportRequest={deckExportRequest}
         boardId={boardId}
         boardTitle={boardTitle}
         board={board}

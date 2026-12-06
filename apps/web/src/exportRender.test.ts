@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KanbanState, Widget } from "@remo/model";
+import { DEFAULT_THEME, type DeckPaint } from "@remo/canvas";
 import {
   buildPdfFromJpeg,
   frameForSelection,
@@ -7,6 +8,7 @@ import {
   commentsInScope,
   scopeBounds,
   scopeWidgets,
+  paintExportObjects,
 } from "./exportRender";
 
 function widget(
@@ -227,5 +229,56 @@ describe("comments in an export (ADR-114)", () => {
     ];
     const box = { x: 0, y: 0, width: 600, height: 400 };
     expect(commentsInScope(threads, [frame], box, new Map()).map((t) => t.id)).toEqual(["in"]);
+  });
+});
+
+describe("deck context in an export (ADR-337)", () => {
+  function fakeContext() {
+    const fillStyles: string[] = [];
+    const state: Record<string | symbol, unknown> = {};
+    const ctx = new Proxy(state, {
+      get(target, key) {
+        if (key in target) return target[key];
+        if (key === "measureText") return () => ({ width: 10 });
+        return () => undefined;
+      },
+      set(target, key, value) {
+        if (key === "fillStyle" && typeof value === "string") fillStyles.push(value);
+        target[key] = value;
+        return true;
+      },
+    });
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, fillStyles };
+  }
+
+  it("uses the deck paper for the frame and the resolved accent for text", () => {
+    const frame = widget("frame-1", "frame", { width: 1920, height: 1080 });
+    const text = widget("text-1", "text", {
+      parentId: "frame-1",
+      x: 0,
+      y: 0,
+      width: 800,
+      height: 120,
+      style: { color: "deck-accent", fontSize: 88 },
+    });
+    const deck: DeckPaint = {
+      paper: "#26241f",
+      surface: "#35322c",
+      accent: "#f2b94a",
+      slideIds: new Set(["frame-1"]),
+    };
+    const { ctx, fillStyles } = fakeContext();
+
+    paintExportObjects(
+      ctx,
+      { widgets: [frame, text], theme: DEFAULT_THEME, deck },
+      [frame, text],
+      new Map(),
+      new Map([[frame.id, frame], [text.id, text]]),
+      1,
+    );
+
+    expect(fillStyles).toContain(deck.paper);
+    expect(fillStyles).toContain(deck.accent);
   });
 });

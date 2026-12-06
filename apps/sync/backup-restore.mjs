@@ -11,7 +11,20 @@
  * without bytes stays in the document under its old id: the read route cannot resolve it,
  * and the object shows the "unavailable" placeholder instead of disappearing (§9.6).
  */
+import { DECK_FORMAT_IDS, DECK_THEMES } from "@remo/deck";
+import { backTextKey, notesTextKey } from "./answer-keys.mjs";
 import { Y } from "./y.mjs";
+
+/**
+ * Deck settings the backup owns (ADR-337, Amendment 06.12.2026).
+ *
+ * The theme is data, not a UI token: only the six ids the first release ships are
+ * restored, so a hand-edited bundle cannot put an unknown string in `meta` and make the
+ * render context fall back silently. The ids and formats come from `@remo/deck`, the same
+ * table the builder uses; `deck_format` has exactly two sizes.
+ */
+const DECK_THEME_IDS = new Set(DECK_THEMES.map((theme) => theme.id));
+const DECK_FORMATS = new Set(DECK_FORMAT_IDS);
 
 function plainWidgets(bundle) {
   const widgets = bundle?.widgets;
@@ -86,8 +99,10 @@ function writeKanban(kanbans, kanbanId, state) {
  * Replace a room's document with a verified backup.
  *
  * The title follows the existing import: a room that already has a name keeps it, and an
- * untitled room takes the backup's. Everything else in `meta` stays as it is, because the
- * backup format only defines the title there.
+ * untitled room takes the backup's. The deck settings and the answers state are document
+ * state, so they are replaced exactly: an absent key deletes the live one. That is what
+ * keeps a deliberately empty deck empty — `presentation_configured` is restored even when
+ * the order array is empty (ADR-165, ADR-337). No other `meta` key is touched.
  *
  * @param {Y.Doc | any} doc a live room document
  * @param {any} bundle verified backup content (`manifest` already checked)
@@ -125,10 +140,22 @@ export function applyBoardBackup(doc, bundle, { fileIds = new Map() } = {}) {
           ? bundle.texts[widget.id]
           : (widget.title ?? widget.content ?? "");
       texts.set(widget.id, textValue(bundle.textDeltas?.[widget.id], fallback));
+      // Notes are generic: any widget can be a slide, so the key is restored for
+      // every widget, not only for a sticky (ADR-337).
+      const notesKey = notesTextKey(widget.id);
+      const notesPlain = typeof bundle.texts?.[notesKey] === "string" ? bundle.texts[notesKey] : "";
+      const notesDelta = bundle.textDeltas?.[notesKey];
+      if (
+        notesPlain.trim().length > 0 ||
+        (Array.isArray(notesDelta) &&
+          notesDelta.some((op) => typeof op?.insert === "string" && op.insert.length > 0))
+      ) {
+        texts.set(notesKey, textValue(notesDelta, notesPlain));
+      }
       // The back side is the second text of a sticky note (ADR-320). Old bundles have
       // no such key; an empty value means the sticker was one-sided.
       if (widget.type === "sticky_note") {
-        const key = `${widget.id}#back`;
+        const key = backTextKey(widget.id);
         const backPlain = typeof bundle.texts?.[key] === "string" ? bundle.texts[key] : "";
         const backDelta = bundle.textDeltas?.[key];
         const hasBack =
@@ -153,6 +180,27 @@ export function applyBoardBackup(doc, bundle, { fileIds = new Map() } = {}) {
     }
     if (Array.isArray(bundle.presentation) && bundle.presentation.length) {
       presentation.push(bundle.presentation);
+    }
+    // Deck settings are live document state and the backup owns them, so an absent key
+    // deletes the target's value instead of leaving a stale theme or format behind.
+    // `presentation_configured` is restored even for an empty deck: `[]` with the flag
+    // means "deliberately empty", while no flag means "never edited" (ADR-165, ADR-337).
+    const deckTheme = bundle.meta?.deck_theme;
+    if (typeof deckTheme === "string" && DECK_THEME_IDS.has(deckTheme)) {
+      meta.set("deck_theme", deckTheme);
+    } else {
+      meta.delete("deck_theme");
+    }
+    const deckFormat = bundle.meta?.deck_format;
+    if (typeof deckFormat === "string" && DECK_FORMATS.has(deckFormat)) {
+      meta.set("deck_format", deckFormat);
+    } else {
+      meta.delete("deck_format");
+    }
+    if (bundle.meta?.presentation_configured === "1") {
+      meta.set("presentation_configured", "1");
+    } else {
+      meta.delete("presentation_configured");
     }
     for (const [kanbanId, state] of Object.entries(bundle.kanbans ?? {})) {
       writeKanban(kanbans, kanbanId, state);

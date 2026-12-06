@@ -30,6 +30,8 @@ import {
   validateBackCreate,
   validateBackPatch,
 } from "./answers.mjs";
+import { deckOrderCommand } from "./deck-order.mjs";
+import { deckCommands } from "./deck-settings.mjs";
 import { CommandError } from "./command-error.mjs";
 import { Y } from "./y.mjs";
 
@@ -510,6 +512,9 @@ export const COMMANDS = {
   },
 
   "board.frame.answers": frameAnswersCommand(),
+
+  ...deckCommands,
+  "board.deck.order": deckOrderCommand(),
 
   "board.item.delete": {
     capabilities: ["board.edit"],

@@ -1,5 +1,13 @@
 import { insertNewWidget } from "@remo/model/stacking";
-import { expandGroups, minimumSizeOf, scalesInBlock, type Rect, type Widget } from "@remo/model";
+import {
+  backTextKey,
+  expandGroups,
+  minimumSizeOf,
+  notesTextKey,
+  scalesInBlock,
+  type Rect,
+  type Widget,
+} from "@remo/model";
 import type { BoardDocument } from "./board";
 import { connectorsTo } from "./connectors";
 import { cardsOf } from "./kanbanState";
@@ -66,6 +74,10 @@ export function deleteWidget(board: BoardDocument, id: string): void {
   board.transact(() => {
     board.widgets.delete(id);
     board.texts.delete(id);
+    // The extra texts are storage keys, not objects: deleting only the bare id used to
+    // leave `#back` (and would leave `#notes`) in the document and the backup.
+    board.texts.delete(backTextKey(id));
+    board.texts.delete(notesTextKey(id));
     for (const kanban of board.kanbans.values()) cardsOf(kanban).delete(id);
   });
 }
@@ -426,6 +438,8 @@ export function deleteWidgets(
       if (groupId) touchedGroups.add(groupId);
       board.widgets.delete(id);
       board.texts.delete(id);
+      board.texts.delete(backTextKey(id));
+      board.texts.delete(notesTextKey(id));
       for (const kanban of board.kanbans.values()) cardsOf(kanban).delete(id);
     }
     // A deleted kanban takes its whole matrix with it.

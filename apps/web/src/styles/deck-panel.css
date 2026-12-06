@@ -1,0 +1,787 @@
+/*
+ * The deck panel and the layout gallery (ADR-337, BUILD-BRIEF §6–10).
+ *
+ * Component geometry lives here as local custom properties: 380 is the panel width from
+ * the brief, 347 × 88 the sorter card, 128 × 72 the themed thumbnail (96 × 72 at 4:3).
+ * Colours stay tokens; the data paints (paper, surface, accent) are inline on the theme
+ * swatches because they come from `@remo/deck`, not from the interface theme. A
+ * thumbnail's pixel content is a canvas painted by the deck painter, so this file only
+ * gives it the frame.
+ */
+
+/* The deck toggle in the tool rail: 36 × 36, and a soft accent press that is not the
+   yellow “selected tool” state (ADR-337 amendment, BUILD-BRIEF §5). */
+.tool-rail .tool-rail-deck {
+  width: var(--space-9);
+  height: var(--space-9);
+  border-radius: var(--radius-control);
+}
+
+.tool-rail .tool-rail-deck[aria-pressed="true"],
+.tool-rail .tool-rail-deck[aria-pressed="true"]:hover {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--text-accent);
+  box-shadow: none;
+}
+
+.deck-panel {
+  --deck-panel-width: 380px;
+  --deck-card-width: 347px;
+  --deck-card-height: 88px;
+  --deck-card-gap: 2px;
+  /* The card draws 88 px including its 1.5 px border: 1.5 + 6.5 + 72 + 6.5 + 1.5. */
+  --deck-card-pad: 6.5px;
+  --deck-thumb-width: 128px;
+  --deck-thumb-width-43: 96px;
+  --deck-thumb-height: 72px;
+  --deck-theme-cell-width: 86px;
+  --deck-theme-column-gap: 14px;
+  --deck-theme-row-gap: 5px;
+  --deck-theme-row-height: 23px;
+  --deck-theme-hint-gap: 31px;
+  --deck-theme-body-pad: 10px;
+  --deck-theme-swatch-width: 80px;
+  --deck-theme-swatch-height: 45px;
+  position: fixed;
+  z-index: var(--z-bar);
+  inset-block: var(--topbar-height) 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(var(--deck-panel-width), 100%);
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-inline-start: var(--panel-border-width) solid var(--border-ink);
+}
+
+.deck-panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--topbar-height);
+  padding-inline: var(--space-4) var(--space-2);
+}
+
+.deck-panel-title {
+  margin: 0;
+  font: var(--type-action-strong);
+}
+
+.deck-count {
+  margin-inline-end: auto;
+  font: var(--type-caption);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.deck-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+/* The format segment is 100 × 32 in the mockup: two fit-content items, no stretched
+   track and no empty tail. The buttons take only the space their labels need. */
+.deck-controls .rm-segmented {
+  flex: none;
+  gap: 0;
+}
+
+.deck-controls .rm-btn {
+  flex: none;
+}
+
+/* The chosen format is an ink-outlined pill in the mockup, not the DS's light ring. */
+.deck-controls .rm-segment.is-selected {
+  box-shadow: 0 0 0 var(--panel-border-width) var(--border-ink);
+}
+
+.deck-controls .deck-check-button {
+  margin-inline-start: auto;
+}
+
+.deck-theme {
+  flex: none;
+  padding: 0 var(--space-4) var(--space-3);
+  border-bottom: var(--panel-border-width) solid var(--border-subtle);
+}
+
+/* The open body owns its bottom padding, so the 12 px that separates the collapsed row
+   from the divider is not paid twice and the expanded block still ends at 321. */
+.deck-theme:has(.deck-theme-disclosure[open]) {
+  padding-bottom: 0;
+}
+
+.deck-theme-disclosure {
+  margin: 0;
+  border: 0;
+}
+
+/* The collapsed row is the whole theme choice: label → mini «Aa» → name → chevron-down.
+   The 23 px row matches Figma: the grid starts at 127, and the 12 px bottom pad still
+   lands the divider at panel-relative 131 and the first card at 140. */
+.deck-theme .deck-theme-summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--deck-theme-row-height);
+  list-style: none;
+  cursor: pointer;
+  font: var(--type-label);
+  color: var(--text-primary);
+}
+
+/* The Figma row is 23 px; the invisible extension keeps a 33 px pointer target without
+   moving the grid, so the theme row still starts at 127. */
+.deck-theme .deck-theme-summary::after {
+  content: "";
+  position: absolute;
+  inset-block: -5px;
+  inset-inline: 0;
+}
+
+.deck-theme .deck-theme-summary::-webkit-details-marker {
+  display: none;
+}
+
+.deck-theme .deck-theme-summary:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.deck-theme-label {
+  flex: none;
+}
+
+.deck-theme-mini {
+  position: relative;
+  flex: none;
+  width: 39px;
+  height: 23px;
+  overflow: hidden;
+  border: var(--panel-border-width) solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+}
+
+.deck-theme-mini-aa {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: var(--type-caption);
+  /* The mockup's swatch «Aa» is ~6 px; scale the one small text token instead of
+     introducing a second type scale for a miniature. */
+  transform: scale(0.55);
+}
+
+.deck-theme-mini-accent {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 2px;
+}
+
+.deck-theme-value {
+  overflow: hidden;
+  font: var(--type-label);
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deck-theme-spacer {
+  flex: 1;
+}
+
+.deck-theme-disclosure > summary svg {
+  flex: none;
+  color: var(--text-secondary);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+/* The summary already carries chevron-down, so collapsed is no rotation and the open
+   state turns it up. (The DS disclosure ships chevron-right and rotates it down.) */
+.deck-theme-disclosure[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.deck-theme-body {
+  gap: 0;
+  padding-bottom: var(--deck-theme-body-pad);
+}
+
+.deck-theme-body .deck-note {
+  margin: 0;
+}
+
+/* Six 80 × 45 swatches in three fixed columns: the grid is left-aligned at 86 px per
+   cell (Figma leaves the remaining 61 px of the 347 row empty) and does not stretch. */
+.deck-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, var(--deck-theme-cell-width));
+  column-gap: var(--deck-theme-column-gap);
+  row-gap: var(--deck-theme-row-gap);
+  justify-content: start;
+  margin-bottom: var(--deck-theme-hint-gap);
+  padding-top: var(--space-2);
+}
+
+.deck-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.deck-swatch:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.deck-swatch-paper {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--deck-theme-swatch-width);
+  height: var(--deck-theme-swatch-height);
+  overflow: hidden;
+  border: var(--panel-border-width) solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.deck-swatch.is-selected .deck-swatch-paper {
+  border-color: var(--border-ink);
+  outline: var(--panel-border-width) solid var(--border-ink);
+  outline-offset: 2px;
+}
+
+.deck-swatch-aa {
+  font: var(--type-label);
+}
+
+.deck-swatch-accent {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 2px;
+}
+
+.deck-swatch-name {
+  max-width: var(--deck-theme-swatch-width);
+  overflow: hidden;
+  font: var(--type-caption);
+  color: var(--text-secondary);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deck-note {
+  margin: var(--space-2) 0 0;
+  font: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.deck-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.deck-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--deck-card-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-list-item {
+  margin: 0;
+}
+
+/* 347 × 88: 16 number / 128 thumb / flexible info / 16 grip, 12 gaps and a 6.5 pad
+   inside the 1.5 border. The reorder buttons are out of flow, so they never make the
+   card taller. */
+.deck-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px var(--deck-thumb-width) minmax(0, 1fr) 16px;
+  user-select: none;
+  gap: var(--space-3);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--deck-card-width);
+  height: var(--deck-card-height);
+  margin-inline: auto;
+  padding: var(--deck-card-pad);
+  border: var(--panel-border-width) solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  cursor: pointer;
+}
+
+.deck-card[data-format="4:3"] {
+  grid-template-columns: 16px var(--deck-thumb-width-43) minmax(0, 1fr) 16px;
+}
+
+.deck-card:hover {
+  background: var(--bg-hover);
+}
+
+.deck-card:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.deck-card.is-selected {
+  background: var(--accent-chosen);
+  border-color: var(--border-ink);
+}
+
+.deck-card.is-dragging {
+  background: var(--bg-raised);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-pop);
+}
+
+.deck-card.is-drop-before::before,
+.deck-card.is-drop-after::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: var(--radius-xs);
+  background: var(--selection-stroke);
+}
+
+.deck-card.is-drop-before::before {
+  inset-block-start: calc(-1 * var(--deck-card-gap) / 2 - 1px);
+}
+
+.deck-card.is-drop-after::after {
+  inset-block-end: calc(-1 * var(--deck-card-gap) / 2 - 1px);
+}
+
+.deck-card-number {
+  font: var(--type-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.deck-card-thumb {
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--deck-thumb-width);
+  height: var(--deck-thumb-height);
+  overflow: hidden;
+  border: var(--panel-border-width) solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  pointer-events: none;
+}
+
+.deck-card[data-format="4:3"] .deck-card-thumb {
+  width: var(--deck-thumb-width-43);
+}
+
+/* The canvas owns the pixels; the wrapper owns the size, the edge and the clip. */
+.deck-card-thumb-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.deck-card-dot {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--state-warning);
+  box-shadow: 0 0 0 2px var(--bg-panel);
+}
+
+.deck-card.is-selected .deck-card-dot {
+  box-shadow: 0 0 0 2px var(--accent-chosen);
+}
+
+.deck-card-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.deck-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: var(--type-card-title);
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.deck-card-line {
+  overflow: hidden;
+  font: var(--type-caption);
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deck-card-issue {
+  color: var(--text-danger);
+}
+
+.deck-card-issue.is-selected {
+  color: var(--text-primary);
+}
+
+.deck-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* The reorder controls belong to the selected card, or to a hovered/focused one on a
+   pointer device. They take the place of the meta line: two title lines (40) + the 4
+   gap + the 28 row still fit the 72 px content box, so the card never grows. */
+.deck-card-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.deck-card.is-selected .deck-card-actions,
+.deck-card:focus-within .deck-card-actions {
+  display: flex;
+}
+
+.deck-card.is-selected :is(.deck-card-line, .deck-card-badges),
+.deck-card:focus-within :is(.deck-card-line, .deck-card-badges) {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .deck-card:hover .deck-card-actions {
+    display: flex;
+  }
+
+  .deck-card:hover :is(.deck-card-line, .deck-card-badges) {
+    display: none;
+  }
+}
+
+.deck-move.is-up .rm-icon {
+  transform: rotate(180deg);
+}
+
+.deck-card-grip {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  cursor: grab;
+}
+
+.deck-card-grip .rm-icon {
+  pointer-events: none;
+}
+
+.deck-card-grip:active {
+  cursor: grabbing;
+}
+
+.deck-card-menu {
+  position: fixed;
+  z-index: var(--z-popover);
+}
+
+/* Notices are narrow-panel blocks: icon, a title/body column, and an optional action
+   on the second column. */
+.deck-notice {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
+  font: var(--type-body);
+}
+
+.deck-notice > .rm-icon {
+  margin-top: 2px;
+}
+
+.deck-notice-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.deck-notice-body strong {
+  font: var(--type-label);
+}
+
+.deck-notice-body span {
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+
+.deck-notice-action {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.deck-notice.is-success {
+  background: var(--success-soft);
+  color: var(--state-success);
+}
+
+.deck-notice.is-success > .rm-icon {
+  color: var(--state-success);
+}
+
+.deck-notice.is-danger {
+  background: var(--danger-soft);
+}
+
+.deck-notice.is-danger > .rm-icon {
+  color: var(--danger);
+}
+
+.deck-presenting-title {
+  color: var(--text-primary);
+}
+
+.deck-presenting-note {
+  color: var(--text-secondary);
+}
+
+/* The check block sits between the theme row and the sorter: 12 + 28 + 8 + 70 + 8 + 74
+   = 200 px, the Figma frame, and it does not scroll with the list. */
+.deck-check {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.deck-check-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-compact);
+}
+
+.deck-check-head strong {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--type-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deck-check-head .rm-btn {
+  margin-inline-start: auto;
+}
+
+.deck-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-check-list li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+}
+
+.deck-check-list li > .rm-icon {
+  margin-top: 2px;
+  color: var(--state-warning);
+}
+
+.deck-check-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.deck-check-what {
+  font: var(--type-card-title);
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+.deck-check-where {
+  font: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.deck-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* The empty deck is a centred block, not a top-left form: title 22/28, 12 px, body
+   14/20, 12 px, then auto-width actions 8 px apart. The footer is hidden. */
+.deck-empty {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.deck-empty h3 {
+  margin: 0;
+  font: var(--type-title);
+}
+
+.deck-empty p {
+  max-width: 100%;
+  margin: 0;
+  font: var(--type-body);
+  color: var(--text-secondary);
+}
+
+.deck-empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  /* Reserve the third row even when the room has no frames: the block then centres on
+     the same 220 px Figma block instead of sitting 18 px lower. */
+  min-height: calc(
+    var(--control-default) * 2 + var(--control-compact) + var(--space-2) * 2
+  );
+}
+
+/* A disabled secondary action stays outlined in the empty state; the DS's disabled
+   style fills it, which reads as a pressed pill rather than an unavailable action. */
+.deck-empty-actions .rm-btn-secondary:disabled {
+  border-color: var(--border-ink);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+}
+
+.deck-readonly {
+  margin: 0;
+  font: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.deck-readonly-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  margin: 0;
+  text-align: center;
+  font: var(--type-body);
+}
+
+/* Footer: 16 + 32 + 8 + 28 + 16 = 100 content plus the 1.5 divider = 101.5 ≈ the
+   Figma 101. The secondary verbs share one row; no counts and no wrapping. */
+.deck-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-top: var(--panel-border-width) solid var(--border-subtle);
+  background: var(--bg-panel);
+}
+
+.deck-foot-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.deck-foot-main > .rm-btn:first-child {
+  width: 100%;
+}
+
+.deck-foot-links {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+
+.deck-readonly-foot {
+  flex: none;
+  padding: var(--space-4);
+  border-top: var(--panel-border-width) solid var(--border-subtle);
+  background: var(--bg-panel);
+}
+
+/* The panel becomes a full-height sheet under the viewport top, above the 52 px room
+   header. The 390 gallery is already full-screen. */
+@media (max-width: 560px) {
+  .deck-panel {
+    inset-block: 0;
+    width: 100%;
+    border-inline-start: 0;
+    /* Above the room header, below a modal dialog: the export sheet is opened from the
+       panel and must cover it, not be covered by it. */
+    z-index: var(--z-popover);
+  }
+
+  .deck-card {
+    max-width: none;
+  }
+}
+
+/* The deck show's last step: “Next” is present but inert, so it looks inert. */
+.present-bar button:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}

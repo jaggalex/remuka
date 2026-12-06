@@ -90,6 +90,19 @@ const REGISTERED_CHROME_COMMANDS: readonly ChromeCommand[] = [
   },
   // Room and its document.
   {
+    id: "deck.open",
+    title: "deck.open",
+    icon: "present",
+    synonyms: {
+      ru: ["колода", "слайды", "презентация"],
+      en: ["deck", "slides", "presentation"],
+    },
+    intent: "deck",
+    surfaces: ["palette"],
+    available: () => true,
+    run: (ctx) => ctx.run("deck.open"),
+  },
+  {
     id: "room.appearance",
     title: "home.appearance",
     icon: "image",
@@ -303,7 +316,12 @@ const REGISTERED_CHROME_COMMANDS: readonly ChromeCommand[] = [
     synonyms: { ru: ["показ", "презентация", "слайды"], en: ["present", "presentation", "slides"] },
     intent: "run",
     surfaces: ["header", "palette"],
-    available: () => true,
+    // With slides the refusal belongs to the start action, so the row stays reachable;
+    // an empty deck is only useful to an editor, who opens the panel on its empty state.
+    available: (ctx) =>
+      ctx.can.deckSlides === true || ctx.can.facilitate === true
+        ? true
+        : { reason: "deck.emptyForbidden" },
     run: (ctx) => ctx.run("run.presentation"),
   },
   {

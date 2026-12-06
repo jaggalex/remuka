@@ -53,6 +53,9 @@ importers:
       '@remo/consent':
         specifier: workspace:*
         version: link:../../packages/consent
+      '@remo/deck':
+        specifier: workspace:*
+        version: link:../../packages/deck
       '@remo/legal':
         specifier: workspace:*
         version: link:../../packages/legal
@@ -107,6 +110,9 @@ importers:
       '@remo/consent':
         specifier: workspace:*
         version: link:../../packages/consent
+      '@remo/deck':
+        specifier: workspace:*
+        version: link:../../packages/deck
       '@remo/doc':
         specifier: workspace:*
         version: link:../../packages/doc
@@ -163,6 +169,8 @@ importers:
         version: link:../model
 
   packages/consent: {}
+
+  packages/deck: {}
 
   packages/doc:
     dependencies:

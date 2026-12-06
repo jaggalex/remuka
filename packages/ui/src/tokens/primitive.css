@@ -1,5 +1,9 @@
 /* REMO primitives — generated from tokens.json by scripts/build-tokens.mjs. Do not edit. */
 :root {
+  --alpha-white-08: rgba(255,255,255,0.08);
+  --alpha-white-14: rgba(255,255,255,0.14);
+  --stage-paper: #fbf3df;
+  --stage-950: #121212;
   --neutral-825: #262a40;
   --neutral-750: #3a3d55;
   --paper-cream-250: #cfc8b8;

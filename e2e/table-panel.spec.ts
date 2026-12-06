@@ -437,25 +437,26 @@ test("presents a table cell by cell in row order", async ({ page }) => {
   const { frameId, secondId } = await openTable(page, "table-present", true);
   await fillColumnTwo(page, secondId!, frameId);
   await startPresentation(page);
-  const panel = page.locator(".presentation-panel");
-  await expect(panel).toBeVisible();
-  await panel.getByRole("button", { name: "Start presentation", exact: true }).click();
 
-  const bar = page.locator(".present-bar");
-  await expect(bar).toContainText("Slide 1 of 2");
-  await expect(bar).toContainText("Column 1 × Row 1");
-  await expect(page.locator(".present-cell-focus")).toBeVisible();
+  const stage = page.locator(".deck-stage.is-presenter");
+  await expect(stage).toBeVisible();
+  // The stage counts slides; a table's cells are steps inside one slide (ADR-337).
+  const count = stage.locator(".deck-stage-count");
+  const step = stage.locator(".deck-stage-step");
+  await expect(count).toHaveText("1 / 1");
+  await expect(step).toHaveText("Column “Column 1” · row “Row 1” · 1 of 2");
+  // The cell ring is painted on the slide, not a DOM box over the board.
+  await expect(page.locator(".present-cell-focus")).toHaveCount(0);
 
   // PageDown pages the presenter's steps; the arrow keys keep panning (ADR-108).
   await page.keyboard.press("PageDown");
-  await expect(bar).toContainText("Slide 2 of 2");
-  await expect(bar).toContainText("Column 2 × Row 1");
-  await expect(page.locator(".present-cell-focus")).toBeVisible();
+  await expect(step).toHaveText("Column “Column 2” · row “Row 1” · 2 of 2");
+  await expect(count).toHaveText("1 / 1");
   await page.keyboard.press("PageUp");
-  await expect(bar).toContainText("Slide 1 of 2");
+  await expect(step).toHaveText("Column “Column 1” · row “Row 1” · 1 of 2");
 
-  await bar.getByRole("button", { name: "Stop" }).click();
-  await expect(page.locator(".present-bar")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".deck-stage")).toHaveCount(0);
   await expect(page.locator(".present-cell-focus")).toHaveCount(0);
 });
 
@@ -464,13 +465,10 @@ test("a follower follows the presented cell step", async ({ page, browser }) => 
   const { account, frameId, secondId } = await openTable(page, "table-follow", true);
   await fillColumnTwo(page, secondId!, frameId);
   await startPresentation(page);
-  await page
-    .locator(".presentation-panel")
-    .getByRole("button", { name: "Start presentation", exact: true })
-    .click();
-  const bar = page.locator(".present-bar");
-  await bar.getByRole("button", { name: "Next slide" }).click();
-  await expect(bar).toContainText("Column 2 × Row 1");
+  const stage = page.locator(".deck-stage.is-presenter");
+  await expect(stage).toBeVisible();
+  await page.keyboard.press("PageDown");
+  await expect(stage.locator(".deck-stage-step")).toContainText("Column “Column 2”");
 
   const second = await browser.newContext();
   const other = await second.newPage();
@@ -484,8 +482,25 @@ test("a follower follows the presented cell step", async ({ page, browser }) => 
     const join = other.locator(".present-join");
     await expect(join).toBeVisible();
     await join.getByRole("button", { name: "Watch", exact: true }).click();
-    await expect(other.locator(".present-follow")).toContainText("Column 2 × Row 1");
-    await expect(other.locator(".present-cell-focus")).toBeVisible();
+
+    // The follower gets the same clean stage: the audience has one exit, no step bar.
+    await expect(other.locator(".deck-stage.is-audience")).toBeVisible();
+    await expect(other.locator(".deck-stage-bar")).toHaveCount(0);
+    // The cell ring is part of the picture; the step change must repaint that picture.
+    await other.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const before = await other.locator(".deck-stage-canvas").screenshot();
+    await page.keyboard.press("PageUp");
+    await expect(stage.locator(".deck-stage-step")).toContainText("Column “Column 1”");
+    await expect
+      .poll(
+        async () =>
+          Buffer.compare(await other.locator(".deck-stage-canvas").screenshot(), before),
+        { timeout: 15_000 },
+      )
+      .not.toBe(0);
+    await expect(other.locator(".present-cell-focus")).toHaveCount(0);
   } finally {
     await second.close();
   }

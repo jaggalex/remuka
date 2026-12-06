@@ -1,38 +1,55 @@
-import { useOrgBilling } from "./useOrgBilling";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { brandName } from "@remo/brand";
+import { DECK_THEME_BY_ID } from "@remo/deck";
 import {
-  loadBoard,
-  setWidgetDelta,
   type BoardDocument,
+  loadBoard,
+  presentationSlides,
+  setWidgetDelta,
+  slideLabel,
 } from "@remo/doc";
-import type { Tag, Board, KanbanState, TextDeltaOp, Widget } from "@remo/model";
-import { Button, Checkbox, Dialog, Icon } from "@remo/ui";
-import { api, ApiError } from "./api";
-import { planLimitFrom, type PlanLimitNotice } from "./apiBilling";
-import { PlanNotice } from "./PlanNotice";
+import type { Board, KanbanState, Tag, TextDeltaOp, Widget } from "@remo/model";
+import { Button, Dialog } from "@remo/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ApiError, api } from "./api";
+import { type PlanLimitNotice, planLimitFrom } from "./apiBilling";
 import {
-  backupToBoard,
   BackupError,
-  verifyBoardBackup,
   type BoardBackup,
+  backupToBoard,
+  verifyBoardBackup,
 } from "./backupFormat";
-import { commentsApi, type BackupCommentThread, type CommentThread } from "./commentsApi";
 import { canvasPaletteFromTokens } from "./canvasPalette";
+import { type BackupCommentThread, type CommentThread, commentsApi } from "./commentsApi";
+import { buildDeckPdf, DeckPageError } from "./deck/deckExport";
+import { deckFormatOf, deckThemeName, deckThemeOf, SLIDE_TYPE_NAMES } from "./deck/deckState";
+import { deckPaintFor, deckPaintOrDefault } from "./deckPaint";
+import {
+  ExportDeckBody,
+  type ExportFormat,
+  ExportOrdinaryBody,
+} from "./ExportChoices";
+import { ExportDeckProgress } from "./ExportDeckProgress";
+import {
+  canStartExport,
+  type ExportStatus,
+  initialExportState,
+} from "./exportDeckState";
 import {
   buildPdfFromJpeg,
   canvasToBlob,
+  type ExportScope,
   frameForSelection,
   preloadExportImages,
   renderScope,
   scopeWidgets,
-  type ExportScope,
 } from "./exportRender";
-import { brandName } from "@remo/brand";
 import { useI18n } from "./i18n";
+import { PlanNotice } from "./PlanNotice";
 import type { BoardSettings } from "./settings";
+import { useOrgBilling } from "./useOrgBilling";
 
-type Format = "png" | "pdf" | "backup";
-type Status = "idle" | "running" | "done" | "error";
+type Format = ExportFormat;
+type Status = ExportStatus;
 
 interface PendingImport {
   filename: string;
@@ -70,6 +87,7 @@ export function ExportDialog({
   canBackup,
   canImport,
   restoreRequest,
+  deckExportRequest,
   onOpenBilling,
   onClose,
   onImported,
@@ -92,18 +110,26 @@ export function ExportDialog({
    * one entry point leads here instead of two copies of the same verify-and-replace code.
    */
   restoreRequest?: number;
+  /**
+   * Increments when the deck panel's PDF button asked for the handout. The dialog
+   * opens on the deck scope and the deck PDF format; a later open from the menu keeps
+   * the ordinary default because the request has been consumed.
+   */
+  deckExportRequest?: number;
   /** A `402` offers the plan screen; the board owns the one organisation dialog. */
   onOpenBilling?: () => void;
   onClose: () => void;
   onImported: () => void;
 }) {
-  const { t, count, productName, stage } = useI18n();
+  const { t, count, lang, productName, stage } = useI18n();
   const billing = useOrgBilling(orgId ?? null, open);
   const pdfPlan = billing.seed && !billing.seed.features.includes("export.pdf") ? billing.seed.featurePlans?.["export.pdf"] : undefined;
   const [scope, setScope] = useState<ExportScope | null>(null);
   const [format, setFormat] = useState<Format>("png");
   const [status, setStatus] = useState<Status>("idle");
   const [stageLabel, setStageLabel] = useState<"preparing" | "rendering" | "saving">("preparing");
+  /** The page being painted, for the deck handout's "Page N of M" progress. */
+  const [deckProgress, setDeckProgress] = useState<{ page: number; total: number } | null>(null);
   const activeExport = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [planLimit, setPlanLimit] = useState<PlanLimitNotice | null>(null);
@@ -119,18 +145,42 @@ export function ExportDialog({
   const fileInput = useRef<HTMLInputElement | null>(null);
   const importSection = useRef<HTMLDetailsElement | null>(null);
   const handledRestore = useRef(0);
+  /** The last deck PDF request taken from the panel, so a later open is ordinary. */
+  const handledDeckExport = useRef(0);
 
   const frame = useMemo(
     () => frameForSelection(widgets, selectedIds),
     [widgets, selectedIds],
   );
+  /**
+   * The deck order and format are read on every render, not memoised on the mutable
+   * document: a theme or format write can change them without a new `widgets` array,
+   * and the dialog must never hand out a stale deck.
+   */
+  const deckSlides = presentationSlides(board);
+  const deckFormat = deckFormatOf(board);
+  const deckThemeId = deckThemeOf(board);
+  const deckTheme = deckThemeName(DECK_THEME_BY_ID[deckThemeId], lang);
 
   useEffect(() => {
     if (!open) return;
-    setScope(selectedIds.length ? "selection" : "board");
-    setFormat(canExport ? "png" : "backup");
+    // The deck panel's PDF button asks for the deck handout; the request is consumed
+    // here so the next open from the room menu starts on the ordinary default.
+    const wantsDeck =
+      deckExportRequest != null && deckExportRequest !== handledDeckExport.current;
+    if (wantsDeck) handledDeckExport.current = deckExportRequest;
+    // A deck request stays a deck even with zero slides: the dialog then explains why
+    // the PDF cannot run instead of falling back to a picture export (REPORT §3.3).
+    const initial = initialExportState({
+      deckRequested: wantsDeck && canExport,
+      canExport,
+      selectedCount: selectedIds.length,
+    });
+    setScope(initial.scope);
+    setFormat(initial.format);
     setStatus("idle");
     setStageLabel("preparing");
+    setDeckProgress(null);
     setError(null);
     setPlanLimit(null);
     setJobId(null);
@@ -154,18 +204,32 @@ export function ExportDialog({
   }, [canImport, open, restoreRequest]);
 
   const effectiveScope: ExportScope | null = format === "backup" ? "board" : scope;
+  const deckScope = effectiveScope === "deck";
   const scoped = useMemo(
     () =>
-      effectiveScope ? scopeWidgets(widgets, selectedIds, effectiveScope) : [],
+      effectiveScope && effectiveScope !== "deck"
+        ? scopeWidgets(widgets, selectedIds, effectiveScope)
+        : [],
     [widgets, selectedIds, effectiveScope],
   );
-  const objectCount = format === "backup" ? widgets.length : scoped.length;
+  const objectCount =
+    format === "backup"
+      ? widgets.length
+      : deckScope
+        ? deckSlides.length
+        : scoped.length;
+  /** The deck handout is paid PDF; the client offers the plan instead of the run. */
+  const deckPlanBlocked = deckScope && Boolean(pdfPlan);
 
-  const canRun =
-    status !== "running" &&
-    (format === "backup" ? canBackup : canExport) &&
-    Boolean(effectiveScope) &&
-    objectCount > 0;
+  const canRun = canStartExport({
+    status,
+    format,
+    canExport,
+    canBackup,
+    scope: effectiveScope,
+    objectCount,
+    planBlocked: deckPlanBlocked,
+  });
 
   if (!open) return null;
 
@@ -181,8 +245,16 @@ export function ExportDialog({
     return t("export.failed");
   };
 
-  const download = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
+  /** The panel's slide name, with the same "type without a name" fallback it uses. */
+  const slideDisplayName = (widget: Widget): string => {
+    const label = slideLabel(widget);
+    if (label !== widget.id) return label;
+    return t("presentation.untitled", {
+      type: t(SLIDE_TYPE_NAMES[widget.type] ?? "presentation.object"),
+    });
+  };
+
+  const download = (blob: Blob, filename: string) => {    const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = filename;
@@ -203,6 +275,7 @@ export function ExportDialog({
     const operation = new AbortController();
     activeExport.current = operation;
     setStageLabel("preparing");
+    setDeckProgress(null);
     try {
       if (format === "backup") {
         // A room over 200 MiB is offered the same backup without pictures (§5.3): the
@@ -218,7 +291,8 @@ export function ExportDialog({
       if (!currentJob) {
         const created = await api.createExportJob(boardId, {
           scope: effectiveScope,
-          format,
+          // A deck is a PDF by definition (ADR-337); the server rejects the pair too.
+          format: effectiveScope === "deck" ? "pdf" : format,
           objectCount,
         });
         operation.signal.throwIfAborted();
@@ -229,11 +303,6 @@ export function ExportDialog({
 
       await document.fonts?.ready;
       const palette = canvasPaletteFromTokens();
-      let comments: CommentThread[] = [];
-      if (includeComments) {
-        // The discussion is a server read; a failure must not block the picture.
-        comments = await commentsApi.list(boardId).then((result) => result.threads).catch(() => []);
-      }
       const theme = {
         fontFamily: settings.text.fontFamily,
         fontCap: settings.notes.fontCap,
@@ -254,6 +323,40 @@ export function ExportDialog({
           Object.values(board.tags.toJSON() as Record<string, Tag>).map((tag) => [tag.id, tag]),
         ),
       };
+
+      if (effectiveScope === "deck") {
+        // The handout is one page per slide, built and saved in this tab (ADR-337).
+        const result = await buildDeckPdf({
+          board,
+          widgets,
+          kanbanStates,
+          format: deckFormat,
+          settings,
+          theme,
+          // A room that never chose a theme still hands out the default deck paper.
+          deck: deckPaintOrDefault(board),
+          creator: brandName({ locale: "en", productName }),
+          watermark: stage ? t("stage.watermark") : null,
+          signal: operation.signal,
+          onPage: (page, total) => setDeckProgress({ page, total }),
+        });
+        operation.signal.throwIfAborted();
+        setDeckProgress(null);
+        setStageLabel("saving");
+        await api.completeExportJob(boardId, currentJob, result.blob.size);
+        operation.signal.throwIfAborted();
+        download(result.blob, filenameFor(boardTitle, "pdf"));
+        if (result.failedImages > 0) setImageWarning(result.failedImages);
+        setStatus("done");
+        setJobId(null);
+        return;
+      }
+
+      let comments: CommentThread[] = [];
+      if (includeComments) {
+        // The discussion is a server read; a failure must not block the picture.
+        comments = await commentsApi.list(boardId).then((result) => result.threads).catch(() => []);
+      }
       // Pictures are decoded before the synchronous render; one that does not arrive
       // in time becomes a placeholder rather than an empty hole (§6.1).
       const images = await preloadExportImages({
@@ -274,6 +377,7 @@ export function ExportDialog({
         commentsTitle: t("export.commentsTitle"),
         commentPointLabel: t("export.commentsPoint"),
         theme,
+        deck: deckPaintFor(board),
         image: images.image,
         imageUnavailable: images.unavailable,
         // One painter marks both PNG and PDF, because the PDF is built from this canvas.
@@ -310,6 +414,19 @@ export function ExportDialog({
       setJobId(null);
     } catch (failure) {
       if (operation.signal.aborted) return;
+      // A page that failed names its slide: "something went wrong" would hide which
+      // one to fix, and the dialog stays open so the person can retry (ADR-337).
+      if (failure instanceof DeckPageError) {
+        const widget = widgets.find((candidate) => candidate.id === failure.slideId);
+        setError(
+          t("export.deckPageFailed", {
+            page: failure.page,
+            slide: widget ? slideDisplayName(widget) : failure.slideId,
+          }),
+        );
+        setStatus("error");
+        return;
+      }
       // The job id stays, so "retry" resumes the same audited request instead of
       // creating a second `export.requested` for one click. A plan refusal is shown as
       // an offer to change the plan, not as a broken export.
@@ -420,69 +537,34 @@ export function ExportDialog({
     onImported();
   };
 
-  const navigateChoices = (event: KeyboardEvent<HTMLDivElement>) => {
-    const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
-    if (!keys.includes(event.key)) return;
-    const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]:enabled'));
-    const current = choices.indexOf(event.target as HTMLButtonElement);
-    if (current < 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
-    const index = event.key === "Home" ? 0 : event.key === "End" ? choices.length - 1 :
-      (current + direction + choices.length) % choices.length;
-    const next = choices[index]!;
-    next.focus();
-    if (!next.dataset.paid) next.click();
+  /** A PDF click without the plan offers the plan instead of starting a doomed job. */
+  const chooseFormat = (value: Format) => {
+    if (value === "pdf" && pdfPlan) {
+      setPlanLimit({ kind: "feature", feature: "export.pdf", plan: billing.seed?.plan });
+      return;
+    }
+    setFormat(value);
   };
 
-  const scopeOption = (
-    value: ExportScope,
-    title: string,
-    hint: string,
-    disabled: boolean,
-    selected: boolean,
-  ) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      tabIndex={selected ? 0 : -1}
-      className={`export-choice${selected ? " selected" : ""}`}
-      data-export-busy={!disabled && status === "running" || undefined}
-      disabled={disabled || format === "backup" || status === "running"}
-      onClick={() => setScope(value)}
-    >
-      <strong>{title}</strong>
-      <span>{hint}</span>
-    </button>
-  );
+  /**
+   * The deck scope is a PDF-only handout (ADR-337). Choosing it also chooses the
+   * handout format, hides comments and, without the plan, offers the plan once instead
+   * of letting the run fail on the server.
+   */
+  const chooseScope = (value: ExportScope) => {
+    setScope(value);
+    if (value !== "deck") return;
+    setFormat("pdf");
+    setIncludeComments(false);
+    if (pdfPlan) {
+      setPlanLimit({ kind: "feature", feature: "export.pdf", plan: billing.seed?.plan });
+    }
+  };
 
-  const formatOption = (value: Format, title: string, hint: string, enabled: boolean) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={format === value}
-      data-paid={value === "pdf" && pdfPlan || undefined}
-      tabIndex={format === value ? 0 : -1}
-      className={`export-choice${format === value ? " selected" : ""}`}
-      data-export-busy={enabled && status === "running" || undefined}
-      disabled={!enabled || status === "running"}
-      onClick={() => {
-        if (value === "pdf" && pdfPlan) setPlanLimit({ kind: "feature", feature: "export.pdf", plan: billing.seed?.plan });
-        else setFormat(value);
-      }}
-    >
-      <span className="export-badge" aria-hidden={value === "backup"}>{value === "backup" ? "{ }" : value.toUpperCase()}</span>
-      <strong>{title}{value === "pdf" && pdfPlan && <small className="paid-feature-plan">{pdfPlan}</small>}</strong>
-      <span>{hint}</span>
-      <span className="rm-choicecard-check export-format-check" aria-hidden="true">
-        {format === value && <Icon name="check" size={12} />}
-      </span>
-    </button>
-  );
-
-  const statusLabel = status === "running" ? t(`export.${stageLabel}`)
+  const statusLabel = status === "running"
+    ? deckProgress
+      ? t("export.pageOf", { page: deckProgress.page, total: deckProgress.total })
+      : t(`export.${stageLabel}`)
     : status === "done" ? t("export.done") : t("export.failed");
   const close = () => {
     activeExport.current?.abort();
@@ -493,73 +575,74 @@ export function ExportDialog({
     <Dialog
       title={t("export.title")}
       description={t("export.intro")}
-      className={format === "png" && status === "idle" ? "export-sheet export-sheet-png" : "export-sheet"}
+      className={
+        deckScope
+          ? `export-sheet export-sheet-deck${status === "running" ? " export-sheet-deck-progress" : ""}`
+          : format === "png" && status === "idle"
+            ? "export-sheet export-sheet-png"
+            : "export-sheet"
+      }
       size="md"
       onClose={close}
     >
       <section className="dialog-stack export-dialog">
-
-        <section className="export-section">
-          <h3>{t("export.formatTitle")}</h3>
-          <div className="export-choices" role="radiogroup" onKeyDown={navigateChoices} aria-label={t("export.formatTitle")}>
-            {formatOption("png", t("export.format.png"), t("export.format.pngHint"), canExport)}
-            {formatOption("pdf", t("export.format.pdf"), t("export.format.pdfHint"), canExport)}
-            {canBackup &&
-              formatOption(
-                "backup",
-                t("export.format.backup"),
-                t("export.format.backupHint"),
-                canBackup,
-              )}
-          </div>
-        </section>
-
-        {format === "backup" ? <p className="export-note export-backup-note">{t("export.backupWholeBoard")}</p> : (
-        <section className="export-section">
-          <h3>
-            {t("export.scopeTitle")}
-          </h3>
-          <div className="export-choices export-scopes" role="radiogroup" onKeyDown={navigateChoices} aria-label={t("export.scopeTitle")}>
-            {scopeOption(
-              "selection",
-              t("export.scope.selection"),
-              selectedIds.length
-                ? count("selected", selectedIds.length)
-                : t("export.scope.selectionEmpty"),
-              selectedIds.length === 0,
-              effectiveScope === "selection",
-            )}
-            {scopeOption(
-              "frame",
-              t("export.scope.frame"),
-              frame
-                ? frame.title ? t("export.scope.frameTitle", { title: frame.title }) : t("export.scope.frameHint")
-                : t("export.scope.frameEmpty"),
-              !frame,
-              effectiveScope === "frame",
-            )}
-            {scopeOption(
-              "board",
-              t("export.scope.board"),
-              count("objects", widgets.length),
-              false,
-              effectiveScope === "board",
-            )}
-          </div>
-          {effectiveScope && effectiveScope !== "board" && (
-            <p className="muted export-note">{count("objects", objectCount)}</p>
-          )}
-          <Checkbox
-            className="export-comments"
-            label={t("export.includeComments")}
-            hint={t("export.commentsHint")}
-            checked={includeComments}
-            onChange={(event) => setIncludeComments(event.target.checked)}
+        {deckScope ? (
+          status === "running" ? (
+            <ExportDeckProgress
+              progress={deckProgress}
+              total={deckSlides.length}
+              format={deckFormat}
+              theme={deckTheme}
+              phase={stageLabel}
+              board={board}
+              widgets={widgets}
+              kanbanStates={kanbanStates}
+              themeId={deckThemeId}
+            />
+          ) : (
+            <ExportDeckBody
+              format={format}
+              canExport={canExport}
+              canBackup={canBackup}
+              pdfPlan={pdfPlan}
+              deckPages={deckSlides.length}
+              scope={effectiveScope}
+              selectedCount={selectedIds.length}
+              frame={frame}
+              objectCount={objectCount}
+              objectTotal={widgets.length}
+              deckSlides={deckSlides.length}
+              deckFormat={deckFormat}
+              includeComments={includeComments}
+              noSlides={deckSlides.length === 0}
+              onFormat={chooseFormat}
+              onScope={chooseScope}
+              onComments={setIncludeComments}
+            />
+          )
+        ) : (
+          <ExportOrdinaryBody
+            format={format}
+            canExport={canExport}
+            canBackup={canBackup}
+            pdfPlan={pdfPlan}
+            deckPages={deckSlides.length}
+            scope={effectiveScope}
+            selectedCount={selectedIds.length}
+            frame={frame}
+            objectCount={objectCount}
+            objectTotal={widgets.length}
+            deckSlides={deckSlides.length}
+            deckFormat={deckFormat}
+            includeComments={includeComments}
+            busy={status === "running"}
+            onFormat={chooseFormat}
+            onScope={chooseScope}
+            onComments={setIncludeComments}
           />
-        </section>
         )}
 
-        {status !== "idle" && (
+        {status !== "idle" && !(deckScope && status === "running") && (
           <div className={`export-status ${status}`} aria-live="polite">
             <div className="export-status-caption">
               <span>{statusLabel}</span>
@@ -567,8 +650,25 @@ export function ExportDialog({
             </div>
             {status === "running" && (
               <>
-                <progress className="rm-visually-hidden" aria-label={statusLabel} />
-                <div className="export-progress" aria-hidden="true" />
+                <progress
+                  className="rm-visually-hidden"
+                  aria-label={statusLabel}
+                  {...(deckProgress
+                    ? { value: deckProgress.page, max: deckProgress.total }
+                    : {})}
+                />
+                <div className={`export-progress${deckProgress ? " is-page" : ""}`} aria-hidden="true">
+                  {deckProgress && (
+                    <span
+                      className="export-progress-page"
+                      style={{
+                        width: `${Math.round(
+                          (deckProgress.page / Math.max(1, deckProgress.total)) * 100,
+                        )}%`,
+                      }}
+                    />
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -616,12 +716,14 @@ export function ExportDialog({
             {status === "error"
               ? t("export.retry")
               : status === "running"
-                ? t("export.running")
+                ? deckScope
+                  ? t(`export.download.${format}`)
+                  : t("export.running")
                 : t(`export.download.${format}`)}
           </Button>
         </footer>
 
-        {canImport && (
+        {canImport && !deckScope && (
           <details className="export-import" ref={importSection}>
             <summary>{t("export.importTitle")} <span aria-hidden="true">›</span></summary>
             <div className="export-restore-content">

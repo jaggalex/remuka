@@ -17,17 +17,20 @@ export function FacilitationPanel({ tab, onChange, children }: {
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const panel = useRef<HTMLElement>(null);
   const open = tab !== null;
+  // The show tab is the deck sheet owned by `PresentationLayer` (ADR-337): it is 380 px,
+  // full height and has its own header, so this panel must not draw a second shell.
+  const deckSheet = tab === "show";
   useEffect(() => {
-    if (!open) return;
+    if (!open || deckSheet) return;
     const previous = document.activeElement;
     panel.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-  }, [open]);
+  }, [deckSheet, open]);
   return <destination.Provider value={body}>
     {children}
-    {tab && <aside ref={panel} className="facilitation-panel" role="dialog" aria-label={t(titles[tab])}
+    {tab && !deckSheet && <aside ref={panel} className="facilitation-panel" role="dialog" aria-label={t(titles[tab])}
       onKeyDown={event => {
         if (event.key === "Escape") { event.stopPropagation(); onChange(null); }
       }}>

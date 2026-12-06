@@ -37,7 +37,7 @@ export type ActorType = "user" | "agent" | "visitor";
 export interface ChromeControl {
   /** The command registry id the event carries. */
   id: string;
-  where: "header" | "menu";
+  where: "header" | "menu" | "rail";
 }
 
 /**

@@ -1,0 +1,172 @@
+/*
+ * The deck layout gallery (ADR-337, BUILD-BRIEF §8).
+ *
+ * The dialog is 720 × 636 at desktop and a full sheet at 390. It is a sibling of the
+ * panel in the DOM, so it carries its own geometry variables instead of inheriting the
+ * panel's; both sets are checked against `deckPanelMetrics` by the unit test.
+ */
+
+.rm-dialog.deck-gallery {
+  --deck-gallery-width: 720px;
+  --deck-gallery-height: 636px;
+  --deck-gallery-card-width: 156px;
+  --deck-gallery-card-height: 160px;
+  --deck-thumb-width: 128px;
+  --deck-thumb-height: 72px;
+  width: var(--deck-gallery-width);
+}
+
+/* 720 × 636 at desktop: four 156 × 160 cards, a 16 gap, the divider and the blank
+   option at 156 × 160 beside its explanation. The body scrolls at 390 instead. */
+@media (min-width: 561px) {
+  .rm-dialog.deck-gallery {
+    height: var(--deck-gallery-height);
+  }
+}
+
+.deck-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(4, var(--deck-gallery-card-width));
+  gap: var(--space-4);
+  justify-content: start;
+}
+
+.deck-layout-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: var(--deck-gallery-card-width);
+  height: var(--deck-gallery-card-height);
+  padding: var(--space-2);
+  overflow: hidden;
+  border: var(--panel-border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.deck-layout-card:hover {
+  border-color: var(--border-ink);
+  background: var(--bg-hover);
+}
+
+.deck-layout-card:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.deck-layout-card .deck-mini {
+  flex: none;
+  width: var(--deck-thumb-width);
+  height: var(--deck-thumb-height);
+}
+
+.deck-layout-name {
+  font: var(--type-label);
+}
+
+.deck-layout-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--type-caption);
+  color: var(--text-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.deck-gallery-sep {
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+/* The blank option is one 156-wide card with the same 128 × 72 preview; the brief's
+   sentence sits beside it at 505 px. It is never a full-width preview. */
+.deck-gallery-blank {
+  display: grid;
+  grid-template-columns: var(--deck-gallery-card-width) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.deck-gallery-blank-list {
+  width: var(--deck-gallery-card-width);
+}
+
+.deck-gallery-hint {
+  margin: 0;
+  font: var(--type-body);
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.deck-mini {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: var(--panel-border-width) solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+}
+
+.deck-mini-frame {
+  position: absolute;
+  inset: 8%;
+}
+
+.deck-mini-plate,
+.deck-mini-accent,
+.deck-mini-lines {
+  position: absolute;
+}
+
+.deck-mini-plate,
+.deck-mini-accent {
+  border-radius: var(--radius-xs);
+}
+
+.deck-mini-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.deck-mini-line {
+  height: 2px;
+  border-radius: var(--radius-pill);
+}
+
+.deck-mini-blank {
+  display: grid;
+  place-items: center;
+}
+
+
+/* The gallery is the full sheet at 390: two columns, no side padding, no clipping. */
+@media (max-width: 560px) {
+  .rm-dialog.deck-gallery {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .rm-dialog-scrim:has(.deck-gallery) {
+    padding: 0;
+  }
+
+  .deck-gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .deck-layout-card {
+    width: 100%;
+  }
+}

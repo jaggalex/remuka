@@ -17,7 +17,7 @@ import { connectorResolver, previewResolver, type ContinuePreview } from "./canv
 import { useProposalLayout } from "./proposalStore";
 import { imageFieldsOf, imageVariantFallbacks, imageVariantForWidget } from "@remo/canvas";
 import { boardImageCache } from "./imageCache";
-import type { Camera, KanbanLayout } from "@remo/canvas";
+import type { Camera, DeckPaint, KanbanLayout } from "@remo/canvas";
 import { colorForAccount, type Presence } from "@remo/doc";
 import type { KanbanState, Widget } from "@remo/model";
 import type { BoardSettings } from "./settings";
@@ -58,6 +58,7 @@ export function useCanvasPainting({
   kanbanStates,
   clock,
   presenting,
+  deck,
   continuePreview,
   t,
 }: {
@@ -85,6 +86,8 @@ export function useCanvasPainting({
   clock: number;
   /** A live presentation hides state marks that are not content (ADR-193). */
   presenting: boolean;
+  /** The deck paper, accent and slide ids (ADR-337); absent without a deck theme. */
+  deck?: DeckPaint;
   /** The edge "+" preview; the overlay paints it until the click (ADR-195). */
   continuePreview: ContinuePreview | null;
   t: (key: TranslationKey) => string;
@@ -269,6 +272,7 @@ export function useCanvasPainting({
       resolve: resolveLive,
       isCardOfKanban,
       theme: paintTheme,
+      deck,
       editingId,
       image: imageOf,
       imageUnavailable: imageIsUnavailable,
@@ -302,6 +306,7 @@ export function useCanvasPainting({
     isCardOfKanban,
     layouts,
     paintTheme,
+    deck,
     peek,
     quiz,
     preview,

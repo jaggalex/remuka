@@ -11,11 +11,11 @@
  * connection table maps that socket to its session. The row never carries content:
  * only counts, object ids and — when the window saw the previous value — field names.
  */
+import { widgetIdOfTextKey } from "./answer-keys.mjs";
+
 const WINDOW_MS = 60_000;
 const MAX_IDS = 50;
 const MAX_FIELDS = 20;
-/** The second text of a two-sided sticker (ADR-320); the audit names the widget. */
-const BACK_TEXT_SUFFIX = "#back";
 
 function isObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -122,10 +122,10 @@ export function createEditAudit({
       if (type === texts) {
         for (const raw of keys) {
           const key = String(raw);
-          // A back side belongs to its widget; the suffix is storage, not an object id.
-          const id = key.endsWith(BACK_TEXT_SUFFIX)
-            ? key.slice(0, -BACK_TEXT_SUFFIX.length)
-            : key;
+          // An extra text (`#back`, `#notes`) belongs to its widget; the suffix is
+          // storage, not an object id. The key registry owns the suffixes so the audit
+          // cannot drift from the model (ADR-320, ADR-337).
+          const id = widgetIdOfTextKey(key);
           if (!id) continue;
           if (buffer.ids.size >= maxIds && !buffer.ids.has(id)) continue;
           buffer.ids.add(id);
@@ -147,7 +147,11 @@ export function createEditAudit({
         [texts, "text"],
         [kanbans, "kanban"],
       ]) {
-        const id = topLevelId(type, map);
+        const key = topLevelId(type, map);
+        if (!key) continue;
+        // Typing into an extra text reports the parent `texts` key, which carries the
+        // `#back`/`#notes` suffix just like a map write does.
+        const id = map === texts ? widgetIdOfTextKey(key) : key;
         if (!id) continue;
         if (buffer.ids.size < maxIds || buffer.ids.has(id)) buffer.ids.add(id);
         buffer.fields.add(field);

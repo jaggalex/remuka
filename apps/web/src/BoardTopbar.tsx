@@ -31,6 +31,7 @@ import { menuItemsFrom, roomMenuRows } from "./topbar/registryItems";
 import { useMenuFocus } from "./useMenuFocus";
 import { SessionsDialog } from "./SessionsDialog";
 import { REACTIONS } from "./reactions";
+import { requestPresentStart } from "./deck/presentStart";
 
 const inviteCommand = CHROME_COMMANDS.find(command => command.id === "invite.open")!;
 
@@ -87,6 +88,8 @@ export interface BoardTopbarProps {
   versionOrigin?: { versionName: string; savedAt: string } | null;
   canDelete: boolean;
   canFacilitate: boolean;
+  /** The number of slides in the deck: the run row starts or explains. */
+  slideCount: number;
   canAskAgents: boolean;
   canUseApps: boolean;
   setSettingsOpen: (value: boolean) => void;
@@ -142,7 +145,7 @@ export interface BoardTopbarProps {
 }
 
 export function BoardTopbar(props: BoardTopbarProps) {
-  const { t, lang, setLang } = useI18n();
+  const { t, count, lang, setLang } = useI18n();
   const quiet = useChromeQuiet();
   const narrow = useMediaQuery("(max-width: 899px)");
   const [menu, setMenu] = useState<MenuView>(null);
@@ -171,7 +174,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
     writeBlocked, readOnly, planFrozen, onOpenBilling, onOpenHome, canShare, copied,
     copyShareLink, setShareOpen, canExport, canBackup, canImport, canDuplicate, canDelete,
     boardSlug,
-    canFacilitate, canAskAgents, canUseApps, setSettingsOpen, setExportOpen, onRestore,
+    canFacilitate, slideCount, canAskAgents, canUseApps, setSettingsOpen, setExportOpen, onRestore,
     onDuplicate, onTrash, onReplace, voteRunning, voteHint, voteTotal, timerRunning,
     timerHint, timerLeft, setVoteOpen, setTimerOpen, setFollowOpen, setAgentOpen,
     roomAgent, canAssignAgent, hasRoomAgentHistory, onOpenRoomAgent, onOpenAgentSettings,
@@ -284,7 +287,10 @@ export function BoardTopbar(props: BoardTopbarProps) {
     },
     "run.presentation": () => {
       close();
-      setPresentOpen(true);
+      // With slides the row starts the show; an editor on an empty deck opens the
+      // panel on its empty state. A reader on an empty deck never reaches this action.
+      if (slideCount > 0) requestPresentStart();
+      else if (canFacilitate) setPresentOpen(true);
     },
     "run.follow": () => {
       close();
@@ -328,6 +334,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
       manage: props.canManage,
       externalAgent: props.canConnectExternalAgent,
       facilitate: canFacilitate,
+      deckSlides: slideCount > 0,
       agents: agentVisible,
       askAgents: canAskAgents,
       apps: canUseApps,
@@ -425,6 +432,16 @@ export function BoardTopbar(props: BoardTopbarProps) {
     png: canExport, pdf: props.canExportPdf, backup: canBackup,
   });
   const runCommands = menuCommands(["run"], ctx);
+  // The run row's second line names the deck it will start (ADR-337 amendment).
+  const runItems = menuItemsFrom(runCommands, ctx, t).map((item) => {
+    if (!("commandId" in item) || item.commandId !== "run.presentation") return item;
+    return {
+      ...item,
+      hint: item.disabled
+        ? item.hint
+        : t("deck.runHint", { count: count("slides", slideCount) }),
+    };
+  });
   const agentCommands = menuCommands(["agent"], ctx);
   const isLive = voteRunning || timerRunning;
   const timerDanger = timerRunning && timerLeft <= 10;
@@ -582,7 +599,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
                 label={t("facilitation.menu")}
                 width={288}
                 onClose={close}
-                items={menuItemsFrom(runCommands, ctx, t)}
+                items={runItems}
               >
                 <div className="menu-reactions" role="group" aria-label={t("reactions.title")}>
                   {reactionCommands().map((command: ChromeCommand, index) => {

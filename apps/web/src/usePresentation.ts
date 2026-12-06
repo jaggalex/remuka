@@ -12,6 +12,7 @@ import {
 } from "@remo/canvas";
 import type { Widget } from "@remo/model";
 import type { TranslationKey } from "./i18n";
+import { movedStepIndex } from "./presentationNavigation";
 
 /**
  * The camera box of a slide (ADR-165).
@@ -256,7 +257,14 @@ export function usePresentation({
     [connection],
   );
 
-  const start = useCallback(() => {
+  /**
+   * Start the show, optionally from one slide's first step.
+   *
+   * “Present from here” is the same mechanism as the footer's «Показ»: a table slide
+   * keeps its first cell. An unknown id falls back to the first step instead of
+   * starting nothing.
+   */
+  const startFrom = useCallback((slideId?: string) => {
     if (!canFacilitate) {
       setNotice(t("presentation.forbidden"));
       return;
@@ -270,14 +278,18 @@ export function usePresentation({
       setNotice(busy);
       return;
     }
-    const first = steps[0];
+    const found = slideId ? steps.findIndex((step) => step.slideId === slideId) : 0;
+    const index = found < 0 ? 0 : found;
+    const first = steps[index];
     if (!first) return;
     savedCamera.current = camera;
-    writeStep(first, 0, Date.now());
+    writeStep(first, index, Date.now());
     fitStep(first);
     setPanelOpen(false);
     setNotice(null);
   }, [busyWith, camera, canFacilitate, fitStep, slides.length, steps, t, writeStep, setPanelOpen]);
+
+  const start = useCallback(() => startFrom(), [startFrom]);
 
   /** Start a quiz over one section's two-sided cards (ADR-326 §5). */
   const startQuiz = useCallback(
@@ -324,7 +336,10 @@ export function usePresentation({
   const go = useCallback(
     (direction: 1 | -1) => {
       if (!local || !steps.length) return;
-      const index = (local.index + direction + steps.length) % steps.length;
+      // A deck show ends on its last step; a quiz keeps its old wraparound (ADR-326).
+      // Table cells are steps too, so they still advance inside one slide (ADR-337).
+      const index = movedStepIndex(local.index, direction, steps.length, Boolean(local.cardId));
+      if (index === null) return;
       const step = steps[index]!;
       // Moving to another card always shows its question, never its answer.
       writeStep(step, index, local.startedAt);
@@ -392,8 +407,11 @@ export function usePresentation({
     remote,
     localStep: local ? stepFromState(local) : null,
     remoteStep: remote ? stepFromState(remote) : null,
+    /** The single remote presenter, with its cursor and colour (ADR-337 §12). */
+    presentingPeer: remotePeer ?? null,
     presenterName: local ? self?.label : remotePeer?.label,
     start,
+    startFrom,
     startQuiz,
     stop,
     next: () => go(1),

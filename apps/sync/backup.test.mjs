@@ -324,6 +324,63 @@ describe("board backup (ADR-071)", () => {
     target.destroy();
   });
 
+  it("restores notes, the deck settings and a deliberately empty deck", () => {
+    const source = new Y.Doc();
+    const frame = new Y.Map();
+    frame.set("id", "frame-1");
+    frame.set("type", "frame");
+    frame.set("x", 0);
+    frame.set("y", 0);
+    frame.set("width", 1920);
+    frame.set("height", 1080);
+    source.getMap("widgets").set("frame-1", frame);
+    const notes = new Y.XmlText();
+    notes.insert(0, "speaker notes", { bold: true });
+    source.getMap("texts").set("frame-1#notes", notes);
+    source.getMap("meta").set("deck_theme", "graphite");
+    source.getMap("meta").set("deck_format", "4:3");
+    source.getMap("meta").set("presentation_configured", "1");
+    // An explicitly empty deck is a state, not a missing one: the array stays empty
+    // and the flag is what carries the decision (ADR-165).
+    const state = Y.encodeStateAsUpdate(source);
+    source.destroy();
+
+    const bundle = buildBoardBackup({ state, boardId: "board-1" });
+    expect(bundle.presentation).toEqual([]);
+    expect(bundle.texts["frame-1#notes"]).toBe("speaker notes");
+
+    const target = new Y.Doc();
+    target.getMap("meta").set("deck_theme", "paper");
+    target.getMap("meta").set("deck_format", "16:9");
+    target.getArray("presentation").push(["stale-frame"]);
+    applyBoardBackup(target, bundle);
+    expect(target.getMap("texts").get("frame-1#notes")).toBeInstanceOf(Y.XmlText);
+    expect(target.getMap("texts").get("frame-1#notes").toDelta()).toEqual([
+      { insert: "speaker notes", attributes: { bold: true } },
+    ]);
+    expect(target.getMap("meta").get("deck_theme")).toBe("graphite");
+    expect(target.getMap("meta").get("deck_format")).toBe("4:3");
+    expect(target.getMap("meta").get("presentation_configured")).toBe("1");
+    expect(target.getArray("presentation").length).toBe(0);
+    target.destroy();
+  });
+
+  it("deletes deck settings the backup does not define", () => {
+    const stale = new Y.Doc();
+    for (const [key, value] of [
+      ["deck_theme", "ink"],
+      ["deck_format", "4:3"],
+      ["presentation_configured", "1"],
+    ]) {
+      stale.getMap("meta").set(key, value);
+    }
+    applyBoardBackup(stale, buildBoardBackup({ state: fixture(), boardId: "board-1" }));
+    expect(stale.getMap("meta").has("deck_theme")).toBe(false);
+    expect(stale.getMap("meta").has("deck_format")).toBe(false);
+    expect(stale.getMap("meta").has("presentation_configured")).toBe(false);
+    stale.destroy();
+  });
+
   it("detects a changed bundle", () => {
     const backup = buildBoardBackup({ state: fixture(), boardId: "board-1" });
     const changed = structuredClone(backup);

@@ -61,6 +61,7 @@ import { ImageIntake } from "./ImageUploads";
 import { ImageLightbox } from "./ImageLightbox";
 import { ImagePanel } from "./object-panel/ImagePanel";
 import { isEditable } from "./editable";
+import { useDeckPaint } from "./deckPaint";
 import { canvasCursor } from "./cursorIcons";
 
 export { isEditable };
@@ -197,6 +198,7 @@ interface Props {
   /** Presentation, discussion and reactions are opened from the header (spec §10, П1). */
   presentationOpen: boolean;
   onPresentationOpen: (value: boolean) => void;
+  onPresentationExport?: () => void;
   commentsOpen: boolean;
   onCommentsOpen: (value: boolean) => void;
   onCommentsUnread: (value: number) => void;
@@ -264,8 +266,7 @@ export function BoardCanvas({
   onVote,
   onWithdrawVote,
   onOpenVote,
-  presentationOpen,
-  onPresentationOpen,
+  presentationOpen, onPresentationOpen, onPresentationExport,
   commentsOpen,
   onCommentsOpen,
   onCommentsUnread,
@@ -437,6 +438,7 @@ export function BoardCanvas({
     kanbanStates,
     clock: timerLeft,
     presenting,
+    deck: useDeckPaint(board),
     continuePreview,
     t,
   });
@@ -562,9 +564,7 @@ export function BoardCanvas({
     resolve: widgetById,
     palette,
   });
-
   const { formatSelection, clearSelection } = useEditorFormatting();
-
   return (
     <div className="canvas-wrap" ref={wrapRef}>
       <canvas ref={boardRef} className="layer board" />
@@ -643,15 +643,14 @@ export function BoardCanvas({
       <PresentationLayer
         board={board}
         widgets={widgets}
-        selectedIds={selectedIds}
+        selectedIds={selectedIds} onSelect={onSelect}
         camera={camera} viewport={viewport}
         setCamera={setCamera}
         connection={connection}
         presence={presence}
         canFacilitate={canFacilitate}
         panelOpen={presentationOpen}
-        onPanelOpen={onPresentationOpen}
-        onPresentingChange={setPresenting}
+        onPanelOpen={onPresentationOpen} onExport={onPresentationExport} onPresentingChange={setPresenting}
       />
       <VoteLayer
         session={voteSession}
@@ -759,7 +758,8 @@ export function BoardCanvas({
         onClose={() => onEdit(null)}
       />
       <StickyLayer
-        target={presenting ? null : stickyBar} actions={stickyActions} editing={Boolean(editingId)}
+        // The deck sheet owns the narrow screen; no sticker sheet over its footer.
+        target={presenting || presentationOpen ? null : stickyBar} actions={stickyActions} editing={Boolean(editingId)}
         formatSelection={formatSelection} clearSelection={clearSelection}
         viewport={viewport} resolve={widgetById} onSelect={onSelect}
       />

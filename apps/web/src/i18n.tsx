@@ -67,6 +67,8 @@ import { enMfa } from "./i18n/en-mfa";
 import { ruMfa } from "./i18n/ru-mfa";
 import { enVersion } from "./i18n/en-version";
 import { ruVersion } from "./i18n/ru-version";
+import { ruDeck } from "./i18n/ru-deck";
+import { enDeck } from "./i18n/en-deck";
 
 const en = {
   ...hintStrings("en"),
@@ -88,6 +90,7 @@ const en = {
   ...enOperator,
   ...enMfa,
   ...enVersion,
+  ...enDeck,
 };
 
 type Key = keyof typeof en;
@@ -114,6 +117,7 @@ const ru: Record<Key, string> = {
   ...ruOperator,
   ...ruMfa,
   ...ruVersion,
+  ...ruDeck,
 };
 
 const STRINGS: Record<Lang, Record<Key, string>> = { en, ru };
@@ -145,6 +149,10 @@ type CountKey =
   | "followers"
   /** Uploads on the canvas: "3 изображения" (§9.2). */
   | "images"
+  /** Deck slides: "1 слайд / 3 слайда / 11 слайдов". */
+  | "slides"
+  /** Deck PDF pages, one per slide: "1 страница / 3 страницы". */
+  | "pages"
   /** Rooms on the team home: "4 комнаты" (mockup App-Home). */
   | "rooms";
 
@@ -167,6 +175,8 @@ const COUNTS: Record<Lang, Record<CountKey, [string, string, string]>> = {
     dsReplies: ["{n} reply", "{n} replies", "{n} replies"],
     followers: ["{n} follower", "{n} followers", "{n} followers"],
     images: ["{n} image", "{n} images", "{n} images"],
+    slides: ["{n} slide", "{n} slides", "{n} slides"],
+    pages: ["{n} page", "{n} pages", "{n} pages"],
     rooms: ["{n} room", "{n} rooms", "{n} rooms"],
   },
   ru: {
@@ -187,6 +197,8 @@ const COUNTS: Record<Lang, Record<CountKey, [string, string, string]>> = {
     dsReplies: ["{n} ответ", "{n} ответа", "{n} ответов"],
     followers: ["{n} подписчик", "{n} подписчика", "{n} подписчиков"],
     images: ["{n} изображение", "{n} изображения", "{n} изображений"],
+    slides: ["{n} слайд", "{n} слайда", "{n} слайдов"],
+    pages: ["{n} страница", "{n} страницы", "{n} страниц"],
     rooms: ["{n} комната", "{n} комнаты", "{n} комнат"],
   },
 };

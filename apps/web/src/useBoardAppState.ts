@@ -549,7 +549,7 @@ export function useBoardAppState() {
   useBoardKeyboard({
     board,
     writeBlocked,
-    onTool: runTool,
+    onTool: runTool, onDeck: () => { recordChromeUse("deck.open"); setPresentOpen(!presentOpen); },
     onHome: () => { recordChromeUse("home.open"); openHome(); },
     toolArmed: rail.activeTool !== null,
     onCancelTool: cancelArmed,

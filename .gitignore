@@ -41,3 +41,9 @@ docs/design/reference/**/*.png
 
 # Local deployment settings and credentials never enter Git.
 /.config/
+
+# Deck UI acceptance (ADR-337): screenshots and raw Figma exports are local evidence.
+# The manifest and README are tracked; the comparison output is not.
+acceptance/deck-ui/app/
+acceptance/deck-ui/figma/
+acceptance/deck-ui/diff/

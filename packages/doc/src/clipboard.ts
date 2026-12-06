@@ -3,6 +3,7 @@ import * as Y from "yjs";
 import {
   backTextKey,
   bounds,
+  notesTextKey,
   paintOrder,
   expandGroups,
   joinsWithin,
@@ -48,6 +49,14 @@ export interface BoardFragment {
   texts: Record<string, FragmentText>;
   /** Back sides keyed by the source widget id (ADR-320); absent on older fragments. */
   backs?: Record<string, FragmentText>;
+  /**
+   * Slide notes keyed by the source widget id (ADR-337); absent on older fragments.
+   *
+   * Notes are generic — any copied widget can be a slide — so unlike `backs` they are
+   * not limited to sticky notes. Version stays 1: a reader that does not know the
+   * field simply drops notes, which is what an old fragment meant.
+   */
+  notes?: Record<string, FragmentText>;
   kanbans: Record<string, KanbanState>;
   /** Placements for cards, including cards copied without their kanban. */
   placements: Record<string, KanbanPlacement>;
@@ -80,6 +89,7 @@ export function copyFragment(board: BoardDocument, ids: string[]): BoardFragment
   const widgets = all.filter((widget) => included.has(widget.id));
   const texts: Record<string, FragmentText> = {};
   const backs: Record<string, FragmentText> = {};
+  const notes: Record<string, FragmentText> = {};
   const kanbans: Record<string, KanbanState> = {};
   const placements: Record<string, KanbanPlacement> = {};
   const groupNames: Record<string, string> = {};
@@ -92,6 +102,9 @@ export function copyFragment(board: BoardDocument, ids: string[]): BoardFragment
   for (const widget of widgets) {
     const delta = board.deltaOf(widget.id);
     if (delta.length) texts[widget.id] = { delta };
+    // Notes belong to any slide, so every included widget is asked for them.
+    const notesDelta = board.notesDeltaOf(widget.id);
+    if (notesDelta.length) notes[widget.id] = { delta: notesDelta };
     if (widget.type === "sticky_note") {
       const back = board.deltaOf(widget.id, backTextKey(widget.id));
       if (back.length) backs[widget.id] = { delta: back };
@@ -113,6 +126,7 @@ export function copyFragment(board: BoardDocument, ids: string[]): BoardFragment
     widgets,
     texts,
     ...(Object.keys(backs).length ? { backs } : {}),
+    ...(Object.keys(notes).length ? { notes } : {}),
     kanbans,
     placements,
     groupNames,
@@ -225,6 +239,10 @@ export function pasteFragment(
       if (back && next.type === "sticky_note") {
         seedFragmentText(board, backTextKey(id), back.delta);
       }
+      // Notes are generic: every pasted copy gets its own `#notes` under the new id,
+      // whichever kind of widget it is (ADR-337).
+      const notes = fragment.notes?.[widget.id];
+      if (notes) seedFragmentText(board, notesTextKey(id), notes.delta);
       inserted.add(id);
     }
 
@@ -255,6 +273,8 @@ export function pasteFragment(
       if (!kanban || !state || !column || !lane) {
         board.widgets.delete(id);
         board.texts.delete(id);
+        board.texts.delete(backTextKey(id));
+        board.texts.delete(notesTextKey(id));
         inserted.delete(id);
         continue;
       }
@@ -277,6 +297,8 @@ export function pasteFragment(
       if (!kanban || !cardsOf(kanban).has(id)) {
         board.widgets.delete(id);
         board.texts.delete(id);
+        board.texts.delete(backTextKey(id));
+        board.texts.delete(notesTextKey(id));
         inserted.delete(id);
       }
     }

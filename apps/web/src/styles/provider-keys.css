@@ -186,7 +186,7 @@
 .export-choice:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 3px; }
 .export-choice:disabled { opacity: .55; cursor: default; }
 .export-scopes {
-  grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
   gap: calc(var(--space-1) - 1px);
   padding: calc(var(--space-1) - 1px);
   border: var(--panel-border-width) solid var(--border-ink);
@@ -209,6 +209,9 @@
 .export-scopes .export-choice:focus-visible { outline: 2px solid var(--border-focus); }
 .export-scopes .export-choice strong { font: var(--type-body); font-weight: 600; line-height: normal; overflow-wrap: normal; }
 .export-scopes .export-choice span { font: var(--type-caption); font-weight: 500; line-height: normal; }
+@media (max-width: 560px) {
+  .export-scopes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 360px) {
   .export-scopes { grid-template-columns: 1fr; }
 }
@@ -281,12 +284,24 @@
   background: var(--bg-export-progress);
   animation: export-progress-slide var(--dur-progress) ease-in-out infinite alternate;
 }
+/* A deck page is a real fraction of a known total, not a waiting animation. */
+.export-progress.is-page::before { display: none; }
+.export-progress-page {
+  display: block;
+  height: 100%;
+  box-sizing: border-box;
+  border-inline-end: var(--panel-border-width) solid var(--border-ink);
+  background: var(--bg-export-progress);
+  transition: width var(--dur-1) ease-out;
+}
+.export-deck-note { max-width: 52ch; }
 @keyframes export-progress-slide {
   from { transform: translateX(-35%); }
   to { transform: translateX(75%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .export-progress::before { animation: none; }
+  .export-progress-page { transition: none; }
 }
 html[data-motion="calm"] .export-progress::before { animation: none; }
 .export-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
@@ -438,4 +453,328 @@ html[data-motion="calm"] .export-progress::before { animation: none; }
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+/* ---------------------------------------------------------- deck PDF dialog --- */
+/*
+ * The deck handout is the same ExportDialog with a Figma-defined surface (ADR-337,
+ * BUILD-BRIEF §11): 560 wide, 20 px padding, 80 px format cards, a compact four-way
+ * scope row, and no backup link. The ordinary PNG/PDF/backup dialog keeps its 640
+ * width and 30 px padding above.
+ */
+.rm-dialog.export-sheet-deck {
+  width: min(var(--dialog-md), calc(100vw - var(--space-12)));
+  max-width: none;
+  --dialog-padding: var(--space-5);
+  padding: 0;
+  gap: 0;
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-dialog);
+}
+
+.export-sheet-deck .rm-dialog-head {
+  align-items: flex-start;
+}
+
+.export-sheet-deck .rm-dialog-head > button {
+  flex: 0 0 var(--control-default);
+  height: var(--control-default);
+}
+
+.export-sheet-deck .rm-dialog-title {
+  font: var(--type-title);
+  letter-spacing: -.02em;
+}
+
+.export-sheet-deck .rm-dialog-desc {
+  margin-top: var(--space-1);
+  margin-inline-end: 0;
+  font: var(--type-body);
+  line-height: 1.45;
+  color: var(--text-instruction);
+}
+
+.export-sheet-deck .rm-dialog-body {
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.export-sheet-deck .export-dialog {
+  gap: var(--space-3);
+}
+
+.export-sheet-deck .export-section {
+  gap: var(--space-3);
+}
+
+.export-sheet-deck .export-section h3 {
+  font: var(--type-label);
+}
+
+.export-sheet-deck .export-choices:not(.export-scopes) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.export-sheet-deck .export-choices:not(.export-scopes) .export-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: var(--space-1);
+  min-height: calc(var(--space-10) * 2);
+  padding: var(--space-3);
+  border: thin solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-app);
+  box-shadow: none;
+}
+
+.export-sheet-deck .export-choice:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.export-sheet-deck .export-choice:disabled :is(strong, span) {
+  color: var(--text-muted);
+}
+
+.export-sheet-deck .export-choices:not(.export-scopes) .export-choice:disabled {
+  background: var(--bg-hover);
+}
+
+.export-sheet-deck .export-choices:not(.export-scopes) .export-choice.selected {
+  background: var(--accent-chosen);
+  border-color: var(--border-ink);
+  color: var(--text-on-chosen);
+}
+
+.export-sheet-deck .export-choice.selected:not(:focus-visible) {
+  outline: none;
+}
+
+.export-sheet-deck .export-choices:not(.export-scopes) .export-choice strong {
+  grid-column: 1;
+  grid-row: 1;
+  font: var(--type-label);
+}
+
+.export-sheet-deck .export-choices:not(.export-scopes) .export-choice strong + span {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: var(--type-caption);
+}
+
+.export-sheet-deck .export-choice.selected strong,
+.export-sheet-deck .export-choice.selected span:not(.export-format-check) {
+  color: var(--text-on-chosen);
+}
+
+/* The format badge would compete with the 18 px check circle; the title stays. */
+.export-sheet-deck .export-badge {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.export-sheet-deck .export-format-check {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.export-sheet-deck .export-choice.selected .export-format-check {
+  border-color: var(--border-ink);
+  background: var(--border-ink);
+  color: var(--bg-panel);
+}
+
+.export-sheet-deck .export-scopes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+}
+
+.export-sheet-deck .export-scopes .export-choice {
+  min-inline-size: 0;
+  gap: 2px;
+  padding: calc(var(--space-1) + 2px) var(--space-1);
+  border-radius: var(--radius-md);
+}
+
+.export-sheet-deck .export-scopes .export-choice strong {
+  font: var(--type-label);
+}
+
+.export-sheet-deck .export-scopes .export-choice span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--type-caption);
+  color: var(--text-instruction);
+}
+
+.export-sheet-deck .export-scopes .export-choice.selected {
+  background: var(--accent-chosen);
+  border: var(--panel-border-width) solid var(--border-ink);
+}
+
+.export-sheet-deck .export-scopes .selected,
+.export-sheet-deck .export-scopes .selected span {
+  color: var(--text-on-chosen);
+}
+
+.export-sheet-deck .export-deck-rules {
+  margin: 0;
+  font: var(--type-caption);
+  color: var(--text-instruction);
+}
+
+.export-deck-notice {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-1) + 2px);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+
+.export-deck-notice-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-body);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.export-deck-notice-head strong {
+  font-weight: 600;
+}
+
+.export-deck-notice-body {
+  margin: 0;
+  font: var(--type-body);
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.export-deck-progress {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-2) + 2px);
+}
+
+.export-deck-progress-status {
+  margin: 0;
+  font: var(--type-body);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.export-deck-track {
+  height: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
+}
+
+.export-deck-bar {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-xs);
+  background: var(--text-primary);
+  transition: width var(--dur-1) ease-out;
+}
+
+.export-deck-ribbon {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.export-deck-page {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border: thin solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--bg-panel);
+}
+
+.export-deck-page .deck-card-thumb-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.export-deck-page.is-done {
+  background: var(--bg-app);
+}
+
+.export-deck-page.is-active {
+  border: var(--panel-border-width) solid var(--border-ink);
+  background: var(--bg-choice-selected);
+}
+
+.export-deck-progress-hint {
+  margin: 0;
+  font: var(--type-caption);
+  line-height: 1.45;
+  color: var(--text-instruction);
+}
+
+.export-sheet-deck .export-dialog > .export-actions {
+  /* Figma's ready/no-slides foot is 69 px: 17 px above the 32 px buttons. */
+  padding: calc(var(--space-4) + 1px) 0 var(--space-5);
+  gap: var(--space-2);
+}
+
+/* The progress Dialog is 298 px in Figma; its shorter body owns the 16 px foot. */
+.export-sheet-deck-progress .export-dialog > .export-actions {
+  padding-top: var(--space-4);
+}
+
+.export-sheet-deck .export-dialog > .export-actions .rm-btn {
+  height: var(--control-default);
+  min-height: var(--control-default);
+  padding-inline: var(--control-padding-x);
+  font: var(--type-label);
+}
+
+.export-sheet-deck .export-dialog > .export-actions .rm-btn-primary {
+  font: var(--type-label);
+  box-shadow: none;
+}
+
+@media (max-width: 560px) {
+  .export-sheet-deck .export-scopes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .export-sheet-deck .export-scopes {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-deck-bar {
+    transition: none;
+  }
+}
+
+html[data-motion="calm"] .export-deck-bar {
+  transition: none;
 }

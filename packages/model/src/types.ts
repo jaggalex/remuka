@@ -187,6 +187,18 @@ export interface Widget extends Rect {
   backLines?: TextLine[];
 
   /**
+   * A slide's notes, materialised from `texts[`${id}#notes`]` (ADR-337).
+   *
+   * Never stored on the widget: `readWidget` drops it and `snapshot()` rebuilds it from
+   * the shared text. Notes belong to any widget that can be a slide, not only to a
+   * sticky note; absent means the slide has no notes. `notesRuns`/`notesLines` follow
+   * the same rule as `runs`/`lines` for the front.
+   */
+  notes?: string;
+  notesRuns?: TextRun[];
+  notesLines?: TextLine[];
+
+  /**
    * The side a two-sided sticker draws, materialised by the snapshot (ADR-320).
    *
    * Never stored on the widget; `readWidget` drops it and the snapshot calls `sideOf`

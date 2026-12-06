@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { presentationSlides } from "@remo/doc";
 import type { BoardDocument } from "@remo/doc";
 import type { ConnectionStatus, Presence } from "@remo/doc";
 import { NAMED_COLORS, soleSelectedGroup, type KanbanState, type Tag, type Widget } from "@remo/model";
@@ -24,6 +25,8 @@ import {
 } from "./BoardObjectPanels";
 import { Contained } from "./ErrorBoundary";
 import { SectionPanel } from "./SectionPanel";
+import { DeckSlideInspector } from "./deck/DeckSlideInspector";
+import { deckSlideSelection } from "./deck/deckInspector";
 import { SelectionActions } from "./SelectionActions";
 import { TableCellPanel } from "./TableCellPanel";
 import { PropertiesFrequent } from "./object-panel/PropertiesFrequent";
@@ -74,6 +77,8 @@ export interface BoardInspectorProps {
   editingId: string | null;
   /** Gather the selection into one section (moved here from the bar in T8). */
   onGather: (ids: readonly string[]) => void;
+  /** Open the deck panel from the slide section's «Изменить». */
+  onOpenDeck?: () => void;
 }
 
 /**
@@ -94,15 +99,18 @@ function InspectorBody(props: BoardInspectorProps) {
     toggleInspector, selectedIds, setSelectedIds, writeBlocked,
     commandContext, widgets, board, setWidgetPositions, canJoinSelection,
     connectSelection, setEditingId, selectionLocked, counts, kanbanStates,
-    status, visiblePresence, onOpenObject, stickyActions, settings, editingId, onGather,
+    status, visiblePresence, onOpenObject, stickyActions, settings, editingId, onGather, onOpenDeck,
   } = props;
   const groupId = soleSelectedGroup(widgets, selectedIds);
-  const card =
-    selectedIds.length === 1
-      ? widgets.find((widget) => widget.id === selectedIds[0] && widget.type === "card")
-      : undefined;
   const selectedWidget =
     selectedIds.length === 1 ? widgets.find((widget) => widget.id === selectedIds[0]) : undefined;
+  // A deck slide is not a kind of object: it is the selected object the show contains
+  // (ADR-337). It gets the deck body instead of the frame inspector.
+  const deckSlide = deckSlideSelection(widgets, selectedIds, presentationSlides(board));
+  const card =
+    !deckSlide && selectedIds.length === 1
+      ? widgets.find((widget) => widget.id === selectedIds[0] && widget.type === "card")
+      : undefined;
   const section =
     selectedWidget?.type === "frame" ? selectedWidget : undefined;
   const [people, setPeople] = useState<Array<{ id: string; name: string }>>([]);
@@ -142,11 +150,23 @@ function InspectorBody(props: BoardInspectorProps) {
   const heading =
     subject === "room"
       ? board.title || t("board.untitled")
-      : selectedWidget
-        ? selectedWidget.name || kindName || typeName(selectedWidget.type)
-        : t("inspector.selection", { count: selectedIds.length });
+      : deckSlide
+        ? deckSlide.widget.type === "frame"
+          ? t("tool.frame")
+          : typeName(deckSlide.widget.type)
+        : selectedWidget
+          ? selectedWidget.name || kindName || typeName(selectedWidget.type)
+          : t("inspector.selection", { count: selectedIds.length });
   // One help per panel, about the subject it shows.
-  const helpTopic = section ? "section.table" : card ? "cards.fields" : "room.panel";
+  const helpTopic = deckSlide
+    ? deckSlide.widget.type === "frame" && deckSlide.widget.layout?.kind === "table"
+      ? "section.table"
+      : "presentation.mode"
+    : section
+      ? "section.table"
+      : card
+        ? "cards.fields"
+        : "room.panel";
   const assignedTags = (selectedWidget?.tagIds ?? [])
     .map(id => board.tags.get(id) as Tag | undefined)
     .filter((tag): tag is Tag => Boolean(tag));
@@ -191,7 +211,7 @@ function InspectorBody(props: BoardInspectorProps) {
 
   return (
         <aside
-          className={card ? "inspector card-fields" : "inspector"}
+          className={card ? "inspector card-fields" : deckSlide ? "inspector deck-slide-inspector" : "inspector"}
           aria-label={t("inspector.overview")}
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
@@ -206,11 +226,33 @@ function InspectorBody(props: BoardInspectorProps) {
               <h2 className="inspector-title">{heading}</h2>
             </div>
             {card && <CardStatusBadge board={board} card={card} disabled={cardDisabled} />}
-            <HelpLink topicId={helpTopic} label={t("inspector.help")} className="help-link icon-link" />
+            {!deckSlide && (
+              <HelpLink topicId={helpTopic} label={t("inspector.help")} className="help-link icon-link" />
+            )}
             <IconButton icon="close" size="compact" label={t("inspector.hide")} onClick={toggleInspector} />
           </div>
 
           <div className="inspector-body">
+          {deckSlide ? (
+            <>
+              <DeckSlideInspector
+                board={board}
+                widget={deckSlide.widget}
+                canEdit={!writeBlocked}
+                onOpenDeck={onOpenDeck}
+              />
+              {deckSlide.widget.type === "frame" && (
+                <SectionPanel
+                  board={board}
+                  frame={deckSlide.widget}
+                  widgets={widgets}
+                  writeBlocked={writeBlocked}
+                  onDeleted={() => setSelectedIds([])}
+                />
+              )}
+            </>
+          ) : (
+          <>
           {card && (
             <div className="card-record">
               <CardRecord board={board} card={card} people={people} disabled={cardDisabled} />
@@ -494,9 +536,11 @@ function InspectorBody(props: BoardInspectorProps) {
               </div>
             </details>
           )}
+          </>
+          )}
           </div>
 
-          {selectedIds.length > 0 && (
+          {!deckSlide && selectedIds.length > 0 && (
             <DangerZone title={t("menu.delete")} description={t("properties.deleteUndo")}>
               <Button
                 variant="ghost-danger"

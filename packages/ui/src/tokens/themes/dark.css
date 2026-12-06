@@ -9,6 +9,10 @@
   --bg-active: var(--neutral-700);
   --bg-command-search-scrim: var(--alpha-black-56);
   --bg-overlay: var(--alpha-black-56);
+  --stage-bg: var(--stage-950);
+  --stage-edge: var(--alpha-white-14);
+  --stage-control: var(--alpha-white-08);
+  --stage-text: var(--stage-paper);
   --bg-inverse: var(--neutral-50);
   --bg-image-placeholder: var(--neutral-800);
   --bg-image-drop: var(--alpha-black-56);

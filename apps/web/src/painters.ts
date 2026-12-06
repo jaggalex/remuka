@@ -24,6 +24,7 @@ import {
   drawTable,
   drawWidget,
   isVisible,
+  resolveDeckStyle,
   labelPoint,
   lockBadgeRect,
   paintOrder,
@@ -34,6 +35,7 @@ import {
   type Camera,
   type FlipFrame,
   type KanbanLayout,
+  type DeckPaint,
   type PaintTheme,
   type ProposalLayout,
   withAlpha,
@@ -102,6 +104,8 @@ export interface BoardPaintInput {
   resolve: (id: string) => Widget | undefined;
   isCardOfKanban: (widget: Widget) => boolean;
   theme: PaintTheme;
+  /** The deck paper, accent and slide ids (ADR-337); absent without a deck theme. */
+  deck?: DeckPaint;
   /** The object under the inline editor, if any. */
   editingId?: string | null;
   /** Decoded pictures, asked only for objects that are actually painted (ADR-249). */
@@ -226,7 +230,10 @@ export function paintBoardLayer(input: BoardPaintInput): void {
       ctx.shadowBlur = 18 / camera.zoom;
       ctx.shadowOffsetY = 6 / camera.zoom;
     }
-    drawWidget(ctx, widget, camera.zoom, {
+    // The deck roles (`deck-accent`, `deck-surface`) become the theme's values before
+    // the ordinary painters see the widget (ADR-337).
+    const paintedWidget = input.deck ? resolveDeckStyle(widget, input.deck) : widget;
+    drawWidget(ctx, paintedWidget, camera.zoom, {
       selectedIds: outlined,
       resolve: resolveForDrag,
       theme,
@@ -241,9 +248,10 @@ export function paintBoardLayer(input: BoardPaintInput): void {
       assigneeColor: theme.assigneeColor,
       image: input.image,
       imageUnavailable: input.imageUnavailable,
+      deck: input.deck,
     });
     if (widget.type === "frame" && widget.layout?.kind === "table") {
-      drawTable(ctx, widget, widgets, camera.zoom, palette, theme.fontFamily);
+      drawTable(ctx, widget, widgets, camera.zoom, palette, theme.fontFamily, input.deck);
     }
     if (dragging) ctx.restore();
 

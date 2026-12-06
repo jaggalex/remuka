@@ -1,4 +1,5 @@
 export * from "./camera";
+export * from "./deck";
 export * from "./anchor";
 export * from "./cardSheet";
 export * from "./elevation";

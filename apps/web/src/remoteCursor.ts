@@ -13,8 +13,11 @@ import { DEFAULT_FONT_FAMILY, DEFAULT_PALETTE, type CanvasPalette } from "@remo/
  * `cursorMotion.ts`; this file only paints.
  */
 
-/** The arrow, tip at the origin, pointing up-left; screen pixels. Same shape as the landing page. */
-const ARROW: ReadonlyArray<readonly [number, number]> = [
+/**
+ * The arrow, tip at the origin, pointing up-left; screen pixels. Same shape as the
+ * landing page. Exported so the deck stage's DOM cursor draws the same pointer.
+ */
+export const REMOTE_CURSOR_ARROW: ReadonlyArray<readonly [number, number]> = [
   [0, 0],
   [17.6, 7.7],
   [9.9, 9.9],
@@ -55,7 +58,7 @@ export function drawRemoteCursor(
   ctx.globalAlpha = alpha;
   ctx.lineJoin = "round";
   ctx.beginPath();
-  ARROW.forEach(([dx, dy], i) => {
+  REMOTE_CURSOR_ARROW.forEach(([dx, dy], i) => {
     const [ax, ay] = at(dx, dy);
     if (i === 0) ctx.moveTo(ax, ay);
     else ctx.lineTo(ax, ay);
