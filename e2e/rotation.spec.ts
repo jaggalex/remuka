@@ -440,7 +440,7 @@ test("a connector stays on the turned contour and a second participant sees the 
   });
   const editorPage = await second.newPage();
   await editorPage.goto(
-    `${origin}/?room=${account.boardId}&lang=en&user=Editor&select=${fromId}`,
+    `${origin}/r/${account.slug}?lang=en&user=Editor&select=${fromId}`,
   );
   await waitForBoardEditor(editorPage);
   await expect

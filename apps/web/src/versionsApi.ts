@@ -28,6 +28,8 @@ export interface VersionList {
 export interface VersionRoom {
   id: string;
   title: string;
+  /** The new room's public address; the server assigns one at creation (ADR-336). */
+  slug?: string | null;
 }
 
 const base = (boardId: string) => `/boards/${encodeURIComponent(boardId)}/versions`;

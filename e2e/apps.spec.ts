@@ -15,7 +15,7 @@ test("an installed app draws its panel and answers with the viewer's name", asyn
   });
   expect(installed.ok()).toBeTruthy();
 
-  await openBoard(page, account.boardId, { user: "Ada" });
+  await openBoard(page, account.slug, { user: "Ada" });
   await openBoardMenu(page, "more");
   await page.getByRole("menuitem", { name: "Apps" }).click();
 
@@ -37,7 +37,7 @@ test("a disabled app leaves nothing on the board", async ({ page }) => {
   });
   expect(disabled.ok()).toBeTruthy();
 
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await openBoardMenu(page, "more");
   await page.getByRole("menuitem", { name: "Apps" }).click();
   const dialog = page.getByRole("dialog", { name: "Apps" });

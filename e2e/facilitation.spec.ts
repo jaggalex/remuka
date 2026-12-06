@@ -272,7 +272,7 @@ test("one person follows another, and the followed person can stop it", async ({
   const state = await page.context().storageState();
   const other = await browser.newContext({ storageState: state, locale: "en-US" });
   const bob = await other.newPage();
-  await openBoard(bob, account.boardId, { user: "Bob" });
+  await openBoard(bob, account.slug, { user: "Bob" });
 
   await expect(page.locator(".peer")).toHaveCount(2);
   await bob.locator(".peer:not(.self)").click();
@@ -425,7 +425,7 @@ test("a touch screen gets a 44 px target and keeps the counter a compact pill", 
     hasTouch: true,
   });
   const tablet = await touch.newPage();
-  await openBoard(tablet, account.boardId, { user: "Alice" });
+  await openBoard(tablet, account.slug, { user: "Alice" });
   const ids = await tablet.evaluate(() =>
     (
       window as unknown as { __remo: { widgets: Array<{ id: string; type: string }> } }

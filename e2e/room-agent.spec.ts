@@ -6,7 +6,7 @@ const frames = (page: Page) => page.evaluate(() =>
   window.__remo.widgets.filter((widget) => widget.type === "frame"),
 );
 
-async function addEditor(owner: Page, editor: Page, orgId: string, boardId: string) {
+async function addEditor(owner: Page, editor: Page, orgId: string, boardId: string, slug: string) {
   const member = await register(editor, "agent-editor", { user: "Olga Editor" });
   const identity = await editor.request.get("/api/auth/me");
   const { user } = await identity.json();
@@ -23,18 +23,18 @@ async function addEditor(owner: Page, editor: Page, orgId: string, boardId: stri
     data: { subjectType: "user", subjectId: user.id, role: "editor" },
   });
   expect(grant.ok(), await grant.text()).toBeTruthy();
-  await openBoard(editor, boardId);
+  await openBoard(editor, slug);
   await waitForBoardEditor(editor);
 }
 
 test("a selected editor publishes a shared editable draft and loses launch access on revocation", async ({
   page, browser,
 }, testInfo) => {
-  const { orgId, boardId } = await agentBoard(page, "room-agent-acceptance");
+  const { orgId, boardId, slug } = await agentBoard(page, "room-agent-acceptance");
   const colleague = await browser.newContext({ baseURL: new URL(page.url()).origin });
   try {
     const editor = await colleague.newPage();
-    await addEditor(page, editor, orgId, boardId);
+    await addEditor(page, editor, orgId, boardId, slug);
     await openRoomAgent(page);
     const ownerPanel = roomPanel(page);
     await ownerPanel.getByRole("button", { name: "Assign an agent" }).click();
@@ -128,7 +128,7 @@ test("a selected editor publishes a shared editable draft and loses launch acces
     const external = await browser.newContext({ baseURL: new URL(page.url()).origin });
     try {
       const visitor = await external.newPage();
-      await openBoard(visitor, boardId);
+      await openBoard(visitor, slug);
       await expect.poll(() => frames(visitor)).toHaveLength(2);
       await expect(visitor.getByRole("button", { name: "Room agent", exact: true })).toHaveCount(0);
       expect((await visitor.request.get(endpoint)).status()).toBe(401);

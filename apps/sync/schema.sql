@@ -41,6 +41,30 @@ create table if not exists board_updates (
 
 create index if not exists board_updates_board_id_id_idx on board_updates (board_id, id);
 
+-- A room's public address (ADR-336). The address is a locator, not a capability: access
+-- is still decided on the room. A retired row stays behind so an old link can never open
+-- a different room; a row whose board was deleted is a tombstone too. The table is the
+-- pre-tenant public lookup and deliberately outside tenant RLS: it holds an address and
+-- a board reference, never a title.
+create table if not exists board_addresses (
+  slug text primary key,
+  board_id text references boards (id) on delete set null,
+  created_at timestamptz not null default now(),
+  retired_at timestamptz
+);
+
+-- At most one current address per board. Postgres treats null board ids as distinct,
+-- so the tombstones left by deleted rooms do not collide.
+create unique index if not exists board_addresses_current_idx
+  on board_addresses (board_id) where retired_at is null;
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'remo_app') then
+    grant select, insert, update, delete on board_addresses to remo_app;
+  end if;
+end $$;
+
 create table if not exists widgets (
   board_id text not null references boards (id) on delete cascade,
   id text not null,
@@ -1298,6 +1322,29 @@ begin
   end if;
 end $$;
 
+-- The address is resolved before a tenant context exists, like the board id above. It
+-- returns only the two keys the request needs; the access decision still runs on the
+-- room afterwards (ADR-336).
+create or replace function remo_board_address_lookup(wanted text)
+returns table (board_id text, org_id uuid)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select b.id, b.org_id
+    from board_addresses a
+    join boards b on b.id = a.board_id
+   where a.slug = lower(wanted) and a.retired_at is null
+$$;
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'remo_app') then
+    grant execute on function remo_board_address_lookup(text) to remo_app;
+  end if;
+end $$;
+
 -- Identity bootstraps. Registration and the org switcher need rows before an
 -- organisation context exists; these functions return only that answer.
 create or replace function remo_user_orgs(uid uuid)
@@ -2108,5 +2155,5 @@ begin
   end if;
 end $$;
 
-insert into schema_meta (id, version) values (1, 48)
+insert into schema_meta (id, version) values (1, 49)
 on conflict (id) do update set version = excluded.version, updated_at = now();

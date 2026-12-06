@@ -9,7 +9,7 @@ A self-hosted, local-first visual canvas for a small team: an organisation home 
 tiles, rooms, frames, sticky notes, cards, kanban, connectors, presentation, comments,
 access and AI agents. A room is both the unit of work and the unit of access. Every account
 has a personal organisation; shared organisations are additional. `?org=<slug>` is the
-organisation home, `?room=<id>` is a room.
+organisation home, `/r/<slug>` is a room.
 
 - `apps/web` — React + Vite client, Canvas 2D renderer.
 - `apps/sync` — Node service: API, Yjs rooms, IAM, commands, agents, webhooks.
@@ -115,9 +115,9 @@ _Факты дерева, проверяются `pnpm state:check`; числа 
 
 | Факт | Значение |
 |---|---|
-| ADR | 334, последний — ADR-335 |
-| Версия схемы | 48 |
-| Браузерные сценарии | 439 в 94 файлах |
+| ADR | 335, последний — ADR-336 |
+| Версия схемы | 49 |
+| Браузерные сценарии | 440 в 95 файлах |
 | Темы помощи | 49 (RU + EN) |
 | Страницы портала | 87 |
 | Эталоны | 86 продуктовых + 12 DS |

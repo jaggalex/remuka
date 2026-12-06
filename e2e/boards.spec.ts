@@ -23,7 +23,7 @@ test("creates a board from the board list and opens the chosen template", async 
   await page.locator(".new-board-dialog").getByRole("radio", { name: /kanban/i }).check();
   await page.locator(".new-board-dialog").getByRole("button", { name: "Create room" }).click();
 
-  await expect(page).toHaveURL(/room=m0-launch/);
+  await expect(page).toHaveURL(/\/r\/m0-launch/);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   await expect(page.getByRole("button", { name: /^Room menu: M0 launch/ })).toBeVisible();
   await expect.poll(() => objectCount(page, "kanban")).toBeGreaterThan(0);
@@ -63,7 +63,7 @@ test("copies a deep link to the selected object", async ({ page, context }) => {
   await openFold(page, "More settings");
   await page.getByRole("button", { name: "Copy link" }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain(`room=${account.boardId}`);
+  expect(copied).toContain(`/r/${account.slug}`);
   expect(copied).toContain("select=");
 });
 
@@ -79,11 +79,13 @@ test("an empty board stays empty and a rename reaches the board list", async ({ 
   ).toBeChecked();
   await page.locator(".new-board-dialog").getByRole("button", { name: "Create room" }).click();
 
-  await expect(page).toHaveURL(/room=empty-launch/);
+  await expect(page).toHaveURL(/\/r\/empty-launch/);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   await expect.poll(() => objectCount(page)).toBe(0);
 
-  const boardId = new URL(page.url()).searchParams.get("room")!;
+  const createdSlug = decodeURIComponent(new URL(page.url()).pathname.replace(/^\/r\//, ""));
+  const resolved = await page.request.get(`/api/rooms/${createdSlug}`);
+  const boardId = ((await resolved.json()) as { room: { id: string } }).room.id;
   // The name is a menu, and renaming is its first item (spec §10, Ш1).
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: "Rename" }).click();
@@ -124,7 +126,7 @@ test("a board with a non-ASCII name is one room, not a percent-encoded twin", as
   const room = account.boardId;
   expect(room.startsWith("запуск-продукта")).toBe(true);
 
-  await openBoard(page, encodeURIComponent(room));
+  await openBoard(page, account.slug);
   const stickyId = await addSticky(page);
   // The read API is the projection of the board this page names. Before the fix the
   // widget was only under the encoded room, so this stayed empty.
@@ -212,7 +214,7 @@ test("opening a named board without a template keeps its name and stays empty", 
   // Opening it must not treat the empty document title as "this board has no name":
   // that made a reload seed the default template over the board (S5a).
   const account = await register(page, "named-no-template", { title: "Quarterly planning" });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await expect(
     page.getByRole("button", { name: /^Room menu: Quarterly planning/ }),
   ).toBeVisible();
@@ -240,7 +242,7 @@ test("opening a named board without a template keeps its name and stays empty", 
 
 test("a copy of a board takes its stored name", async ({ page }) => {
   const account = await register(page, "copy-name", { title: "Quarterly planning" });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   // Same projection pass as above: it used to clear the row title, so the copy fell
   // back to "Untitled (copy)".
   await page.waitForTimeout(2_500);
@@ -253,10 +255,10 @@ test("a copy of a board takes its stored name", async ({ page }) => {
 
 test("?select= applies once and does not steal the next selection", async ({ page }) => {
   const account = await register(page, "select-once");
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   const first = await addSticky(page);
 
-  await page.goto(`/?room=${account.boardId}&lang=en&select=${first}`);
+  await page.goto(`/r/${account.slug}?lang=en&select=${first}`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __remo: { selectedIds: string[] } }).__remo.selectedIds))
@@ -281,7 +283,7 @@ test("a public-link viewer cannot add kanban columns or replace the board", asyn
   const context = await browser.newContext();
   const viewer = await context.newPage();
   try {
-    await viewer.goto(`/?room=${account.boardId}&lang=en`);
+    await viewer.goto(`/r/${account.slug}?lang=en`);
     await viewer.getByRole("button", { name: "Enter room", exact: true }).click();
     await expect(viewer.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
     // Kanban state is the selected kanban's (ADR-236): open the room with it selected.
@@ -292,7 +294,7 @@ test("a public-link viewer cannot add kanban columns or replace the board", asyn
           (widget) => widget.type === "kanban",
         )!.id,
     );
-    await viewer.goto(`/?room=${account.boardId}&lang=en&select=${kanbanId}`);
+    await viewer.goto(`/r/${account.slug}?lang=en&select=${kanbanId}`);
     await expect(viewer.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
     // ADR-197: the inspector starts closed; open it to read the read-only controls.
     await expect(viewer.locator(".inspector")).toBeHidden();

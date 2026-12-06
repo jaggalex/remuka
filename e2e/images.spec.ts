@@ -73,7 +73,7 @@ test("a link-only visitor sees the public image title without requesting origina
     guest.on("request", request => {
       if (new URL(request.url()).pathname.endsWith("/original")) originals.push(request.method());
     });
-    await guest.goto(`/?room=${account.boardId}&lang=en`);
+    await guest.goto(`/r/${account.slug}?lang=en`);
     await guest.getByRole("button", { name: "Enter room", exact: true }).click();
     await expect(guest.locator(".save-state")).toHaveAttribute("data-state", "saved");
     await expect.poll(async () => (await imageList(guest)).length).toBe(1);

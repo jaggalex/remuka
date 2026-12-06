@@ -22,6 +22,7 @@ const ROUTE_FAMILIES = new Set([
   "invitations",
   "metrics",
   "orgs",
+  "rooms",
   "search",
   "users",
   "vote-sessions",

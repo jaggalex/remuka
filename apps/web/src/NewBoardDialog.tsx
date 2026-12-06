@@ -37,7 +37,7 @@ export function NewBoardDialog({
   /** A `402` offers the plan screen; the home owns the one organisation dialog. */
   onOpenBilling?: (orgId: string) => void;
   onClose: () => void;
-  onCreated: (boardId: string, template: Choice, title: string) => void;
+  onCreated: (boardSlug: string, template: Choice, title: string) => void;
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState("");
@@ -98,7 +98,7 @@ export function NewBoardDialog({
         title: title.trim(),
         ...(teamId ? { teamId } : {}),
       });
-      onCreated(created.board.id, template, title.trim());
+      onCreated(created.board.slug, template, title.trim());
     } catch (failure) {
       // A plan refusal is not a failed form: it names the limit and offers the plan screen.
       const notice = planLimitFrom(failure);

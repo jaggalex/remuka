@@ -20,7 +20,7 @@ test("old and new anchors follow resized and rotated objects into a real PNG and
   const widgetId = await seedObject(page, account.boardId, { type: "shape", shape: "rect", x: 0, y: 0, width: 200, height: 100 });
   const legacy = { kind: "widget", widgetId };
   const legacyThread = await (await page.request.post(collection, { data: { anchor: legacy, body: "From an earlier release" } })).json();
-  await page.goto("/?room=" + account.boardId + "&select=" + widgetId + "&lang=en");
+  await page.goto("/r/" + account.slug + "?select=" + widgetId + "&lang=en");
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved");
   await openComments(page);
   await page.getByRole("button", { name: "New comment" }).click();

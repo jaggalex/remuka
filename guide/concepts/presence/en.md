@@ -14,7 +14,7 @@ A participant is represented by a name and a colour. In a browser without a sess
 
 Every tab or device is a separate **session**. If one account has two sessions, both appear in the participant list: `Alexander Kostylev`, `Alexander Kostylev (2)`. Follow targets a specific session, so you can follow the right laptop or phone. A vote still belongs to the account: a second session does not get another quota.
 
-Signing out restores the guest name. To test a two-person scenario inside one account, set a second name in the address: `/?room=<room>&user=Ann`.
+Signing out restores the guest name. To test a two-person scenario inside one account, set a second name in the address: `/r/<room>?user=Ann`.
 
 ## Follow
 

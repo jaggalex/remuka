@@ -6,7 +6,7 @@ import type { Access, OrgSummary, SessionUser } from "./api";
 import { api } from "./api";
 import { billingApi } from "./apiBilling";
 import { requestBillingTab } from "./billingNav";
-import { currentRoom } from "./identity";
+import { currentRoom, roomLink } from "./identity";
 import { roleSourceLine } from "./roleSource";
 import { useNow } from "./useNow";
 import { useTheme } from "./useTheme";
@@ -84,7 +84,9 @@ export function useBoardHeader({
   const duplicateBoard = useCallback(async () => {
     try {
       const copy = await api.duplicateBoard(currentRoom());
-      window.location.href = `/?room=${encodeURIComponent(copy.board.id)}`;
+      // The copy has its own address (ADR-336); without one it is unreachable by link,
+      // so send the person home rather than to a second format.
+      window.location.href = copy.board.slug ? roomLink(copy.board.slug) : "/";
     } catch (failure) {
       showNotice(failure instanceof Error ? failure.message : t("org.failed"));
     }

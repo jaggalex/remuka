@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
-import { currentRoom } from "./identity";
 import type { TranslationKey } from "./i18n";
+import { roomLink } from "./identity";
 
 /**
  * The topbar's own ephemeral state: the rename draft, the "copied" flash, the share
@@ -13,9 +13,11 @@ import type { TranslationKey } from "./i18n";
 export function useBoardChrome({
   board,
   t,
+  boardSlug,
 }: {
   board: BoardDocument;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+  boardSlug: string | null;
 }) {
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   /** Escape cancels the rename; the flag survives until the blur that follows. */
@@ -30,22 +32,17 @@ export function useBoardChrome({
     [board],
   );
 
-  /** The room is in the URL, so the link *is* the invitation. */
-  const shareLink = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    params.set("room", currentRoom());
-    params.delete("select");
-    // The link invites a person, not a name or a language: the recipient brings
-    // their own (identity.ts, ADR-021). Carrying `?user=Alice` would make Bob
-    // appear as Alice until he noticed the name field.
-    params.delete("user");
-    params.delete("lang");
-    return `${window.location.origin}${window.location.pathname}?${params.toString()}`;
-  }, []);
+  /**
+   * The room address is the invitation (ADR-336). It carries no `select`, name or
+   * language: the recipient brings their own (identity.ts, ADR-021). Computed on each
+   * render so changing the address updates the same button without a reload.
+   */
+  const shareLink = boardSlug ? `${window.location.origin}${roomLink(boardSlug)}` : null;
 
   const [shareFallback, setShareFallback] = useState<string | null>(null);
 
   const copyShareLink = useCallback(async () => {
+    if (!shareLink) return;
     try {
       await navigator.clipboard.writeText(shareLink);
       setCopied(true);

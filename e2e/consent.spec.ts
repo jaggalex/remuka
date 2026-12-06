@@ -155,7 +155,7 @@ test("the notice never covers the tool rail in a room", async ({ page }) => {
   const account = await register(page, "consent-room");
   // `openBoard` waits for the English "saved"; the room here is Russian, so the state
   // attribute is the language-neutral fact.
-  await page.goto(`/?room=${account.boardId}&lang=ru`);
+  await page.goto(`/r/${account.slug}?lang=ru`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", {
     timeout: 20_000,
   });

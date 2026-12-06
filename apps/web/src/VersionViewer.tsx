@@ -14,6 +14,7 @@ import { versionHeading, versionLink } from "./version";
 import { versionsApi, type VersionSummary } from "./versionsApi";
 import { VersionCreateRoomDialog } from "./VersionCreateRoomDialog";
 import { VersionExportDialog } from "./VersionExportDialog";
+import { roomLink } from "./identity";
 
 /**
  * A saved room state, read-only (V5/V9, ADR-333).
@@ -22,7 +23,7 @@ import { VersionExportDialog } from "./VersionExportDialog";
  * and no editor. Selection and ⌘C exist so a person can carry one frame into any room,
  * which is the only transfer the feature offers.
  */
-export function VersionViewer({ roomId, versionId }: { roomId: string; versionId: string }) {
+export function VersionViewer({ roomId, roomSlug, versionId }: { roomId: string; roomSlug: string; versionId: string }) {
   const { t, lang, count } = useI18n();
   const { notify } = useNotices();
   const stage = useRef<HTMLDivElement | null>(null);
@@ -134,8 +135,8 @@ export function VersionViewer({ roomId, versionId }: { roomId: string; versionId
   }, [zoom, status]);
 
   const back = useCallback(() => {
-    window.location.assign(`/?room=${encodeURIComponent(roomId)}&lang=${lang}`);
-  }, [lang, roomId]);
+    window.location.assign(`${roomLink(roomSlug)}?lang=${lang}`);
+  }, [lang, roomSlug]);
 
   const copySelected = useCallback(() => {
     if (!selected || !board.current) return;
@@ -254,7 +255,7 @@ export function VersionViewer({ roomId, versionId }: { roomId: string; versionId
     : null;
 
   const copyLink = () => {
-    void navigator.clipboard?.writeText(window.location.origin + versionLink(roomId, versionId))
+    void navigator.clipboard?.writeText(window.location.origin + versionLink(roomSlug, versionId))
       .catch(() => {});
     notify("success", { body: t("version.linkCopied") });
   };
@@ -309,7 +310,13 @@ export function VersionViewer({ roomId, versionId }: { roomId: string; versionId
           setCreateFailed(false);
           if (!key.current) key.current = crypto.randomUUID();
           void versionsApi.duplicate(roomId, versionId, { name, idempotencyKey: key.current })
-            .then((result) => window.location.assign(`/?room=${encodeURIComponent(result.board.id)}&lang=${lang}`))
+            .then((result) =>
+              window.location.assign(
+                result.board.slug
+                  ? `${roomLink(result.board.slug)}?lang=${lang}`
+                  : "/",
+              ),
+            )
             .catch(() => setCreateFailed(true))
             .finally(() => setCreateBusy(false));
         }}

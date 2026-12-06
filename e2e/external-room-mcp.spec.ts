@@ -35,7 +35,7 @@ async function callRoomMcp(
 }
 
 test("external MCP seeds a feature map and a reading session extends it after a human edit", async ({ page, baseURL }) => {
-  const { boardId } = await register(page, "external-mcp", { title: "Product feature map" });
+  const { boardId, slug } = await register(page, "external-mcp", { title: "Product feature map" });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {
       value: {
@@ -64,7 +64,7 @@ test("external MCP seeds a feature map and a reading session extends it after a 
     await expect(dialog).toBeHidden();
     return { secret, grant };
   };
-  await openBoard(page, boardId, { template: "empty" });
+  await openBoard(page, slug, { template: "empty" });
   await seedNote(page, boardId, { x: -850, y: 0 }, undefined, "Human control");
   const writer = await grant();
   const tool = (secret: string, name: string, args: Record<string, unknown> = {}) =>

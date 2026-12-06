@@ -7,6 +7,8 @@ import { DeleteConfirmation } from "./DeleteDialog";
 import { HelpLink } from "./help/HelpLink";
 import type { FollowEvent, FollowState } from "./follow";
 import { useI18n } from "./i18n";
+import { api } from "./api";
+import { currentSlug } from "./identity";
 import { useBoardOperatorNotice } from "./accessSnapshot";
 import { EmptyRoomStart } from "./EmptyRoomStart";
 
@@ -35,7 +37,17 @@ export function BoardAccessGate({
 }) {
   const { t } = useI18n();
   if (reason === "PASSWORD_REQUIRED") {
-    return <LinkPasswordGate boardId={boardId} onUnlocked={() => window.location.reload()} />;
+    return (
+      <LinkPasswordGate
+        unlock={(password) => {
+          // The public entry is keyed by the address (ADR-336); the id route is only a
+          // fallback for an already-mounted room whose address is unexpectedly absent.
+          const slug = currentSlug();
+          return slug ? api.unlockRoom(slug, password) : api.unlockLink(boardId, password);
+        }}
+        onUnlocked={() => window.location.reload()}
+      />
+    );
   }
   const unclaimed = reason === "UNCLAIMED";
   const inactive = reason === "LINK_INACTIVE";

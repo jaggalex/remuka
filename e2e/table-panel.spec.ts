@@ -99,7 +99,7 @@ async function openTable(page: Page, tag: string, second = false) {
   const secondId = second
     ? await seedNote(page, account.boardId, { x: 200, y: 0 }, { width: 80, height: 80 }, "Second", frameId)
     : null;
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await selectSeededFrame(page, frameId);
   await ensureProperties(page);
   const panel = page.locator(".section-panel");
@@ -167,7 +167,7 @@ test("turns a section into a table and deletes it without its objects", async ({
     frameId,
   );
 
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await selectSeededFrame(page, frameId);
 
   await ensureProperties(page);
@@ -214,7 +214,7 @@ test("deleting an axis with objects asks and moves them to a neighbour", async (
     frameId,
   );
 
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await selectSeededFrame(page, frameId);
 
   await ensureProperties(page);
@@ -262,7 +262,7 @@ test("a table header edits its title and opens the axis menu", async ({ page }) 
     frameId,
   );
 
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await selectSeededFrame(page, frameId);
 
   await ensureProperties(page);
@@ -479,7 +479,7 @@ test("a follower follows the presented cell step", async ({ page, browser }) => 
       data: { email: account.email, password: PASSWORD },
     });
     expect(login.ok(), await login.text()).toBeTruthy();
-    await other.goto(`/?room=${account.boardId}&lang=en`);
+    await other.goto(`/r/${account.slug}?lang=en`);
     await expect(other.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
     const join = other.locator(".present-join");
     await expect(join).toBeVisible();
@@ -839,7 +839,7 @@ test("turning a section with material into a table asks how to lay it out", asyn
   const second = await seedNote(page, account.boardId, { x: 100, y: 0 }, undefined, "Two", frameId);
   const third = await seedNote(page, account.boardId, { x: 300, y: 0 }, undefined, "Three", frameId);
 
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await selectSeededFrame(page, frameId);
   await ensureProperties(page);
   const panel = page.locator(".section-panel");
@@ -881,7 +881,7 @@ test("cancelling the layout dialog leaves the section free", async ({ page }) =>
     title: "Section",
   });
   await seedNote(page, account.boardId, { x: 0, y: 0 }, undefined, "One", frameId);
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await selectSeededFrame(page, frameId);
   await ensureProperties(page);
   await page

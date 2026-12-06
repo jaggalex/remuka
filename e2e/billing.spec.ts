@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshBoard, openAccount, goAllRooms } from "./helpers";
+import { boardSlug, freshBoard, openAccount, goAllRooms } from "./helpers";
 
 /**
  * Browser acceptance for the plan surface (ADR-247, `spec/billing.md` §11 and §13).
@@ -214,7 +214,8 @@ test("the owner chooses which rooms stay active from the plan tab", async ({ pag
 
   // The fifth room keeps its content and loses editing, exactly as the spec says.
   const frozenId = extra[extra.length - 1]!;
-  await page.goto(`/?room=${frozenId}&lang=en`);
+  const frozenSlug = await boardSlug(page, frozenId);
+  await page.goto(`/r/${frozenSlug}?lang=en`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Sticky note", exact: true })).toBeDisabled();
 });
@@ -245,7 +246,8 @@ test("a frozen room keeps its content and loses editing", async ({ page }) => {
   expect(decision.capabilities).toContain("board.backup");
 
   // The screen follows the same decision: the tool rail is there and dimmed.
-  await page.goto(`/?room=${frozenId}&lang=en`);
+  const frozenSlug = await boardSlug(page, frozenId);
+  await page.goto(`/r/${frozenSlug}?lang=en`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Sticky note", exact: true })).toBeDisabled();
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import { api, ApiError, type Access, type OrgSummary, type SessionUser } from "./api";
-import { currentRoom } from "./identity";
+import { currentRoom, setResolvedRoom } from "./identity";
 import { publishAccess } from "./accessSnapshot";
 
 /**
@@ -21,6 +21,7 @@ export function useBoardAccess(room: string | null = currentRoom()) {
   const [boardIcon, setBoardIcon] = useState("");
   const [boardTeam, setBoardTeam] = useState<{ id: string; name: string }>();
   const [boardTitle, setBoardTitle] = useState<string | undefined>(undefined);
+  const [boardSlug, setBoardSlug] = useState<string | null>(null);
   /** Set when this room was created from a saved version (ADR-333). */
   const [boardVersionOrigin, setBoardVersionOrigin] = useState<
     { versionId: string; versionName: string; savedAt: string } | null
@@ -81,6 +82,7 @@ export function useBoardAccess(room: string | null = currentRoom()) {
       setBoardOrgId(undefined);
       setBoardIcon("");
       setBoardTeam(undefined);
+      setBoardSlug(null);
       return;
     }
     const seq = ++accessSeq.current;
@@ -103,6 +105,12 @@ export function useBoardAccess(room: string | null = currentRoom()) {
       setAccess(result.access);
       setBoardOrgId(result.board?.orgId);
       setBoardTitle(result.board?.title);
+      setBoardSlug(result.board?.slug ?? null);
+      // The address can change in another tab or in the room settings (ADR-336); keep
+      // the module's copy in step so links copied after a refresh use the new name.
+      if (result.board?.slug) {
+        setResolvedRoom({ id: room, slug: result.board.slug, title: result.board.title });
+      }
       setBoardVersionOrigin(result.board?.versionOrigin ?? null);
       setBoardTeam(result.board?.team);
       setBoardIcon(result.board?.icon ?? "");
@@ -119,6 +127,7 @@ export function useBoardAccess(room: string | null = currentRoom()) {
       }
       setBoardIcon("");
       setBoardTeam(undefined);
+      setBoardSlug(null);
       setAccess({
         allowed: false,
         role: null,
@@ -185,6 +194,7 @@ export function useBoardAccess(room: string | null = currentRoom()) {
     boardOrgId,
     boardTeam, boardIcon,
     boardTitle,
+    boardSlug,
     boardVersionOrigin,
     authOpen,
     setAuthOpen,

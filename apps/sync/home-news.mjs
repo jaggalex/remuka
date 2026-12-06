@@ -32,7 +32,7 @@ export async function rankHomeNews(rows, presence, allowed, now = Date.now()) {
     if (row.type === "live" && !names?.length) continue;
     result.push({
       id: row.type + ":" + row.id, type: row.type, at: row.at, actionKey: actions[row.type],
-      ...(row.board_id ? { roomId: row.board_id, roomTitle: row.title } : {}),
+      ...(row.board_id ? { roomId: row.board_id, roomTitle: row.title, roomSlug: row.slug ?? null } : {}),
       ...(row.target ? { targetId: row.target } : {}),
       people: names.map(person),
     });

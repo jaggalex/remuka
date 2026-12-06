@@ -37,7 +37,7 @@ test("gathers two notes into one section and undoes as one step", async ({ page 
   const account = await register(page, "gather");
   const left = await seedNote(page, account.boardId, { x: -150, y: 0 }, undefined, "Left");
   const right = await seedNote(page, account.boardId, { x: 150, y: 0 }, undefined, "Right");
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   // The probe can exist before the socket delivers the seeded notes.
   await page.waitForFunction((ids) => {
     const board = (window as unknown as { __remo?: { widgets: ProbeWidget[] } }).__remo;

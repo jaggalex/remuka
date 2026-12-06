@@ -21,6 +21,19 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** A pasted `/r/<slug>` or full room URL, or the bare id an operator already had. */
+function roomReferenceId(value) {
+  const text = String(value ?? "").trim();
+  const marker = text.indexOf("/r/");
+  if (marker === -1) return text;
+  const slug = text.slice(marker + 3).split(/[/?#]/)[0];
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
+}
+
 const MEASURES = {
   "link-disable": { kind: "link_disable", subjectType: "board_link", flag: "link" },
   "board-hide": { kind: "board_hide", subjectType: "board", flag: "board" },
@@ -264,12 +277,23 @@ export async function applyMeasure({
     if (!org) throw codedError("ORG_NOT_FOUND", `no organisation ${subjectId}`);
     orgId = org.id;
   } else {
-    const board = await store.operatorBoard(subjectId);
-    if (!board) throw codedError("ROOM_NOT_FOUND", `no room ${subjectId}`);
+    // The room's only visible identifier is its address now (ADR-336); an operator may
+    // paste `/r/<slug>` or a full URL, and the existing bare id still works.
+    let boardId = roomReferenceId(subjectId);
+    if (boardId !== String(subjectId ?? "").trim()) {
+      const address = store.boardAddressLookup
+        ? await store.boardAddressLookup(boardId).catch(() => null)
+        : null;
+      if (!address) throw codedError("ROOM_NOT_FOUND", `no room at ${boardId}`);
+      boardId = address.board_id;
+    }
+    const board = await store.operatorBoard(boardId);
+    if (!board) throw codedError("ROOM_NOT_FOUND", `no room ${boardId}`);
     orgId = board.orgId;
     if (kind === "link_disable" && !board.linkEnabled) {
-      throw codedError("LINK_NOT_ENABLED", `room ${subjectId} has no enabled public link`);
+      throw codedError("LINK_NOT_ENABLED", `room ${boardId} has no enabled public link`);
     }
+    subjectId = boardId;
   }
 
   const { action, created } = await store.recordOperatorAction({

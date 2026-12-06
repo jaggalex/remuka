@@ -124,7 +124,7 @@ test("the edge plus is the port: it names its action and a drag from it draws a 
   const account = await register(page, "plus-port");
   const a = await seedNote(page, account.boardId, { x: -200, y: 0 }, undefined, "A");
   const b = await seedNote(page, account.boardId, { x: 260, y: 0 }, undefined, "B");
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
   // The document arrives over the socket after the probe exists: wait for both seeded
   // notes, or a loaded machine reads an empty widget list (a harness race, not a defect).

@@ -8,6 +8,8 @@ import { call } from "./apiCall";
  */
 export interface BoardTile {
   id: string;
+  /** The room's public address; the directory links by it (ADR-336). */
+  slug: string | null;
   orgId: string;
   title: string;
   icon: string;

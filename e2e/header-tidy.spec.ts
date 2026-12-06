@@ -142,7 +142,7 @@ test("a room with an agent gets the eighth control, and its menu is registry row
 });
 
 test("logo, team breadcrumb and G R return to the right room directory", async ({ page }) => {
-  const { orgId, boardId } = await freshBoard(page, "home-shortcut");
+  const { orgId, boardId, slug } = await freshBoard(page, "home-shortcut");
   await page.setViewportSize({ width: 1440, height: 900 });
   const response = await page.request.get("/api/boards/" + boardId + "/access");
   const { board } = await response.json();
@@ -165,7 +165,7 @@ test("logo, team breadcrumb and G R return to the right room directory", async (
   await expect(page.getByText("Another team room", { exact: true })).toHaveCount(0);
 
   for (const action of ["logo", "keyboard"]) {
-    await page.goto("/?room=" + boardId + "&lang=en");
+    await page.goto(`/r/${slug}?lang=en`);
     const mark = page.locator(".topbar-mark");
     await expect(mark).toHaveAttribute("href", /[?]org=/);
     if (action === "logo") await mark.click();

@@ -23,12 +23,13 @@ for (const width of [1440, 390]) {
     test.setTimeout(240_000);
     const account = await register(page, `room-ru-${width}`, { user: LONG_PERSON, title: `${LONG_WORD}_2026` });
     const id = account.boardId;
+    const slug = account.slug;
     await seedObject(page, id, { type: "frame", x: -900, y: -600, width: 700, height: 500 });
     const a = await seedNote(page, id, { x: 0, y: 0 }, undefined, `${LONG_WORD}_заметка`);
     const b = await seedObject(page, id, { type: "sticky_note", x: 300, y: 0, width: 160, height: 160, name: `${LONG_WORD}_имя` });
     await seedConnector(page, id, a, b);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`/?room=${id}&lang=ru`);
+    await page.goto(`/r/${slug}?lang=ru`);
     await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
     page.setDefaultTimeout(8_000);
 

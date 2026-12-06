@@ -26,7 +26,7 @@ test("room access invites, opens the link and puts an error on its field", async
   // The switch paints its track over the 1 × 1 native input; a person clicks the track.
   await dialog.locator(".share-guest-head .rm-switch").click();
   await expect(link).toBeChecked();
-  await expect(dialog.getByRole("textbox", { name: "Guest link" })).toHaveValue(/\?room=/);
+  await expect(dialog.getByRole("textbox", { name: "Guest link" })).toHaveValue(/\/r\//);
 
   // A refused expiry is said on the expiry field, not in a banner at the top.
   const expiry = dialog.getByLabel("Expiry date and time");

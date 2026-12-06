@@ -78,14 +78,14 @@ async function samplingStarted(page: Page): Promise<void> {
   );
 }
 
-async function secondSession(browser: Browser, boardId: string, email: string) {
+async function secondSession(browser: Browser, boardId: string, slug: string, email: string) {
   const context = await browser.newContext();
   const other = await context.newPage();
   const login = await other.request.post("/api/auth/login", {
     data: { email, password: PASSWORD },
   });
   expect(login.ok(), await login.text()).toBeTruthy();
-  await openBoard(other, boardId);
+  await openBoard(other, slug);
   return { context, other };
 }
 
@@ -120,7 +120,7 @@ test("calm animations follow the account, and cursors arrive without a spring", 
   browser,
 }) => {
   const account = await register(page, "calm-motion", { user: "Calm" });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
 
   await expect(page.locator("html")).not.toHaveAttribute("data-motion", "calm");
   await openAccount(page);
@@ -142,7 +142,7 @@ test("calm animations follow the account, and cursors arrive without a spring", 
     })
     .toBe(true);
 
-  const { context, other } = await secondSession(browser, account.boardId, account.email);
+  const { context, other } = await secondSession(browser, account.boardId, account.slug, account.email);
   try {
     await expect(other.locator("html")).toHaveAttribute("data-motion", "calm");
     await expect(page.locator(".presence .peer")).toHaveCount(1);

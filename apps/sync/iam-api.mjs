@@ -27,6 +27,7 @@ import { handleWebhookRoutes } from "./webhook-api.mjs";
 import { handleIntegrationRoutes } from "./integration-api.mjs";
 import { handleAppRoutes } from "./app-api.mjs";
 import { handleBoardRoutes } from "./iam-api-boards.mjs";
+import { handleRoomAddressRoutes } from "./iam-api-rooms.mjs";
 import { handleVersionsRoutes } from "./iam-api-versions.mjs";
 import { handleComments } from "./comments-api.mjs";
 
@@ -63,6 +64,7 @@ export async function handleIam({
     !url.pathname.startsWith("/account") &&
     !url.pathname.startsWith("/orgs") &&
     !url.pathname.startsWith("/boards/") &&
+    !url.pathname.startsWith("/rooms/") &&
     !url.pathname.startsWith("/invitations/") &&
     !url.pathname.startsWith("/support/") &&
     url.pathname !== "/support"
@@ -143,6 +145,8 @@ export async function handleIam({
   if (await handleComments(ctx)) return true;
   // Versions are a room sub-route; they answer before the board module's catch-alls.
   if (await handleVersionsRoutes(ctx)) return true;
+  // The public address entry resolves to the same board decision (ADR-336).
+  if (await handleRoomAddressRoutes(ctx)) return true;
   if (await handleBoardRoutes(ctx)) return true;
   return false;
 }

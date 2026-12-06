@@ -74,9 +74,41 @@ export function saveIdentity(identity: Identity): void {
   }
 }
 
-/** The room in the address, or null on the organisation home (ADR-168). */
+/**
+ * The room address in the path (`/r/<slug>`), or null on the organisation home
+ * (ADR-336). The address is resolved once at boot; the rest of the app keeps using the
+ * immutable board id exactly as before.
+ */
+export function roomAddressFromUrl(): string | null {
+  const match = /^\/r\/([^/]+)\/?$/.exec(window.location.pathname);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]!);
+  } catch {
+    return null;
+  }
+}
+
+let resolvedRoom: { id: string; slug: string; title?: string } | null = null;
+
+/** Called by the room entry once the address resolved to an admitted room. */
+export function setResolvedRoom(room: { id: string; slug: string; title?: string } | null): void {
+  resolvedRoom = room;
+}
+
+/** The room id for the API and the socket; null on the organisation home (ADR-168). */
 export function roomFromUrl(): string | null {
-  return new URLSearchParams(window.location.search).get("room");
+  return resolvedRoom?.id ?? null;
+}
+
+/** The public address of the open room, for links that must stay readable (ADR-336). */
+export function currentSlug(): string | null {
+  return resolvedRoom?.slug ?? null;
+}
+
+/** The one builder for a room link; a second spelling of `/r/` is a defect (ADR-336). */
+export function roomLink(slug: string): string {
+  return `/r/${encodeURIComponent(slug)}`;
 }
 
 /** `?version=` selects a saved snapshot inside the room (ADR-333). */
@@ -84,7 +116,7 @@ export function versionFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get("version");
 }
 
-/** Room name, overridable with `?room=` for parallel experiments. */
+/** The board id used by the API and the socket; the address is resolved before this. */
 export function currentRoom(fallback = "board-main"): string {
   return roomFromUrl() ?? fallback;
 }

@@ -6,7 +6,7 @@ test("a reaction picked in Run appears on both boards, then fades", async ({ pag
   const other = await browser.newContext({ storageState: await page.context().storageState(), reducedMotion: "no-preference" });
   try {
     const peer = await other.newPage();
-    await openBoard(peer, account.boardId, { user: "Peer" });
+    await openBoard(peer, account.slug, { user: "Peer" });
     await expect(page.locator(".peer")).toHaveCount(2);
     await openFacilitation(page);
     await page.locator(".menu-reaction").first().click();

@@ -35,6 +35,9 @@ import { commentMethods } from "./pg/comments.mjs";
 import { roomMergeMethods } from "./pg/room-merge.mjs";
 import { fileMethods } from "./pg/files.mjs";
 import { versionMethods } from "./pg/versions.mjs";
+import { roomAddressMethods } from "./pg/room-addresses.mjs";
+import { insertCurrentAddress } from "./pg/room-addresses.mjs";
+import { transliterate, validateAddress } from "./room-address.mjs";
 import { billingMethods } from "./pg/billing.mjs";
 import { billingChangeMethods } from "./pg/billing-change.mjs";
 import { billingLetterMethods } from "./pg/billing-letters.mjs";
@@ -47,6 +50,38 @@ import { pulseMethods } from "./pg/pulse.mjs";
 import { mfaMethods } from "./pg/mfa.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Give every room without a current address one (ADR-336). One-time in practice; the
+ * query is cheap afterwards because the current-address index covers it.
+ */
+async function backfillBoardAddresses(client) {
+  const { rows } = await client.query(
+    `select b.id, b.title
+       from boards b
+      where not exists (
+        select 1 from board_addresses a
+         where a.board_id = b.id and a.retired_at is null
+      )`,
+  );
+  for (const board of rows) {
+    // An existing room keeps the readable name when it is free; only a taken name gets
+    // the random suffix the ADR describes.
+    const plain = validateAddress(transliterate(board.title || board.id));
+    if (plain.ok) {
+      const inserted = await client.query(
+        `insert into board_addresses (slug, board_id) values ($1, $2)
+         on conflict do nothing
+         returning slug`,
+        [plain.slug, board.id],
+      );
+      if (inserted.rows[0]) continue;
+    }
+    // The helper throws after its attempts; a board left without an address is a
+    // migration failure, not a room that silently disappears from every link.
+    await insertCurrentAddress(client, { boardId: board.id, title: board.title || board.id });
+  }
+}
 
 export class PostgresStore {
   /** Named in logs and operator metrics; the public health probe says only `ok`. */
@@ -270,6 +305,10 @@ export class PostgresStore {
       if ((meta[0]?.version ?? 0) < SCHEMA_VERSION) {
         await client.query(schema);
       }
+      // Every room created before schema 49 needs an address (ADR-336). The step is
+      // idempotent and runs on every start, so a room created by a path that missed the
+      // registry — or one restored from an older backup — is repaired here.
+      await backfillBoardAddresses(client);
       // The built-in skills are part of the product, not of a tenant: one global
       // published row each makes the catalog uniform with organisation skills. The
       // inserts are idempotent, so they also repair a database whose schema was
@@ -408,6 +447,7 @@ Object.assign(
   consentMethods,
   legalMethods,
   iamBoardMethods,
+  roomAddressMethods,
   agentMethods,
   roomAgentMethods,
   aiMethods,

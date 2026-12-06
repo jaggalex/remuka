@@ -143,8 +143,10 @@ export const fileMethods = {
   async storageByRoom(orgId, limit = 5) {
     const capped = Math.max(1, Math.min(50, Number(limit) || 5));
     const { rows } = await this.pool.query(
-      `select b.id as "boardId", b.title, (coalesce(f.bytes, 0) + coalesce(octet_length(b.cover_data), 0))::bigint as bytes
+      `select b.id as "boardId", b.title, a.slug,
+              (coalesce(f.bytes, 0) + coalesce(octet_length(b.cover_data), 0))::bigint as bytes
          from boards b
+         left join board_addresses a on a.board_id = b.id and a.retired_at is null
          left join (select board_id, sum(stored_bytes) as bytes from files
                      where org_id = $1 and status = 'ready' group by board_id) f
            on f.board_id = b.id
@@ -156,6 +158,7 @@ export const fileMethods = {
     return rows.map((row) => ({
       boardId: row.boardId,
       title: row.title ?? "",
+      slug: row.slug ?? null,
       bytes: Number(row.bytes),
     }));
   },

@@ -1689,4 +1689,240 @@ suite("plan limits", () => {
       sixthReg.body.user.email,
     );
   });
+
+  it("gives every room an ASCII address and opens it through the public entry", async () => {
+    const owner = client();
+    const registered = await owner("POST", "/auth/register", {
+      email: email("address-owner"),
+      password,
+      name: "Address Owner",
+    });
+    const orgId = registered.body.org.id;
+    const created = await owner("POST", `/orgs/${orgId}/boards`, {
+      title: "Карта фичей Remuka",
+    });
+    expect(created.status).toBe(201);
+    const board = created.body.board;
+    expect(board.slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    expect(board.slug).toContain("karta-fichey-remuka");
+
+    // A private room gives an anonymous visitor no id and no title.
+    const anonymous = client();
+    expect((await anonymous("GET", `/rooms/${board.slug}`)).status).toBe(401);
+
+    const resolved = await owner("GET", `/rooms/${board.slug}`);
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.room).toMatchObject({ id: board.id, slug: board.slug });
+
+    // Renaming the room never moves the address. The title reaches the read model by
+    // the document's save path, which this HTTP-only harness does not run, so the
+    // projection is updated as that save would update it.
+    await store.pool.query("update boards set title = $2 where id = $1", [
+      board.id,
+      "Renamed room",
+    ]);
+    const renamed = await owner("GET", `/rooms/${board.slug}`);
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.room.title).toBe("Renamed room");
+    expect(await store.getBoardAddress(board.id)).toBe(board.slug);
+
+    // The directory carries the same address, so the home can link by it.
+    const me = await owner("GET", "/auth/me");
+    const directory = await store.listBoardDirectory(registered.body.user.id, {
+      orgSlug: me.body.orgs[0].slug,
+    });
+    expect(directory.boards.find((row) => row.id === board.id).slug).toBe(board.slug);
+
+    // Changing the address is exact: the old name is retired, not reused.
+    const changed = await owner("PUT", `/boards/${board.id}/address`, { slug: "product-map" });
+    expect(changed.status).toBe(200);
+    expect(changed.body.address).toEqual({ slug: "product-map", url: "/r/product-map" });
+    expect((await owner("GET", `/rooms/${board.slug}`)).status).toBe(404);
+    expect((await owner("GET", "/rooms/product-map")).status).toBe(200);
+
+    // A repeated save of the same address is a no-op, not a second audit row.
+    expect(
+      (await owner("PUT", `/boards/${board.id}/address`, { slug: "product-map" })).status,
+    ).toBe(200);
+
+    const { rows: audit } = await store.pool.query(
+      "select action, before, after from audit_events where board_id = $1 and action = 'board.addressChanged'",
+      [board.id],
+    );
+    expect(audit).toEqual([
+      {
+        action: "board.addressChanged",
+        before: { slug: board.slug },
+        after: { slug: "product-map" },
+      },
+    ]);
+
+    // A copy is a new room with its own address; the source address stays put.
+    const copy = await owner("POST", `/boards/${board.id}/duplicate`);
+    expect(copy.status).toBe(200);
+    expect(copy.body.board.slug).toBeTruthy();
+    expect(copy.body.board.slug).not.toBe("product-map");
+    expect((await owner("GET", `/rooms/${copy.body.board.slug}`)).status).toBe(200);
+    expect((await owner("GET", "/rooms/product-map")).body.room.id).toBe(board.id);
+
+    // A second room cannot take either the current or the retired name.
+    const second = await owner("POST", `/orgs/${orgId}/boards`, { title: "Other room" });
+    const taken = await owner("PUT", `/boards/${second.body.board.id}/address`, {
+      slug: "product-map",
+    });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error).toBe("ADDRESS_TAKEN");
+    expect(taken.body.suggestions.length).toBeGreaterThan(0);
+    const retired = await owner("PUT", `/boards/${second.body.board.id}/address`, {
+      slug: board.slug,
+    });
+    expect(retired.status).toBe(409);
+
+    // A hard delete (account deletion, a purged room) leaves a tombstone: the address
+    // never opens another room. The product's own DELETE is a trash, which the owner may
+    // still open to restore, so the tombstone is exercised at the row.
+    await store.pool.query("delete from boards where id = $1", [board.id]);
+    expect((await owner("GET", "/rooms/product-map")).status).toBe(404);
+    expect((await owner("GET", `/rooms/${board.slug}`)).status).toBe(404);
+    expect(await store.getBoardAddress(board.id)).toBeNull();
+  });
+
+  it("opens a public link by address and keeps its password and expiry", async () => {
+    const owner = client();
+    const registered = await owner("POST", "/auth/register", {
+      email: email("address-link"),
+      password,
+      name: "Address Link",
+    });
+    const created = await owner("POST", `/orgs/${registered.body.org.id}/boards`, {
+      title: "Address link room",
+    });
+    const board = created.body.board;
+
+    await owner("PUT", `/boards/${board.id}/link`, { enabled: true });
+    const guest = client();
+    expect((await guest("GET", `/rooms/${board.slug}`)).status).toBe(200);
+
+    // An expired link is inactive, exactly like a disabled one.
+    await store.pool.query(
+      "update board_links set expires_at = now() - interval '1 minute' where board_id = $1",
+      [board.id],
+    );
+    expect((await guest("GET", `/rooms/${board.slug}`)).status).toBe(404);
+    await store.pool.query("update board_links set expires_at = null where board_id = $1", [
+      board.id,
+    ]);
+
+    await owner("PUT", `/boards/${board.id}/link`, { password: "long-password" });
+    const locked = client();
+    const required = await locked("GET", `/rooms/${board.slug}`);
+    expect(required.status).toBe(401);
+    expect(required.body.error).toBe("PASSWORD_REQUIRED");
+    expect((await locked("POST", `/rooms/${board.slug}/link/unlock`, { password: "wrong" })).status).toBe(403);
+    expect(
+      (await locked("POST", `/rooms/${board.slug}/link/unlock`, { password: "long-password" })).status,
+    ).toBe(200);
+    expect((await locked("GET", `/rooms/${board.slug}`)).status).toBe(200);
+
+    await owner("PUT", `/boards/${board.id}/link`, { enabled: false });
+    expect((await locked("GET", `/rooms/${board.slug}`)).status).toBe(404);
+  });
+
+  it("refuses an address change from a signed-in stranger", async () => {
+    const owner = client();
+    const registered = await owner("POST", "/auth/register", {
+      email: email("address-guard"),
+      password,
+      name: "Address Guard",
+    });
+    const created = await owner("POST", `/orgs/${registered.body.org.id}/boards`, {
+      title: "Guarded room",
+    });
+    const stranger = client();
+    await stranger("POST", "/auth/register", {
+      email: email("address-stranger"),
+      password,
+      name: "Stranger",
+    });
+    const denied = await stranger("PUT", `/boards/${created.body.board.id}/address`, {
+      slug: "stolen-name",
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.body.error).toBe("FORBIDDEN");
+  });
+
+  it("backfills one ASCII address for a room created before schema 49", async () => {
+    const legacy = `legacy-${crypto.randomUUID()}`;
+    await store.pool.query("insert into boards (id, title) values ($1, $2)", [
+      legacy,
+      "Старая комната",
+    ]);
+    await store.migrate();
+    const { rows } = await store.pool.query(
+      "select slug from board_addresses where board_id = $1 and retired_at is null",
+      [legacy],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    expect(rows[0].slug).toContain("staraya-komnata");
+
+    // A second start is a no-op: the partial index keeps one current address.
+    await store.migrate();
+    const { rows: again } = await store.pool.query(
+      "select count(*)::int as n from board_addresses where board_id = $1 and retired_at is null",
+      [legacy],
+    );
+    expect(again[0].n).toBe(1);
+  });
+
+  it("refuses an address change from an editor", async () => {
+    const owner = client();
+    const registered = await owner("POST", "/auth/register", {
+      email: email("address-editor-owner"),
+      password,
+      name: "Editor Owner",
+    });
+    const orgId = registered.body.org.id;
+    const created = await owner("POST", `/orgs/${orgId}/boards`, {
+      title: "Editor address room",
+    });
+    const editor = client();
+    const editorReg = await editor("POST", "/auth/register", {
+      email: email("address-editor"),
+      password,
+      name: "Editor",
+    });
+    const invite = await owner("POST", `/orgs/${orgId}/invitations`, {
+      email: editorReg.body.user.email,
+    });
+    const token = new URL(invite.body.url).searchParams.get("invite");
+    expect((await editor("POST", "/invitations/accept", { token })).status).toBe(200);
+    const granted = await owner("POST", `/boards/${created.body.board.id}/grants`, {
+      subjectType: "user",
+      subjectId: editorReg.body.user.id,
+      role: "editor",
+    });
+    expect(granted.status).toBe(200);
+    const denied = await editor("PUT", `/boards/${created.body.board.id}/address`, {
+      slug: "editor-name",
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.body.error).toBe("FORBIDDEN");
+  });
+
+  it("lets exactly one room win a concurrent change to the same address", async () => {
+    const first = `race-a-${crypto.randomUUID()}`;
+    const second = `race-b-${crypto.randomUUID()}`;
+    await store.createIamBoard({ id: first, orgId: null, teamId: null, ownerId: null, title: "Race A" });
+    await store.createIamBoard({ id: second, orgId: null, teamId: null, ownerId: null, title: "Race B" });
+    const settled = await Promise.all([
+      store.changeBoardAddress({ boardId: first, slug: "race-address" }),
+      store.changeBoardAddress({ boardId: second, slug: "race-address" }),
+    ]);
+    expect(settled.filter((result) => result.slug === "race-address")).toHaveLength(1);
+    expect(settled.filter((result) => result.conflict)).toHaveLength(1);
+    expect(await store.getBoardAddress(first)).toBe(
+      settled[0].slug === "race-address" ? "race-address" : null,
+    );
+  });
 });

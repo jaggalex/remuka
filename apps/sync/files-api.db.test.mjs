@@ -537,7 +537,9 @@ suite("files API (ADR-249)", () => {
     // `null` is "no limit" — the free plan has no storage ceiling until the owner sets one.
     expect(storage.body.limitBytes === null || storage.body.limitBytes > 0).toBe(true);
     // The five heaviest rooms, by the same `stored_bytes` the quota sums (§9.8).
-    expect(storage.body.rooms.slice(0, 2)).toEqual([
+    expect(
+      storage.body.rooms.slice(0, 2).map(({ boardId, title, bytes }) => ({ boardId, title, bytes })),
+    ).toEqual([
       { boardId: heavy, title: "Heavy room", bytes: 9000000 },
       { boardId: light, title: "Light room", bytes: 4000000 },
     ]);

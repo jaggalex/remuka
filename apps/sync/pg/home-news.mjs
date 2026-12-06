@@ -2,7 +2,9 @@
 export async function homeCandidates(pool, { orgId, user, liveIds, cached }) {
   const { rows } = await pool.query(
     `with rooms as (
-       select b.id, b.title, b.owner_id from boards b
+       select b.id, b.title, a.slug, b.owner_id
+       from boards b
+       left join board_addresses a on a.board_id = b.id and a.retired_at is null
        where b.org_id=$2 and b.archived_at is null and b.owner_id is not null
      ), events as (
        select distinct on (c.board_id) 'mention' as type, c.id::text as id,
@@ -36,7 +38,7 @@ export async function homeCandidates(pool, { orgId, user, liveIds, cached }) {
        select * from events union all select * from proposals union all select * from arrivals
        union all select 'live',b.id,null,b.id,now(),null from rooms b where b.id=any($4::text[])
      )
-     select c.*,b.title, (b.owner_id=$1::uuid or exists (
+     select c.*,b.title,b.slug, (b.owner_id=$1::uuid or exists (
         select 1 from comments own where own.board_id=b.id and own.author_id=$1::uuid
           and own.created_at>=now()-interval '7 days') or exists (
         select 1 from comment_reads r join comment_threads t on t.id=r.thread_id

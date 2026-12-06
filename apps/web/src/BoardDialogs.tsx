@@ -41,6 +41,7 @@ function DialogsBody({
   me,
   identity,
   boardId,
+  boardSlug,
   boardTitle,
   boardOrgId,
   onRefreshAccess,
@@ -97,6 +98,7 @@ function DialogsBody({
   me: SessionUser | null;
   identity: Identity;
   boardId: string;
+  boardSlug: string | null;
   boardTitle: string;
   boardOrgId: string | null;
   onRefreshAccess: () => Promise<void>;
@@ -219,6 +221,7 @@ function DialogsBody({
       <ShareDialog
         open={shareOpen}
         boardId={boardId}
+        boardSlug={boardSlug}
         boardTitle={boardTitle}
         orgId={boardOrgId ?? undefined}
         meId={me?.id}

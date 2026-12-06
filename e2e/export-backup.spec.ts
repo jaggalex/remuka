@@ -24,7 +24,7 @@ test("offers the only frame without selecting it or changing the default export 
   });
   await seedNote(page, room.boardId, { x: 0, y: 0 }, undefined, "Inside", frame);
   await seedNote(page, room.boardId, { x: 900, y: 0 }, undefined, "Outside");
-  await openBoard(page, room.boardId, { template: "empty" });
+  await openBoard(page, room.slug, { template: "empty" });
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
   const dialog = page.locator(".export-dialog");
@@ -60,7 +60,7 @@ test("offers the only frame without selecting it or changing the default export 
 test("exports a PNG and downloads and restores a backup with a Cyrillic filename", async ({ page }) => {
   const title = "План «Ёж»";
   const account = await register(page, "export", { title });
-  await openBoard(page, account.boardId, { template: "empty" });
+  await openBoard(page, account.slug, { template: "empty" });
   await addSticky(page);
   await openComments(page);
   await addComment(page, "Reviewed before export");
@@ -111,7 +111,7 @@ test("exports a PNG and downloads and restores a backup with a Cyrillic filename
 
 test("a room backup restores the rotation angle (T18)", async ({ page }) => {
   const account = await register(page, "export-rotation");
-  await openBoard(page, account.boardId, { template: "empty" });
+  await openBoard(page, account.slug, { template: "empty" });
   const id = await seedObject(page, account.boardId, {
     type: "sticky_note",
     x: 0,
@@ -172,7 +172,7 @@ test("exports a selection with the line between the selected objects", async ({ 
   const left = await seedNote(page, account.boardId, { x: -150, y: 0 });
   const right = await seedNote(page, account.boardId, { x: 150, y: 0 });
   const line = await seedConnector(page, account.boardId, left, right);
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   // The board fits itself to the seeded content after load; take the camera once it
   // settles, as gestures.spec.ts does, or the marquee lands on a stale projection.
   await page.waitForFunction(() => {
@@ -261,7 +261,7 @@ test("exports a table grid and carries its layout in the backup", async ({ page 
     "Inside",
     frameId,
   );
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(
     (id) =>
       (window as unknown as { __remo?: { widgets?: Array<{ id: string }> } }).__remo?.widgets?.some(

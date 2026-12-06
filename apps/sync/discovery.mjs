@@ -10,7 +10,7 @@
 
 /**
  * @param {object} store
- * @param {{ userId?: string | null, room?: string | null }} viewer
+ * @param {{ userId?: string | null }} viewer
  * @returns {Promise<Array<object>>} board summaries this viewer may open
  */
 export async function discoverableBoards(store, { userId = null } = {}) {

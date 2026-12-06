@@ -60,7 +60,7 @@ test("a named group keeps its label after reload", async ({ page }) => {
   const account = await register(page, "group-name");
   const firstId = await seedNote(page, account.boardId, { x: -200, y: 0 });
   const secondId = await seedNote(page, account.boardId, { x: 200, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await expect
     .poll(async () => (await stickies(page)).length)
     .toBeGreaterThanOrEqual(2);

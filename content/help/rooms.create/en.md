@@ -13,7 +13,7 @@ A new room is created in your organisation — in a team when one is chosen — 
 
 ## Check the result
 
-- The new room opens and its id is in the address.
+- The new room opens and its address is in the address bar as `/r/…`.
 - The name matches the one you entered.
 - A room created from a template opens with the template’s objects. An empty room opens with a blank canvas.
 

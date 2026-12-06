@@ -5,6 +5,7 @@
  * archived flag is checked before ACL so a trashed board cannot be opened through a link.
  */
 import { Y } from "../y.mjs";
+import { insertCurrentAddress } from "./room-addresses.mjs";
 
 export const iamBoardMethods = {
 async getBoardLink(boardId) {
@@ -157,14 +158,46 @@ async validLinkUnlock({ boardId, tokenHash, passwordVersion }) {
 },
 
 async createIamBoard({ id, orgId, teamId, ownerId, title }) {
-  const { rows } = await this.pool.query(
-    `insert into boards (id, title, org_id, team_id, owner_id, created_by)
-     values ($1, $2, $3, $4, $5, $5)
-     on conflict (id) do update set title = excluded.title
-     returning id, title, icon, org_id, team_id, owner_id, created_by, visibility, acl_version`,
-    [id, title ?? "", orgId, teamId, ownerId],
-  );
-  return rows[0];
+  const client = await this.pool.connect();
+  try {
+    await client.query("begin");
+    const { rows } = await client.query(
+      `insert into boards (id, title, org_id, team_id, owner_id, created_by)
+       values ($1, $2, $3, $4, $5, $5)
+       on conflict (id) do nothing
+       returning id, title, icon, org_id, team_id, owner_id, created_by, visibility, acl_version`,
+      [id, title ?? "", orgId, teamId, ownerId],
+    );
+    if (!rows[0]) {
+      // An existing row is returned unchanged, never renamed: the stage seed and a
+      // retried creation are idempotent, while a real id collision stays a visible
+      // duplicate address rather than a silent overwrite (ADR-336).
+      const existing = await client.query(
+        `select b.id, b.title, b.icon, b.org_id, b.team_id, b.owner_id, b.created_by,
+                b.visibility, b.acl_version
+           from boards b where b.id = $1`,
+        [id],
+      );
+      if (!existing.rows[0]) {
+        await client.query("rollback");
+        throw new Error(`board id missing after insert: ${id}`);
+      }
+      const slug = await insertCurrentAddress(client, {
+        boardId: id,
+        title: existing.rows[0].title,
+      });
+      await client.query("commit");
+      return { ...existing.rows[0], slug };
+    }
+    const slug = await insertCurrentAddress(client, { boardId: rows[0].id, title });
+    await client.query("commit");
+    return { ...rows[0], slug };
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 },
 
 /** The board tile icon is list metadata, not Yjs content (ADR-168). */
@@ -178,10 +211,13 @@ async setBoardIcon(boardId, icon) {
 
 async getIamBoard(boardId) {
   const { rows } = await this.pool.query(
-    `select id, title, icon, cover_source_at, org_id, team_id, owner_id, visibility, acl_version,
-            archived_at, frozen_at, agents_enabled, versions_enabled, version_origin,
-            claim_token_hash is not null as has_claim_token, updated_at
-       from boards where id = $1`,
+    `select b.id, b.title, b.icon, b.cover_source_at, b.org_id, b.team_id, b.owner_id,
+            b.visibility, b.acl_version, b.archived_at, b.frozen_at, b.agents_enabled,
+            b.versions_enabled, b.version_origin,
+            b.claim_token_hash is not null as has_claim_token, b.updated_at,
+            (select a.slug from board_addresses a
+              where a.board_id = b.id and a.retired_at is null) as slug
+       from boards b where b.id = $1`,
     [boardId],
   );
   return rows[0] ?? null;
@@ -403,8 +439,9 @@ async listBoardPeople(boardId) {
 
 async listBoardsForOrg(orgId, userId) {
   const { rows } = await this.pool.query(
-    `select distinct b.id, b.title, b.owner_id, b.team_id, b.updated_at
+    `select distinct b.id, b.title, a.slug, b.owner_id, b.team_id, b.updated_at
        from boards b
+       left join board_addresses a on a.board_id = b.id and a.retired_at is null
        left join board_grants g on g.board_id = b.id
       where b.org_id = $1 and b.owner_id is not null
         and (
@@ -561,6 +598,9 @@ async duplicateBoard({ sourceId, newId, title, ownerId, copyGrants = true }) {
         snapshot,
       ],
     );
+    // The copy is a new room with its own address; the source address stays with the
+    // source (ADR-336).
+    const slug = await insertCurrentAddress(client, { boardId: newId, title });
 
     await client.query(
       `insert into widgets
@@ -599,7 +639,7 @@ async duplicateBoard({ sourceId, newId, title, ownerId, copyGrants = true }) {
       );
     }
     await client.query("commit");
-    return rows[0];
+    return { ...rows[0], slug };
   } catch (error) {
     await client.query("rollback").catch(() => {});
     throw error;

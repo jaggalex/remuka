@@ -79,7 +79,7 @@ test("a room editor cannot issue external agent grants", async ({ page, browser 
       data: { subjectType: "user", subjectId: user.id, role: "editor" },
     });
     expect(grant.ok()).toBe(true);
-    await openBoard(peer, owner.boardId, { template: "empty" });
+    await openBoard(peer, owner.slug, { template: "empty" });
     await openBoardMenu(peer, "propertiesAccess");
     await expect(peer.getByRole("menuitem", { name: "External agent", exact: true })).toHaveCount(0);
     const issued = await peer.request.post(`/api/boards/${owner.boardId}/external-agent-grants`, {

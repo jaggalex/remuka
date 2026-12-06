@@ -46,7 +46,7 @@ pnpm dev:web        # product on http://localhost:5173
 ```
 
 Register an account and land on the organisation home: `?org=<slug>` shows room tiles,
-search, sorting and trash, while `?room=<id>` opens a specific room. Every account gets a
+search, sorting and trash, while `/r/<slug>` opens a specific room. Every account gets a
 personal organisation; shared organisations are additional. Open a room in two browser
 windows to see collaboration; `?user=<name>` gives a tab a separate cursor identity for
 testing.

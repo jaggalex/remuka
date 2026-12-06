@@ -239,7 +239,7 @@ test("a plan applied in one tab is not written again from a second tab", async (
   // The same task is opened in a second tab of the same account before anything is
   // applied. Both dialogs hold a proposed plan; only one may write it.
   const second = await context.newPage();
-  await openBoard(second, board.boardId);
+  await openBoard(second, board.slug);
   // The task already awaits approval, so the dialog opens its plan as soon as the task
   // list loads (ADR-142); the list itself may never be on screen long enough to assert.
   await clickAskAi(second);
@@ -452,7 +452,7 @@ test("a viewer cannot read or approve a plan, and a stranger cannot see it", asy
   );
   expect(approve.status()).toBe(403);
 
-  await openBoard(viewer, board.boardId, { user: "Viewer" });
+  await openBoard(viewer, board.slug, { user: "Viewer" });
   // A viewer has no agent control at all; the account menu does not hide one either.
   await expect(viewer.getByRole("button", { name: "Agent", exact: true })).toHaveCount(0);
   await openAccount(viewer);

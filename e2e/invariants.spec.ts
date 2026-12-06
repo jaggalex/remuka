@@ -28,6 +28,7 @@ const OPEN = '[role="menu"], [role="dialog"], [role="listbox"], .rm-popover, asi
 async function dirtyRoom(page: Page, tag: string): Promise<string> {
   const account = await register(page, tag, { user: LONG_PERSON, title: `${LONG_WORD}_2026` });
   const id = account.boardId;
+  const slug = account.slug;
   await seedObject(page, id, { type: "frame", x: -900, y: -600, width: 700, height: 500 });
   await seedObject(page, id, { type: "frame", x: -100, y: -600, width: 700, height: 500, name: `${LONG_WORD}_фрейм` });
   const notes: string[] = [];
@@ -37,7 +38,7 @@ async function dirtyRoom(page: Page, tag: string): Promise<string> {
   }
   await seedObject(page, id, { type: "sticky_note", x: 400, y: 0, width: 160, height: 160, name: `${LONG_WORD}_имя` });
   for (let i = 0; i < 4; i++) await seedConnector(page, id, notes[i]!, notes[i + 1]!);
-  await openBoard(page, id, { user: LONG_PERSON, template: "empty" });
+  await openBoard(page, slug, { user: LONG_PERSON, template: "empty" });
   await waitForBoardEditor(page);
   return id;
 }

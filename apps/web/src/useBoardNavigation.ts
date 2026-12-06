@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef } from "react";
 import type { Camera } from "@remo/canvas";
 import type { Widget } from "@remo/model";
 import { writeClipboard } from "./clipboard";
-import { currentRoom } from "./identity";
+import { currentRoom, currentSlug, roomLink } from "./identity";
+import { api } from "./api";
 import type { TranslationKey } from "./i18n";
 
 /**
@@ -33,18 +34,24 @@ export function useBoardNavigation({
    * id focuses the object the search matched; `template` seeds a newly created board.
    */
   const openBoard = useCallback(
-    (boardId: string, widgetId?: string, template?: string, name?: string) => {
-      const params = new URLSearchParams(window.location.search);
-      params.set("room", boardId);
+    async (boardId: string, widgetId?: string, template?: string, name?: string) => {
+      // Cross-room navigation needs the target's address. The current room already
+      // knows it; another room is asked once through the same access decision the
+      // target will use (ADR-336).
+      let slug = boardId === currentRoom() ? currentSlug() : null;
+      if (!slug) {
+        const resolved = await api.access(boardId).catch(() => null);
+        slug = resolved?.board?.slug ?? null;
+      }
+      if (!slug) return;
+      const params = new URLSearchParams();
       if (widgetId) params.set("select", widgetId);
-      else params.delete("select");
       if (template) params.set("template", template);
-      else params.delete("template");
       // A newly created board carries its name for the one seeding pass; the
       // document title is not yet writable before sync (ADR-100).
       if (name) params.set("name", name);
-      else params.delete("name");
-      window.location.search = params.toString();
+      const query = params.toString();
+      window.location.assign(`${roomLink(slug)}${query ? `?${query}` : ""}`);
     },
     [],
   );
@@ -83,7 +90,7 @@ export function useBoardNavigation({
       if (!widgetId) return;
       const url = new URL(window.location.href);
       url.search = "";
-      url.searchParams.set("room", currentRoom());
+      // The page is already at `/r/<slug>` (ADR-336); the object link only adds `select`.
       url.searchParams.set("select", widgetId);
       const copied = await writeClipboard(url.toString());
       notify(copied ? t("link.copied") : t("link.copyFailed"));

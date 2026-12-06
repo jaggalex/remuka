@@ -431,6 +431,20 @@ async function tenantOrgForRequest(store, url) {
     const org = await store.getOrgBySlug(url.searchParams.get("org")).catch(() => null);
     return org?.id ?? null;
   }
+  // The public room address is resolved before a tenant exists, like the board id above
+  // (ADR-336). The lookup is a security-definer function and returns only the two keys.
+  const room = /^\/rooms\/([^/]+)/.exec(url.pathname);
+  if (room) {
+    if (!store.boardAddressLookup) return null;
+    let slug;
+    try {
+      slug = decodeURIComponent(room[1]);
+    } catch {
+      return null;
+    }
+    const address = await store.boardAddressLookup(slug).catch(() => null);
+    return address?.org_id ?? null;
+  }
   const org = /^\/orgs\/([^/]+)/.exec(url.pathname);
   if (org) {
     try {
@@ -657,7 +671,6 @@ async function routeRequest(request, response, url) {
     const session = await sessionFromRequest(request, store);
     const boards = await discoverableBoards(store, {
       userId: session?.user.id ?? null,
-      room: url.searchParams.get("room"),
     });
     if (!session && boards.length === 0) {
       response.writeHead(401, { "Content-Type": "application/json" });
@@ -679,7 +692,6 @@ async function routeRequest(request, response, url) {
     const session = await sessionFromRequest(request, store);
     const boardIds = await discoverableBoardIds(store, {
       userId: session?.user.id ?? null,
-      room: url.searchParams.get("room"),
     });
     if (!session && boardIds.length === 0) {
       response.writeHead(401, { "Content-Type": "application/json" });

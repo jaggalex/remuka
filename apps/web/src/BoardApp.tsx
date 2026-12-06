@@ -87,6 +87,7 @@ export function BoardApp() {
     refreshAccess,
     boardOrgId,
     boardTitle,
+    boardSlug,
     boardVersionOrigin,
     authOpen,
     setAuthOpen,
@@ -320,6 +321,7 @@ export function BoardApp() {
         me={me}
         identity={identity}
         boardId={currentRoom()}
+        boardSlug={boardSlug}
         boardTitle={title || boardTitle || ""}
         boardOrgId={boardOrgId ?? null}
         onRefreshAccess={refreshAccess}
@@ -432,6 +434,7 @@ export function BoardApp() {
         titleCancelled={titleCancelled}
         renameBoard={renameBoard}
         boardId={currentRoom()}
+        boardSlug={boardSlug}
         role={access?.role ?? null}
         canComment={canComment}
         writeBlocked={writeBlocked}

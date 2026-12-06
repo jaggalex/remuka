@@ -17,6 +17,7 @@
  * updates may carry ids below either watermark; re-applying folded updates is a no-op
  * for Yjs.
  */
+import { insertCurrentAddress } from "./room-addresses.mjs";
 
 /** Tables whose `board_id` is copied before the duplicate row is deleted. */
 const SIMPLE = [
@@ -53,6 +54,9 @@ const SPECIAL = [
   // Keep the grant bound to the exact room issued. Its source-room row expires
   // with the duplicate board, and grants already on the canonical board stay.
   "external_agent_grants",
+  // Addresses are never moved: the source's rows become tombstones and the merged
+  // board keeps or receives its own address (ADR-336).
+  "board_addresses",
 ];
 
 /** An empty Yjs state update is two bytes; anything longer carries content. */
@@ -153,6 +157,9 @@ export const roomMergeMethods = {
            from boards where id = $1`,
         [sourceId, targetId],
       );
+      // A merged board is a room like any other; the source's address rows become its
+      // tombstones (ADR-336).
+      await insertCurrentAddress(client, { boardId: targetId, title: source.title });
     } else {
       // The source document is not lost: its snapshot becomes one more log entry. The
       // watermark drops to 0 because the moved updates may carry ids below this row's own

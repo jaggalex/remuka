@@ -228,7 +228,7 @@ test("technical information is opt-in and carries the client errors", async ({ p
 
   await fakeWidget(page, config.origin!);
   const account = await register(page, "support-consent");
-  await page.goto(`/?room=${encodeURIComponent(account.boardId)}&lang=en`);
+  await page.goto(`/r/${encodeURIComponent(account.slug)}?lang=en`);
 
   // One real client failure in the buffer: the panel's promise is that it travels.
   await page.evaluate(() => {

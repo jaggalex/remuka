@@ -11,7 +11,7 @@ test("read-only empty room never offers or consumes an editor hint", async ({ pa
         localStorage.setItem("remuka.hints.room.empty", '{"done":0,"visits":2}');
     });
     const viewer = await context.newPage();
-    await viewer.goto('/?room=' + owner.boardId + '&lang=en');
+    await viewer.goto(`/r/${owner.slug}?lang=en`);
     await viewer.getByRole("button", { name: "Enter room", exact: true }).click();
     for (let visit = 0; visit < 2; visit++) {
       if (visit) await viewer.reload();

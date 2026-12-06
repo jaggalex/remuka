@@ -164,7 +164,7 @@ test("a second page watches the same card, and the room's side never changes", a
 
   const other = await page.context().newPage();
   try {
-    await other.goto(`/?room=${account.boardId}&lang=en`);
+    await other.goto(`/r/${account.slug}?lang=en`);
     await other.waitForFunction(() =>
       Boolean((window as unknown as { __remo?: unknown }).__remo),
     );
@@ -216,9 +216,7 @@ test("a viewer gets no quiz button and only watches", async ({ page, browser }) 
       .getByRole("dialog", { name: "You are invited" })
       .getByRole("button", { name: "Accept invitation" })
       .click();
-    await expect(guest).toHaveURL(
-      (current) => current.searchParams.get("room") === account.boardId,
-    );
+    await expect(guest).toHaveURL((current) => current.pathname === `/r/${account.slug}`);
     await guest.waitForFunction(() =>
       Boolean((window as unknown as { __remo?: unknown }).__remo),
     );

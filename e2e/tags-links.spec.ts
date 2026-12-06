@@ -55,14 +55,14 @@ test("an internal link points to another object", async ({ page }) => {
 
 test("the tags block fits the panel in Russian, the longer labels", async ({ page }) => {
   const account = await register(page, "tags-ru");
-  await page.goto(`/?room=${account.boardId}&lang=ru&template=kanban-framework`);
+  await page.goto(`/r/${account.slug}?lang=ru&template=kanban-framework`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   // The helpers speak English; here the card is selected by the room's deep link.
   const cardId = await page.waitForFunction(() =>
     (window as unknown as { __remo?: { layouts: Array<{ placements: Array<{ cardId: string }> }> } }).__remo?.layouts
       ?.find((layout) => layout.placements.length > 0)?.placements[0]?.cardId,
   ).then((handle) => handle.jsonValue() as Promise<string>);
-  await page.goto(`/?room=${account.boardId}&lang=ru&select=${cardId}`);
+  await page.goto(`/r/${account.slug}?lang=ru&select=${cardId}`);
   await ensureProperties(page);
   await openFold(page, "Теги");
   const tags = page.locator(".tags-panel");

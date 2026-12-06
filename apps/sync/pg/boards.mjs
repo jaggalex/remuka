@@ -27,7 +27,7 @@ async listBoards() {
 
 async listReadableBoards(userId) {
   const { rows } = await this.pool.query(
-    `select distinct b.id, b.org_id as "orgId", b.title, b.updated_at, b.snapshot_through,
+    `select distinct b.id, b.org_id as "orgId", b.title, a.slug, b.updated_at, b.snapshot_through,
             b.visibility, b.archived_at as "archivedAt", (b.frozen_at is not null) as frozen,
             (b.owner_id = $1) as "canDelete",
             (b.owner_id = $1 or exists (
@@ -41,6 +41,7 @@ async listReadableBoards(userId) {
        from boards b
        join org_memberships m
          on m.org_id = b.org_id and m.user_id = $1 and m.state = 'active'
+       left join board_addresses a on a.board_id = b.id and a.retired_at is null
        left join (select board_id, count(*) from widgets group by board_id) w
          on w.board_id = b.id
        left join (select board_id, count(*) from board_updates group by board_id) u
@@ -100,7 +101,8 @@ async listBoardDirectory(userId, { orgSlug = null, teamId = null, q = null, sort
 
   const { rows } = await this.pool.query(
     `with visible as (
-       select distinct b.id, b.org_id as "orgId", b.title, b.icon, b.cover_source_at as "coverUpdatedAt",
+       select distinct b.id, b.org_id as "orgId", b.title, a.slug, b.icon,
+              b.cover_source_at as "coverUpdatedAt",
               b.created_at as "createdAt", b.updated_at as "updatedAt",
               b.visibility, b.archived_at as "archivedAt", (b.frozen_at is not null) as frozen,
               b.team_id as "teamId", t.name as "teamName",
@@ -117,6 +119,7 @@ async listBoardDirectory(userId, { orgSlug = null, teamId = null, q = null, sort
          join orgs o on o.id = b.org_id
          join org_memberships m
            on m.org_id = b.org_id and m.user_id = $1 and m.state = 'active'
+         left join board_addresses a on a.board_id = b.id and a.retired_at is null
          left join teams t on t.id = b.team_id
          left join users u on u.id = coalesce(b.created_by, b.owner_id)
          left join (select board_id, count(*) from widgets group by board_id) w

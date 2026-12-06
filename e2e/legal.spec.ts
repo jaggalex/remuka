@@ -212,7 +212,7 @@ test("the re-acceptance window offers a room backup without closing", async ({ p
     await client.end();
   }
 
-  await page.goto(`/?room=${account.boardId}&lang=${zone === "ru" ? "ru" : "en"}`);
+  await page.goto(`/r/${account.slug}?lang=${zone === "ru" ? "ru" : "en"}`);
   const sheet = page.getByRole("dialog", {
     name: zone === "ru" ? "Документы обновились" : "Documents have been updated",
   });

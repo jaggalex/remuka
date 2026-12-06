@@ -143,7 +143,7 @@ test("a room survives junk written by another client", async ({ page }) => {
 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await waitForBoardEditor(page);
 
   // No blank page and no room-level fallback.

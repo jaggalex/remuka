@@ -403,20 +403,13 @@ export function GrantDialog({
 
 /* ------------------------------------------------------------------ measure -- */
 
-/** A pasted room address becomes its id; a bare id stays as typed. */
+/**
+ * The operator names a room by its immutable id. The public address is a slug and is
+ * resolved only for the room's own entry; an installation measure must name the room
+ * itself, not a name that the owner can change (ADR-336).
+ */
 export function roomIdFrom(value: string): string {
-  const text = value.trim();
-  if (!text) return "";
-  try {
-    // A pasted address may be absolute or the console's own relative `/?room=…`.
-    const url = new URL(text, "http://operator.local");
-    const fromQuery = url.searchParams.get("room");
-    if (fromQuery) return fromQuery;
-    const parts = url.pathname.split("/").filter(Boolean);
-    return parts[parts.length - 1] ?? text;
-  } catch {
-    return text;
-  }
+  return value.trim();
 }
 
 export function MeasureDialog({

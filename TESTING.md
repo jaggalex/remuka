@@ -114,9 +114,9 @@ _Tree facts, checked by `pnpm state:check`; run facts are printed by the command
 
 | Fact | Value |
 |---|---|
-| ADR | 334, latest ADR-335 |
-| Schema version | 48 |
-| Browser scenarios | 439 in 94 files |
+| ADR | 335, latest ADR-336 |
+| Schema version | 49 |
+| Browser scenarios | 440 in 95 files |
 | Help topics | 49 (RU + EN) |
 | Portal pages | 87 |
 | Baselines | 86 product + 12 DS |
@@ -295,7 +295,7 @@ organisation and a General team come with it.
 ## Two people for collaboration and roles
 
 **Fast check (two names, one account):** open a second window with
-`http://localhost:5173/?room=<board>&user=Bob`. The presence list shows two names. Use this for
+`http://localhost:5173/r/<slug>?user=Bob`. The presence list shows two names. Use this for
 cursors, comments, presentation and drag checks.
 
 **Role check (two real accounts):**
@@ -447,12 +447,12 @@ Then Vite prints a `Network:` address, e.g. `http://192.168.1.42:5173`. Send tha
 room name:
 
 ```
-http://192.168.1.42:5173/?user=Bob&room=sprint-12
+http://192.168.1.42:5173/r/<slug>?user=Bob
 ```
 
 Notes:
 
-- A bare `?room=` link is not an invitation for a claimed room: **Share** grants access to
+- A bare room link is not an invitation for a claimed room: **Share** grants access to
   a named account or produces a public link. Only a legacy unclaimed room still opens by
   room name. The shared URL does not carry your `?user=` name, so the recipient appears as
   themselves.
@@ -559,8 +559,8 @@ note. A failure is as valuable as a pass: write down what you saw, not what you 
 
 | # | Who | Do this | Expected | Result |
 |---|---|---|---|---|
-| 1 | Alice | Open the app URL with `?user=Alice&room=<room>` and create a room from the **Kanban room** template | The room shows a kanban with Backlog / In progress / Done and two swimlanes; counters read `Backlog 3`, `In progress 2`, `Done 1` | |
-| 2 | Alice | Click the room name in the header, type a name, press Enter, then click **Share** | The name sticks; the button says "Copied". The copied link contains `?room=` | |
+| 1 | Alice | Open the app URL with `/r/<slug>?user=Alice` and create a room from the **Kanban room** template | The room shows a kanban with Backlog / In progress / Done and two swimlanes; counters read `Backlog 3`, `In progress 2`, `Done 1` | |
+| 2 | Alice | Click the room name in the header, type a name, press Enter, then click **Share** | The name sticks; the button says "Copied". The copied link is the room address `/r/…` | |
 | 3 | Bob | Open the copied link with `?user=Bob` added | The same room, same name, same counters. The header shows two avatars, `in room: 2` | |
 | 4 | Bob | Double-click a card in Backlog and type a sentence | Text appears on the card; Alice sees it appear **as Bob types**, not after he finishes | |
 | 5 | Alice | Drag that card from Backlog to Done | The card moves, `Backlog 2 / Done 2`, Bob sees the same within a second | |

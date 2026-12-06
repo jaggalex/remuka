@@ -35,7 +35,7 @@ test("a comment thread survives a reload, has a pin, and resolve hides it", asyn
 test("a comment on one tab reaches another tab through the socket nudge", async ({ page }) => {
   const account: Account = await freshBoard(page, "comments-live");
   const second = await page.context().newPage();
-  await openBoard(second, account.boardId);
+  await openBoard(second, account.slug);
 
   await openComments(page);
   await addComment(page, "Live comment");
@@ -70,7 +70,7 @@ test("a commenter on another account sees the pin and replies live", async ({ pa
   });
 
   const commenterPage = await second.newPage();
-  await openBoard(commenterPage, account.boardId, { user: "Commenter" });
+  await openBoard(commenterPage, account.slug, { user: "Commenter" });
   await expect(commenterPage.locator(".comment-pin")).toHaveCount(1, { timeout: 10_000 });
 
   await expect(commenterPage.locator(".topbar-save .rm-readonly")).toHaveText("Can comment");

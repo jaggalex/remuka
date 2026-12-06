@@ -4,7 +4,7 @@
  * The table is rendered from `@remo/consent` — the same registry the notice lists and the
  * gate enforces — so the page cannot describe a cookie the code does not set, or miss one
  * it does. The route is a query parameter (`/?legal=cookies`) because the app has no
- * router: `?room=` and `?org=` are already the address of state (see `App`).
+ * router: `/r/<slug>` and `?org=` are already the address of state (see `App`).
  *
  * The operator's own policy address, when `REMO_COOKIE_POLICY_URL` is set, is offered as
  * the full document; otherwise this page is the document.
