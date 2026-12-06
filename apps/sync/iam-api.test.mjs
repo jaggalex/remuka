@@ -1921,8 +1921,11 @@ suite("plan limits", () => {
     ]);
     expect(settled.filter((result) => result.slug === "race-address")).toHaveLength(1);
     expect(settled.filter((result) => result.conflict)).toHaveLength(1);
-    expect(await store.getBoardAddress(first)).toBe(
-      settled[0].slug === "race-address" ? "race-address" : null,
-    );
+    // The loser keeps the address it already had; neither room is left without one.
+    const firstAddress = await store.getBoardAddress(first);
+    const secondAddress = await store.getBoardAddress(second);
+    expect([firstAddress, secondAddress].filter((slug) => slug === "race-address")).toHaveLength(1);
+    expect(firstAddress).toBeTruthy();
+    expect(secondAddress).toBeTruthy();
   });
 });
