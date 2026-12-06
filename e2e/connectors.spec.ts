@@ -123,7 +123,7 @@ async function selectedType(page: Page): Promise<string | null> {
 test("a port click into an empty slot grows the copy", async ({ page }) => {
   const account = await register(page, "port-clone");
   const only = await seedNote(page, account.boardId, { x: 0, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
 
   const source = await widget(page, only);
   await select(page, source);
@@ -141,7 +141,7 @@ test("a port click into a taken slot joins the objects instead of copying", asyn
   // Default gap for a 160×180 note is max(72, round(180 × 1.2)) = 216, so the copy's
   // centre is 160 + 216 to the right.
   const targetId = await seedNote(page, account.boardId, { x: 376, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
 
   const source = await widget(page, sourceId);
   await select(page, source);
@@ -168,7 +168,7 @@ test("undo removes the connector the port click made in one step", async ({ page
   const account = await register(page, "port-undo");
   const sourceId = await seedNote(page, account.boardId, { x: 0, y: 0 });
   await seedNote(page, account.boardId, { x: 376, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
 
   const source = await widget(page, sourceId);
   await select(page, source);

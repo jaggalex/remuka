@@ -7,7 +7,7 @@ test("a public link is read-only, hides people and gives no export", async ({ pa
 
   const visitor = await browser.newContext({ locale: "en-US" });
   const guest = await visitor.newPage();
-  await guest.goto(`/?room=${account.boardId}&lang=en`);
+  await guest.goto(`/r/${account.slug}?lang=en`);
   await guest.getByRole("button", { name: "Enter room", exact: true }).click();
 
   // Read-only is a word in the save line, not a chip of its own (spec §10, Ш4).

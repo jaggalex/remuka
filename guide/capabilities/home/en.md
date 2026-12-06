@@ -4,7 +4,7 @@ The home page is one organisation's directory. Instead of an empty canvas you se
 tiles: emoji, title, team, author, creation date and update date. The same screen carries
 name search, sorting and pages.
 
-The address says where you are: `?room=<id>` opens a room, `?org=<slug>` opens the
+The address says where you are: `/r/<slug>` opens a room, `?org=<slug>` opens the
 organisation home. Switching organisation leaves the room: the previous organisation and
 its room are left behind instead of becoming a filter over an open canvas.
 
@@ -35,7 +35,7 @@ The cover shows the canvas. To feature a frame, open its context menu and choose
 
 Input: a person belongs to a personal and a work organisation. Action: they open **All
 rooms**, choose the work organisation, sort by name and open a room. Result: the list
-shows only the work organisation's rooms, and the chosen room opens at `?room=…`.
+shows only the work organisation's rooms, and the chosen room opens at `/r/…`.
 
 ## Limits
 

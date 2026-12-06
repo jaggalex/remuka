@@ -263,6 +263,11 @@ test("an operator enrols, signs in with a code and clears the step-up window", a
       "insert into board_links (board_id, enabled, created_by) values ($1, true, $2)",
       [boardId, user.id],
     );
+    // The operator pastes the room's public address, not its hidden id (ADR-336).
+    await seedClient.query(
+      "insert into board_addresses (slug, board_id) values ($1, $2)",
+      [`operator-room-${suffix}`, boardId],
+    );
   } finally {
     await seedClient.end();
   }
@@ -290,7 +295,7 @@ test("an operator enrols, signs in with a code and clears the step-up window", a
   await page.getByRole("tab", { name: "Complaints" }).click();
   await page.getByRole("button", { name: "New measure" }).click();
   const picker = page.getByRole("dialog").filter({ hasText: "Who the measure is addressed to" });
-  await picker.getByLabel("Room link or its id").fill(`/?room=${boardId}`);
+  await picker.getByLabel("Room address or id").fill(`/r/operator-room-${suffix}`);
   await picker.getByRole("button", { name: "Next" }).click();
   const measureDialog = page.getByRole("dialog").filter({ hasText: "New measure on a complaint" });
   await measureDialog.getByLabel("Reason").fill("the public link leads to unlawful material");

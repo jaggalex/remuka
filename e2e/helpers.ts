@@ -14,6 +14,8 @@ export interface Account {
   email: string;
   orgId: string;
   boardId: string;
+  /** The room's public address (ADR-336); browser scenarios navigate by it. */
+  slug: string;
 }
 
 /**
@@ -51,20 +53,29 @@ export async function register(
     data: { title: options.title ?? `${tag} board` },
   });
   if (!created.ok()) throw new Error(`create board failed: ${await created.text()}`);
-  const board = (await created.json()) as { board: { id: string } };
+  const board = (await created.json()) as { board: { id: string; slug: string } };
 
-  return { email, orgId: body.org.id, boardId: board.board.id };
+  return { email, orgId: body.org.id, boardId: board.board.id, slug: board.board.slug };
 }
 
 export async function openBoard(
   page: Page,
-  boardId: string,
+  slug: string,
   options: { user?: string; lang?: "en" | "ru"; template?: string } = {},
 ): Promise<void> {
   const user = options.user ? `&user=${encodeURIComponent(options.user)}` : "";
   const template = options.template ? `&template=${encodeURIComponent(options.template)}` : "";
-  await page.goto(`/?room=${boardId}&lang=${options.lang ?? "en"}${user}${template}`);
+  await page.goto(`/r/${encodeURIComponent(slug)}?lang=${options.lang ?? "en"}${user}${template}`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+}
+
+/** The public address of a room the given page can open; scenarios navigate by it. */
+export async function boardSlug(page: Page, boardId: string): Promise<string> {
+  const response = await page.request.get(`/api/boards/${boardId}/access`);
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const body = (await response.json()) as { board?: { slug?: string | null } };
+  expect(body.board?.slug, `room ${boardId} has no address`).toBeTruthy();
+  return body.board!.slug!;
 }
 
 /** Document sync can finish before the HTTP access decision enables editing. */
@@ -174,7 +185,7 @@ export async function freshBoard(
   options: { user?: string; title?: string; template?: string } = {},
 ): Promise<Account> {
   const account = await register(page, tag, options);
-  await openBoard(page, account.boardId, {
+  await openBoard(page, account.slug, {
     user: options.user,
     template: options.template ?? "kanban-framework",
   });
@@ -195,7 +206,7 @@ export interface AgentBoard extends Account {
  */
 export async function agentBoard(page: Page, tag: string): Promise<AgentBoard> {
   const account = await register(page, tag);
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
 
   const policy = await page.request.put(`/api/orgs/${account.orgId}/agent-policy`, {
     data: { agentsEnabled: true },

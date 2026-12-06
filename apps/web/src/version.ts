@@ -5,6 +5,7 @@
  * moment it was saved. Everything here is pure: the dialog composes the strings, the test
  * pins the shape, and the same helpers serve the viewer and the origin label.
  */
+import { roomLink } from "./identity";
 
 export type VersionLang = "ru" | "en";
 
@@ -64,8 +65,8 @@ export function formatVersionStamp(iso: string, lang: VersionLang): string {
 }
 
 /** The address of a read-only view; access is re-checked when the viewer opens it. */
-export function versionLink(roomId: string, versionId: string): string {
-  return `/?room=${encodeURIComponent(roomId)}&version=${encodeURIComponent(versionId)}`;
+export function versionLink(roomAddress: string, versionId: string): string {
+  return `${roomLink(roomAddress)}?version=${encodeURIComponent(versionId)}`;
 }
 
 /** The caption under the room name on the viewer screen. */

@@ -77,7 +77,7 @@ test("an offline reader on a phone sees when shared changes will return", async 
   const guest = await browser.newContext({ viewport: { width: 390, height: 900 } });
   try {
     const reader = await guest.newPage();
-    await reader.goto(`/?room=${account.boardId}&lang=ru`);
+    await reader.goto(`/r/${account.slug}?lang=ru`);
     const name = reader.getByRole("dialog", { name: "Как вас подписать?" });
     await name.getByRole("textbox").fill("Илья");
     await name.getByRole("textbox").press("Enter");

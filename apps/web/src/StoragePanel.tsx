@@ -4,6 +4,7 @@ import { Button } from "@remo/ui";
 import { billingApi, type OrgBilling, type OrgStorageRoom } from "./apiBilling";
 import { useI18n } from "./i18n";
 import { formatStorageBytes, storageShare, storageTone } from "./storageUsage";
+import { roomLink } from "./identity";
 
 /**
  * "Storage": how much of the organisation's image quota is gone (ADR-249 §7,
@@ -131,9 +132,13 @@ export function StoragePanel({
             {rooms.map((room) => (
               <li key={room.boardId}>
                 {/* The title is the link: one control, one destination (§9.8). */}
-                <a href={`?room=${encodeURIComponent(room.boardId)}`}>
-                  {room.title || t("storage.untitledRoom")}
-                </a>
+                {room.slug ? (
+                  <a href={roomLink(room.slug)}>
+                    {room.title || t("storage.untitledRoom")}
+                  </a>
+                ) : (
+                  <span>{room.title || t("storage.untitledRoom")}</span>
+                )}
                 <span className="storage-room-bytes">{formatStorageBytes(room.bytes, lang)}</span>
               </li>
             ))}

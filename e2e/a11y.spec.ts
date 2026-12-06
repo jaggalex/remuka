@@ -224,7 +224,7 @@ test("a section table has no serious accessibility violations", async ({ page })
     title: "Section",
   });
   await seedNote(page, account.boardId, { x: 0, y: 0 }, undefined, "Inside", frameId);
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(
     (id) =>
       (window as unknown as { __remo?: { widgets?: Array<{ id: string }> } }).__remo?.widgets?.some(
@@ -498,7 +498,7 @@ test("the character screens have no serious accessibility violations", async ({ 
   await expect(page.locator(".home-hero")).toHaveCSS("opacity", "1");
   await expectNoSerious(page, "team home");
 
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await waitForBoardEditor(page);
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Invite to the room" });

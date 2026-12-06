@@ -95,7 +95,7 @@ test("a second session of one account cannot start another presentation", async 
       data: { email: account.email, password: PASSWORD },
     });
     expect(login.ok(), await login.text()).toBeTruthy();
-    await other.goto(`/?room=${account.boardId}&lang=en`);
+    await other.goto(`/r/${account.slug}?lang=en`);
     await expect(other.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
     // The second session sees the live presentation before it tries to start its own.
     await expect(other.locator(".present-join")).toContainText("Sess");

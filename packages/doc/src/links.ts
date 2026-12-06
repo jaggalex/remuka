@@ -4,8 +4,8 @@ import type { BoardDocument } from "./board";
 /**
  * Links on an object (ADR-103).
  *
- * A link is content, not access: an internal link is the same `?room=&select=` URL the
- * product already understands, and opening it still runs the normal access check.
+ * A link is content, not access: copying an object link is the room's `/r/<slug>` plus
+ * `select`, and opening it still runs the normal access check (ADR-103, ADR-336).
  */
 
 // The rule moved to the model so the document reader can apply it too (ADR-171); the

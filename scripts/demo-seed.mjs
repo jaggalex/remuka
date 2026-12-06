@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { PostgresStore } from "../apps/sync/postgres.mjs";
 import { hashPassword } from "../apps/sync/iam.mjs";
 import { Y } from "../apps/sync/y.mjs";
+import { insertCurrentAddress } from "../apps/sync/pg/room-addresses.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EMAIL = "demo@remo.local";
@@ -150,6 +151,20 @@ try {
            archived_at = null`,
     [BOARD, orgId, team?.id ?? null, user.id, snapshot],
   );
+  // The demo room's address is printed below; a repeated seed keeps the one it has.
+  // One client, one transaction: the helper locks the board row before it inserts.
+  const addressClient = await store.pool.connect();
+  let slug;
+  try {
+    await addressClient.query("begin");
+    slug = await insertCurrentAddress(addressClient, { boardId: BOARD, title: "MVP демо" });
+    await addressClient.query("commit");
+  } catch (error) {
+    await addressClient.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    addressClient.release();
+  }
   // The snapshot is the whole document; an old log would be replayed on top of it.
   await store.pool.query("delete from board_updates where board_id = $1", [BOARD]);
   // The projection is derived; clear it so the database is clean even before the first
@@ -165,7 +180,7 @@ try {
   });
   await store.setBoardAgentsEnabled(BOARD, true);
   console.log("seed: reset the room and assigned Мира\n");
-  console.log("  url:      http://localhost:5173/?room=demo-mvp");
+  console.log(`  url:      http://localhost:5173/r/${slug}`);
   console.log(`  email:    ${EMAIL}`);
   console.log(`  password: ${PASSWORD}`);
   console.log("  agent:    Мира");

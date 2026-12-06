@@ -22,7 +22,7 @@ describe("version", () => {
   });
 
   it("links to the viewer and captions it", () => {
-    expect(versionLink("room 1", "v/2")).toBe("/?room=room%201&version=v%2F2");
+    expect(versionLink("room 1", "v/2")).toBe("/r/room%201?version=v%2F2");
     expect(versionHeading("Согласовали MVP", "ru")).toBe("версия: Согласовали MVP (просмотр)");
     expect(versionHeading("Agreed MVP", "en")).toBe("version: Agreed MVP (view only)");
   });

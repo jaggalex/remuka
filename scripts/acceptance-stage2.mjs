@@ -117,8 +117,8 @@ Member (resulting role: ${memberAccess.access.role}; sources: ${memberAccess.acc
   board with two grants: ${rolesBoard.id}
 
 Open in the app (sync + web must be running):
-  http://localhost:5173/?room=${rolesBoard.id}
-  http://localhost:5173/?room=${linkBoard.id}
+  http://localhost:5173/r/${rolesBoard.slug}
+  http://localhost:5173/r/${linkBoard.slug}
 
 Expected on the roles board: the member sees two rows (direct viewer, team editor),
 one resulting editor role, a role selector only on the direct row, and no remove action

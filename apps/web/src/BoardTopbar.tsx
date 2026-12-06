@@ -7,7 +7,7 @@ import type { FollowState } from "./follow";
 import { formatRemaining, TEMPLATE_KEYS, type TemplateKey } from "@remo/model";
 import { useI18n } from "./i18n";
 import { useChromeQuiet } from "./quietChrome";
-import type { Identity } from "./identity";
+import { roomLink, type Identity } from "./identity";
 import type { Theme } from "./useTheme";
 import { useMediaQuery } from "./useMediaQuery";
 import { TEMPLATE_LABEL_KEY } from "./templateLabels";
@@ -56,6 +56,8 @@ export interface BoardTopbarProps {
   /** "Organisation /" before the title; a personal board has no path. */
   orgName: string | null;
   boardId: string;
+  /** The public address for links; from the access answer (ADR-336). */
+  boardSlug: string | null;
   /** My effective role in this room, for the people list. */
   role: string | null;
   writeBlocked: boolean;
@@ -168,6 +170,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
     title, titleDraft, setTitleDraft, titleCancelled, renameBoard, orgName, boardId, role,
     writeBlocked, readOnly, planFrozen, onOpenBilling, onOpenHome, canShare, copied,
     copyShareLink, setShareOpen, canExport, canBackup, canImport, canDuplicate, canDelete,
+    boardSlug,
     canFacilitate, canAskAgents, canUseApps, setSettingsOpen, setExportOpen, onRestore,
     onDuplicate, onTrash, onReplace, voteRunning, voteHint, voteTotal, timerRunning,
     timerHint, timerLeft, setVoteOpen, setTimerOpen, setFollowOpen, setAgentOpen,
@@ -387,7 +390,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
 
   const copyVersionLink = (version: VersionSummary) => {
     void navigator.clipboard
-      ?.writeText(window.location.origin + versionLink(boardId, version.id))
+      ?.writeText(window.location.origin + versionLink(boardSlug ?? "", version.id))
       .catch(() => {});
     notify("success", { body: t("version.linkCopied") });
   };
@@ -407,7 +410,9 @@ export function BoardTopbar(props: BoardTopbarProps) {
         name,
         idempotencyKey: createKey.current,
       });
-      window.location.assign(`/?room=${encodeURIComponent(result.board.id)}`);
+      window.location.assign(
+        result.board.slug ? roomLink(result.board.slug) : "/",
+      );
     } catch {
       setCreateFailed(true);
     } finally {
@@ -437,8 +442,8 @@ export function BoardTopbar(props: BoardTopbarProps) {
           canCreateRoom={props.canManage && Boolean(versionList?.canCreateRoom)}
           onRetry={() => void loadVersions()}
           onSave={(name) => void saveVersion(name)}
-          onOpen={(version) => window.location.assign(versionLink(boardId, version.id) + `&lang=${lang}`)}
-          onExport={(version) => window.location.assign(versionLink(boardId, version.id) + `&lang=${lang}&export=1`)}
+          onOpen={(version) => window.location.assign(versionLink(boardSlug ?? "", version.id) + `&lang=${lang}`)}
+          onExport={(version) => window.location.assign(versionLink(boardSlug ?? "", version.id) + `&lang=${lang}&export=1`)}
           onCopyLink={copyVersionLink}
           onCreateRoom={startCreateRoom}
           onDelete={(version) => void deleteVersion(version)}
@@ -448,6 +453,8 @@ export function BoardTopbar(props: BoardTopbarProps) {
       {roomSettingsOpen && (
         <RoomSettingsDialog
           open
+          boardId={boardId}
+          roomSlug={boardSlug}
           roomTitle={title}
           versionsEnabled={versionList?.enabled ?? false}
           versionCount={versionList?.versions.length ?? 0}
@@ -466,6 +473,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
             setRoomSettingsOpen(false);
             setExternalAgentRoom(boardId);
           }}
+          onAddressChanged={props.onAppearanceSaved}
           onClose={() => setRoomSettingsOpen(false)}
         />
       )}

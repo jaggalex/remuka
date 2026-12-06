@@ -29,7 +29,7 @@ test("a signed-out visitor signs in from the access gate", async ({ page, browse
   const stranger = await browser.newContext();
   const visitor = await stranger.newPage();
   try {
-    await visitor.goto(`/?room=${account.boardId}&lang=en`);
+    await visitor.goto(`/r/${account.slug}?lang=en`);
     const gate = visitor.locator(".access-gate");
     await expect(gate.getByRole("heading", { name: "Sign in to open the room" })).toBeVisible({ timeout: 20_000 });
     await expect(gate.getByRole("button")).toHaveCount(1);
@@ -101,7 +101,7 @@ test("a guest invitation opens its room after acceptance", async ({ page, browse
       .getByRole("button", { name: "Accept invitation" }).click();
 
     await expect(guest).toHaveURL((current) =>
-      current.searchParams.get("room") === owner.boardId && !current.searchParams.has("invite"));
+      current.pathname === `/r/${owner.slug}` && !current.searchParams.has("invite"));
     await expect(guest.locator(".rm-readonly")).toContainText("View only");
     await expect(guest.locator(".save-state")).toHaveAttribute("data-state", "saved");
     const canvas = guest.locator("canvas.layer.overlay");
@@ -126,7 +126,7 @@ test("two sessions of one account are two follow targets with labels", async ({
   browser,
 }) => {
   const account = await register(page, "sessions", { user: "Sess" });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
 
   const second = await browser.newContext();
   const other = await second.newPage();
@@ -135,7 +135,7 @@ test("two sessions of one account are two follow targets with labels", async ({
       data: { email: account.email, password: PASSWORD },
     });
     expect(login.ok(), await login.text()).toBeTruthy();
-    await other.goto(`/?room=${account.boardId}&lang=en`);
+    await other.goto(`/r/${account.slug}?lang=en`);
     await expect(other.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
 
     // Presence is per session: the later one gets an index, and neither label is an
@@ -179,7 +179,7 @@ test("an account follows the device theme only after choosing System", async ({ 
 
 test("theme and language follow the account to another browser", async ({ page, browser }) => {
   const account = await register(page, "prefs", { user: "Prefs Owner" });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
 
   // Theme and language live in the account menu now (ADR-266 §2); picking a row keeps
   // the menu open so the two choices can be compared.
@@ -205,7 +205,7 @@ test("theme and language follow the account to another browser", async ({ page, 
       data: { email: account.email, password: PASSWORD },
     });
     expect(login.ok(), await login.text()).toBeTruthy();
-    await other.goto(`/?room=${account.boardId}`);
+    await other.goto(`/r/${account.slug}`);
     await expect(other.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
     await expect(other.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(other.locator("html")).toHaveAttribute("lang", "ru");
@@ -268,7 +268,7 @@ test("a cookie mutation must come from this origin and echo the CSRF cookie", as
   page,
 }) => {
   const account = await register(page, "csrf");
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   const origin = new URL(page.url()).origin;
   const path = `/api/boards/${account.boardId}/duplicate`;
 
@@ -297,7 +297,7 @@ test("a public-link visitor who signs in gets a writable socket", async ({ page,
   const context = await browser.newContext();
   const visitor = await context.newPage();
   try {
-    await visitor.goto(`/?room=${account.boardId}&lang=en`);
+    await visitor.goto(`/r/${account.slug}?lang=en`);
     await visitor.getByRole("button", { name: "Enter room", exact: true }).click();
     await expect(visitor.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
 

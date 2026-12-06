@@ -175,7 +175,7 @@ REMO_DEMO=1 pnpm sync   # terminal 1: the fake model is explicitly non-productio
 pnpm dev                # terminal 2
 ```
 
-Open `http://localhost:5173/?room=demo-mvp` and sign in as `demo@remo.local` with
+Open the address printed by the seed (`http://localhost:5173/r/…`) and sign in as `demo@remo.local` with
 `remo-demo-2026`. The room agent panel has the two scenarios and a note that the demo
 answers are fixed examples. Run the seed before `pnpm sync` starts: the service keeps a
 loaded room in memory and would write it back over a replaced snapshot.

@@ -151,7 +151,7 @@ test("the manager of a frozen Free room can revoke a grant from before the downg
   }
   const freeze = await page.request.put(`/api/orgs/${owner.orgId}/billing/frozen-rooms`, { data: { boardIds: [board.id] } });
   expect(freeze.ok()).toBe(true);
-  await page.goto(`/?room=${owner.boardId}&lang=en`);
+  await page.goto(`/r/${owner.slug}?lang=en`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved");
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "External agent" });

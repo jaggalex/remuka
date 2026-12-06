@@ -163,9 +163,13 @@ export async function handleInvitations(ctx) {
     if (result.invitation.target_type === "board" && result.invitation.target_id) {
       await onAclChanged?.(result.invitation.target_id);
     }
+    const targetBoardId =
+      result.invitation.target_type === "board" ? result.invitation.target_id : null;
     json(response, 200, {
       orgId: result.invitation.org_id,
-      boardId: result.invitation.target_type === "board" ? result.invitation.target_id : null,
+      boardId: targetBoardId,
+      // The invited person opens the room by its public address (ADR-336).
+      boardSlug: targetBoardId ? await store.getBoardAddress(targetBoardId) : null,
     });
     return true;
   }

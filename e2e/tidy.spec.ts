@@ -115,7 +115,7 @@ test("five scattered notes become one even column and ⌘Z returns them", async 
   for (const item of scattered) {
     await seedNote(page, account.boardId, { x: item.x, y: item.y }, undefined, item.text);
   }
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await enableAgents(page, account.orgId, account.boardId);
   const before = await widgets(page);
   expect(before).toHaveLength(5);
@@ -225,7 +225,7 @@ test("a selected frame is laid out inside itself and the frame does not move", a
       frameId,
     );
   }
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await enableAgents(page, account.orgId, account.boardId);
   await expect.poll(async () => (await widgets(page)).length).toBe(4);
 
@@ -262,7 +262,7 @@ test("a model may name the blocks, and the person reads them before applying", a
   for (const [index, text] of texts.entries()) {
     await seedNote(page, account.boardId, { x: index * 260 - 400, y: (index % 2) * 200 }, undefined, text);
   }
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await enableAgents(page, account.orgId, account.boardId);
 
   await selectAll(page);
@@ -297,7 +297,7 @@ test("a selection over the ceiling is refused, not previewed", async ({ page }) 
       ),
     );
   }
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   const agentId = await enableAgents(page, account.orgId, account.boardId);
 
   const created = await page.request.post(`/api/boards/${account.boardId}/agent-tasks`, {

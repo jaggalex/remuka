@@ -132,7 +132,7 @@ test("two people see one confirmed side, and the camera does not move", async ({
       .getByRole("dialog", { name: "You are invited" })
       .getByRole("button", { name: "Accept invitation" })
       .click();
-    await expect(guest).toHaveURL((current) => current.searchParams.get("room") === owner.boardId);
+    await expect(guest).toHaveURL((current) => current.pathname === `/r/${owner.slug}`);
     await guest.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
     await guest.getByRole("button", { name: "Fit", exact: true }).click();
     await guest.waitForTimeout(500);

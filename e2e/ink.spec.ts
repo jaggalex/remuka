@@ -97,7 +97,7 @@ async function select(page: Page, id: string) {
 
 test("the owner's room reads in both themes: old text and a kanban with lanes", async ({ page }) => {
   const account = await register(page, "ink-room");
-  await openBoard(page, account.boardId, {
+  await openBoard(page, account.slug, {
     lang: "ru",
     template: "product-roadmap-basic-prefilled",
   });

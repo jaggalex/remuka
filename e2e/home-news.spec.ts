@@ -71,11 +71,11 @@ test("a reply opens its thread, removes the read update and keeps comment text o
       const res = await page.request.get("/api/home/news?org=" + account.orgId);
       return (await res.json()).news.some((item: { type: string }) => item.type === "mention");
     }).toBe(false);
-    await openBoard(peer, account.boardId, { template: "empty" });
+    await openBoard(peer, account.slug, { template: "empty" });
     await page.goto("/?lang=en");
     const live = page.locator('[data-news-type="live"]');
     await expect(live).toContainText("Maya");
     await live.getByRole("link", { name: "Join" }).click();
-    await expect(page).toHaveURL(new RegExp("room=" + account.boardId));
+    await expect(page).toHaveURL(new RegExp("/r/" + account.slug));
   } finally { await context.close(); }
 });

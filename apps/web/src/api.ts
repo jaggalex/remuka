@@ -8,6 +8,7 @@ import { backupApi } from "./apiBackup";
 import { authApi } from "./authApi";
 import { ApiError, call } from "./apiCall";
 import { roomAgentApi } from "./roomAgentApi";
+import { roomAddressApi } from "./roomAddressApi";
 import { backupFilename } from "./backupFormat";
 import type { Access } from "./boardAccess";
 import type { SessionUser } from "./sessionUser";
@@ -260,7 +261,7 @@ export interface AuditEvent {
   reason: string | null;
 }
 
-export const api = { ...roomAgentApi, ...backupApi, ...authApi,
+export const api = { ...roomAgentApi, ...backupApi, ...authApi, ...roomAddressApi,
   me: () =>
     call<{ user: SessionUser; orgs: OrgSummary[]; csrfToken?: string | null }>("/auth/me"),
   register: (body: { email: string; password: string; name: string; acceptances?: readonly LegalAcceptanceInput[] }) =>
@@ -273,7 +274,7 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi,
   access: (boardId: string) =>
     call<{
       access: Access;
-      board?: { id: string; title: string; claimed: boolean; icon?: string; coverUpdatedAt?: string | null; orgId?: string; team?: { id: string; name: string }; visibility?: string; versionsEnabled?: boolean; versionOrigin?: { versionId: string; versionName: string; savedAt: string } | null };
+      board?: { id: string; title: string; slug?: string | null; claimed: boolean; icon?: string; coverUpdatedAt?: string | null; orgId?: string; team?: { id: string; name: string }; visibility?: string; versionsEnabled?: boolean; versionOrigin?: { versionId: string; versionName: string; savedAt: string } | null };
     }>(`/boards/${encodeURIComponent(boardId)}/access`),
   boardPeople: (boardId: string) =>
     call<{ people: Array<{ id: string; name: string }> }>(
@@ -428,7 +429,7 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi,
       { method: "POST" },
     ),
   duplicateBoard: (boardId: string) =>
-    call<{ board: { id: string; title: string } }>(
+    call<{ board: { id: string; title: string; slug?: string | null } }>(
       `/boards/${encodeURIComponent(boardId)}/duplicate`,
       { method: "POST" },
     ),
@@ -457,7 +458,10 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi,
       { method: "POST", body },
     ),
   acceptInvitation: (token: string) =>
-    call<{ orgId: string; boardId: string | null }>("/invitations/accept", { method: "POST", body: { token } }),
+    call<{ orgId: string; boardId: string | null; boardSlug: string | null }>(
+      "/invitations/accept",
+      { method: "POST", body: { token } },
+    ),
 
   /* ------------------------------------------------------- organisation -- */
   orgs: () => call<{ orgs: OrgSummary[] }>("/orgs"),
@@ -496,7 +500,10 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi,
       { method: "DELETE" },
     ),
   createBoard: (orgId: string, body: { title: string; teamId?: string }) =>
-    call<{ board: { id: string; title: string } }>(`/orgs/${orgId}/boards`, { method: "POST", body }),
+    call<{ board: { id: string; title: string; slug: string } }>(
+      `/orgs/${orgId}/boards`,
+      { method: "POST", body },
+    ),
   org: (orgId: string) =>
     call<{
       org: { id: string; name: string; slug: string; kind: "personal" | "shared" };
@@ -768,7 +775,7 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi,
         version: number;
       };
       visibility: string;
-      url: string;
+      url: string | null;
     }>(`/boards/${encodeURIComponent(boardId)}/link`),
   setLink: (
     boardId: string,
@@ -783,6 +790,6 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi,
         expired: boolean;
         version: number;
       };
-      url: string;
+      url: string | null;
     }>(`/boards/${encodeURIComponent(boardId)}/link`, { method: "PUT", body }),
 };

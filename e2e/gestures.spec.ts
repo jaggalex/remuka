@@ -153,7 +153,7 @@ test("a marquee takes the line between the notes it covers", async ({ page }) =>
   const left = await seedNote(page, account.boardId, { x: -150, y: 0 });
   const right = await seedNote(page, account.boardId, { x: 150, y: 0 });
   const line = await seedConnector(page, account.boardId, left, right);
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   // The board fits itself to the seeded content after load; take the camera once it settles.
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
@@ -303,7 +303,7 @@ test("a frame resizes around its contents and shrinks before releasing them (ADR
   await seedNote(page, account.boardId, { x: -1000, y: 0 });
   await seedNote(page, account.boardId, { x: 1000, y: 0 });
   const childId = await seedNote(page, account.boardId, { x: 0, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -452,7 +452,7 @@ test("a block of notes resizes as one box (ADR-211)", async ({ page }) => {
   await seedNote(page, account.boardId, { x: -320, y: 0 });
   await seedNote(page, account.boardId, { x: 0, y: 0 });
   await seedNote(page, account.boardId, { x: 320, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -557,7 +557,7 @@ test("a block of notes resizes as one box (ADR-211)", async ({ page }) => {
 test("Shift keeps the note's proportion (ADR-212)", async ({ page }) => {
   const account = await register(page, "gesture-shift-ratio");
   await seedNote(page, account.boardId, { x: 0, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -590,7 +590,7 @@ test("Shift keeps the note's proportion (ADR-212)", async ({ page }) => {
 test("Alt resizes around the centre (ADR-212)", async ({ page }) => {
   const account = await register(page, "gesture-alt-centre");
   await seedNote(page, account.boardId, { x: 0, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -846,7 +846,7 @@ test("a frame dragged wholly into another becomes its child and moves with it (A
     height: 300,
     title: "Persona",
   });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => Boolean((window as unknown as { __remo?: { camera?: unknown } }).__remo?.camera));
   await page.waitForTimeout(400);
 

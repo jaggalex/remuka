@@ -101,7 +101,7 @@ test("the author releases the lock, another editor is refused, copies are unlock
 
   const editorPage = await second.newPage();
   await editorPage.goto(
-    `${origin}/?room=${account.boardId}&lang=en&user=Editor&select=${widgetId}`,
+    `${origin}/r/${account.slug}?lang=en&user=Editor&select=${widgetId}`,
   );
   await waitForBoardEditor(editorPage);
   await expect(editorPage.locator(".badge-lock")).toHaveCount(1);
@@ -112,7 +112,7 @@ test("the author releases the lock, another editor is refused, copies are unlock
   await expect(editorPage.locator(".badge-lock")).toHaveCount(1);
 
   // The author can; the second page sees the change over the document socket.
-  await page.goto(`${origin}/?room=${account.boardId}&lang=en&user=Owner&select=${widgetId}`);
+  await page.goto(`${origin}/r/${account.slug}?lang=en&user=Owner&select=${widgetId}`);
   await waitForBoardEditor(page);
   await expect.poll(() => page.evaluate(
     () => (window as unknown as { __remo: { selectedIds: string[] } }).__remo.selectedIds,

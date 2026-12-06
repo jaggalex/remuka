@@ -21,7 +21,7 @@ export function InviteDialog({
   signedIn: boolean;
   /** Opens the sign-in dialog for a visitor who has no session yet. */
   onSignIn: () => void;
-  onDone: (target: { orgId: string; boardId: string | null }) => void;
+  onDone: (target: { orgId: string; boardId: string | null; boardSlug: string | null }) => void;
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);

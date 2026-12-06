@@ -434,7 +434,9 @@ suite("row-level security (ADR-178 stage 2)", () => {
           const identity = await app.pool.query("select current_user as role, current_setting('app.org_id') as org");
           expect(identity.rows).toEqual([{ role: "remo_app", org }]);
           expect(await app.storedBytesForOrg(org)).toBe(file + cover);
-          expect(await app.storageByRoom(org, 5)).toEqual([{ boardId: room, title, bytes: file + cover }]);
+          expect(await app.storageByRoom(org, 5)).toMatchObject([
+            { boardId: room, title, bytes: file + cover },
+          ]);
         });
       }
     } finally {

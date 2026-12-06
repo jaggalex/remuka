@@ -7,10 +7,11 @@ import { call } from "./apiCall";
 import { boardDirectory, type BoardTile } from "./boardDirectory";
 import { useI18n } from "./i18n";
 import { useOnceHint } from "./useOnceHint";
+import { roomLink } from "./identity";
 
 type NewsType = (typeof NEWS_TYPES)[number];
 interface News {
-  id: string; type: NewsType; at: string; roomId?: string; roomTitle?: string; targetId?: string;
+  id: string; type: NewsType; at: string; roomId?: string; roomTitle?: string; roomSlug?: string | null; targetId?: string;
   people: { name: string; color: string }[];
   actionKey: "join" | "reply" | "review" | "invite";
 }
@@ -65,11 +66,12 @@ export function HomeQuiet({ ready, canCreate }: { ready: boolean; canCreate: boo
   return <p className="home-lead">{t(canCreate ? hint.variant.key : "news.quietMember")}</p>;
 }
 
-function destination(roomId: string, panel?: string, target?: string) {
-  const params = new URLSearchParams({ room: roomId });
+function destination(roomSlug: string, panel?: string, target?: string) {
+  const params = new URLSearchParams();
   if (panel) params.set("homeAction", panel);
   if (target) params.set("target", target);
-  return "/?" + params;
+  const query = params.toString();
+  return `${roomLink(roomSlug)}${query ? `?${query}` : ""}`;
 }
 
 export function NewsSummary({ items }: { items: News[] }) {
@@ -99,7 +101,7 @@ export function NewsItem({ item, orgId, hide, invite }: {
     name: item.people[0]?.name ?? "", room: item.roomTitle || t("board.untitled"),
     others: item.people.length > 1 ? t("news.others", { count: item.people.length - 1 }) : "",
   };
-  const href = item.roomId ? destination(item.roomId, item.type === "live" ? undefined : item.type, item.targetId) : null;
+  const href = item.roomSlug ? destination(item.roomSlug, item.type === "live" ? undefined : item.type, item.targetId) : null;
   const track = () => {
     if (hintsReady) countHint("hint.acted", "news." + item.type, variant);
     void call("/home/news/click?org=" + orgId, { method: "POST", body: { type: item.type }, keepalive: true }).catch(() => {});
@@ -140,7 +142,7 @@ export function InviteNewsRoom({ slug, onClose }: { slug: string; onClose: () =>
   }, [load]);
   return <Dialog title={t("news.chooseRoom")} onClose={onClose}>
     {status !== "done" ? <p>{t(status === "loading" ? "home.loading" : "home.failed")}</p> : <>
-      {rooms.length ? <ul>{rooms.map(b => <li key={b.id}><Link href={destination(b.id, "invite")}>{b.title || t("board.untitled")}</Link></li>)}</ul> : <p>{t("news.noRoom")}</p>}
+      {rooms.length ? <ul>{rooms.map(b => <li key={b.id}>{b.slug ? <Link href={destination(b.slug, "invite")}>{b.title || t("board.untitled")}</Link> : <span>{b.title || t("board.untitled")}</span>}</li>)}</ul> : <p>{t("news.noRoom")}</p>}
       {page > 1 && <Button onClick={() => setPage(n => n - 1)}>{t("home.previousPage")}</Button>}
       {more && <Button onClick={() => setPage(n => n + 1)}>{t("home.nextPage")}</Button>}
     </>}

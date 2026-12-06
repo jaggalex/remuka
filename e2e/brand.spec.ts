@@ -38,7 +38,7 @@ test("the room header, home, help and sign-in carry the landing mark in both the
   await page.keyboard.press("Escape");
 
   const account = await register(page, "brand-mark");
-  await openBoard(page, account.boardId, { lang: "en" });
+  await openBoard(page, account.slug, { lang: "en" });
   // The room header has the mark alone at 24 px (spec §3.8).
   expect(await fills(page, ".topbar .rm-brand-mark")).toEqual([
     LIGHT.circle,
@@ -61,7 +61,7 @@ test("the room header, home, help and sign-in carry the landing mark in both the
   ]);
 
   // Dark: the same picture, except the smile becomes paper. Nothing is inverted.
-  await openBoard(page, account.boardId, { lang: "en" });
+  await openBoard(page, account.slug, { lang: "en" });
   await setAccountTheme(page, "dark");
   expect(await fills(page, ".topbar .rm-brand-mark")).toEqual([
     DARK.circle,

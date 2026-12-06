@@ -76,7 +76,7 @@ test("the sticker menu has a title, a colour grid and gives focus back on Escape
   const account = await register(page, "context-menu");
   // The task names the title in Russian; the language lives in the account, so the
   // scenario sets it before the room opens (same as every other RU scenario).
-  await openBoard(page, account.boardId, { lang: "ru" });
+  await openBoard(page, account.slug, { lang: "ru" });
   await page.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
   await seedStableNote(page, { id: "context-menu-note", x: 0, y: 0, text: "Повестка" });
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", {
@@ -154,7 +154,7 @@ test("the sticker menu has a title, a colour grid and gives focus back on Escape
 
 test("the arrow keys and Enter pick a colour from the grid", async ({ page }) => {
   const account = await register(page, "context-menu-keys");
-  await openBoard(page, account.boardId, { lang: "ru" });
+  await openBoard(page, account.slug, { lang: "ru" });
   await page.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
   await seedStableNote(page, { id: "context-menu-keys-note", x: 0, y: 0, text: "Повестка" });
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", {
@@ -229,7 +229,7 @@ test("Shift+F10 opens the selection's menu under ⋯, and ⋯ opens the same men
   page,
 }) => {
   const account = await register(page, "context-menu-key");
-  await openBoard(page, account.boardId, { lang: "ru" });
+  await openBoard(page, account.slug, { lang: "ru" });
   await page.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
   await seedStableNote(page, { id: "menu-key-note", x: 0, y: 0, text: "Повестка" });
   const point = await clientPoint(page, "menu-key-note");

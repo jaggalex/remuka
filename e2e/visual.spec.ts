@@ -742,7 +742,7 @@ test("the room header, home, help and sign-in carry the same mark in both themes
   await page.goto("/help/en");
   await capture(page, page.locator(".help-topbar"), "brand-help");
 
-  await openBoard(page, account.boardId, { lang: "en" });
+  await openBoard(page, account.slug, { lang: "en" });
   await setAccountTheme(page, "dark");
   await page.goto("/help/en");
   await capture(page, page.locator(".help-topbar"), "brand-help-dark");
@@ -922,7 +922,7 @@ test("the section panel shows the table and its axes", async ({ page }) => {
     title: "Section",
   });
 
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
   // The note is the table's content, and its tilt is a hash of its id: a fixed id keeps
   // this picture the same on every run (ADR-265 §3.2).
@@ -1092,7 +1092,7 @@ test("a block selection shows one box and its composition", async ({ page }) => 
   await seedNote(page, account.boardId, { x: -320, y: 0 });
   await seedNote(page, account.boardId, { x: 0, y: 0 });
   await seedNote(page, account.boardId, { x: 320, y: 0 });
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -1148,7 +1148,7 @@ test("a block selection shows one box and its composition", async ({ page }) => 
  */
 test("a connector label keeps its lines", async ({ page }) => {
   const account = await register(page, "visual-label");
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -1331,7 +1331,7 @@ test("cardboard casts a hard shadow in light and falls back to floating in dark"
 /** A shape that grew for its text (ADR-214): width unchanged, height down. */
 test("a shape grows for its text", async ({ page }) => {
   const account = await register(page, "visual-shape-grow");
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -1441,7 +1441,7 @@ test("headings, lists and a checklist read on the canvas in both themes", async 
     style: { fontSize: 16 },
   });
   const noteId = "visual-rich-note";
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -1582,7 +1582,7 @@ test("headings, lists and a checklist read on the canvas in both themes", async 
  */
 test("a clipped label is marked and named", async ({ page }) => {
   const account = await register(page, "visual-text-overflow");
-  await openBoard(page, account.boardId);
+  await openBoard(page, account.slug);
   await page.waitForFunction(() => {
     const probe = (window as unknown as { __remo?: { camera?: unknown } }).__remo;
     return !!probe?.camera;
@@ -1664,7 +1664,7 @@ test("the image states are readable in both themes", async ({ page }) => {
   // Ten captures, two of them with a held upload: the default budget is for one screen.
   test.setTimeout(180_000);
   const account = await register(page, "visual-images");
-  await openBoard(page, account.boardId, { template: "empty" });
+  await openBoard(page, account.slug, { template: "empty" });
   // Two notes at the edges keep the first-use card out of the captures and leave the
   // centre free for the drop frame and the upload placeholder. Fixed ids: a note's tilt
   // is a hash of its id (ADR-265 §3.2), so a random one would change every run's picture.
@@ -1675,7 +1675,7 @@ test("the image states are readable in both themes", async ({ page }) => {
   // The first-use hint hides itself after six seconds: whether a capture caught it would
   // depend on how fast the run got there, not on the state being reviewed.
   await page.evaluate(() => window.localStorage.setItem("remo.canvas.hint", "seen"));
-  await openBoard(page, account.boardId, { template: "empty" });
+  await openBoard(page, account.slug, { template: "empty" });
   const png = await makePng(page);
 
   // The rail button, not the picker: the icon and its label are the entry point (§9.1).
@@ -1864,7 +1864,7 @@ test("the storage tab shows the organisation's pictures", async ({ page }) => {
   const panel = page.locator(".storage-panel");
   const row = panel.getByRole("listitem");
   await expect(row).toHaveCount(1);
-  await expect(row.getByRole("link", {name: title, exact: true})).toHaveAttribute("href", `?room=${account.boardId}`);
+  await expect(row.getByRole("link", {name: title, exact: true})).toHaveAttribute("href", `/r/${account.slug}`);
   const displayed = new Intl.NumberFormat("en-GB", {
     style: "unit", unit: "kilobyte", maximumFractionDigits: 1,
   }).format(expectedBytes / 1024);
@@ -1894,7 +1894,7 @@ test("the storage tab shows the organisation's pictures", async ({ page }) => {
  */
 test("ink: the owner's room reads in both themes", async ({ page }) => {
   const account = await register(page, "visual-ink-room");
-  await openBoard(page, account.boardId, {
+  await openBoard(page, account.slug, {
     lang: "ru",
     template: "product-roadmap-basic-prefilled",
   });
@@ -2009,7 +2009,7 @@ test("ink: a frame, a table, stickies and a caption are the same in the export",
     content: "Roadmap",
     style: { color: "#58534e", fontSize: 44 },
   });
-  await openBoard(page, account.boardId, { template: "empty" });
+  await openBoard(page, account.slug, { template: "empty" });
 
   // Every note gets an id of its choosing: its tilt is a hash of the id (ADR-265 §3.2),
   // and a created one has a random id, so the same scene would photograph differently

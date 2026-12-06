@@ -57,8 +57,8 @@ test("the empty room's example opens the template picker", async ({ page }) => {
 
 for (const lang of ["en", "ru"] as const) {
   test(`empty-room instructions rotate by visit and stay put during a visit (${lang})`, async ({ page }) => {
-    const { boardId } = await register(page, `empty-visits-${lang}`);
-    await openBoard(page, boardId, { template: "empty", lang });
+    const { slug } = await register(page, `empty-visits-${lang}`);
+    await openBoard(page, slug, { template: "empty", lang });
     const titles = lang === "ru"
       ? ["Здесь пока тихо", "Чистый лист — лучший старт", "Комната ждёт людей"]
       : ["It's quiet in here", "Start with a blank canvas", "Make room for your team"];
@@ -84,11 +84,11 @@ test("a double click on the empty canvas creates the first editable sticker", as
 });
 
 test("an invitation hint yields to a teammate and the replacement stays for that visit", async ({ page, browser }) => {
-  const { boardId } = await register(page, "empty-hint-together");
+  const { boardId, slug } = await register(page, "empty-hint-together");
   // Arrange the third visit before the room opens, without resetting this value on reload.
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("remuka.hints.room.empty", '{"done":0,"visits":2}'));
-  await openBoard(page, boardId, { template: "empty" });
+  await openBoard(page, slug, { template: "empty" });
   const title = page.locator(".empty-heading h1");
   await expect(title).toHaveText("Make room for your team");
   const ownerVisit = await page.evaluate(() => performance.timeOrigin);
@@ -96,7 +96,7 @@ test("an invitation hint yields to a teammate and the replacement stays for that
   const guest = await browser.newContext({ locale: "en-US" });
   try {
     const teammate = await guest.newPage();
-    await teammate.goto(`/?room=${boardId}&lang=en`);
+    await teammate.goto(`/r/${slug}?lang=en`);
     await teammate.getByRole("button", { name: "Enter room", exact: true }).click();
     await expect(teammate.locator(".rm-readonly")).toContainText("View only");
     await expect(page.getByRole("button", { name: "People in the room: 2" })).toBeVisible();

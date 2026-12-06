@@ -10,7 +10,7 @@ import { openBoard, openBoardMenu, register, seedNote } from "./helpers";
 test("a manager saves a version, opens it read-only and creates a room from it", async ({ page }) => {
   page.setDefaultTimeout(5_000);
   const account = await register(page, "versions", { title: "Версии" });
-  await openBoard(page, account.boardId, { template: "empty", lang: "ru" });
+  await openBoard(page, account.slug, { template: "empty", lang: "ru" });
   await seedNote(page, account.boardId, { x: 0, y: 0 }, undefined, "Снимок решения");
 
   await openBoardMenu(page, "propertiesAccess");
@@ -70,7 +70,7 @@ test("a frame copied in a version pastes into another room, and deletion closes 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   page.setDefaultTimeout(8_000);
   const account = await register(page, "versions-copy", { title: "Источник" });
-  await openBoard(page, account.boardId, { template: "empty", lang: "ru" });
+  await openBoard(page, account.slug, { template: "empty", lang: "ru" });
   await seedNote(page, account.boardId, { x: 0, y: 0 }, undefined, "Фрагмент решения");
 
   await openBoardMenu(page, "propertiesAccess");
@@ -94,14 +94,14 @@ test("a frame copied in a version pastes into another room, and deletion closes 
   await expect(page.locator(".rm-toaster")).toContainText("Скопировано");
 
   const created = await page.request.post(`/api/orgs/${account.orgId}/boards`, { data: { title: "Цель" } });
-  const target = (await created.json()) as { board: { id: string } };
-  await openBoard(page, target.board.id, { template: "empty", lang: "ru" });
+  const target = (await created.json()) as { board: { id: string; slug: string } };
+  await openBoard(page, target.board.slug, { template: "empty", lang: "ru" });
   await page.mouse.click(600, 400);
   await page.keyboard.press("Meta+v");
   await expect(page.locator(".rm-toaster")).toContainText("Вставлено");
 
   // Turning versions off keeps the history readable and hides saving.
-  await openBoard(page, account.boardId, { template: "empty", lang: "ru" });
+  await openBoard(page, account.slug, { template: "empty", lang: "ru" });
   await openBoardMenu(page, "propertiesAccess");
   await page.getByRole("menuitem", { name: "Настройки комнаты…" }).click();
   const roomSettings = page.getByRole("dialog", { name: "Настройки комнаты" });
@@ -122,6 +122,6 @@ test("a frame copied in a version pastes into another room, and deletion closes 
   );
   expect(removed.ok()).toBe(true);
 
-  await page.goto(`/?room=${encodeURIComponent(account.boardId)}&version=gone&lang=ru`);
+  await page.goto(`/r/${encodeURIComponent(account.slug)}?version=gone&lang=ru`);
   await expect(page.getByText("Эта версия больше недоступна")).toBeVisible();
 });

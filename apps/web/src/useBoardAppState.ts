@@ -32,6 +32,7 @@ import { useBoardKeyboard } from "./useBoardKeyboard";
 import { useBoardSession, useRoomDocument } from "./useBoardSession";
 import { useBoardTemplates } from "./useBoardTemplates";
 import { useBoardNavigation } from "./useBoardNavigation";
+import { boardHomeLinks } from "./boardHome";
 import { useNewObjectEditing } from "./useNewObjectEditing";
 import { useBoardHistory } from "./useBoardHistory";
 import { useBoardTools } from "./useBoardTools";
@@ -106,6 +107,7 @@ export function useBoardAppState() {
     boardOrgId,
     boardTeam, boardIcon,
     boardTitle,
+    boardSlug,
     boardVersionOrigin,
     authOpen,
     setAuthOpen,
@@ -131,11 +133,7 @@ export function useBoardAppState() {
   });
   /** Leave the board for the organisation home: the board unmounts with the address. */
   const orgSlug = orgs.find(org => org.id === boardOrgId)?.slug;
-  const homeParams = new URLSearchParams();
-  if (orgSlug) homeParams.set("org", orgSlug);
-  const homeHref = location.pathname + (homeParams.size ? "?" + homeParams.toString() : "");
-  if (orgSlug && boardTeam) homeParams.set("team", boardTeam.id);
-  const teamHref = location.pathname + (homeParams.size ? "?" + homeParams.toString() : "");
+  const { homeHref, teamHref } = boardHomeLinks({ orgSlug, teamId: boardTeam?.id });
   const openHome = useCallback(() => window.location.assign(homeHref), [homeHref]);
 
   const {
@@ -314,7 +312,7 @@ export function useBoardAppState() {
     closeShareFallback,
     inspectorOpen,
     toggleInspector, openInspector, closeInspector,
-  } = useBoardChrome({ board, t });
+  } = useBoardChrome({ board, t, boardSlug });
 
   /**
    * One side panel at a time (ADR-266 §5, T8): properties and comments share the right
@@ -664,6 +662,7 @@ export function useBoardAppState() {
     boardOrgId,
     boardTeam, boardIcon,
     boardTitle,
+    boardSlug,
     boardVersionOrigin,
     authOpen,
     setAuthOpen,

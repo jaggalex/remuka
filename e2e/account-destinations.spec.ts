@@ -26,7 +26,7 @@ test("room account settings lead to sessions, documents, cookies and account del
   await page.setViewportSize({ width: 390, height: 844 });
   for (const lang of ["ru", "en"] as const) {
     await setAccountLanguage(page, lang);
-    await openBoard(page, account.boardId, { lang });
+    await openBoard(page, account.slug, { lang });
     for (const theme of ["dark", "light"] as const) {
       await setAccountTheme(page, theme, lang);
       await expect(page.locator("html")).toHaveAttribute("lang", lang);

@@ -1,12 +1,30 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { guestIdentity, loadIdentity, saveIdentity } from "./identity";
+import {
+  currentRoom,
+  currentSlug,
+  guestIdentity,
+  loadIdentity,
+  roomAddressFromUrl,
+  roomFromUrl,
+  roomLink,
+  saveIdentity,
+  setResolvedRoom,
+} from "./identity";
 
 /** The smallest localStorage a browser-facing module needs; vitest runs in node here. */
-function stubBrowser({ search = "", stored }: { search?: string; stored?: unknown } = {}) {
+function stubBrowser({
+  search = "",
+  pathname = "/",
+  stored,
+}: {
+  search?: string;
+  pathname?: string;
+  stored?: unknown;
+} = {}) {
   const values = new Map<string, string>();
   if (stored !== undefined) values.set("remo.identity", JSON.stringify(stored));
   const window = {
-    location: { search },
+    location: { search, pathname },
     localStorage: {
       getItem: (key: string) => values.get(key) ?? null,
       setItem: (key: string, value: string) => values.set(key, value),
@@ -18,6 +36,7 @@ function stubBrowser({ search = "", stored }: { search?: string; stored?: unknow
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  setResolvedRoom(null);
 });
 
 describe("identity", () => {
@@ -67,5 +86,44 @@ describe("identity", () => {
       guestName: "Bo",
       color: "#2d9bf0",
     });
+  });
+});
+
+describe("room address (ADR-336)", () => {
+  it("reads the address from the path, never from ?room=", () => {
+    stubBrowser({ pathname: "/r/karta-fichey-remuka-k7m4" });
+    expect(roomAddressFromUrl()).toBe("karta-fichey-remuka-k7m4");
+
+    stubBrowser({ pathname: "/r/product-map/", search: "?lang=ru" });
+    expect(roomAddressFromUrl()).toBe("product-map");
+
+    stubBrowser({ pathname: "/", search: "?room=old-id" });
+    expect(roomAddressFromUrl()).toBeNull();
+
+    stubBrowser({ pathname: "/rooms", search: "?org=studio" });
+    expect(roomAddressFromUrl()).toBeNull();
+  });
+
+  it("refuses a malformed percent sequence instead of throwing", () => {
+    stubBrowser({ pathname: "/r/%E0%A4%A" });
+    expect(roomAddressFromUrl()).toBeNull();
+  });
+
+  it("builds the one room link spelling", () => {
+    expect(roomLink("product-map")).toBe("/r/product-map");
+    expect(roomLink("product map")).toBe("/r/product%20map");
+  });
+
+  it("keeps the resolved id for the API and the slug for links", () => {
+    stubBrowser({ pathname: "/r/product-map" });
+    setResolvedRoom({ id: "product-map-1a2b3c4d", slug: "product-map" });
+    expect(roomFromUrl()).toBe("product-map-1a2b3c4d");
+    expect(currentRoom()).toBe("product-map-1a2b3c4d");
+    expect(currentSlug()).toBe("product-map");
+
+    setResolvedRoom(null);
+    expect(roomFromUrl()).toBeNull();
+    expect(currentSlug()).toBeNull();
+    expect(currentRoom()).toBe("board-main");
   });
 });

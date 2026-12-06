@@ -38,7 +38,8 @@ test("home respects a colleague’s room grants both when listing news and when 
     await peer.goto(`/?org=${org.slug}&lang=en`);
     const reply = peer.locator('[data-news-type="mention"]').getByRole("link", { name: "Reply" });
     const url = new URL(await reply.getAttribute("href") ?? "", peer.url());
-    expect(Object.fromEntries(url.searchParams)).toEqual({ room: owner.boardId, homeAction: "mention", target: update.targetId });
+    expect(url.pathname).toBe(`/r/${owner.slug}`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ homeAction: "mention", target: update.targetId });
     const removal = await page.request.delete(`/api/boards/${owner.boardId}/grants/user/${user.id}`);
     expect(removal.ok(), await removal.text()).toBe(true);
     await reply.click();
@@ -72,7 +73,9 @@ test("review opens the named proposal; an already settled update cannot open ano
     await page.goto("/?lang=en");
     const review = page.locator('[data-news-type="agent"]').getByRole("link", { name: "Review" });
     const href = await review.getAttribute("href");
-    expect(Object.fromEntries(new URL(href!, page.url()).searchParams)).toEqual({ room: account.boardId, homeAction: "agent", target });
+    const reviewUrl = new URL(href!, page.url());
+    expect(reviewUrl.pathname).toBe(`/r/${account.slug}`);
+    expect(Object.fromEntries(reviewUrl.searchParams)).toEqual({ homeAction: "agent", target });
     const opening = page.waitForRequest(r => new URL(r.url()).pathname === `/api/agent-tasks/${target}/plan`);
     await review.click();
     await opening;
@@ -102,7 +105,7 @@ test("a new colleague’s invite action reaches the sharing panel of the chosen 
     await page.locator('[data-news-type="joined"]').getByRole("button", { name: "Invite to a room" }).click();
     const room = page.getByRole("dialog").getByRole("link", { name: "Room for the new colleague" });
     const link = new URL((await room.getAttribute("href"))!, page.url());
-    expect(link.searchParams.get("room")).toBe(owner.boardId);
+    expect(link.pathname).toBe(`/r/${owner.slug}`);
     expect(link.searchParams.get("homeAction")).toBe("invite");
     await room.click();
     await expect(page.locator(".share-dialog")).toBeVisible();

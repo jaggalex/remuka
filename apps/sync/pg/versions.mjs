@@ -13,6 +13,7 @@
  * returns the first room instead of creating a second one.
  */
 import { Y } from "../y.mjs";
+import { insertCurrentAddress } from "./room-addresses.mjs";
 import { usedImageFiles } from "../backup.mjs";
 import { projectBoard } from "../project.mjs";
 
@@ -168,7 +169,9 @@ export const versionMethods = {
       await client.query("begin");
 
       const existing = await client.query(
-        `select c.board_id, b.title
+        `select c.board_id, b.title,
+                (select a.slug from board_addresses a
+                  where a.board_id = b.id and a.retired_at is null) as slug
            from board_version_copies c
            join boards b on b.id = c.board_id
           where c.version_id = $1 and c.actor_id = $2 and c.idempotency_key = $3`,
@@ -177,7 +180,11 @@ export const versionMethods = {
       if (existing.rows[0]) {
         await client.query("rollback");
         return {
-          board: { id: existing.rows[0].board_id, title: existing.rows[0].title },
+          board: {
+            id: existing.rows[0].board_id,
+            title: existing.rows[0].title,
+            slug: existing.rows[0].slug,
+          },
           reused: true,
         };
       }
@@ -193,7 +200,9 @@ export const versionMethods = {
       );
       if (!claimed.rows[0]) {
         const winner = await client.query(
-          `select c.board_id, b.title
+          `select c.board_id, b.title,
+                  (select a.slug from board_addresses a
+                    where a.board_id = b.id and a.retired_at is null) as slug
              from board_version_copies c
              join boards b on b.id = c.board_id
             where c.version_id = $1 and c.actor_id = $2 and c.idempotency_key = $3`,
@@ -202,7 +211,11 @@ export const versionMethods = {
         await client.query("rollback");
         if (!winner.rows[0]) return null;
         return {
-          board: { id: winner.rows[0].board_id, title: winner.rows[0].title },
+          board: {
+            id: winner.rows[0].board_id,
+            title: winner.rows[0].title,
+            slug: winner.rows[0].slug,
+          },
           reused: true,
         };
       }
@@ -257,6 +270,7 @@ export const versionMethods = {
           JSON.stringify(origin),
         ],
       );
+      const slug = await insertCurrentAddress(client, { boardId: newId, title });
       // The version's document is not the source room's projection. Write the mirror
       // from the snapshot itself, by the same upserts a live room uses.
       await this.upsertWidgets(client, newId, projection.widgets);
@@ -279,7 +293,7 @@ export const versionMethods = {
       );
       await client.query("commit");
       return {
-        board: { id: created[0].id, title: created[0].title },
+        board: { id: created[0].id, title: created[0].title, slug },
         reused: false,
         version: versionRow(version),
       };

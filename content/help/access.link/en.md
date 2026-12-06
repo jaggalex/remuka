@@ -1,6 +1,6 @@
 ## Result
 
-A room has one public link, and it is the same URL that was copied earlier. For a room with an owner, while the link is on, anyone with the link can read it without an account; for a room without an owner the link leads to the claim screen first. After it is turned off, the link no longer opens the room for anyone.
+A room has one address, and it does not change by itself: a link copied a month ago opens the same room until the owner changes the address. For a room with an owner, while the link is on, anyone with the link can read it without an account; for a room without an owner the link leads to the claim screen first. After it is turned off, the link no longer opens the room for anyone.
 
 ## Steps
 
@@ -24,6 +24,12 @@ On their first visit in this browser, guests enter the password if you set one, 
 - An enabled link opens the room in read mode.
 - A disabled link shows neither the title nor the owner — only a message that access is unavailable.
 - Turning it on again activates **the same URL**. The interface warns before it is turned on: everyone who saved the link earlier regains read access.
+
+## Room address
+
+- The room address is in the link: `/r/<address>`. Renaming the room does not change it.
+- An owner or co-owner can change it in the room settings. Links with the old address stop opening, and the released address is never given to another room.
+- Changing the address neither grants nor revokes access: only the link switch, the password and the expiry do that.
 
 ## Limits
 

@@ -22,6 +22,8 @@
 -- so neither has an `org_id` to scope it with (ADR-255 §4, ADR-256 §4); every read is
 -- keyed by `user_id` instead.
 --
+-- `board_addresses` is the pre-tenant public lookup (ADR-336): one address and a board
+-- reference, no content, resolved by a security-definer function before a tenant exists.
 -- A missing setting returns zero rows, never all rows: `nullif(..., '')::uuid` is null
 -- and no `org_id` equals null.
 

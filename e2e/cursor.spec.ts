@@ -96,14 +96,14 @@ async function samplingStarted(page: Page): Promise<void> {
 }
 
 /** A second session of the same account: the first page sees it as a peer. */
-async function secondSession(browser: Browser, boardId: string, email: string) {
+async function secondSession(browser: Browser, boardId: string, slug: string, email: string) {
   const context = await browser.newContext();
   const other = await context.newPage();
   const login = await other.request.post("/api/auth/login", {
     data: { email, password: PASSWORD },
   });
   expect(login.ok(), await login.text()).toBeTruthy();
-  await openBoard(other, boardId);
+  await openBoard(other, slug);
   return { context, other };
 }
 
@@ -138,8 +138,8 @@ async function canvasFlight(other: Page): Promise<{ from: { x: number; y: number
 
 test("a colleague's cursor carries the name and arrives without overshooting", async ({ page, browser }) => {
   const account = await register(page, "cursor", { user: "Sess" });
-  await openBoard(page, account.boardId);
-  const { context, other } = await secondSession(browser, account.boardId, account.email);
+  await openBoard(page, account.slug);
+  const { context, other } = await secondSession(browser, account.boardId, account.slug, account.email);
   try {
     await expect(page.locator(".presence .peer")).toHaveCount(1);
     // A hand moves a few hundred screen pixels; at 100 % that is a few hundred board
@@ -198,8 +198,8 @@ test("a colleague's cursor carries the name and arrives without overshooting", a
 test("with reduced motion the cursor is at the point at once", async ({ page, browser }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const account = await register(page, "cursor-calm", { user: "Calm" });
-  await openBoard(page, account.boardId);
-  const { context, other } = await secondSession(browser, account.boardId, account.email);
+  await openBoard(page, account.slug);
+  const { context, other } = await secondSession(browser, account.boardId, account.slug, account.email);
   try {
     await expect(page.locator(".presence .peer")).toHaveCount(1);
     await zoomInTo(other, 1);

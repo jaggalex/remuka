@@ -7,7 +7,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const account = await register(page, "auth-a11y-" + width);
     expect((await page.request.post("/api/auth/logout")).ok()).toBeTruthy();
-    await page.goto("/?room=" + account.boardId + "&lang=ru");
+    await page.goto("/r/" + account.slug + "?lang=ru");
     await page.locator(".access-gate").getByRole("button", { name: "Войти", exact: true }).click();
     const form = page.locator('.auth-page[data-step="login"]');
     await expect(form).toBeVisible();
@@ -31,6 +31,6 @@ for (const width of [390, 1440]) {
     await form.locator('input[type=password]').fill(PASSWORD);
     await page.keyboard.press("Enter");
     await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
-    await expect(page).toHaveURL(new RegExp("room=" + account.boardId));
+    await expect(page).toHaveURL(new RegExp("/r/" + account.slug));
   });
 }

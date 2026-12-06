@@ -391,7 +391,9 @@ suite("billing subscription routes (ADR-247 §3.4, §6)", () => {
         const view = await call(`/orgs/${org.id}/storage`, { cookie: adminCookie });
         expect(view.status).toBe(200);
         expect(view.body.usedBytes).toBe(stored + cover);
-        expect(view.body.rooms).toEqual([{ boardId, title, bytes: stored + cover }]);
+        expect(
+          view.body.rooms.map(({ boardId: id, title: name, bytes }) => ({ boardId: id, title: name, bytes })),
+        ).toEqual([{ boardId, title, bytes: stored + cover }]);
         const plan = await call(`/orgs/${org.id}/billing`, { cookie: memberCookie });
         expect(plan.body.storage.usedBytes).toBe(stored + cover);
         expect(plan.body.viewerIsAdmin).toBe(false);

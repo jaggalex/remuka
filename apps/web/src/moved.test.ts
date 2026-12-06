@@ -5,15 +5,15 @@ describe("moving an open tab to the new address (ADR-254 §6)", () => {
   it("keeps the page's path, query and fragment on the new origin", () => {
     expect(
       movedUrl("https://app.remuka.com", {
-        pathname: "/",
-        search: "?room=board-main&x=1",
+        pathname: "/r/board-main",
+        search: "?x=1",
         hash: "#note",
       }),
-    ).toBe("https://app.remuka.com/?room=board-main&x=1#note");
+    ).toBe("https://app.remuka.com/r/board-main?x=1#note");
     // A path inside the target is not this page's path; the page's own wins.
     expect(
-      movedUrl("https://app.remuka.com/ignored", { pathname: "/room", search: "?room=r1" }),
-    ).toBe("https://app.remuka.com/room?room=r1");
+      movedUrl("https://app.remuka.com/ignored", { pathname: "/r/r1", search: "" }),
+    ).toBe("https://app.remuka.com/r/r1");
   });
 
   it("refuses a target that is not an http(s) origin", () => {
@@ -25,15 +25,15 @@ describe("moving an open tab to the new address (ADR-254 §6)", () => {
     const replace = vi.fn();
     const schedule = vi.fn((run: () => void) => run());
     const target = followMoved("https://app.remuka.com", {
-      location: { pathname: "/", search: "?room=abc" },
+      location: { pathname: "/r/abc", search: "" },
       replace,
       schedule,
     });
 
-    expect(target).toBe("https://app.remuka.com/?room=abc");
+    expect(target).toBe("https://app.remuka.com/r/abc");
     // Long enough to be read; the notice itself lasts four seconds.
     expect(schedule).toHaveBeenCalledWith(expect.any(Function), MOVED_BANNER_MS);
-    expect(replace).toHaveBeenCalledWith("https://app.remuka.com/?room=abc");
+    expect(replace).toHaveBeenCalledWith("https://app.remuka.com/r/abc");
   });
 
   it("stays put when the reason named no usable target", () => {

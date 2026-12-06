@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { openBoard, openBoardMenu, register } from "./helpers";
+import { boardSlug, openBoard, openBoardMenu, register } from "./helpers";
 
 test.skip(process.env.E2E_BILLING !== "1", "Requires pnpm e2e --billing");
 
@@ -109,6 +109,7 @@ test("an administrator can edit active rooms without changing a private room out
     const hidden = await peer.request.post(`/api/orgs/${admin.orgId}/boards`, { data: { title: "Private room" } });
     expect(hidden.ok()).toBeTruthy();
     const hiddenId = (await hidden.json()).board.id;
+    const hiddenSlug = await boardSlug(peer, hiddenId);
     const additional = await page.request.post(`/api/orgs/${admin.orgId}/boards`, { data: { title: "Second visible room" } });
     expect(additional.ok()).toBeTruthy();
     await page.goto("/org/billing?lang=en&org=" + admin.orgId);
@@ -124,7 +125,7 @@ test("an administrator can edit active rooms without changing a private room out
     await picker.locator("button").first().click();
     await expect(picker.getByRole("checkbox", { name: "Visible room", exact: true })).not.toBeChecked();
     await expect(picker.locator(".billing-rooms-count")).toContainText("2 of 5");
-    await peer.goto("/?room=" + hiddenId + "&lang=en");
+    await peer.goto(`/r/${hiddenSlug}?lang=en`);
     await expect(peer.locator(".save-state")).toHaveAttribute("data-state", "saved");
     await expect(peer.getByRole("button", { name: "Sticky note", exact: true })).toBeEnabled();
   } finally { await guest.close(); }
@@ -132,7 +133,7 @@ test("an administrator can edit active rooms without changing a private room out
 
 test("a real Free plan explains a PDF refusal and keeps a sixth room in the trash", async ({ page }) => {
   const owner = await register(page, "limit-surface");
-  await openBoard(page, owner.boardId);
+  await openBoard(page, owner.slug);
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
   const pdf = page.getByRole("radio", { name: /^PDF/i });

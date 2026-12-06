@@ -93,7 +93,7 @@ test("Space shows one answer to one person and to no other page", async ({ page 
   // A second page of the same person is still a different client: no peek there.
   const other = await page.context().newPage();
   try {
-    await other.goto(`/?room=${account.boardId}&lang=en`);
+    await other.goto(`/r/${account.slug}?lang=en`);
     await other.waitForFunction(() => Boolean((window as unknown as { __remo?: unknown }).__remo));
     expect(await noteSide(other, noteId)).toBe("front");
     expect(await peek(other)).toBeNull();

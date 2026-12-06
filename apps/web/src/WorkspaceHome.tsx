@@ -28,7 +28,7 @@ import { BillingStatusNotice } from "./BillingStatusNotice";
 import type { DeletionSchedule } from "./accountDeletionApi";
 import { AccountMenu } from "./topbar/AccountMenu";
 import { InterfaceToggles } from "./topbar/InterfaceToggles";
-import { loadIdentity, type Identity } from "./identity";
+import { loadIdentity, roomLink, type Identity } from "./identity";
 import { clearMailParams, showForgot, type MailLinks } from "./mailLinks";
 import { useBoardAccess } from "./useBoardAccess";
 import { useAccountPreferences } from "./useAccountPreferences";
@@ -187,7 +187,6 @@ export function WorkspaceHome({
   useEffect(() => {
     if (!activeOrg) return;
     const next = new URLSearchParams(window.location.search);
-    next.delete("room");
     next.set("org", activeOrg.slug);
     if (query.trim()) next.set("q", query.trim());
     else next.delete("q");
@@ -213,28 +212,41 @@ export function WorkspaceHome({
     window.location.assign(`${window.location.pathname}?org=${encodeURIComponent(slug)}`);
   };
 
-  const openBoard = (board: { id: string }) => {
-    window.location.assign(`${window.location.pathname}?room=${encodeURIComponent(board.id)}`);
+  const openBoard = (board: { id: string; slug?: string | null }) => {
+    if (!board.slug) return;
+    window.location.assign(roomLink(board.slug));
   };
 
-  const openInvitationTarget = async ({ orgId, boardId }: { orgId: string; boardId: string | null }) => {
+  const openInvitationTarget = async ({
+    orgId,
+    boardId,
+    boardSlug,
+  }: {
+    orgId: string;
+    boardId: string | null;
+    boardSlug: string | null;
+  }) => {
     const next = new URLSearchParams();
-    if (boardId) {
-      next.set("room", boardId);
-    } else {
-      const result = await api.orgs().catch(() => null);
-      const org = result?.orgs.find((item) => item.id === orgId);
-      if (org) next.set("org", org.slug);
+    if (boardId && boardSlug) {
+      next.set("lang", lang);
+      window.location.replace(`${roomLink(boardSlug)}?${next.toString()}`);
+      return;
     }
+    // The invitation names a room whose address is missing; the home can still show the
+    // organisation rather than a dead link.
+    const result = await api.orgs().catch(() => null);
+    const org = result?.orgs.find((item) => item.id === orgId);
+    if (org) next.set("org", org.slug);
     if (params.has("lang")) next.set("lang", lang);
     window.location.replace(next.size ? `/?${next}` : "/");
   };
 
-  const createdBoard = (boardId: string, template: string, title: string) => {
-    const next = new URLSearchParams({ room: boardId });
+  const createdBoard = (boardSlug: string, template: string, title: string) => {
+    const next = new URLSearchParams();
     if (template) next.set("template", template);
     if (title) next.set("name", title);
-    window.location.assign(`/?${next.toString()}`);
+    const query = next.toString();
+    window.location.assign(`${roomLink(boardSlug)}${query ? `?${query}` : ""}`);
   };
 
   const setIcon = (board: BoardTile, icon: string) => {

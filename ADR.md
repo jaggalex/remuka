@@ -12485,3 +12485,154 @@ so a Via header does not disable compression.
 **Consequences.** Compatible clients transfer fewer bytes on a cold visit.
 Compression is scoped to build assets. The API and WebSocket locations
 retain their existing behavior.
+
+## ADR-336: A room has one address the owner can change
+
+**Status:** accepted (2026-12-06, owner instructed the implementation)
+
+**Context.** A room is opened today at `/?room=<boardId>` (ADR-069). The address is not a
+secret and never was: access is decided per request by `accessForBoard`. The id is already
+readable — `boardIdFor` keeps the title (Cyrillic included) and appends eight hex
+characters — but it is immutable, because it names the Yjs document, grants, versions,
+external-agent grants and audit rows. The owner asked for a readable address, the ability
+to change it while knowing earlier copies stop working, and no compatibility with
+`?room=`. The owner also asked for temporary aliases.
+
+Three facts shape the decision:
+
+1. **A slug is not a capability.** ADR-069 removed the per-copy token model. A readable
+   slug adds no security; it removes obscurity. The security gain is elsewhere: the share
+   surface must state what the link grants before it is copied.
+2. **The id cannot become the address.** It is the key for versions (ADR-333), grants,
+   sockets and MCP. Changing an id would break all of them. A separate, mutable address is
+   required.
+3. **The proposed `/g/<code>` is not an alias.** A link with its own role, expiry and
+   revoke is a second grant model, not a short URL to the existing public link. That
+   reverses ADR-069 and belongs in a separate decision.
+
+**Decision.**
+
+- **One public address.** A room is opened at `/r/<slug>`; nothing else. `?room=` is
+  removed from the product: it is no longer emitted, parsed or documented. The immutable
+  `boardId` stays the internal key for the document, grants, versions, sockets, MCP and
+  audit. The browser resolves the address once at boot and then uses the id exactly as
+  today.
+- **One address registry.** `board_addresses (slug text primary key, board_id text
+  references boards (id) on delete set null, created_at timestamptz, retired_at
+  timestamptz)` is the only place an address lives. A current address is a row with
+  `retired_at is null` and a non-null `board_id`; a partial unique index on `board_id`
+  where `retired_at is null` allows at most one current row per board. A row whose
+  `board_id` became null because the room was deleted is a tombstone as well. `slug` is
+  unique per installation, case-insensitive by normalization. Uniqueness is enforced by
+  the primary key and the current-address index; the read before a change only produces a
+  friendly refusal, never the guarantee.
+- **Format.** Lowercase ASCII: `[a-z0-9]` and single hyphens, 3–64 characters, no leading
+  or trailing hyphen. A small reserved list (`new`, `settings`, `invite`, `claim`,
+  `unlock`, `api`, `assets`, `operator`, `guide`, `legal`, `login`, `signup`) is refused.
+  Unicode is refused; a generated address is transliterated by a fixed table in the
+  repository, not a locale library, so the same title yields the same address on every
+  host, and a Russian title yields a URL that survives chat, mail and QR codes without
+  percent-encoding.
+- **Generation.** On creation the server makes
+  `<transliterated-title>-<five random characters from a 31-symbol alphabet>` (no 0/o,
+  1/l or i), truncated so the whole is at most 64. The random part is what lets two rooms
+  share a title. A collision retries the suffix; creation never fails because a name is
+  taken and never renames an existing room. A repeated creation with the same id returns
+  the existing room unchanged. A title with no transliterable characters becomes
+  `room-<suffix>`. A created address never changes when the room is renamed.
+- **Changing.** `board.manage` (owner or co-owner) sets the address from room settings.
+  The new slug is exact: if it is taken or retired, the answer is 409 with up to three
+  free suggestions; the server never silently appends a suffix to a chosen name. The old
+  row is retired in the same transaction and is never issued again while the installation
+  lives, so a link from an old chat cannot open a different room. Retired and deleted
+  addresses answer exactly like an unknown one: 404, no title, no redirect. The change is
+  audited (`board.addressChanged`, old and new slug) and changes no grant, password,
+  expiry or visibility.
+- **Resolution ends in the existing decision.** `GET /api/rooms/:slug` is the public
+  entry. It resolves the address to the board outside the tenant context (the same
+  bootstrap role as `boardOrg`), then calls `accessForBoard`. It returns the board id only
+  when the viewer may open the room; a password-protected link answers 401 without the id,
+  an inactive or unknown address 404 without the id, a suspended organisation 403. It
+  implements no access rule of its own. `POST /api/rooms/:slug/link/unlock` and
+  `POST /api/rooms/:slug/claim` are the password and claim steps keyed by the address, so
+  the gate works before the id is known. The id never reaches a visitor who has not been
+  admitted: a guessable address must not disclose a title. There is no public "is this
+  address free?" endpoint: free suggestions are returned only to a manager changing an
+  address, and the public entry answers 404 uniformly for unknown, retired, inactive and
+  expired addresses.
+- **The share surface states the access.** The link row shows `/r/<slug>` and one sentence
+  derived from the current link state: who can open it, whether a password is required and
+  when it expires. Copying never mints a secret, and the client does not build an address
+  from the id: the access response carries the address. This sentence, not the slug, is
+  the safety improvement.
+- **The address is a locator, not a grant.** Disabling the link, changing the password or
+  expiring it still decides access. Changing the address is not a revocation: members keep
+  their grants, and the old URL simply stops resolving.
+- **Search engines.** `/r/` is served like `/operator/` with `X-Robots-Tag: noindex` and
+  `Cache-Control: no-cache`, so a room name in an address is not indexed. A future public
+  directory would need a different decision.
+- **Schema and backfill.** Schema 48 → 49 adds `board_addresses` and its current-address
+  index. The table is not a tenant table and does not join the RLS inventory: it is the
+  pre-tenant public lookup, holds only an address and a board reference, and never a
+  title. It is granted to the application role like the other installation-level tables.
+  Every existing board is backfilled with its transliterated title; a taken name gets the
+  random suffix. The step is idempotent and also repairs a room created by a path that
+  missed the registry; a board without an address after migration is a migration failure.
+  Every creation path (new room, copy, room from a version) writes the address in the same
+  transaction, and the current-address index makes a missed path visible. Board summaries
+  (the directory, the organisation list, storage and the home feed) carry the current
+  address, so the client draws a link from the answer it already has; only a cross-room
+  object link stores an id and asks the access route once.
+- **Removal of the old format.** `roomFromUrl` stops reading `?room=`; `App` boots a room
+  from `/r/:slug`; version links become `/r/<slug>?version=<id>`; the directory, the home
+  feed, invitations, the storage panel, the copy-room result, the operator paste field,
+  the share dialog, help, guide and browser acceptance use the new address. The operator
+  console may still accept a bare id for its internal action, because it is not a public
+  address. The MCP consent screen keeps the board id on its own route; it is a grant step,
+  not a room link.
+
+**Out of scope.** Temporary aliases (`/g/<code>`) and per-invitation links. The existing
+public link already carries a role, a password, an expiry and one revoke switch, which
+covers a time-boxed review for everyone who has the link. A link that can be revoked for
+one invitee is a second grant model: it reverses ADR-069 and needs its own
+role/expiry/revoke/audit rules and its own ADR. It is not a side effect of the address. If
+the product needs it, that ADR comes before the code.
+
+**Consequences.**
+
+- The promise in ADR-069 is narrowed, not deleted: the same address keeps working until
+  the owner changes it, and a change intentionally voids every earlier copy. The dialog
+  says so before saving.
+- A readable address is easier to guess than an id with a random suffix. Rooms whose link
+  is off stay closed and the resolver answers 404; rooms with the link on were already
+  open to anyone with the address. An owner who wants an unguessable address keeps the
+  generated suffix or chooses a neutral one.
+- A stable address cannot depend on `visibility`: "neutral for closed rooms" would make
+  almost every new room neutral, because a room is private when it is created. A room gets
+  one address at creation; privacy is handled by the link switch and, if wanted, by an
+  explicit neutral address.
+- Every copied link is a value the owner can invalidate by changing the address. There is
+  no "rotate the link" button: the address and the access stay separate, exactly as
+  ADR-069 separated the link from a token.
+- Tombstones grow by one row per address change. They are tiny and indexed by the primary
+  key; a deployment that changes addresses constantly may need a retention rule, which
+  would be a separate decision. A deleted room leaves its address row with no board, so an
+  old URL can never resolve to a different room. Account deletion keeps that row without
+  the board: the slug is a public URL, not room content, and retaining it is what prevents
+  a later room from inheriting an old link. If legal review treats the string as personal
+  data, the erasure path must replace it with an opaque tombstone — a separate decision.
+- Removing `?room=` is a mechanical but wide change: the web client, the browser
+  scenarios, four guide pages and `spec/IAM-v1.md`. Old links, bookmarks and version links
+  stop working, as the owner accepted; rooms remain reachable from the home.
+- The room id is still derived from the title and appears in API paths, logs and agent
+  grants. The public address is the only user-facing name; making the id opaque is a
+  separate cleanup.
+- Tests: a generated address is ASCII, unique under the same title and never blocks
+  creation; rename leaves it alone; owner and co-owner can change it, editor and viewer
+  cannot; a taken or retired slug is refused with suggestions and the old one still 404s;
+  a retried change is one audited action; the resolver returns the id only for an admitted
+  viewer and never for a password-protected, expired or disabled link; unlock by address
+  works; a version opens from `/r/<slug>?version=`; an old slug after a change returns 404
+  with no title; two concurrent changes to the same slug leave one winner; backfill gives
+  every existing board one unique ASCII address; a deleted room's address does not resolve;
+  no room link emits `?room=`.

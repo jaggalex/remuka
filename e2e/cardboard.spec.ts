@@ -48,7 +48,7 @@ test("the cardboard level is saved, reaches the second participant and lands in 
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
 
   // It is document data, not a local menu state: a reload paints and reads the same level.
-  await page.goto(`/?room=${account.boardId}&lang=en&select=${shape.id}`);
+  await page.goto(`/r/${account.slug}?lang=en&select=${shape.id}`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   await expect
     .poll(async () => (await widgets(page)).find((widget) => widget.id === shape.id)?.style?.elevation)

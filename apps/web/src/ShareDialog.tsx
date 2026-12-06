@@ -9,6 +9,7 @@ import { EmailVerificationNeeded, InviteSent } from "./InviteFeedback";
 import { HelpLink } from "./help/HelpLink";
 import { useChromeSurface } from "./chromeSurfaces";
 import { roleSourceLine } from "./roleSource";
+import { roomLink } from "./identity";
 
 /**
  * Who can see this board, and with what rights.
@@ -21,6 +22,7 @@ import { roleSourceLine } from "./roleSource";
 export function ShareDialog({
   open,
   boardId,
+  boardSlug,
   boardTitle,
   orgId,
   meId,
@@ -34,6 +36,8 @@ export function ShareDialog({
 }: {
   open: boolean;
   boardId: string;
+  /** The room's public address, from the server's access answer (ADR-336). */
+  boardSlug: string | null;
   boardTitle: string;
   /** The board's organisation, used to offer ownership handover. */
   orgId?: string;
@@ -166,9 +170,9 @@ export function ShareDialog({
     }
   };
 
-  // One URL per board, the same one whether it was copied today or last month
-  // (ADR-069). Copying never mints a new secret.
-  const linkUrl = `${window.location.origin}/?room=${encodeURIComponent(boardId)}`;
+  // One address per room, the same one until the owner changes it (ADR-069, ADR-336).
+  // Copying never mints a new secret; the client does not build it from the id.
+  const linkUrl = boardSlug ? `${window.location.origin}${roomLink(boardSlug)}` : "";
 
   /** Members who can take the board; a guest is a collaborator, never an owner. */
   const transferCandidates = members.filter(
@@ -391,6 +395,7 @@ export function ShareDialog({
 
             {link?.enabled && (
               <>
+                {!linkUrl && <Banner tone="warning">{t("share.noAddress")}</Banner>}
                 <div className="share-copy">
                   <Input
                     readOnly
@@ -399,7 +404,9 @@ export function ShareDialog({
                     onFocus={(event) => event.target.select()}
                   />
                   <Button
+                    disabled={!linkUrl}
                     onClick={() => {
+                      if (!linkUrl) return;
                       void navigator.clipboard?.writeText(linkUrl);
                       setCopied(true);
                     }}
@@ -407,6 +414,23 @@ export function ShareDialog({
                     {copied ? t("share.copied") : t("share.copy")}
                   </Button>
                 </div>
+
+                {/* The ADR's safety win: before copying, say who this address admits. */}
+                <p className="share-caption">
+                  {link.expired
+                    ? t("share.linkExpired")
+                    : t("share.linkOnState", {
+                        role: t(`role.${link.role}` as "role.viewer"),
+                        password: link.hasPassword
+                          ? t("share.passwordSet")
+                          : t("share.passwordNone"),
+                        expiry: link.expiresAt
+                          ? t("share.linkUntil", {
+                              date: formatMoment(link.expiresAt, lang),
+                            })
+                          : t("share.expiryNone"),
+                      })}
+                </p>
 
                 <div className="share-guest-options">
                   <Checkbox

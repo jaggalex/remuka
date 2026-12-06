@@ -80,6 +80,9 @@ try {
     "auth_tokens",
     "consent_events",
     "legal_acceptances",
+    // The public room address is looked up before a tenant exists; it holds an address
+    // and a board reference, never content (ADR-336).
+    "board_addresses",
     "mail_outbox",
     "sessions",
     // A second factor is the account's own row, keyed by `user_id` like a session

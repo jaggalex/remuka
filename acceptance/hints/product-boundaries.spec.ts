@@ -55,7 +55,7 @@ test("a slow catalogue counts only the enabled empty-room wording for this visit
     await route.fulfill({ json: { words: { "room.empty": variants } } });
   });
   try {
-    await page.goto(`/?room=${owner.boardId}&lang=ru&template=empty`);
+    await page.goto(`/r/${owner.slug}?lang=ru&template=empty`);
     await expect(page.locator(".empty-cards")).toBeVisible();
     await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved");
     await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
@@ -74,7 +74,7 @@ test("a failed catalogue request falls back to built-in wording and records that
     }
   });
   await page.route("**/api/hints?lang=en", route => route.fulfill({ status: 503, json: {} }));
-  await page.goto(`/?room=${owner.boardId}&lang=en&template=empty`);
+  await page.goto(`/r/${owner.slug}?lang=en&template=empty`);
   await expect(page.locator(".empty-heading p")).toContainText("Double-click");
   await expect.poll(() => seen).toEqual(["action"]);
 });

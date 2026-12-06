@@ -135,6 +135,8 @@ export interface OrgBilling {
 export interface OrgStorageRoom {
   boardId: string;
   title: string;
+  /** The room address the storage list opens (ADR-336). */
+  slug: string | null;
   bytes: number;
 }
 

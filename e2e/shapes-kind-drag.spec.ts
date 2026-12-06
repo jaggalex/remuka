@@ -400,7 +400,7 @@ test("a shape-only selection changes every kind; a mixed one hides the item", as
 test("the second participant sees the new shape and its switched kind", async ({ page, context }) => {
   const account = await freshBoard(page, "shape-sync", { template: "empty" });
   const other = await context.newPage();
-  await openBoard(other, account.boardId);
+  await openBoard(other, account.slug);
 
   await page.bringToFront();
   await setZoom(page, 1);
@@ -430,7 +430,7 @@ test("a reader's rail does not arm the shape tool", async ({ page, browser }) =>
 
   const visitor = await browser.newContext({ locale: "en-US" });
   const reader = await visitor.newPage();
-  await reader.goto(`/?room=${account.boardId}&lang=en`);
+  await reader.goto(`/r/${account.slug}?lang=en`);
   await reader.getByRole("button", { name: "Enter room", exact: true }).click();
   await expect(reader.locator(".rm-readonly")).toContainText(/View only/);
 

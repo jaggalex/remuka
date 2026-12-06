@@ -16,7 +16,7 @@ test("seeds the template in the language of the account", async ({ page }) => {
   await setAccountLanguage(page, "ru");
 
   // The URL says English; the profile says Russian, and the profile wins.
-  await page.goto(`/?room=${account.boardId}&lang=en&template=user-story-map-basic`);
+  await page.goto(`/r/${account.slug}?lang=en&template=user-story-map-basic`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", {
     timeout: 20_000,
   });
@@ -43,7 +43,7 @@ test("seeds the template in the language of the account", async ({ page }) => {
 test("localizes the kanban recipe columns and swimlanes", async ({ page }) => {
   const account = await register(page, "template-kanban-ru");
   await setAccountLanguage(page, "ru");
-  await page.goto(`/?room=${account.boardId}&lang=en&template=kanban-framework`);
+  await page.goto(`/r/${account.slug}?lang=en&template=kanban-framework`);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", {
     timeout: 20_000,
   });
@@ -70,7 +70,7 @@ test("localizes the kanban recipe columns and swimlanes", async ({ page }) => {
 test("keeps the English template for an English account", async ({ page }) => {
   const account = await register(page, "template-en");
   await setAccountLanguage(page, "en");
-  await openBoard(page, account.boardId, { template: "user-story-map-basic", lang: "en" });
+  await openBoard(page, account.slug, { template: "user-story-map-basic", lang: "en" });
   await expect
     .poll(
       () =>

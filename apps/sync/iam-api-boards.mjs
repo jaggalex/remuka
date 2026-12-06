@@ -11,6 +11,7 @@ import {
   seatLimit,
 } from "./billing-guard.mjs";
 import { hashQueue } from "./hash-queue.mjs";
+import { validateAddress } from "./room-address.mjs";
 import { emitMetric } from "./metrics-events.mjs";
 import {
   accessForBoard,
@@ -31,6 +32,110 @@ function normalizeIcon(value) {
   return { icon };
 }
 
+
+/**
+ * The password step of a public link. One implementation for the board id route and the
+ * public address route: a second copy is how one of them ends up accepting an expired
+ * link (ADR-336).
+ */
+export async function unlockBoardLink({ request, response, store, boardId, ip }) {
+  const body = await readBody(request);
+  if (body === null) return fail(response, 400, "BAD_REQUEST", "invalid JSON"), true;
+  const link = await store.getBoardLink(boardId);
+  if (!link?.enabled || !link.has_password) {
+    return fail(response, 409, "LINK_NOT_PROTECTED", "this link has no password"), true;
+  }
+  if (link.expires_at && new Date(link.expires_at).getTime() <= Date.now()) {
+    return fail(response, 410, "LINK_EXPIRED", "this link has expired"), true;
+  }
+  // Behind the shipped proxies the socket peer is the proxy; `ip` is the client
+  // address when the operator trusts forwarded headers (REMO_TRUST_PROXY).
+  const key = `link:${ip ?? "unknown"}:${boardId}`;
+  // Reserved before scrypt: parallel guesses must not all read the same count.
+  if (!reserveAttempt(key)) {
+    return fail(response, 429, "RATE_LIMITED", "too many attempts; try again later"), true;
+  }
+  let ok;
+  try {
+    ok = await hashQueue.withSlot(() =>
+      verifyPassword(String(body.password ?? ""), link.password_hash),
+    );
+  } catch (error) {
+    if (error?.code === "HASH_BUSY") {
+      return fail(response, 503, "SERVER_BUSY", "the server is busy; try again"), true;
+    }
+    throw error;
+  }
+  if (!ok) return fail(response, 403, "WRONG_PASSWORD", "wrong password"), true;
+  clearFailures(key);
+  const token = newToken(24);
+  await store.createLinkUnlock({
+    tokenHash: hashToken(token),
+    boardId,
+    passwordVersion: link.password_version,
+    expiresAt: new Date(Date.now() + 12 * 60 * 60_000),
+  });
+  json(
+    response,
+    200,
+    { ok: true },
+    { "Set-Cookie": linkUnlockCookie(token, process.env.NODE_ENV === "production") },
+  );
+  return true;
+}
+
+/**
+ * Claiming an unowned room. Shared by the board id route and the public address route, so
+ * a legacy room can be claimed from the link even after the id left the browser address
+ * (ADR-174, ADR-336).
+ */
+export async function claimUnclaimedBoard({
+  request,
+  response,
+  store,
+  board,
+  boardId,
+  audit,
+  onAclChanged,
+  requireUser,
+}) {
+  const me = requireUser();
+  if (!me) return true;
+  if (board.owner_id) {
+    return fail(response, 409, "ALREADY_CLAIMED", "this board has an owner"), true;
+  }
+  const body = await readBody(request);
+  const orgs = await store.listOrgsForUser(me.id);
+  const orgId = orgs[0]?.id;
+  if (!orgId) return fail(response, 409, "ORG_REQUIRED", "create an organisation first"), true;
+  const teams = await store.listTeams(orgId);
+  const teamId = teams[0]?.id ?? null;
+  if (!teamId) return fail(response, 409, "TEAM_REQUIRED", "create a team first"), true;
+
+  const claimed = await store.claimBoard({
+    boardId,
+    userId: me.id,
+    orgId,
+    teamId,
+    tokenHash: body?.token ? hashToken(body.token) : null,
+  });
+  if (!claimed) {
+    return fail(response, 403, "CLAIM_REJECTED", "claim token is wrong"), true;
+  }
+  await store.addTeamMember({ teamId, userId: me.id, role: "admin" });
+  await audit({
+    actorId: me.id,
+    orgId,
+    boardId,
+    action: "board.claim",
+    subject: claimed.title,
+    after: { ownerId: me.id },
+  });
+  await onAclChanged?.(boardId);
+  json(response, 200, { board: claimed });
+  return true;
+}
+
 export async function handleBoardRoutes(ctx) {
   const { request, response, url, store, method, parts, user, audit, ip, requireUser, onAclChanged } = ctx;
 
@@ -46,39 +151,16 @@ export async function handleBoardRoutes(ctx) {
     const unclaimed = !board.owner_id;
 
     if (parts[2] === "claim" && method === "POST") {
-      const me = requireUser();
-      if (!me) return true;
-      if (!unclaimed) return fail(response, 409, "ALREADY_CLAIMED", "this board has an owner"), true;
-      const body = await readBody(request);
-      const orgs = await store.listOrgsForUser(me.id);
-      const orgId = orgs[0]?.id;
-      if (!orgId) return fail(response, 409, "ORG_REQUIRED", "create an organisation first"), true;
-      const teams = await store.listTeams(orgId);
-      const teamId = teams[0]?.id ?? null;
-      if (!teamId) return fail(response, 409, "TEAM_REQUIRED", "create a team first"), true;
-
-      const claimed = await store.claimBoard({
+      return claimUnclaimedBoard({
+        request,
+        response,
+        store,
+        board,
         boardId,
-        userId: me.id,
-        orgId,
-        teamId,
-        tokenHash: body?.token ? hashToken(body.token) : null,
+        audit,
+        onAclChanged,
+        requireUser,
       });
-      if (!claimed) {
-        return fail(response, 403, "CLAIM_REJECTED", "claim token is wrong"), true;
-      }
-      await store.addTeamMember({ teamId, userId: me.id, role: "admin" });
-      await audit({
-        actorId: me.id,
-        orgId,
-        boardId,
-        action: "board.claim",
-        subject: claimed.title,
-        after: { ownerId: me.id },
-      });
-      await onAclChanged?.(boardId);
-      json(response, 200, { board: claimed });
-      return true;
     }
 
     // An unclaimed room is closed (ADR-174). The access route may still describe it,
@@ -157,6 +239,7 @@ export async function handleBoardRoutes(ctx) {
           ...(team ? { team: { id: team.id, name: team.name } } : {}),
           id: board.id,
           title: board.title,
+          slug: board.slug ?? null,
           icon: board.icon ?? "",
           coverUpdatedAt: board.cover_source_at ?? null,
           claimed: true,
@@ -378,53 +461,50 @@ export async function handleBoardRoutes(ctx) {
       }
     }
 
+    if (parts[2] === "address" && method === "PUT") {
+      const me2 = requireUser();
+      if (!me2) return true;
+      if (!access.capabilities.includes("board.manage")) {
+        return fail(response, 403, "FORBIDDEN", "only the owner or a co-owner can change the address"), true;
+      }
+      const body = await readBody(request);
+      if (body === null) return fail(response, 400, "BAD_REQUEST", "invalid JSON"), true;
+      const checked = validateAddress(body.slug);
+      if (!checked.ok) {
+        return fail(response, 422, checked.code, "this address is not valid"), true;
+      }
+      const result = await store.changeBoardAddress({ boardId, slug: checked.slug });
+      if (result.missing) return fail(response, 404, "RESOURCE_NOT_AVAILABLE", "not found"), true;
+      if (result.conflict) {
+        const suggestions = await store.freeAddressSuggestions(checked.slug);
+        json(response, 409, {
+          error: "ADDRESS_TAKEN",
+          message: "this address is taken",
+          suggestions,
+        });
+        return true;
+      }
+      if (!result.unchanged) {
+        // The address is public metadata; the audit carries both names and no content.
+        await audit({
+          actorId: me2.id,
+          orgId: board.org_id,
+          boardId,
+          action: "board.addressChanged",
+          subject: board.title,
+          before: { slug: result.previous },
+          after: { slug: result.slug },
+        });
+      }
+      json(response, 200, { address: { slug: result.slug, url: `/r/${result.slug}` } });
+      return true;
+    }
+
     if (parts[2] === "link") {
       // Unlocking is the one link action that must work without a session: the person
       // with the URL has no account, and the password is the whole credential.
       if (parts[3] === "unlock" && method === "POST") {
-        const body = await readBody(request);
-        if (body === null) return fail(response, 400, "BAD_REQUEST", "invalid JSON"), true;
-        const link = await store.getBoardLink(boardId);
-        if (!link?.enabled || !link.has_password) {
-          return fail(response, 409, "LINK_NOT_PROTECTED", "this link has no password"), true;
-        }
-        if (link.expires_at && new Date(link.expires_at).getTime() <= Date.now()) {
-          return fail(response, 410, "LINK_EXPIRED", "this link has expired"), true;
-        }
-        // Behind the shipped proxies the socket peer is the proxy; `ip` is the client
-        // address when the operator trusts forwarded headers (REMO_TRUST_PROXY).
-        const key = `link:${ip ?? "unknown"}:${boardId}`;
-        // Reserved before scrypt: parallel guesses must not all read the same count.
-        if (!reserveAttempt(key)) {
-          return fail(response, 429, "RATE_LIMITED", "too many attempts; try again later"), true;
-        }
-        let ok;
-        try {
-          ok = await hashQueue.withSlot(() =>
-            verifyPassword(String(body.password ?? ""), link.password_hash),
-          );
-        } catch (error) {
-          if (error?.code === "HASH_BUSY") {
-            return fail(response, 503, "SERVER_BUSY", "the server is busy; try again"), true;
-          }
-          throw error;
-        }
-        if (!ok) return fail(response, 403, "WRONG_PASSWORD", "wrong password"), true;
-        clearFailures(key);
-        const token = newToken(24);
-        await store.createLinkUnlock({
-          tokenHash: hashToken(token),
-          boardId,
-          passwordVersion: link.password_version,
-          expiresAt: new Date(Date.now() + 12 * 60 * 60_000),
-        });
-        json(
-          response,
-          200,
-          { ok: true },
-          { "Set-Cookie": linkUnlockCookie(token, process.env.NODE_ENV === "production") },
-        );
-        return true;
+        return unlockBoardLink({ request, response, store, boardId, ip });
       }
 
       const me2 = requireUser();
@@ -440,8 +520,8 @@ export async function handleBoardRoutes(ctx) {
             operatorDisabled: actions.some((action) => action.kind === "link_disable"),
           }),
           visibility: board.visibility,
-          // The same URL whether it was copied today or last month (ADR-069).
-          url: `/?room=${encodeURIComponent(boardId)}`,
+          // The same address until the owner changes it (ADR-069, ADR-336).
+          url: board.slug ? `/r/${board.slug}` : null,
         });
         return true;
       }
@@ -558,7 +638,7 @@ export async function handleBoardRoutes(ctx) {
           link: publicLinkView(await store.getBoardLink(boardId), {
             operatorDisabled: actions.some((action) => action.kind === "link_disable"),
           }),
-          url: `/?room=${encodeURIComponent(boardId)}`,
+          url: board.slug ? `/r/${board.slug}` : null,
         });
         return true;
       }

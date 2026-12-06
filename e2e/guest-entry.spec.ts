@@ -22,7 +22,7 @@ for (const lang of ["ru", "en"] as const) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: reduced ? "reduce" : "no-preference" });
       try {
         const guest = await context.newPage();
-        await guest.goto(`/?room=${account.boardId}&lang=${lang}`);
+        await guest.goto(`/r/${account.slug}?lang=${lang}`);
         const gate = guest.locator(".guest-password");
         await expect(gate).toBeVisible();
         await expect(guest.getByText(title, { exact: true })).toHaveCount(0);
