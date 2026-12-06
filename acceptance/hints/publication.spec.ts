@@ -9,7 +9,7 @@ test("publishing is a TOTP-confirmed change on the next visit; rollback restores
   const account = await register(page, "words-editor");
   const room = await browser.newPage();
   const customer = await register(room, "words-reader");
-  await openBoard(room, customer.boardId, { lang: "en", template: "empty" });
+  await openBoard(room, customer.slug, { lang: "en", template: "empty" });
   const body = room.locator(".empty-heading p");
   await expect(body).toContainText("Double-click");
   const before = await body.innerText();
