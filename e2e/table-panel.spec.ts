@@ -579,8 +579,14 @@ test("deletes an empty axis without asking about zero objects", async ({ page })
   await expect(rowGroup.locator(".section-axis-row")).toHaveCount(2);
 
   const rowHeader = page.getByRole("button", { name: "Rows: Row 2" });
-  if ((await rowHeader.getAttribute("aria-pressed")) !== "true") await rowHeader.click();
-  await rowHeader.click();
+  // The header can sit under the floating tool rail on a narrow CI viewport; focus it
+  // and open its menu from the keyboard instead of forcing a pointer click through it.
+  if ((await rowHeader.getAttribute("aria-pressed")) !== "true") {
+    await rowHeader.focus();
+    await page.keyboard.press("Space");
+  }
+  await rowHeader.focus();
+  await page.keyboard.press("Shift+F10");
   const menu = page.getByRole("menu", { name: "Row “Row 2”", exact: true });
   await expect(menu).toBeVisible();
   // The menu's Delete is the same action as the keyboard shortcut; clicking it avoids
