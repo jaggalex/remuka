@@ -106,7 +106,14 @@ function InspectorBody(props: BoardInspectorProps) {
     selectedIds.length === 1 ? widgets.find((widget) => widget.id === selectedIds[0]) : undefined;
   // A deck slide is not a kind of object: it is the selected object the show contains
   // (ADR-337). It gets the deck body instead of the frame inspector.
-  const deckSlide = deckSlideSelection(widgets, selectedIds, presentationSlides(board));
+  const deckCandidate = deckSlideSelection(widgets, selectedIds, presentationSlides(board));
+  // A table section is a slide, but its Properties body is the table editor: hiding the
+  // generic body behind the deck section made the table impossible to convert/edit and
+  // overflowed the 900 px panel. Keep the deck section for non-table slides.
+  const deckSlide =
+    deckCandidate?.widget.type === "frame" && deckCandidate.widget.layout?.kind === "table"
+      ? null
+      : deckCandidate;
   const card =
     !deckSlide && selectedIds.length === 1
       ? widgets.find((widget) => widget.id === selectedIds[0] && widget.type === "card")

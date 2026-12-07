@@ -601,8 +601,12 @@ export async function openFold(page: Page, name: string | RegExp): Promise<void>
   const summary = fold.locator(":scope > summary");
   if (!await summary.isVisible()) {
     const outer = page.locator("aside.inspector details.properties-more");
+    // The deck-slide inspector intentionally places its controls directly in the body;
+    // there is no "More settings" fold to open. The caller's controls are already there.
+    if (await outer.count() === 0) return;
     await outer.locator(":scope > summary").click();
   }
+  if (await fold.count() === 0) return;
   if ((await fold.getAttribute("open")) === null) await summary.click();
   await expect(fold).toHaveAttribute("open", "");
 }

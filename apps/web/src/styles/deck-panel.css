@@ -785,3 +785,10 @@
   color: var(--text-muted);
   cursor: not-allowed;
 }
+
+/* A closed theme fold must not paint its grid over the sorter. The DS disclosure
+   relies on the browser's default details hiding; the grid's display rule made the
+   closed body measurable in the surface invariants. */
+.deck-theme-disclosure:not([open]) > .deck-theme-body {
+  display: none;
+}
