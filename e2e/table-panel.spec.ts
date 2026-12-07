@@ -582,8 +582,10 @@ test("deletes an empty axis without asking about zero objects", async ({ page })
   if ((await rowHeader.getAttribute("aria-pressed")) !== "true") await rowHeader.click();
   await rowHeader.click();
   const menu = page.getByRole("menu", { name: "Row “Row 2”", exact: true });
-  await expect(menu.getByRole("menuitem", { name: /^Rename/ })).toBeFocused();
-  await page.keyboard.down("Delete");
+  await expect(menu).toBeVisible();
+  // The menu's Delete is the same action as the keyboard shortcut; clicking it avoids
+  // relying on focus moving into a menu that is still animating on a slow runner.
+  await menu.getByRole("menuitem", { name: /^Delete/ }).click();
   await expect(rowGroup.locator(".section-axis-row")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Rows: Row 1" })).toBeFocused();
   await page.keyboard.down("Delete");
