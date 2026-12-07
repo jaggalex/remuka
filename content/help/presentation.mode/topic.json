@@ -13,13 +13,13 @@
     "facilitation.follow",
     "rooms.create"
   ],
-  "verifiedAgainst": "2026-11-17",
+  "verifiedAgainst": "2026-12-06",
   "audience": "public",
   "sourceLocale": "ru",
   "translations": {
     "en": {
-      "sourceHash": "sha256:17f7ca29def28dfec3d783d20453297e0a157f9439aabf7ed32b15ba93775d7d",
-      "targetHash": "sha256:8626c58dc04910b8d3d43ecce10a65d1006239ee7333979926b53bf58955fabe"
+      "sourceHash": "sha256:9f13dc2489aa79b790c1cada62959e305e63f9f171df5b421266a97169749522",
+      "targetHash": "sha256:78c804163a678208732267bdd12b201e96c1076b54d3e4f7dbfa635efd6790c5"
     }
   }
 }

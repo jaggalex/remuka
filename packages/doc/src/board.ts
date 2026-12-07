@@ -3,6 +3,7 @@ import {
   backTextKey,
   frameIdOfAnswersKey,
   hasBackSide,
+  notesTextKey,
   paintOrder,
   sideOf,
 } from "@remo/model";
@@ -14,6 +15,7 @@ import {
   runsOf,
   seedTextField,
   withMaterializedBack,
+  withMaterializedNotes,
   withMaterializedText,
 } from "./text";
 import { readKanban, writeKanbanState } from "./kanbanState";
@@ -231,6 +233,14 @@ export class BoardDocument {
           : withMaterializedBack(next, "", undefined, undefined);
         next = { ...next, side: sideOf(next, hasBackSide(next), answered) };
       }
+      // Notes belong to any widget that can be a slide (ADR-337), so they are read
+      // after the sticky-only back branch. No key means no notes; `readWidget` already
+      // dropped a client-written copy, so there is nothing to clear.
+      const notes = this.texts.get(notesTextKey(id));
+      if (notes instanceof Y.Text) {
+        const value = materialize(notes);
+        next = withMaterializedNotes(next, value.text, value.runs, value.lines);
+      }
       widgets.push(next);
     });
 
@@ -382,6 +392,23 @@ export class BoardDocument {
     const fallback =
       key === id ? (widget?.title ?? widget?.content ?? "") : (widget?.backContent ?? "");
     return fallback ? [{ insert: fallback }] : [];
+  }
+
+  /**
+   * A slide's notes (ADR-337), read without the caller knowing the storage suffix.
+   *
+   * Notes exist only as a shared text, so there is no widget fallback to consult: an
+   * absent key is simply a slide without notes.
+   */
+  notesOf(id: string): string {
+    const shared = this.texts.get(notesTextKey(id));
+    return shared ? plainOf(shared) : "";
+  }
+
+  /** Serialized notes of a widget, for the clipboard and the presenter window. */
+  notesDeltaOf(id: string): TextDeltaOp[] {
+    const shared = this.texts.get(notesTextKey(id));
+    return shared ? deltaOf(shared) : [];
   }
 
   undoOnce(): void {

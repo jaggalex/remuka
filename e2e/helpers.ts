@@ -300,9 +300,44 @@ export async function openComments(page: Page): Promise<void> {
   await page.locator('[data-command="header.comments"]').click();
 }
 
+/**
+ * «Run → Start presentation» (ADR-337 amendment).
+ *
+ * The row keeps its old label but carries a second line, «Deck · N slides», so the
+ * accessible name starts with the action. With slides it starts the show at slide one
+ * and closes any deck panel; with an empty deck an editor gets the panel's empty state
+ * instead of a stage.
+ */
 export async function startPresentation(page: Page): Promise<void> {
   await openRun(page);
-  await page.getByRole("menuitem", { name: "Start presentation", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Start presentation/ }).click();
+}
+
+/**
+ * Open the deck panel from the rail toggle (ADR-337, BUILD-BRIEF §5).
+ *
+ * The toggle is `aria-pressed`, not a selected tool, and the panel mounts after the
+ * click. A reader sees it only when the room already has slides.
+ */
+export async function openDeckPanel(page: Page): Promise<void> {
+  const toggle = page.locator(".tool-rail-deck");
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".deck-panel")).toBeVisible();
+  // The panel moves focus to its close button on mount; Escape is read there, and the
+  // panel's cleanup returns focus to the rail toggle.
+  await expect(page.locator(".deck-close")).toBeFocused();
+}
+
+/** Close the deck panel with Escape; focus returns to the rail toggle. */
+export async function closeDeckPanel(page: Page): Promise<void> {
+  const panel = page.locator(".deck-panel");
+  if ((await panel.count()) === 0) return;
+  await page.locator(".deck-close").focus();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator(".tool-rail-deck")).toBeFocused();
 }
 
 export async function addSticky(page: Page): Promise<string> {
@@ -566,8 +601,12 @@ export async function openFold(page: Page, name: string | RegExp): Promise<void>
   const summary = fold.locator(":scope > summary");
   if (!await summary.isVisible()) {
     const outer = page.locator("aside.inspector details.properties-more");
+    // The deck-slide inspector intentionally places its controls directly in the body;
+    // there is no "More settings" fold to open. The caller's controls are already there.
+    if (await outer.count() === 0) return;
     await outer.locator(":scope > summary").click();
   }
+  if (await fold.count() === 0) return;
   if ((await fold.getAttribute("open")) === null) await summary.click();
   await expect(fold).toHaveAttribute("open", "");
 }

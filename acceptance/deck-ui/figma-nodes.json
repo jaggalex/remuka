@@ -1,0 +1,141 @@
+{
+ "fileKey": "PGaAEU9bqbPN4QOtOVawlC",
+ "fileName": "Ремука — дизайн-система",
+ "updated": "2026-12-06",
+ "widths": [
+  1440,
+  1024,
+  390
+ ],
+ "notes": [
+  "The single source of truth for manifest.figmaNodeId. A key must exist for every state the harness can produce and for every viewport; null means 'no unambiguous frame', never 'try the 1440 node'.",
+  "1440 panel states map to the Deck/Panel child nodes compared in figma-map.json (165:41429, 165:44068, 165:46867, 165:49665, 165:52464, 165:55301), not to the 165:38892/165:41489/… section frames from §19.",
+  "390 panel states map to the full-height 390 frames from §19: 166:80904 (empty), 166:80684 (list), 166:80965 (theme), 166:81223 (check), 166:81480 (drag). There is no 390 sorter-selected frame.",
+  "Stage states use the §12.2/§19 per-viewport nodes. stage-last has only the 1440 frame (168:731); EN has 1440 (174:156368) and 390 (174:156373); 4:3 has 1440 (167:2888) and 1024 (167:2982).",
+  "There are no 1024 panel frames in §19, so every 1024 panel entry is null. PDF and inspector frames exist only at 1440: their 1024/390 entries are null.",
+  "Dark/graphite and EN panel variants, sorter-off-format and the notes popup have no unambiguous matching frame (the dark frames describe the dark UI, not Graphite deck theme on the light UI), so they stay null.",
+  "gallery 1440 maps to the full frame 166:31445 because the app shot is a full viewport; figma-map.json compares its Dialog child 166:31470 after cropping. gallery 390 maps to 166:82132 and gallery 1024 to null."
+ ],
+ "nodes": {
+  "panel-empty": {
+   "1440": "165:41429",
+   "1024": null,
+   "390": "166:80904"
+  },
+  "panel-list": {
+   "1440": "165:44068",
+   "1024": null,
+   "390": "166:80684"
+  },
+  "sorter-selected": {
+   "1440": "165:46867",
+   "1024": null,
+   "390": null
+  },
+  "sorter-drag": {
+   "1440": "165:49665",
+   "1024": null,
+   "390": "166:81480"
+  },
+  "panel-theme": {
+   "1440": "165:52464",
+   "1024": null,
+   "390": "166:80965"
+  },
+  "panel-check": {
+   "1440": "165:55301",
+   "1024": null,
+   "390": "166:81223"
+  },
+  "gallery": {
+   "1440": "166:31445",
+   "1024": null,
+   "390": "166:82132"
+  },
+  "inspector": {
+   "1440": "166:32150",
+   "1024": null,
+   "390": null
+  },
+  "pdf-ready": {
+   "1440": "166:51914",
+   "1024": null,
+   "390": null
+  },
+  "pdf-progress": {
+   "1440": "166:52049",
+   "1024": null,
+   "390": null
+  },
+  "pdf-error": {
+   "1440": "166:52211",
+   "1024": null,
+   "390": null
+  },
+  "pdf-no-slides": {
+   "1440": "166:52353",
+   "1024": null,
+   "390": null
+  },
+  "pdf-no-plan": {
+   "1440": "166:52500",
+   "1024": null,
+   "390": null
+  },
+  "stage-presenter": {
+   "1440": "167:2796",
+   "1024": "167:2948",
+   "390": "167:3065"
+  },
+  "stage-audience": {
+   "1440": "167:2772",
+   "1024": "167:2939",
+   "390": "167:3056"
+  },
+  "stage-last": {
+   "1440": "168:731",
+   "1024": null,
+   "390": null
+  },
+  "stage-presenter-4x3": {
+   "1440": "167:2888",
+   "1024": "167:2982",
+   "390": null
+  },
+  "stage-presenter-en": {
+   "1440": "174:156368",
+   "1024": null,
+   "390": "174:156373"
+  },
+  "stage-presenter-graphite": {
+   "1440": null,
+   "1024": null,
+   "390": null
+  },
+  "panel-list-graphite": {
+   "1440": null,
+   "1024": null,
+   "390": null
+  },
+  "panel-list-4x3": {
+   "1440": null,
+   "1024": null,
+   "390": null
+  },
+  "panel-list-en": {
+   "1440": null,
+   "1024": null,
+   "390": null
+  },
+  "sorter-off-format": {
+   "1440": null,
+   "1024": null,
+   "390": null
+  },
+  "notes": {
+   "1440": "169:2678",
+   "1024": null,
+   "390": null
+  }
+ }
+}

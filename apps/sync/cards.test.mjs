@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backTextKey } from "@remo/model";
+import { backTextKey, notesTextKey } from "@remo/model";
 import { Y } from "./y.mjs";
 import { CardError, convertToCards, orderBetween } from "./cards.mjs";
 
@@ -26,6 +26,9 @@ function boardWithNotes(count = 2) {
     const back = new Y.Text();
     back.insert(0, `Back ${index}`);
     texts.set(backTextKey(id), back);
+    const notes = new Y.Text();
+    notes.insert(0, `Notes ${index}`);
+    texts.set(notesTextKey(id), notes);
   }
   return { ydoc, ids };
 }
@@ -93,6 +96,11 @@ describe("convertToCards", () => {
     expect(cards[0].agent).toMatchObject({ id: "a1", taskId: "t1", skill: "cards" });
     expect(cards[0].x).toBeGreaterThanOrEqual(100);
     expect(ydoc.getMap("texts").get(cards[0].id).toString()).toBe("Title 0\nDetails 0");
+    // Notes travel because a card can be a slide; the source keeps its own copy.
+    expect(
+      ydoc.getMap("texts").get(notesTextKey(result.created[0].id)).toString(),
+    ).toBe("Notes 0");
+    expect(ydoc.getMap("texts").get(notesTextKey(ids[0])).toString()).toBe("Notes 0");
     expect(widgets.filter((widget) => widget.type === "sticky_note")).toHaveLength(2);
   });
 
@@ -113,6 +121,10 @@ describe("convertToCards", () => {
     expect(ydoc.getMap("texts").has(ids[0])).toBe(false);
     // A card has one text; the back side does not travel with a move (ADR-320).
     expect(ydoc.getMap("texts").has(backTextKey(ids[0]))).toBe(false);
+    // Notes did travel to the card under its new id, and the source key is gone.
+    const movedNotes = ydoc.getMap("texts").get(notesTextKey(result.created[0].id));
+    expect(movedNotes.toString()).toBe("Notes 0");
+    expect(ydoc.getMap("texts").has(notesTextKey(ids[0]))).toBe(false);
 
     const placements = kanban.get("cards");
     expect(placements.size).toBe(2);
@@ -167,12 +179,15 @@ describe("convertToCards", () => {
       mode: "move",
     });
     expect(ydoc.getMap("texts").has(backTextKey(ids[0]))).toBe(false);
+    expect(ydoc.getMap("texts").has(notesTextKey(ids[0]))).toBe(false);
     expect(undo.undoStack.length).toBe(1);
 
     undo.undo();
     expect(ydoc.getMap("widgets").get(ids[0])).toBeDefined();
     expect(ydoc.getMap("texts").get(ids[0]).toString()).toContain("Title 0");
     expect(ydoc.getMap("texts").get(backTextKey(ids[0])).toString()).toBe("Back 0");
+    expect(ydoc.getMap("texts").get(notesTextKey(ids[0])).toString()).toBe("Notes 0");
+    expect(ydoc.getMap("texts").has(notesTextKey(result.created[0].id))).toBe(false);
     expect(ydoc.getMap("widgets").get(result.created[0].id)).toBeUndefined();
   });
 });

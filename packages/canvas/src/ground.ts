@@ -1,4 +1,5 @@
 import { CARD_WHITE, FRAME_BODY_ALPHA, groundOf, stickyFill, type Widget } from "@remo/model";
+import type { DeckPaint } from "./deck";
 import type { CanvasPalette } from "./palette";
 
 /**
@@ -17,6 +18,12 @@ export interface GroundOptions {
   fill?: string;
   /** Resolves a parent, so a caption inside a frame knows it lies on the frame's body. */
   resolve?: (id: string) => Widget | undefined;
+  /**
+   * The deck context (ADR-337): a slide frame's body is the deck paper, opaque, and its
+   * children lie on that paper. Absent for a room without a deck theme, so ordinary
+   * boards keep the 75 % frame body over the canvas.
+   */
+  deck?: DeckPaint;
 }
 
 /** The surface under `widget`: its own fill, else its container's, else the canvas. */
@@ -27,17 +34,22 @@ export function groundOfWidget(
 ): string {
   const canvas = palette.canvas;
   if (widget.type === "frame") {
-    // A frame is a container: its body covers the canvas at 75 %, so it follows the theme.
+    // A slide frame is the deck paper, opaque; an ordinary frame covers the canvas at
+    // 75 %, so it follows the UI theme (ADR-337).
+    if (options.deck?.slideIds.has(widget.id)) {
+      return groundOf({ container: options.deck.paper, containerAlpha: 1, canvas });
+    }
     return groundOf({ container: palette.paper, containerAlpha: FRAME_BODY_ALPHA, canvas });
   }
   const fill = options.fill ?? ownFillOf(widget, palette);
   const parent =
     widget.parentId && options.resolve ? options.resolve(widget.parentId) : undefined;
   if (parent?.type === "frame") {
+    const slide = options.deck?.slideIds.has(parent.id);
     return groundOf({
       fill,
-      container: palette.paper,
-      containerAlpha: FRAME_BODY_ALPHA,
+      container: slide ? options.deck!.paper : palette.paper,
+      containerAlpha: slide ? 1 : FRAME_BODY_ALPHA,
       canvas,
     });
   }

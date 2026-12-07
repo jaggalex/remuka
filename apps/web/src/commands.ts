@@ -103,7 +103,7 @@ export interface Shortcut {
 export type CommandSurface = "menu" | "panel" | "header" | "palette";
 
 /** What a command is for, and therefore which menu it appears in (ADR-266 §1.1). */
-export type CommandIntent = "invite" | "run" | "agent" | "room" | "account" | "canvas" | "help";
+export type CommandIntent = "invite" | "run" | "agent" | "room" | "account" | "canvas" | "deck" | "help";
 
 /**
  * The group a canvas menu row belongs to, in the order the mockup reads them
@@ -178,7 +178,9 @@ export type ChromeAbility =
   /** The person may create objects on the canvas (T8 «More»). */
   | "create"
   /** The person may take part in comments (T8 «More»). */
-  | "comment";
+  | "comment"
+  /** The room has at least one slide: the run action starts instead of explaining. */
+  | "deckSlides";
 
 /**
  * The chrome command's world: flags it may read and the one way to run a command.
@@ -405,6 +407,7 @@ const GROUP_ORDER: Record<CommandIntent, readonly string[]> = {
   room: ["main", "document", "add", "danger"],
   account: ["main", "view", "people", "help", "session", "danger"],
   canvas: ["create"],
+  deck: ["main"],
   help: ["main"],
 };
 

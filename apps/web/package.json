@@ -13,6 +13,7 @@
     "@remo/brand": "workspace:*",
     "@remo/canvas": "workspace:*",
     "@remo/consent": "workspace:*",
+    "@remo/deck": "workspace:*",
     "@remo/doc": "workspace:*",
     "@remo/metrics": "workspace:*",
     "@remo/model": "workspace:*",

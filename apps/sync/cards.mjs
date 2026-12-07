@@ -8,7 +8,7 @@
  * (spec/skills/cards.md).
  */
 import { insertNewWidget } from "@remo/model/stacking";
-import { backTextKey } from "./answer-keys.mjs";
+import { backTextKey, notesTextKey } from "./answer-keys.mjs";
 import { Y } from "./y.mjs";
 import { growKanbanToFit } from "./kanban-size.mjs";
 
@@ -235,6 +235,19 @@ export function convertToCards(
       text.insert(0, item.text);
       ydoc.getMap("texts").set(id, text);
 
+      // A card can be a slide, so its notes travel with the conversion (ADR-337).
+      // Without this the `#notes` value would keep pointing at the source id after a
+      // move, an orphan the backup would preserve and no widget could show.
+      const sourceNotes = ydoc.getMap("texts").get(notesTextKey(item.sourceId));
+      if (sourceNotes instanceof Y.Text) {
+        const delta = sourceNotes.toDelta();
+        if (delta.length) {
+          const notes = sourceNotes instanceof Y.XmlText ? new Y.XmlText() : new Y.Text();
+          notes.applyDelta(delta);
+          ydoc.getMap("texts").set(notesTextKey(id), notes);
+        }
+      }
+
       if (targetInfo.kind === "kanban") {
         order = orderBetween(order, undefined);
         const placement = new Y.Map();
@@ -263,6 +276,9 @@ export function convertToCards(
         // A card has one text; the back side does not travel with a converted note
         // (ADR-320, out of scope), and an orphaned `#back` would stay in the backup.
         ydoc.getMap("texts").delete(backTextKey(item.sourceId));
+        // Notes did travel, under the card's id; the source key must not survive the
+        // move as an orphan (ADR-337).
+        ydoc.getMap("texts").delete(notesTextKey(item.sourceId));
       }
     }
   });

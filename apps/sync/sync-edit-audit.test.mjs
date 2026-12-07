@@ -80,6 +80,17 @@ describe("socket edit audit (ADR-175)", () => {
     expect(rows[0].after.fields).toContain("text");
   });
 
+  it("attributes a notes text to its widget, not to a suffixed object id", async () => {
+    const { rows, audit, doc, socket } = makeAudit();
+    const notes = new Y.Text();
+    notes.insert(0, "Speaker notes");
+    doc.transact(() => doc.getMap("texts").set("w1#notes", notes), socket);
+    await audit.flush();
+    expect(rows[0].after.objects).toContain("w1");
+    expect(rows[0].after.objects).not.toContain("w1#notes");
+    expect(rows[0].after.fields).toContain("text");
+  });
+
   it("keeps two sessions apart", async () => {
     const { rows, audit, doc, socket, authBySocket } = makeAudit();
     const other = {};

@@ -48,6 +48,7 @@ const INTENT_WHERE: Record<CommandIntent, TranslationKey> = {
   room: "board.menu",
   account: "account.menu",
   canvas: "menu.canvas",
+  deck: "deck.title",
   help: "help.title",
 };
 

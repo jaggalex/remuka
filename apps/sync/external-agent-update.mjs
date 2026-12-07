@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { CommandError } from "./command-error.mjs";
-import { backTextKey } from "./answer-keys.mjs";
+import { backTextKey, notesTextKey } from "./answer-keys.mjs";
 import { sharedDelta } from "./project.mjs";
 import { MAX_BATCH } from "./external-agent-command.mjs";
 
@@ -9,7 +9,14 @@ export const externalFingerprint = value => createHash("sha256").update(JSON.str
 
 export function objectRevision(doc, id) {
   const texts = doc.getMap("texts");
-  return externalFingerprint([doc.getMap("widgets").get(id), sharedDelta(texts.get(id)), sharedDelta(texts.get(backTextKey(id)))]);
+  // Notes are part of what an agent observed (ADR-337): a revision that ignored them
+  // would let an agent overwrite a note it never read.
+  return externalFingerprint([
+    doc.getMap("widgets").get(id),
+    sharedDelta(texts.get(id)),
+    sharedDelta(texts.get(backTextKey(id))),
+    sharedDelta(texts.get(notesTextKey(id))),
+  ]);
 }
 
 export function externalUpdateCommand(itemUpdate) {

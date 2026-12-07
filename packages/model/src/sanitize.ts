@@ -642,9 +642,18 @@ export function readWidget(raw: unknown, id: string): Widget | null {
     repair.drop("curve");
   }
 
-  // The back side is materialised from `texts[`${id}#back`]` (ADR-320); a client that
-  // writes these fields into the widget record is repaired, not believed.
-  for (const key of ["backContent", "backRuns", "backLines", "side"] as const) {
+  // The back side is materialised from `texts[`${id}#back`]` (ADR-320) and the notes
+  // from `texts[`${id}#notes`]` (ADR-337); a client that writes these fields into the
+  // widget record is repaired, not believed.
+  for (const key of [
+    "backContent",
+    "backRuns",
+    "backLines",
+    "notes",
+    "notesRuns",
+    "notesLines",
+    "side",
+  ] as const) {
     if (key in raw) repair.drop(key);
   }
 

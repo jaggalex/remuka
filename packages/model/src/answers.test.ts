@@ -4,6 +4,7 @@ import {
   backTextKey,
   frameIdOfAnswersKey,
   hasBackSide,
+  notesTextKey,
   sideOf,
   widgetIdOfTextKey,
 } from "./answers";
@@ -17,8 +18,19 @@ describe("two-sided sticky notes (ADR-320)", () => {
     expect(frameIdOfAnswersKey("title")).toBeNull();
     expect(frameIdOfAnswersKey("answers:")).toBeNull();
     expect(backTextKey("s1")).toBe("s1#back");
+    expect(notesTextKey("f1")).toBe("f1#notes");
     expect(widgetIdOfTextKey("s1#back")).toBe("s1");
+    expect(widgetIdOfTextKey("f1#notes")).toBe("f1");
     expect(widgetIdOfTextKey("s1")).toBe("s1");
+  });
+
+  it("rejects a malformed text key instead of inventing an object id", () => {
+    expect(widgetIdOfTextKey("")).toBeNull();
+    expect(widgetIdOfTextKey("#back")).toBeNull();
+    expect(widgetIdOfTextKey("#notes")).toBeNull();
+    // `#` is the registry separator, so a leftover one is not a widget id.
+    expect(widgetIdOfTextKey("sticky#1")).toBeNull();
+    expect(widgetIdOfTextKey("sticky#1#notes")).toBeNull();
   });
 
   it("treats whitespace as no back side", () => {

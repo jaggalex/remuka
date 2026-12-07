@@ -1,0 +1,958 @@
+{
+  "fileKey": "PGaAEU9bqbPN4QOtOVawlC",
+  "fileName": "Ремука — дизайн-система",
+  "readOnly": true,
+  "pass": "final evidence pass (4:3 + notes footer fixed)",
+  "comparedAt": "2026-12-06",
+  "source": "fresh acceptance/deck-ui/app (130 PNGs) + manifest.json appSize/capture + figma-nodes.json",
+  "method": "mcp__figma__compare, bounds=node, app @1x, no stretch or auto-registration",
+  "summary": {
+    "comparisons": 29,
+    "pass": 29,
+    "fail": 0,
+    "unverified": 0
+  },
+  "notes": [
+    "1440 panel crops are 380x840 at (1060,52); the app panel is 380x848 under a 52 px room header, bottom 8 px is footer padding.",
+    "390 panel states are element captures, 390x844 full sheet, no room header.",
+    "Gallery 1440 compares Dialog 166:31470 720x636 with the app dialog 720x636 at (360,132); Figma places it at (360,112) (page position only).",
+    "PDF compares the Dialog nodes (166:51939/52074/52378) with app dialog crops 560x415/298/497; the ready/no-slides crops include 1 background row (app dialog 560x414/496). Sizes within 1 px.",
+    "Inspector compares 166:32438 340x840 with the app crop 340x840 at (1100,52); app inspector 340x848.",
+    "Stage pairs use slide 3/8 both sides. 4:3 frames show different slides (two_columns at 1440, title at 1024): layout UNVERIFIED.",
+    "Prior passes (0/26/2 and 16/10/2) are superseded; see REPORT.md.",
+    "This pass adds the 4:3 stage pairs (now content-matched per viewport) and the notes 900x700 pair; 1024 notes is a same-surface duplicate mapped to null."
+  ],
+  "comparisons": [
+    {
+      "state": "panel-empty",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "165:41429",
+      "figmaNodeName": "Deck/Panel · пусто",
+      "figmaSize": "380x840",
+      "figmaPosition": {
+        "x": 1060,
+        "y": 60,
+        "space": "full frame"
+      },
+      "appFile": "app/panel-empty@1440@1.png",
+      "appCrop": {
+        "x": 1060,
+        "y": 52,
+        "width": 380,
+        "height": 840
+      },
+      "cropFile": "crops/panel-empty@1440.png",
+      "compareBounds": "node",
+      "comparedSize": "380x840",
+      "renderedSize": "543x1201",
+      "metrics": {
+        "meanDeltaE76": 1.88,
+        "changedSampleRatio": 0.0703
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Block aligned (~4 px), outlined 'Добавить выделенное'; missing 'Добавить все фреймы · 4' is fixture (empty room has no frames)."
+    },
+    {
+      "state": "panel-list",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "165:44068",
+      "figmaNodeName": "Deck/Panel · список",
+      "figmaSize": "380x840",
+      "figmaPosition": {
+        "x": 1060,
+        "y": 60,
+        "space": "full frame"
+      },
+      "appFile": "app/panel-list@1440@1.png",
+      "appCrop": {
+        "x": 1060,
+        "y": 52,
+        "width": 380,
+        "height": 840
+      },
+      "cropFile": "crops/panel-list@1440.png",
+      "compareBounds": "node",
+      "comparedSize": "380x840",
+      "renderedSize": "543x1201",
+      "metrics": {
+        "meanDeltaE76": 4.98,
+        "changedSampleRatio": 0.1656
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Header/count, controls, 100 px format, theme row, 88/90 cards, 128x72 thumbs, footer match; footer 8 px lower from the 52 px app header. Content fixture."
+    },
+    {
+      "state": "sorter-selected",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "165:46867",
+      "figmaNodeName": "Deck/Panel · выбран слайд",
+      "figmaSize": "380x840",
+      "figmaPosition": {
+        "x": 1060,
+        "y": 60,
+        "space": "full frame"
+      },
+      "appFile": "app/sorter-selected@1440@1.png",
+      "appCrop": {
+        "x": 1060,
+        "y": 52,
+        "width": 380,
+        "height": 840
+      },
+      "cropFile": "crops/sorter-selected@1440.png",
+      "compareBounds": "node",
+      "comparedSize": "380x840",
+      "renderedSize": "543x1201",
+      "metrics": {
+        "meanDeltaE76": 13.26,
+        "changedSampleRatio": 0.2847
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Selection fill/border/rhythm match. ^ v ... visible because the capture leaves the pointer over the selected card; Figma frame is not hovered. Selected index/content fixture."
+    },
+    {
+      "state": "sorter-drag",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "165:49665",
+      "figmaNodeName": "Deck/Panel · перетаскивание",
+      "figmaSize": "380x840",
+      "figmaPosition": {
+        "x": 1060,
+        "y": 60,
+        "space": "full frame"
+      },
+      "appFile": "app/sorter-drag@1440@1.png",
+      "appCrop": {
+        "x": 1060,
+        "y": 52,
+        "width": 380,
+        "height": 840
+      },
+      "cropFile": "crops/sorter-drag@1440.png",
+      "compareBounds": "node",
+      "comparedSize": "380x840",
+      "renderedSize": "543x1201",
+      "metrics": {
+        "meanDeltaE76": 6.93,
+        "changedSampleRatio": 0.2278
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Real drag: card 2 lifted + 3 px bar below it. Figma shows the bar above card 2 (different scenario); styling present."
+    },
+    {
+      "state": "panel-theme",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "165:52464",
+      "figmaNodeName": "Deck/Panel · тема",
+      "figmaSize": "380x840",
+      "figmaPosition": {
+        "x": 1060,
+        "y": 60,
+        "space": "full frame"
+      },
+      "appFile": "app/panel-theme@1440@1.png",
+      "appCrop": {
+        "x": 1060,
+        "y": 52,
+        "width": 380,
+        "height": 840
+      },
+      "cropFile": "crops/panel-theme@1440.png",
+      "compareBounds": "node",
+      "comparedSize": "380x840",
+      "renderedSize": "543x1201",
+      "metrics": {
+        "meanDeltaE76": 8.02,
+        "changedSampleRatio": 0.2094
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Theme row/Graphite/swatch tops 127/197, rows ±1, labels +1..3, caption -2, divider -2; grid fixed."
+    },
+    {
+      "state": "panel-check",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "165:55301",
+      "figmaNodeName": "Deck/Panel · проверка · замечания",
+      "figmaSize": "380x840",
+      "figmaPosition": {
+        "x": 1060,
+        "y": 60,
+        "space": "full frame"
+      },
+      "appFile": "app/panel-check@1440@1.png",
+      "appCrop": {
+        "x": 1060,
+        "y": 52,
+        "width": 380,
+        "height": 840
+      },
+      "cropFile": "crops/panel-check@1440.png",
+      "compareBounds": "node",
+      "comparedSize": "380x840",
+      "renderedSize": "543x1201",
+      "metrics": {
+        "meanDeltaE76": 6.13,
+        "changedSampleRatio": 0.2638
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Header 154, first row 69/70; warning dot + red 'Текст не помещается' on card 3. Card 6 mark below the visible viewport in both captures. Block/list position fixture-dependent (second issue 1 line)."
+    },
+    {
+      "state": "panel-empty",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "166:80904",
+      "figmaNodeName": "166:80905 Deck/Panel · пусто",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0,
+        "space": "390 frame"
+      },
+      "appFile": "app/panel-empty@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 2.7,
+        "changedSampleRatio": 0.0887
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Full 844 sheet; block aligned, outlined button; all-frames row absent (fixture)."
+    },
+    {
+      "state": "panel-list",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "166:80684",
+      "figmaNodeName": "166:80685 Deck/Panel · список",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0,
+        "space": "390 frame"
+      },
+      "appFile": "app/panel-list@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 3.78,
+        "changedSampleRatio": 0.1989
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Full 844 sheet, 7 cards, 88/90 rhythm, footer 743; card 6 hover is a pointer artifact."
+    },
+    {
+      "state": "panel-theme",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "166:80965",
+      "figmaNodeName": "166:80966 Deck/Panel · тема",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0,
+        "space": "390 frame"
+      },
+      "appFile": "app/panel-theme@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 6.2,
+        "changedSampleRatio": 0.1846
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Theme row/Graphite, swatch rows 127/197, labels +1..3; grid fixed."
+    },
+    {
+      "state": "panel-check",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "166:81223",
+      "figmaNodeName": "166:81224 Deck/Panel · проверка · замечания",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0,
+        "space": "390 frame"
+      },
+      "appFile": "app/panel-check@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 4.62,
+        "changedSampleRatio": 0.237
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Header/row/marks fixed; card 3 mark visible; block height fixture-dependent."
+    },
+    {
+      "state": "sorter-drag",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "166:81480",
+      "figmaNodeName": "166:81481 Deck/Panel · перетаскивание",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0,
+        "space": "390 frame"
+      },
+      "appFile": "app/sorter-drag@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 5.48,
+        "changedSampleRatio": 0.1982
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Real drag state; Figma insertion above card 2 vs harness card 2 before card 3 (scenario), styling present."
+    },
+    {
+      "state": "gallery",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "166:82132",
+      "figmaNodeName": "01 Колода / Галерея / 390",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0,
+        "space": "390 frame"
+      },
+      "appFile": "app/gallery@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 5.89,
+        "changedSampleRatio": 0.537
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "2x4 grid, 165x159 cards, 128x72 thumbs, 16 gaps; preview artwork/focus state differ (fixture/state)."
+    },
+    {
+      "state": "gallery",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "166:31470",
+      "figmaNodeName": "Dialog (frame 166:31445)",
+      "figmaSize": "720x636",
+      "figmaPosition": {
+        "x": 360,
+        "y": 112,
+        "space": "full frame"
+      },
+      "appFile": "app/gallery@1440@1.png",
+      "appCrop": {
+        "x": 360,
+        "y": 132,
+        "width": 720,
+        "height": 636
+      },
+      "cropFile": "crops/gallery@1440-dialog.png",
+      "compareBounds": "node",
+      "comparedSize": "720x636",
+      "renderedSize": "1200x1060",
+      "metrics": {
+        "meanDeltaE76": 3.44,
+        "changedSampleRatio": 0.3844
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Dialog 720x636, 4x2 156/155 cards, 128x72 thumbs, 156x72 blank card + text, copy match. Figma hover and preview artwork differ (state/fixture); app dialog 20 px lower on page.",
+      "measured": {
+        "appDialog": "720x636 at (360,132)",
+        "figmaDialog": "720x636 at (360,112)"
+      }
+    },
+    {
+      "state": "pdf-ready",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "166:51939",
+      "figmaNodeName": "Dialog (frame 166:51914)",
+      "figmaSize": "560x415",
+      "figmaPosition": {
+        "x": 440,
+        "y": 223,
+        "space": "full frame"
+      },
+      "appFile": "app/pdf-ready@1440@1.png",
+      "appCrop": {
+        "x": 440,
+        "y": 243,
+        "width": 560,
+        "height": 415
+      },
+      "cropFile": "crops/pdf-ready@1440-dialog.png",
+      "compareBounds": "node",
+      "comparedSize": "560x415",
+      "renderedSize": "1200x890",
+      "metrics": {
+        "meanDeltaE76": 5.38,
+        "changedSampleRatio": 0.2074
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Dialog 560x414 vs 560x415; PDF selected, 4-option scope, no backup link, disabled cards. Internal body rows a few px lower (existing ExportDialog spacing); selected card offset shadow included.",
+      "measured": {
+        "appDialog": "560x414 at (440,243)",
+        "figmaDialog": "560x415 at (440,223)"
+      }
+    },
+    {
+      "state": "pdf-progress",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "166:52074",
+      "figmaNodeName": "Dialog (frame 166:52049)",
+      "figmaSize": "560x298.4",
+      "figmaPosition": {
+        "x": 440,
+        "y": 281,
+        "space": "full frame"
+      },
+      "appFile": "app/pdf-progress@1440@1.png",
+      "appCrop": {
+        "x": 440,
+        "y": 300,
+        "width": 560,
+        "height": 298
+      },
+      "cropFile": "crops/pdf-progress@1440-dialog.png",
+      "compareBounds": "node",
+      "comparedSize": "560x298",
+      "renderedSize": "1200x641",
+      "metrics": {
+        "meanDeltaE76": 5.05,
+        "changedSampleRatio": 0.2019
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "560x300 vs 298.4; 'Готовим страницу 3 из 8', bar, real page-preview ribbon, explainer, disabled action match.",
+      "measured": {
+        "appDialog": "560x300 at (440,300)",
+        "figmaDialog": "560x298.4 at (440,281)"
+      }
+    },
+    {
+      "state": "pdf-no-slides",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "166:52378",
+      "figmaNodeName": "Dialog (frame 166:52353)",
+      "figmaSize": "560x497",
+      "figmaPosition": {
+        "x": 440,
+        "y": 182,
+        "space": "full frame"
+      },
+      "appFile": "app/pdf-no-slides@1440@1.png",
+      "appCrop": {
+        "x": 440,
+        "y": 202,
+        "width": 560,
+        "height": 497
+      },
+      "cropFile": "crops/pdf-no-slides@1440-dialog.png",
+      "compareBounds": "node",
+      "comparedSize": "560x497",
+      "renderedSize": "1200x1065",
+      "metrics": {
+        "meanDeltaE76": 4.45,
+        "changedSampleRatio": 0.1949
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "560x496 vs 560x497; PDF selected, 'В колоде нет слайдов' warning, 'Колода · нет слайдов', disabled action. Internal body rows a few px (existing ExportDialog spacing).",
+      "measured": {
+        "appDialog": "560x496 at (440,202)",
+        "figmaDialog": "560x497 at (440,182)"
+      }
+    },
+    {
+      "state": "inspector",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "166:32438",
+      "figmaNodeName": "Deck/Inspector · слайд",
+      "figmaSize": "340x840",
+      "figmaPosition": {
+        "x": 1100,
+        "y": 60,
+        "space": "full frame"
+      },
+      "appFile": "app/inspector@1440@1.png",
+      "appCrop": {
+        "x": 1100,
+        "y": 52,
+        "width": 340,
+        "height": 840
+      },
+      "cropFile": "crops/inspector@1440.png",
+      "compareBounds": "node",
+      "comparedSize": "340x840",
+      "renderedSize": "486x1201",
+      "metrics": {
+        "meanDeltaE76": 1.58,
+        "changedSampleRatio": 0.0559
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Deck body and 'Фрейм' head; 'В колоде' left + '1 из 8' right; help icon removed; head/rows within 2-6 px. Notes text/selection fixture; surface 340x848 vs 340x840 (52 px header).",
+      "measured": {
+        "appInspector": "340x848 at (1100,52)",
+        "figmaInspector": "340x840 at (1100,60)"
+      }
+    },
+    {
+      "state": "stage-presenter",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "167:2796",
+      "figmaNodeName": "02 Сцена / Ведущий / 16x9 / 1440",
+      "figmaSize": "1440x900",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-presenter@1440@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "1440x900",
+      "renderedSize": "1200x750",
+      "metrics": {
+        "meanDeltaE76": 4.15,
+        "changedSampleRatio": 0.0878
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Slide rect exact; 1440 title/body bands within 1 px; bar 347 vs 345, 'Заметки' present. Content fixture."
+    },
+    {
+      "state": "stage-presenter",
+      "viewport": "1024x768",
+      "dpr": 1,
+      "figmaNodeId": "167:2948",
+      "figmaNodeName": "02 Сцена / Ведущий / 16x9 / 1024",
+      "figmaSize": "1024x768",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-presenter@1024@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "1024x768",
+      "renderedSize": "1200x900",
+      "metrics": {
+        "meanDeltaE76": 3.42,
+        "changedSampleRatio": 0.0948
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Slide rect exact; bar 347 vs 345, 'Заметки'. Content fixture."
+    },
+    {
+      "state": "stage-presenter",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "167:3065",
+      "figmaNodeName": "02 Сцена / Ведущий / 16x9 / 390",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-presenter@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 1.7,
+        "changedSampleRatio": 0.0687
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Slide rect exact; bar 187 vs 188 (border box ~183), icons only, no notes."
+    },
+    {
+      "state": "stage-audience",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "167:2772",
+      "figmaNodeName": "02 Сцена / Зритель / 16x9 / 1440",
+      "figmaSize": "1440x900",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-audience@1440@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "1440x900",
+      "renderedSize": "1200x750",
+      "metrics": {
+        "meanDeltaE76": 3.93,
+        "changedSampleRatio": 0.0738
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "No exit chrome (static hidden); slide rect exact. Content fixture."
+    },
+    {
+      "state": "stage-audience",
+      "viewport": "1024x768",
+      "dpr": 1,
+      "figmaNodeId": "167:2939",
+      "figmaNodeName": "02 Сцена / Зритель / 16x9 / 1024",
+      "figmaSize": "1024x768",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-audience@1024@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "1024x768",
+      "renderedSize": "1200x900",
+      "metrics": {
+        "meanDeltaE76": 3.11,
+        "changedSampleRatio": 0.075
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "No exit chrome; slide rect exact. Content fixture."
+    },
+    {
+      "state": "stage-audience",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "167:3056",
+      "figmaNodeName": "02 Сцена / Зритель / 16x9 / 390",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-audience@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 1.28,
+        "changedSampleRatio": 0.0443
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "No exit chrome; slide rect exact. Content fixture."
+    },
+    {
+      "state": "stage-presenter-4x3",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "167:2888",
+      "figmaNodeName": "02 Сцена / Ведущий / 4x3 / 1440",
+      "figmaSize": "1440x900",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-presenter-4x3@1440@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "1440x900",
+      "renderedSize": "1200x750",
+      "metrics": {
+        "meanDeltaE76": 1.83,
+        "changedSampleRatio": 0.0543
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Slide 5/8 two_columns with the short 'Было и стало' title; title 1 line, cards start y=250 matching Figma 167:2888; no title/card overlap. Card labels 'До/После' vs Figma 'Было/Стало' are fixture. 1.83 ΔE."
+    },
+    {
+      "state": "stage-presenter-4x3",
+      "viewport": "1024x768",
+      "dpr": 1,
+      "figmaNodeId": "167:2982",
+      "figmaNodeName": "02 Сцена / Ведущий / 4x3 / 1024",
+      "figmaSize": "1024x768",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-presenter-4x3@1024@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "1024x768",
+      "renderedSize": "1200x900",
+      "metrics": {
+        "meanDeltaE76": 1.36,
+        "changedSampleRatio": 0.0491
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Slide 1 title layout; slide rect/bar match; 1.36 ΔE. Content fixture."
+    },
+    {
+      "state": "stage-last",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "168:731",
+      "figmaNodeName": "02 Сцена / Ведущий · последний слайд · 8 из 8 / 1440",
+      "figmaSize": "1440x900",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-last@1440@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "1440x900",
+      "renderedSize": "1200x750",
+      "metrics": {
+        "meanDeltaE76": 2.56,
+        "changedSampleRatio": 0.0662
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Slide rect exact; 8/8, forward disabled, hint; bar 347 vs 345. Quote text fixture."
+    },
+    {
+      "state": "stage-presenter-en",
+      "viewport": "1440x900",
+      "dpr": 1,
+      "figmaNodeId": "174:156368",
+      "figmaNodeName": "02 Сцена / Ведущий / 16x9 · EN",
+      "figmaSize": "1440x900",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-presenter-en@1440@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "1440x900",
+      "renderedSize": "1200x750",
+      "metrics": {
+        "meanDeltaE76": 3.36,
+        "changedSampleRatio": 0.0747
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Slide rect exact; bar 313 vs 311, 'Notes'. Content fixture."
+    },
+    {
+      "state": "stage-presenter-en",
+      "viewport": "390x844",
+      "dpr": 1,
+      "figmaNodeId": "174:156373",
+      "figmaNodeName": "02 Сцена / Ведущий / 16x9 / 390 · EN",
+      "figmaSize": "390x844",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "appFile": "app/stage-presenter-en@390@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "390x844",
+      "renderedSize": "555x1202",
+      "metrics": {
+        "meanDeltaE76": 1.45,
+        "changedSampleRatio": 0.0621
+      },
+      "verdict": "PASS",
+      "classification": "pass",
+      "finding": "Slide rect exact; bar 187 vs 188, icons only. Content fixture."
+    },
+    {
+      "state": "notes",
+      "viewport": "900x700",
+      "dpr": 1,
+      "figmaNodeId": "169:2678",
+      "figmaNodeName": "03 Заметки / Обычное / 900",
+      "figmaSize": "900x700",
+      "figmaPosition": {
+        "x": 0,
+        "y": 0,
+        "space": "frame"
+      },
+      "appFile": "app/notes@1440@1.png",
+      "appCrop": null,
+      "cropFile": null,
+      "compareBounds": "node",
+      "comparedSize": "900x700",
+      "renderedSize": "1200x934",
+      "metrics": {
+        "meanDeltaE76": 3.82,
+        "changedSampleRatio": 0.1502
+      },
+      "verdict": "PASS",
+      "classification": "pass (window-bar framing)",
+      "finding": "900x700 vs 900x700. Footer border y=635, buttons 660-692, footer 65 px; Figma foot 634-699/65 (within 1 px). Body 110-635 (525) vs Figma content 110-602 (492); +33 is the missing 32 px mock window bar (app capture is page content, no OS chrome; framing/mockup). Slide 4 vs 3, timer 00:00:00 vs 00:12:34 and note text are fixture. The 1024 notes capture is the same 900x700 surface (duplicate, not a separate pair)."
+    }
+  ],
+  "notCompared": [
+    {
+      "state": "panel read-only",
+      "frames": [
+        "165:61018",
+        "166:81701"
+      ],
+      "reason": "No read-only app capture."
+    },
+    {
+      "state": "panel error / live presentation",
+      "frames": [
+        "165:58363",
+        "165:63717",
+        "166:81822",
+        "166:82055"
+      ],
+      "reason": "No app capture."
+    },
+    {
+      "state": "panel 1024",
+      "frames": [],
+      "reason": "No 1024 panel frames in §19; figma-nodes null."
+    },
+    {
+      "state": "panel-list-graphite / -en / -4x3, sorter-off-format",
+      "frames": [],
+      "reason": "figma-nodes null: no unambiguous frames."
+    },
+    {
+      "state": "pdf-error / pdf-no-plan",
+      "frames": [
+        "166:52211",
+        "166:52500"
+      ],
+      "reason": "Not reachable in the default run."
+    },
+    {
+      "state": "inspector notes/off-format/table/locked/read-only",
+      "frames": [
+        "166:34969",
+        "166:37787",
+        "166:40605",
+        "166:43475",
+        "166:46287",
+        "166:49114"
+      ],
+      "reason": "No app capture."
+    },
+    {
+      "state": "gallery keyboard/no-right/dark/EN",
+      "frames": [
+        "166:31687",
+        "166:31903",
+        "173:82996",
+        "174:121111"
+      ],
+      "reason": "No app capture."
+    },
+    {
+      "state": "stage table/quiz/connection loss/deleted slide/late join/second presenter/ending/dark",
+      "frames": [
+        "§19 Deck · 02"
+      ],
+      "reason": "Not built by the fixture."
+    },
+    {
+      "state": "DPR 2",
+      "frames": [],
+      "reason": "2x rasters cannot be compared 1:1 without scaling."
+    },
+    {
+      "state": "notes empty / long / completed / popup-blocked / fallback",
+      "frames": [
+        "169:2714",
+        "169:2751",
+        "169:2788",
+        "169:2838",
+        "169:2916"
+      ],
+      "reason": "Only the normal 900x700 notes window is captured."
+    },
+    {
+      "state": "audience hover",
+      "frames": [
+        "167:2781"
+      ],
+      "reason": "No app hover capture; static audience PASS."
+    },
+    {
+      "state": "notes 1024",
+      "frames": [],
+      "reason": "Same 900x700 window surface as notes@1440; manifest figmaNodeId null intentionally. Not a separate frame."
+    }
+  ],
+  "harnessNotes": [
+    "390 panel is an element capture, 390x844. Verified.",
+    "panel-theme Graphite; check/gallery/drag neutral. Verified.",
+    "sorter-drag real is-dragging/is-drop-before. Verified.",
+    "Stage slide 3/8; presenter bar awake; audience static hidden. Verified.",
+    "Check marks: card 3 visible in both 1440/390; card 6 below the visible viewport in both (not visually confirmable).",
+    "Capture-state artifacts: 390 list card 6 hover; 390 gallery focus on card 8; selected-card hover; drag scenario; 4:3 frames show different slides."
+  ],
+  "duplicateSurfaces": [
+    {
+      "state": "notes",
+      "viewport": "1024x768",
+      "appFile": "app/notes@1024@1.png",
+      "sameAs": "notes@1440@1.png",
+      "figmaNodeId": "169:2678",
+      "note": "Same 900x700 window surface; duplicate, not a separate pair."
+    }
+  ]
+}

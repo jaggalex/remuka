@@ -14,6 +14,23 @@ import { applyBoardBackup, assetOutcome } from "./backup-restore.mjs";
 import { Y } from "./y.mjs";
 
 /**
+ * The scopes an export job accepts (ADR-071, ADR-337).
+ *
+ * A deck handout is a PDF by definition: one page per slide with the deck format's
+ * page size, so `deck` never pairs with a PNG. The table and quiz rendering happen in
+ * the client; the job is still the one audit and entitlement door.
+ */
+export const EXPORT_SCOPES = Object.freeze(["selection", "frame", "board", "deck"]);
+
+/** The `422` code for a bad request, or null when the pair is acceptable. */
+export function exportRequestProblem(scope, format) {
+  if (!EXPORT_SCOPES.includes(scope)) return "BAD_SCOPE";
+  if (!["png", "pdf"].includes(format)) return "BAD_FORMAT";
+  if (scope === "deck" && format !== "pdf") return "BAD_FORMAT";
+  return null;
+}
+
+/**
  * The request body of a backup with images (§5.3).
  *
  * The 200 MiB ceiling is measured on the bytes themselves, and base64 adds a third:
@@ -419,14 +436,10 @@ export function createExportRoutes({
       const body = (await readJsonBody(request)) ?? {};
       const scope = String(body.scope ?? "");
       const format = String(body.format ?? "");
-      if (!["selection", "frame", "board"].includes(scope)) {
+      const problem = exportRequestProblem(scope, format);
+      if (problem) {
         response.writeHead(422, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ error: "BAD_SCOPE" }));
-        return true;
-      }
-      if (!["png", "pdf"].includes(format)) {
-        response.writeHead(422, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ error: "BAD_FORMAT" }));
+        response.end(JSON.stringify({ error: problem }));
         return true;
       }
       if (!access.resolved.access.capabilities.includes("board.export")) {

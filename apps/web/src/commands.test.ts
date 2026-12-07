@@ -320,8 +320,9 @@ describe("the chrome registry", () => {
       expect(command.title, command.id).toBeTruthy();
       expect(command.synonyms.ru.length, `${command.id} ru`).toBeGreaterThan(0);
       expect(command.synonyms.en.length, `${command.id} en`).toBeGreaterThan(0);
-      // Canvas creation rows live in the rail and the search, not in a header menu.
-      if (command.intent === "canvas") {
+      // Canvas creation rows live in the rail and the search, not in a header menu;
+      // the deck toggle is a palette/rail command too (ADR-337 amendment).
+      if (command.intent === "canvas" || command.intent === "deck") {
         expect(command.surfaces, command.id).toEqual(["palette"]);
       } else if (command.id === "account.allRooms") {
         // The palette exposes the same destination once via home.open.

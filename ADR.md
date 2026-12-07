@@ -12636,3 +12636,303 @@ the product needs it, that ADR comes before the code.
   with no title; two concurrent changes to the same slug leave one winner; backfill gives
   every existing board one unique ASCII address; a deleted room's address does not resolve;
   no room link emits `?room=`.
+
+## ADR-337: A deck is a room mode with one format, one paper and a clean stage
+
+**Status:** accepted (2026-12-06). Owner decisions, corrected after the code audit:
+clean stage for deck slides, deck-level format, one deck paper, agent corrections in
+place, multi-page PDF. Scope: the first deck release; the UI brief is
+`remuka-internal/delivery/deck/DESIGNER-BRIEF.md`. Supersedes the open questions in
+ADR-200 §“notes” and the deck-export line in ADR-326 §8.
+
+**Context.** Presentation already has the right skeleton. The order is document state
+(`presentation: Y.Array<string>`, ADR-108) with `presentation_configured` separating “never
+edited” from “deliberately empty” (ADR-165); the live “who is presenting” state is
+awareness, one presenter at a time (ADR-152); any widget can be a slide, a table section is
+shown cell by cell and a quiz card by card (ADR-200, ADR-326). The camera fits a slide
+locally, so followers never mirror a pixel viewport.
+
+What is missing is the product around that skeleton: a slide has no format or quiet stage,
+a deck has no notes, paper or layouts, and an agent cannot read or reorder a deck, write
+Markdown, name an object or place a picture. The owner’s answers and the code audit changed
+three parts of the earlier plan:
+
+1. A per-frame `format` field duplicates geometry and fights resize, rotation and
+   `growFramesAround`; one deck per room needs one format, not a field per frame.
+2. A frame does not paint `style.fillColor`. `groundOfWidget` always reads `palette.paper`
+   for a frame and its children, so a paper stored in the frame would not colour the slide
+   or set Auto ink. A deck paper has to be a render context; bulk repainting frame fills
+   would be a content mutation with locks and undo.
+3. A `#notes` text is not free: audit, clipboard, backup restore, deletion and the agent
+   revision all read `texts` keys. Without one registry the notes are orphaned, dropped on
+   restore or silently overwritten by an agent.
+
+**Decision.**
+
+- **One deck, one format.** The deck is a room mode, not an entity: `presentation` plus
+  `presentation_configured`, one deck per room. `meta.deck_format` is `"16:9"` (default) or
+  `"4:3"`; the canvas size is 1920 × 1080 or 1440 × 1080. The format is chosen in the deck
+  panel; the slide inspector shows it and changing it changes the deck, not one frame. A
+  new slide is a free frame created at the deck size. Any widget can still be a slide
+  (ADR-165): a sticky, a card, a table section or a frame of another size is fitted into
+  the deck format on the stage and the page. A slide frame that no longer matches the deck
+  size is flagged in the panel with “Привести к формату”, which resizes the frame; children
+  are not scaled automatically. There is **no** per-widget `format` field and therefore no
+  new widget field, read migration or resize/rotation guard.
+- **Order is still the document.** `presentation` remains the only order and
+  `presentation_configured` the only “edited” flag. The client writes the array locally as
+  today; the server exposes `board.deck.order` with the whole list for agents and API
+  callers, validates existing ids, de-duplicates, sets the flag and audits one action. A
+  missing slide is skipped on read; the order is not rewritten by the reader.
+- **Notes are one more text, not a new object.** A slide’s notes are a plain text under
+  `texts[<id>#notes]`; the key belongs to a small extra-text registry beside `#back`
+  (ADR-320). `readWidget` materialises `notes?: string` without storing it; the registry is
+  taught to audit, clipboard, backup restore, deletion, card conversion and the external
+  agent revision, so notes survive copy/restore and cannot be silently overwritten. Notes
+  are edited with `board.edit`; the UI shows them only to editors and the presenter. They
+  are in the room document, so anyone with room access, including a public-link visitor,
+  can read them by inspecting the document. This is the v1 limit; private notes need a
+  server table and a separate ADR.
+- **One deck paper, six presets later.** `meta.deck_paper` names the paper; the first
+  release ships one built-in paper (the light content paper). The paper is a **render
+  context**, not a fill stored on objects: the frame painter paints a slide with the deck
+  paper, `groundOfWidget` resolves the deck paper for a slide frame and its children, and
+  the stage and PDF use the same value. Auto ink therefore keeps contrast on light and dark
+  paper. A theme change is one meta write and repaints every slide without touching object
+  fills, locks or undo. The six paper presets are a later addition to the same table; the
+  accent is a layout value applied at creation and is not a live role, so existing accents
+  keep their colour when the paper changes.
+- **Layouts are data, not components.** `@remo/deck` is a plain `.mjs` + types package, like
+  `@remo/agent-plan`, so the sync service and the web app read one source. It owns the
+  format sizes, the paper table, eight layout records (title, section, title+text, bullets,
+  two columns, image+text, big number, quote), one generic builder, `nextSlidePosition` and
+  the deterministic checks. A layout record carries slot boxes, types, limits and RU/EN
+  labels; the builder returns plan objects (absolute boxes and text) that the web applies as
+  ordinary widgets and the server applies through the existing creation commands. The type
+  scale is 88 / 56 / 40 / 28 with a 120 safe margin. Text limits are validated with a
+  conservative em estimate, not exact server font metrics: the shipped woff2 assets are
+  split by script and `loadFontsFromDir` silently falls back for mixed Cyrillic/Latin, so
+  exact wrapping is a browser/`render_view` check, not a server promise.
+- **The stage is a clean render scope.** When the presenter shows a deck slide, the canvas
+  renders the deck paper, the slide’s own subtree and the presenter’s cursor. It does not
+  render the grid, the frame body border, the frame label, selection handles, lock badges,
+  comment pins, reactions or other participants’ cursors. The slide is fitted into the safe
+  area; the presenter gets a presenter bar (previous/next, counter, notes, full screen,
+  stop) and the audience gets no chrome except a small “Выйти”. A table step keeps its cell
+  and header focus; a quiz step shows one card. The stage is the existing presentation
+  with a filtered widget list, `grid: "off"`, the deck paper and a `stage` flag that
+  suppresses frame chrome — not a second renderer. Full screen, “present from this slide”,
+  late join and the single-presenter check sit on the existing awareness state. Board
+  presentations of non-deck objects keep today’s behaviour. For deck slides the presenter
+  does not edit live and comments/cursors are hidden; this **amends ADR-108** (“the
+  presenter may edit live; the presenter’s cursor remains visible”) and **ADR-114**
+  (“presentation shows the current slide’s comments”) for the deck mode only. The
+  presenter’s cursor stays visible to the audience.
+- **Agents read with tools and write through the existing doors.** `list_slide_layouts`,
+  `get_deck` and `check_deck` are read tools, not commands: a command registry writes audit
+  rows, and a read must not. `add_slides` builds an append package and goes through the
+  existing `append_objects` path, so it inherits the in-document receipt, the HTTP
+  idempotency key, the all-or-nothing staging and the 200-object cap; it does not become a
+  third writer. `set_deck_order` and `set_slide_notes` are new commands. `append_objects`
+  and `update_objects` open `markdown`, `name` and `style`; an image is a separate
+  `create_image` path over `board.image.create` with an existing `fileId` (no upload), and
+  `read_objects` exposes `fileId` so an agent can reuse a room picture. The MCP schema and
+  the grant mode are the only gates, and a write tool is never exposed in `read_append`.
+  An agent corrects its own slide through `update_objects` with `expectedRevision`
+  (ADR-332); it never edits a human object. A full layout replacement is out of v1; if a
+  later version adds it, the old frame remains on the canvas unless an owned-delete lands.
+  This narrows the owner’s “old frame stays” to a future rebuild case; content corrections
+  no longer create a second frame.
+- **PDF is a handout, not a recording.** One page per slide in deck order; page size is the
+  deck format / 2 pt (16:9 → 960 × 540 pt = 13.33 × 7.5 in, 4:3 → 720 × 540 pt), the
+  picture is rendered at 2× and the page size is passed explicitly, not derived from the
+  pixel size. A table slide is one page with the whole table; a quiz slide is one page with
+  the **questions only**, even if the room has revealed answers. Notes, comments, cursors
+  and the presenter bar are never in the PDF. The export uses the existing export job,
+  entitlement and audit with a new `deck` scope; progress is per page and cancellable. The
+  agent cannot export a PDF. The quiz rule follows ADR-326 §3 (“the question is always the
+  front”); it is a deliberate deck-handout exception to ADR-320 §6, where a board export
+  uses the section’s confirmed side.
+- **Lifecycle is part of the feature.** `#notes`, `deck_paper`, `deck_format` and
+  `presentation_configured` survive backup and restore; restore’s meta allow-list and text
+  branches are extended, and the existing `#back` orphan is fixed by the same registry.
+  Clipboard and deletion know both suffixes; `objectRevision` hashes notes, so an agent
+  cannot overwrite a note it did not observe. `format` is not in the document, so no schema
+  or projection change is needed for it; `get_deck` reads the two meta values and the
+  order. No database schema version bump.
+- **Access is still decided on the room.** Deck edits (order, notes, paper, adding a slide)
+  need `board.edit`; starting the show needs `board.facilitate` (ADR-108/152); followers
+  need `board.read`. A public link is read-only and gets no PDF export. Every deck command
+  audits ids and counts, never note text. There is no per-slide or per-deck owner: “the
+  author” in the request means any editor.
+
+**Consequences.**
+
+- The format moved from the frame to the deck. The owner’s “format in the slide’s
+  Properties” is replaced by a deck-level control shown in the slide inspector; this is the
+  one place where the design brief and the earlier whiteboard deliberately differ. The
+  benefit is no widget field, no read migration and no fight with resize, rotation or frame
+  growth. A mixed-format deck is no longer representable; every page has one size.
+- The deck paper is the first content colour that is not a paint value. It requires a
+  `groundOfWidget`/painter/export/stage thread and an ink-matrix test; without it a dark
+  deck would compute Auto ink against the light theme paper and fail contrast. Six presets
+  are a later table, not a second palette.
+- The clean stage is a product change for deck slides: the presenter cannot edit live, and
+  comments/cursors are hidden. Board presentations keep ADR-108/114 exactly as they are.
+  This is a deliberate split, not a global presentation rewrite.
+- Notes are readable by anyone with the document. The UI hides them from the audience, but
+  a public-link visitor can inspect the document. If the product needs private notes, the
+  server table and its access rules are a separate ADR.
+- Agent content corrections are in place; a full layout replacement is out of v1, so no
+  supported path leaves a second frame. If it is added later, the old frame remains until a
+  `replace_slide`/owned-delete command lands.
+- PDF is raster. Text is not selectable; the slide is a 2× JPEG on a standard page. The
+  quiz's “questions only” is a handout rule, not the state of the room at export time.
+- The backup/restore fix is a prerequisite, not a follow-up: a deck restored without
+  `deck_paper`/`deck_format`/`presentation_configured` or with lost notes is a data-loss
+  bug. The `#back` orphan fix rides with the same registry.
+- Tests: `@remo/deck` builder/placement/check; `board.deck.order` idempotency and audit;
+  notes lifecycle (delete, copy, backup round trip, revision); backup restore of all four
+  values and an explicitly empty deck; `format` absence (no widget field); stage scope
+  (connectors with both ends, table cells, quiz cards, a deleted slide); PDF page count,
+  page size, table whole, quiz questions; agent modes (a write tool never in `read_append`);
+  e2e new slide → order → show → stop → PDF; visual baselines for the stage and the eight
+  layouts; help/guide RU/EN.
+
+**Out of scope.** Six paper presets and any custom theme; per-slide format and mixed-format
+PDF; animations and slide transitions; PPTX; standalone viewing without a presenter;
+agent image upload; private notes; comments on the stage; a text layer in the PDF; deleting
+human objects or a full agent `replace_slide`; multiple decks per room.
+
+### Amendment 06.12.2026 — six themes in v1, live accent
+
+The owner chose **six deck themes in the first release** and a **live accent** (answers
+“1. да” and “2. Живой акцент” to the design brief review). This replaces the earlier “one
+deck paper, six presets later” sentence, the stored-accent rule and the “six paper presets”
+item in **Out of scope**; only custom themes stay out. `meta.deck_theme` replaces
+`meta.deck_paper`. The theme is still data, not a UI token set.
+
+**The six palettes.** The theme sets paper, surface (columns, quote backing) and accent.
+Text stays automatic (`ink()`, ADR-273) except the accent role; the values are the product
+palette's, and the contrast column is the WCAG ratio the designer measured with the same
+formula as `ink.ts`.
+
+| Theme | Paper | Surface | Accent | Text / paper | Muted / paper | Accent / paper |
+| --- | --- | --- | --- | --- | --- | --- |
+| Бумага / Paper | `#fffdf8` | `#f3f1ec` grey-100 | `#1a6ad8` blue-600 | 15.6 | 5.6 | 5.0 |
+| Мел / Chalk | `#ffffff` | `#f3f1ec` | `#1e2136` ink | 15.8 | 5.7 | 15.8 |
+| Мята / Mint | `#c8e8d4` green-100 | `#e3f3e9` | `#2b7f17` green-600 | 12.0 | 7.5 | 3.8 |
+| Персик / Peach | `#ffdcc6` orange-100 | `#fff0e6` | `#c93e0a` orange-600 | 12.3 | 7.7 | 3.9 |
+| Графит / Graphite | `#26241f` | `#35322c` | `#f2b94a` yellow-300 | 14.0 | 6.9 | 8.7 |
+| Чернила / Ink | `#1e2136` | `#2b2f48` | `#ff8a57` orange-300 | 14.3 | 7.1 | 6.8 |
+
+**Two layout rules follow from the table.**
+
+- **Accent text is large text only.** The accent may paint a section number, a big number or
+  a quotation mark at 56 px or larger. Mint and Peach have 3.8–3.9:1, so anything smaller is
+  written in automatic ink; a `checkSlide` failure is “accent text below 56”.
+- **Dark paper gets a hairline on the stage.** Graphite and Ink are about 1.2:1 against the
+  dark stage surround; the stage draws a 1 px hairline around the slide and keeps the soft
+  shadow. The surround is a new UI token `stage-bg` in `@remo/ui`, not a literal in a
+  component (AGENTS rule 6). The token is the stage chrome, not a deck theme.
+
+**The accent is live.** A layout stores a role, not a hex: `style.color = "deck-accent"` for
+accent text and `style.fillColor = "deck-surface"` for a surface plate. The render context
+resolves both from `meta.deck_theme`; a client that does not know the role falls back to
+Auto ink and the paper fill. This is the one deliberate exception to ADR-127's “store a
+value, not a token” for deck roles: without it, switching Paper to Graphite leaves blue
+numbers at 2.9:1. The model still has no new field; the values are strings already in
+`WidgetStyle`. A theme change is one meta write and repaints the paper, surface and accent
+without touching object fills, locks or undo. Layouts, grid and type scale do not change
+with the theme.
+
+**Grid correction.** The 12-column grid inside the 120 safe margin is 118 + 24 at 16:9
+(12 × 118 + 11 × 24 = 1680) and 78 + 24 at 4:3 (12 × 78 + 11 × 24 = 1200). The eight
+layouts use the same fractions in both formats; the earlier 120 step was wrong.
+
+**Backup and tests.** `deck_theme` (not `deck_paper`) joins `deck_format` and
+`presentation_configured` in the restore allow-list; `#notes` joins `#back`. Tests gain the
+six-theme contrast matrix, the accent-at-56 rule, a live theme switch (paper/surface/accent
+repaint, object fills unchanged), the dark-paper hairline, the `stage-bg` token and the
+8 × 6 layout matrix.
+
+### Amendment 06.12.2026 — the build brief and the last slide
+
+The owner reviewed the Figma build brief and confirmed the remaining decisions. This
+amendment records them; the build brief (`remuka-internal/delivery/deck/BUILD-BRIEF.md`) is
+the UI source of truth, and this record is the model/behaviour source where they meet.
+
+- **Stage at 1920.** The full-HD stage changes the fields, not the slide: 1600 × 900 at
+  (160, 64), with 64 top, 160 side and 116 bottom. The other widths keep the brief’s table
+  (1440: 1280 × 720 at 80/70; 1024: 896 × 504 at 64/112; 390: 358 × 201 at 16/297). The
+  slide is always 1080 high in deck units, so the type scale does not change.
+- **The last slide is the end.** “Next” is disabled on the last slide; the show does not
+  wrap to the first. `Esc`/“Выйти” stops. This changes the current `usePresentation`
+  wraparound; it is a deliberate change to the deck mode, not to a board follow.
+- **Entry.** The header gets a secondary “Презентация” button that opens the deck panel.
+  The existing “Провести” menu keeps its timer, vote and facilitation items until the owner
+  says where they move; deleting them now would lose functions (BUILD-BRIEF §5, open
+  question 2).
+- **Notes on a phone.** The presenter bar at 390 has no “Заметки”; the notes window is a
+  desktop 900 × 700 window (minimum 640 × 480), not a phone surface.
+- **Field limits are the build brief’s, not the earlier table.** Bullets: 2–6 items of at
+  most 55 characters; two columns: title ≤ 40, column heading ≤ 24, text ≤ 140; image and
+  text: title ≤ 40, body ≤ 200. The other limits stay (title 60, subtitle 120, body 300,
+  number 3, value 8, label 60, note 120, quote 200, author 60). `@remo/deck` and the
+  gallery/checker follow this table; the older 90/300/60 values are superseded.
+- **Stage tokens.** The stage uses `stage-bg` (#121212), `stage-edge`
+  (rgba(255,255,255,.14)), `stage-control` (rgba(255,255,255,.08)) and `stage-text`
+  (#fbf3df), not literals. They join `@remo/ui`; `stage` is a semantic prefix.
+- **Grid.** 16:9 is 118 + 24; 4:3 is 78 + 24. The 120 “step” in the earlier draft is not a
+  column width and is not used.
+
+The UI work follows the build brief; the backend commands `board.deck.order`,
+`board.deck.theme`, `board.deck.format` and `board.deck.notes` are the server doors for the
+same state. The clean stage and notes window remain the next UI slice.
+
+### Amendment 06.12.2026 — the deck opens from the tool rail; «Провести» stays
+
+The owner answered the three open questions of the build brief (BUILD-BRIEF §18). Questions
+and answers, verbatim:
+
+1. «Видит ли зритель тему колоды в панели?» — «зритель не видит тему колоды».
+2. «Куда переезжают таймер и голосование из меню «Провести», когда кнопку заменит
+   «Презентация»?» — «тогда оставим «Провести» и лучше сделать другой вход в режим настройки
+   презентации - придумай что-нибудь сам».
+3. «Кто и когда пишет поправку к ADR-337?» — «Поправку к ADR добавь сам».
+
+The entry below is the designer's proposal made on that instruction; it replaces the
+**Entry** bullet of the previous amendment. Scope: the deck mode only.
+
+- **«Провести» stays as it is.** There is no «Презентация» button in the header. Timer,
+  vote, follow and reactions keep their places in the «Провести» menu. A header button that an
+  implementation has already added (`topbar-present`) is removed.
+- **The run menu starts the show.** The existing `run.presentation` item («Начать
+  презентацию» / «Start presentation») becomes a run action instead of opening a panel. Its
+  second line is the slide count («Колода · 8 слайдов»). With slides it starts the show from
+  the first slide under the existing single-presenter check (ADR-152) and `board.facilitate`;
+  without the capability the existing refusal is shown. With an empty deck it opens the deck
+  panel on its empty state for an editor and is disabled with the reason «В колоде пока нет
+  слайдов» for anyone else.
+- **The deck panel opens from the tool rail.** A «Колода» toggle (icon `present`) sits at the
+  bottom of the tool rail after «Ещё» and a separator. Key `P` (free in the rail key table on
+  06.12.2026: v n t i r o l f c), not while typing. It is `aria-pressed` while the panel is
+  open; the toggle or `Esc` closes the panel and focus returns to the toggle. The palette gets
+  `deck.open` («Колода»; synonyms колода, слайды, презентация). Building a deck is authoring,
+  like frames, so it lives with the authoring tools; the header stays the session (people,
+  run, agent, invite). At 390 the same rail button opens the panel as the full-screen sheet.
+- **Readers.** In a read-only room (viewer, commenter, guest, public link) the creation tools
+  are disabled and «Колода» stays enabled: it opens the read-only panel with the order only —
+  **no theme and no format**; the stage and the thumbnails already show the result. With an
+  empty deck a reader does not see the toggle.
+
+**Consequences.** `run.presentation` changes meaning from “open the panel” to “start the
+show”; `deck.open` is a new chrome command on the `palette` surface, run by the rail toggle and `P`. The rail is a
+second toggle-style control next to tools, with a distinct pressed look (soft accent fill,
+accent icon), not the yellow “selected tool”. Tests: e2e entry by the rail and by `P`
+(the panel opens, the toggle is pressed, `Esc` closes and returns focus); `P` ignored in an
+inline editor; the keyboard matrix gains `P` with each side panel open; a reader sees the
+panel without theme and format and no toggle on an empty deck; the run menu starts the show
+from slide 1, shows the refusal without `board.facilitate`, opens the empty panel for an
+editor and is disabled for a reader on an empty deck. Figma: page «Deck · 01 Колода», row
+y = 17 500; components `Deck/Rail` and `Deck/RailToggle` on «Deck · 04 Компоненты».

@@ -1,0 +1,150 @@
+/*
+ * The deck slide body in Properties (ADR-337, BUILD-BRIEF §10).
+ *
+ * The generic frame inspector keeps its own rhythm; this body is the quieter deck
+ * section from Figma 166:32438: a section label, the deck format (with the way to the
+ * deck panel), the slide's position, notes, and the object's own size and name.
+ * It is imported from styles.css after deck-panel.css, so it owns these names.
+ */
+
+.deck-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4) 0;
+  border-bottom: 0;
+}
+
+/* Figma 166:32438: a 52 px head with the title centred and only the close control.
+   The 4 px top pad optically centres the app's 22/28 title against Figma's 18/24 one,
+   so the title ink starts at the same y and the body starts at 52. */
+.deck-slide-inspector .inspector-head {
+  min-height: var(--topbar-height);
+  padding-top: var(--space-1);
+  padding-bottom: 0;
+}
+
+.deck-slide-section {
+  margin: 0;
+  font: var(--type-label);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.deck-slide-format {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.deck-slide-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.deck-slide-key {
+  font: var(--type-label);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.deck-slide-value {
+  font: var(--type-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.deck-slide-position {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.deck-slide-position-label {
+  color: var(--text-secondary);
+}
+
+.deck-slide-position-value {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.deck-slide-divider {
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.deck-slide-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.deck-slide-notes-label {
+  font: var(--type-label);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.deck-slide-notes .rm-textarea {
+  height: calc(var(--space-10) * 2 + var(--space-1));
+}
+
+.deck-slide-notes .rm-textarea textarea {
+  height: 100%;
+}
+
+.deck-slide-hint {
+  margin: 0;
+  font: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.deck-slide-off {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  font: var(--type-caption);
+  color: var(--text-primary);
+}
+
+.deck-slide-off p {
+  margin: 0;
+}
+
+.deck-slide-size {
+  margin: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.deck-slide-size > summary {
+  min-height: var(--space-8);
+}
+
+.deck-slide-size > .rm-disclosure-body {
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+}
+
+.deck-slide-size-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.deck-slide-size-row > * {
+  flex: 1;
+  min-width: 0;
+}

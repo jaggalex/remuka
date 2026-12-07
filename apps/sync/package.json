@@ -14,6 +14,7 @@
     "@remo/agent-plan": "workspace:*",
     "@remo/brand": "workspace:*",
     "@remo/consent": "workspace:*",
+    "@remo/deck": "workspace:*",
     "@remo/legal": "workspace:*",
     "@remo/metrics": "workspace:*",
     "@remo/model": "workspace:*",

@@ -1,11 +1,11 @@
 import type { Widget } from "./types";
 
 /**
- * Two-sided sticky notes (ADR-320).
+ * Two-sided sticky notes (ADR-320) and slide notes (ADR-337).
  *
  * The frame's confirmed side is board state, not a widget field: one `meta` key per
- * shown frame. The back text is a second `Y.Text` under `${id}#back`; a widget only
- * carries the materialised copy for painting.
+ * shown frame. The back text is a second `Y.Text` under `${id}#back`, and a slide's
+ * notes are `${id}#notes`; a widget only carries the materialised copies for painting.
  */
 
 /** `meta` key prefix for a frame whose answers are shown. */
@@ -26,16 +26,48 @@ export function frameIdOfAnswersKey(key: string): string | null {
 /** Suffix of the second `Y.Text` in `texts`; the front text keeps the bare id. */
 export const BACK_TEXT_SUFFIX = "#back";
 
+/**
+ * Suffix of a slide's notes (ADR-337).
+ *
+ * Notes are one more text, not a new object: any widget can be a slide, so any widget
+ * may own a `#notes` value. The key belongs to the same registry as the back side so
+ * cleanup, backup restore, the clipboard and the audit never have to know the suffix.
+ */
+export const NOTES_TEXT_SUFFIX = "#notes";
+
+/**
+ * Every extra text this build knows, longest suffix first.
+ *
+ * The order is the "longest match" rule: a suffix list that later grows to overlapping
+ * entries must strip the most specific one.
+ */
+export const EXTRA_TEXT_SUFFIXES = [NOTES_TEXT_SUFFIX, BACK_TEXT_SUFFIX] as const;
+
 /** The `texts` key of a widget's back side. */
 export function backTextKey(widgetId: string): string {
   return `${widgetId}${BACK_TEXT_SUFFIX}`;
 }
 
-/** The widget id behind a `texts` key, or null for a malformed key. */
+/** The `texts` key of a slide's notes. */
+export function notesTextKey(widgetId: string): string {
+  return `${widgetId}${NOTES_TEXT_SUFFIX}`;
+}
+
+/**
+ * The widget id behind a `texts` key, or null for a malformed key.
+ *
+ * A bare id is the front text; either registered suffix names the same widget. `#` is
+ * the registry separator, so an id that still contains one after the strip is not a
+ * widget id but a broken key.
+ */
 export function widgetIdOfTextKey(key: string): string | null {
-  if (!key.endsWith(BACK_TEXT_SUFFIX)) return key || null;
-  const widgetId = key.slice(0, -BACK_TEXT_SUFFIX.length);
-  return widgetId || null;
+  if (!key) return null;
+  for (const suffix of EXTRA_TEXT_SUFFIXES) {
+    if (!key.endsWith(suffix)) continue;
+    const widgetId = key.slice(0, -suffix.length);
+    return widgetId && !widgetId.includes("#") ? widgetId : null;
+  }
+  return key.includes("#") ? null : key;
 }
 
 /** Which side a two-sided sticker currently draws. */

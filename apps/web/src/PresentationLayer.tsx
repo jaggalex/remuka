@@ -1,37 +1,20 @@
-import { FacilitationBody } from "./FacilitationPanel";
-import { useEffect, useMemo, useState } from "react";
-import {
-  addAllFrames,
-  addPresentationSlide,
-  addPresentationSlides,
-  movePresentationSlide,
-  removePresentationSlide,
-  slideLabel,
-  type BoardDocument,
-} from "@remo/doc";
-import type { BoardConnection, Presence } from "@remo/doc";
-import { cellRect, layoutTable, type Camera } from "@remo/canvas";
+import { type Camera, cellRect, layoutTable } from "@remo/canvas";
+import type { BoardConnection, BoardDocument, Presence } from "@remo/doc";
+import { slideLabel } from "@remo/doc";
 import type { Widget } from "@remo/model";
-import { Button, IconButton, Input } from "@remo/ui";
-import { useI18n, type TranslationKey } from "./i18n";
-import { HelpLink } from "./help/HelpLink";
+import { Button, IconButton } from "@remo/ui";
+import { useCallback, useEffect, useMemo } from "react";
+import { DeckPanel } from "./deck/DeckPanel";
+import { DeckStage } from "./deck/DeckStage";
+import { deckFormatOf } from "./deck/deckState";
+import { requestDeckNotes } from "./deck/noteRequest";
+import { onPresentStart } from "./deck/presentStart";
+import { useDeckPaint } from "./deckPaint";
+import { useI18n } from "./i18n";
+import { slideDisplayName } from "./deck/deckState";
 import { onQuizStart } from "./quizStart";
 import { setQuizCard } from "./quizStore";
 import { usePresentation } from "./usePresentation";
-
-/** Kinds that can be a slide: a line between objects is not something to show by itself. */
-const SLIDE_KINDS = new Set<Widget["type"]>(["frame", "sticky_note", "text", "card", "kanban", "shape", "image", "stamp", "timer", "group"]);
-
-/** How an object with no name, title or text is called in the slide lists. */
-const TYPE_NAMES: Partial<Record<Widget["type"], TranslationKey>> = {
-  frame: "tool.frame",
-  sticky_note: "tool.sticky",
-  text: "tool.text",
-  card: "tool.card",
-  kanban: "tool.kanban",
-  shape: "tool.shape",
-  image: "tool.image",
-};
 
 /**
  * Presentation controls (ADR-108, ADR-165).
@@ -43,6 +26,7 @@ export function PresentationLayer({
   board,
   widgets,
   selectedIds,
+  onSelect,
   camera,
   viewport,
   setCamera,
@@ -52,10 +36,12 @@ export function PresentationLayer({
   panelOpen,
   onPanelOpen,
   onPresentingChange,
+  onExport,
 }: {
   board: BoardDocument;
   widgets: Widget[];
   selectedIds: readonly string[];
+  onSelect: (ids: string[]) => void;
   camera: Camera;
   viewport: { width: number; height: number };
   setCamera: (camera: Camera) => void;
@@ -66,9 +52,10 @@ export function PresentationLayer({
   onPanelOpen: (value: boolean) => void;
   /** Tells the canvas to hide state marks that are not content (ADR-193). */
   onPresentingChange: (presenting: boolean) => void;
+  /** Opens the export dialog; the deck PDF scope is a separate follow-up. */
+  onExport?: () => void;
 }) {
-  const { t } = useI18n();
-  const [filter, setFilter] = useState("");
+  const { t, lang } = useI18n();
   const presentation = usePresentation({
     board,
     widgets,
@@ -81,6 +68,14 @@ export function PresentationLayer({
     setPanelOpen: onPanelOpen,
     t,
   });
+  const deck = useDeckPaint(board);
+
+  // The stage publishes its pointer through the same awareness field as the board; the
+  // audience reads it back from the presenting peer (ADR-337 §12).
+  const onStageCursor = useCallback(
+    (cursor: { x: number; y: number } | null) => connection?.setCursor(cursor),
+    [connection],
+  );
 
   useEffect(() => {
     onPresentingChange(Boolean(presentation.local || presentation.remote));
@@ -89,6 +84,10 @@ export function PresentationLayer({
   // The section bar asks for a quiz; the presenter starts it (ADR-326 §5).
   const { startQuiz } = presentation;
   useEffect(() => onQuizStart((frameId) => startQuiz(frameId)), [startQuiz]);
+
+  // «Провести → Начать презентацию» asks the same presenter to start from slide 1.
+  const { start } = presentation;
+  useEffect(() => onPresentStart(start), [start]);
 
   // The painter reads the shown card from a small store, not from awareness (ADR-326).
   const quiz = presentation.quiz;
@@ -117,6 +116,8 @@ export function PresentationLayer({
       const back =
         event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp";
       if (event.key !== " " && !forward && !back && event.key !== "Escape") return;
+      // One Escape leaves full screen, the next ends the show (ADR-337 §12.3).
+      if (event.key === "Escape" && document.fullscreenElement) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.key === " ") advance();
@@ -147,33 +148,43 @@ export function PresentationLayer({
   }, [presentingLocally, next, previous]);
 
   const slides = presentation.slides;
+  const atDeckEnd =
+    Boolean(presentation.local) &&
+    !quiz &&
+    (presentation.local?.index ?? 0) >= presentation.steps.length - 1;
   const byId = useMemo(() => new Map(widgets.map((widget) => [widget.id, widget])), [widgets]);
-  // People read names, never ids: an object with no name, title or text is named by its
-  // kind. Names are not unique (ADR-165), so a repeated one gets its order on the canvas.
-  const nameOf = (widget: Widget) => {
-    const label = slideLabel(widget);
-    if (label !== widget.id) return label;
-    return t("presentation.untitled", { type: t(TYPE_NAMES[widget.type] ?? "presentation.object") });
-  };
-  const labelOf = (id: string) => {
-    const widget = byId.get(id);
-    return widget ? nameOf(widget) : t("presentation.missing");
-  };
-  const repeats = { seen: new Map<string, number>(), order: new Map<string, number>() };
-  for (const widget of [...widgets].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const name = nameOf(widget);
-    const count = (repeats.seen.get(name) ?? 0) + 1;
-    repeats.seen.set(name, count);
-    repeats.order.set(widget.id, count);
-  }
-  const ordinal = (id: string) => {
-    const widget = byId.get(id);
-    if (!widget || (repeats.seen.get(nameOf(widget)) ?? 0) < 2) return null;
-    return <span className="presentation-id">· {repeats.order.get(id)}</span>;
+
+  // The deck stage replaces the board while a show runs (ADR-337, brief §12). A stale
+  // awareness id or an arbitrary board presentation keeps the old bar: the stage must
+  // never make a show that used to work impossible.
+  const stageStep =
+    presentation.localStep ?? (presentation.watching ? presentation.remoteStep : null);
+  const stageSlide = stageStep
+    ? byId.get(stageStep.cardId ?? stageStep.frameId)
+    : undefined;
+  const stageActive = Boolean(
+    stageStep &&
+      stageSlide &&
+      // A connector has no box of its own; the old bar still shows both of its ends.
+      stageSlide.type !== "connector" &&
+      (slides.length > 0 || stageStep.cardId),
+  );
+  const stageSlideIndex = stageStep ? slides.indexOf(stageStep.slideId) : -1;
+  const nextSlideId = stageSlideIndex >= 0 ? slides[stageSlideIndex + 1] : undefined;
+  const nextSlide = nextSlideId ? byId.get(nextSlideId) : undefined;
+  const stageNumber = quiz
+    ? quiz.index + 1
+    : stageSlideIndex >= 0
+      ? stageSlideIndex + 1
+      : null;
+  const stageTotal = quiz ? quiz.total : slides.length;
+  const startedAt = (presentation.local ?? presentation.remote)?.startedAt ?? 0;
+  const fallbackNotes = (slideId: string) => {
+    onSelect([slideId]);
+    requestDeckNotes(slideId);
   };
 
-  const focusStep =
-    presentation.localStep ?? (presentation.watching ? presentation.remoteStep : null);
+  const focusStep = stageStep;
   const cellLabel = (() => {
     if (!focusStep?.cell) return "";
     const frame = byId.get(focusStep.frameId);
@@ -201,17 +212,35 @@ export function PresentationLayer({
     };
   })();
 
-  const chosen = new Set(slides);
-  const needle = filter.trim().toLowerCase();
-  const available = widgets
-    .filter((widget) => !chosen.has(widget.id) && SLIDE_KINDS.has(widget.type))
-    .filter((widget) => !needle || nameOf(widget).toLowerCase().includes(needle))
-    .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
-  const selectedOnBoard = selectedIds.filter((id) => byId.has(id) && !chosen.has(id));
-
   return (
     <>
-      {focusRect && (
+      {stageActive && stageStep && stageSlide && (
+        <DeckStage
+          board={board}
+          widgets={widgets}
+          slide={stageSlide}
+          step={stageStep}
+          mode={presentation.local ? "presenter" : "audience"}
+          presentingPeer={presentation.presentingPeer}
+          deck={deck}
+          format={deckFormatOf(board)}
+          slideNumber={stageNumber ?? 1}
+          slideTotal={Math.max(1, stageTotal)}
+          quiz={quiz}
+          atEnd={atDeckEnd}
+          startedAt={startedAt}
+          notes={stageSlide.notes ?? ""}
+          nextTitle={nextSlide ? slideDisplayName(nextSlide, widgets, lang) ?? slideLabel(nextSlide) : ""}
+          roomName={board.title || t("deck.title")}
+          onPrevious={presentation.previous}
+          onNext={presentation.next}
+          onReveal={presentation.advance}
+          onExit={presentation.local ? presentation.stop : presentation.leave}
+          onNotesFallback={fallbackNotes}
+          onCursor={onStageCursor}
+        />
+      )}
+      {focusRect && !stageActive && (
         <div
           className="present-cell-focus"
           style={{
@@ -223,7 +252,7 @@ export function PresentationLayer({
           aria-hidden="true"
         />
       )}
-      {presentation.local && (
+      {presentation.local && !stageActive && (
         <div className="present-bar" role="status">
           <span>
             {quiz
@@ -236,26 +265,32 @@ export function PresentationLayer({
               <span className="present-cell-label">{t("quiz.answerShown")}</span>
             )}
             {!quiz && cellLabel && <span className="present-cell-label">{cellLabel}</span>}
+            {atDeckEnd && (
+              <span className="present-cell-label" id="present-last-slide">
+                {t("deck.lastSlide")}
+              </span>
+            )}
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="chevron-right"
+            className="present-prev"
+            label={quiz ? t("quiz.previous") : t("presentation.previous")}
             onClick={presentation.previous}
-            aria-label={quiz ? t("quiz.previous") : t("presentation.previous")}
-          >
-            ‹
-          </button>
+          />
           {quiz && (
             <Button variant="primary" size="compact" onClick={presentation.advance}>
               {quiz.reveal ? t("quiz.next") : t("quiz.reveal")}
             </Button>
           )}
-          <button
-            type="button"
+          <IconButton
+            icon="chevron-right"
+            className="present-next"
+            label={quiz ? t("quiz.next") : t("presentation.next")}
+            aria-describedby={atDeckEnd ? "present-last-slide" : undefined}
+            disabled={atDeckEnd}
+            title={atDeckEnd ? t("deck.lastSlide") : undefined}
             onClick={presentation.next}
-            aria-label={quiz ? t("quiz.next") : t("presentation.next")}
-          >
-            ›
-          </button>
+          />
           <Button size="compact" onClick={presentation.stop}>
             {t("presentation.stop")}
           </Button>
@@ -275,7 +310,7 @@ export function PresentationLayer({
         </div>
       )}
 
-      {presentation.remote && presentation.watching && (
+      {presentation.remote && presentation.watching && !stageActive && (
         <div className="present-follow" role="status">
           <span>
             {t("presentation.watching", {
@@ -299,95 +334,29 @@ export function PresentationLayer({
         </div>
       )}
 
-      {presentation.notice && <div className="canvas-notice">{presentation.notice}</div>}
+      {presentation.notice && (
+        <div className={stageActive ? "deck-stage-notice" : "canvas-notice"}>
+          {presentation.notice}
+        </div>
+      )}
 
       {presentation.panelOpen && (
-        <FacilitationBody
-          title={t("presentation.title")}
-          description={t("presentation.hint")}
-          help={<HelpLink topicId="presentation.mode" />}
-        >
-          <div className="presentation-panel">
-            {slides.length === 0 && <p className="muted">{t("presentation.noSlides")}</p>}
-            <ol className="presentation-list">
-              {slides.map((id, index) => (
-                <li key={id}>
-                  <span title={labelOf(id)}>
-                    {index + 1}. {labelOf(id)} {ordinal(id)}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={index === 0}
-                    onClick={() => movePresentationSlide(board, id, index - 1)}
-                    aria-label={t("presentation.up")}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    disabled={index === slides.length - 1}
-                    onClick={() => movePresentationSlide(board, id, index + 1)}
-                    aria-label={t("presentation.down")}
-                  >
-                    ↓
-                  </button>
-                  <IconButton icon="close" size="compact" label={t("presentation.remove")} onClick={() => removePresentationSlide(board, id)} />
-                </li>
-              ))}
-            </ol>
-
-            <div className="presentation-picker">
-              <Input
-                type="search"
-                size="compact"
-                label={t("presentation.filter")}
-                placeholder={t("presentation.filterPlaceholder")}
-                value={filter}
-                onChange={(event) => setFilter(event.currentTarget.value)}
-              />
-              <ul className="presentation-available">
-                {available.map((widget) => (
-                  <li key={widget.id}>
-                    <span title={nameOf(widget)}>
-                      {nameOf(widget)} {ordinal(widget.id)}
-                    </span>
-                    <Button
-                      size="compact"
-                      variant="secondary"
-                      onClick={() => addPresentationSlide(board, widget.id)}
-                    >
-                      {t("presentation.add")}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              {available.length === 0 && widgets.length > 0 && (
-                <p className="muted">{t("presentation.noAvailable")}</p>
-              )}
-            </div>
-
-            <div className="presentation-actions">
-              <Button variant="secondary" onClick={() => addAllFrames(board)}>
-                {t("presentation.addAll")}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={selectedOnBoard.length === 0}
-                onClick={() => addPresentationSlides(board, selectedOnBoard)}
-              >
-                {t("presentation.addSelection", { count: selectedOnBoard.length })}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!canFacilitate || slides.length === 0}
-                onClick={presentation.start}
-              >
-                {t("presentation.start")}
-              </Button>
-            </div>
-            {!canFacilitate && <p className="muted">{t("presentation.forbidden")}</p>}
-          </div>
-        </FacilitationBody>
+        <DeckPanel
+          board={board}
+          widgets={widgets}
+          selectedIds={selectedIds}
+          slides={slides}
+          canFacilitate={canFacilitate}
+          presenting={presentation.local ? "local" : presentation.remote ? "remote" : null}
+          presenterName={presentation.presenterName ?? null}
+          watching={presentation.watching}
+          onClose={() => onPanelOpen(false)}
+          onSelect={onSelect}
+          onStart={presentation.start}
+          onStartFrom={presentation.startFrom}
+          onWatch={presentation.join}
+          onExport={onExport}
+        />
       )}
     </>
   );

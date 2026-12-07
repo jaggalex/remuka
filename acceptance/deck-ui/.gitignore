@@ -1,0 +1,5 @@
+# Local evidence, not source: screenshots, raw Figma exports, compare rasters and crops.
+app/
+figma/
+diff/
+crops/

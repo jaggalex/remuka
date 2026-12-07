@@ -1,31 +1,33 @@
-import { pinWorld } from "./commentGeometry";
-import type { CommentAnchor } from "./commentsApi";
 import {
+  type DeckPaint,
   drawKanban,
-  kanbanWidgetForLayout,
   drawTable,
   drawWidget,
+  type ImageVariant,
   imageFieldsOf,
   imageVariantFallbacks,
   imageVariantFor,
+  type KanbanLayout,
   kanbanGroundOf,
+  kanbanWidgetForLayout,
   layoutKanban,
   layoutTable,
-  type ImageVariant,
-  type KanbanLayout,
   type PaintTheme,
+  resolveDeckStyle,
 } from "@remo/canvas";
+import { colorForAccount } from "@remo/doc";
 import {
   ink,
-  paintOrder,
-  rotatedBounds,
   type KanbanState,
+  paintOrder,
   type Rect,
+  rotatedBounds,
+  type StickySide,
   type Widget,
 } from "@remo/model";
-import { BRAND } from "@remo/brand";
-import { colorForAccount } from "@remo/doc";
 import { internalConnectors, placementOfCard } from "./canvasGeometry";
+import { pinWorld } from "./commentGeometry";
+import type { CommentAnchor } from "./commentsApi";
 import { boardImageCache, type ImageCache } from "./imageCache";
 import type { BoardSettings } from "./settings";
 
@@ -37,8 +39,18 @@ import type { BoardSettings } from "./settings";
  * `drawWidget`/`drawKanban` painters as the product, so an export cannot drift away
  * from what the person sees, and adds the one thing the screen does not have — a
  * camera and a canvas sized to the chosen scope.
+ *
+ * `deck` is one page per slide (ADR-337), not a widget set: the dialog resolves the
+ * deck through `presentationSlides` and renders each slide with the `selection` scope,
+ * so this renderer never needs a third rule.
  */
-export type ExportScope = "selection" | "frame" | "board";
+export type ExportScope = "selection" | "frame" | "board" | "deck";
+
+export {
+  buildPdfFromJpeg,
+  buildPdfFromJpegPages,
+  type PdfPageImage,
+} from "./exportPdf";
 
 /**
  * The comment shape an export needs (ADR-114). Kept structural so the renderer does not
@@ -64,6 +76,28 @@ export interface ExportRenderInput {
   scope: ExportScope;
   settings: BoardSettings;
   theme: PaintTheme;
+  /** The deck paper and roles (ADR-337); absent for a board without a deck theme. */
+  deck?: DeckPaint;
+  /**
+   * A deck stage paints a slide without the frame's border and name label (ADR-337).
+   * Default true keeps the board and the exported picture exactly as before.
+   */
+  frameChrome?: boolean;
+  /**
+   * What the picture's background is: the board's canvas (the existing export), the
+   * deck paper for a slide, or nothing for a caller that composes the paper itself.
+   */
+  background?: "canvas" | "deck-paper" | "transparent";
+  /**
+   * The exact world box to paint. An export derives it from the scope; the stage needs
+   * one table cell plus its headers, so it names the crop instead.
+   */
+  scopeBox?: Rect;
+  /**
+   * The side of a two-sided note to paint (ADR-326): a quiz step shows the question or
+   * its answer without writing the revealed side into the document.
+   */
+  side?: (widget: Widget) => StickySide | null;
   /** Device pixels per world unit. Two is enough for a sharp PNG and a readable PDF. */
   scale?: number;
   /** Unresolved threads to print as numbered pins and a legend (ADR-114). */
@@ -200,6 +234,9 @@ export function frameForSelection(
  * frame is left out rather than drawn cut at the edge: a half line says the two objects
  * belong to one picture, and they do not. A line the person selected on its own is still
  * exported — the selection is a statement, not a hint.
+ *
+ * A deck is not a widget set: `presentationSlides` owns the order and the dialog asks for
+ * one `selection` per slide, so the deck scope has nothing to return here.
  */
 export function scopeWidgets(
   widgets: readonly Widget[],
@@ -207,6 +244,7 @@ export function scopeWidgets(
   scope: ExportScope,
 ): Widget[] {
   if (scope === "board") return [...widgets];
+  if (scope === "deck") return [];
   if (scope === "frame") {
     const frame = frameForSelection(widgets, selectedIds);
     if (!frame) return [];
@@ -464,7 +502,10 @@ export function paintWatermark(
 
 /** One painter for full-size exports and server-generated room covers (ADR-285). */
 export function paintExportObjects(ctx: CanvasRenderingContext2D,
-  input: Pick<ExportRenderInput, "widgets" | "theme" | "image" | "imageUnavailable">,
+  input: Pick<
+    ExportRenderInput,
+    "widgets" | "theme" | "deck" | "frameChrome" | "side" | "image" | "imageUnavailable"
+  >,
   scoped: Widget[], layouts: Map<string, KanbanLayout>, byId: Map<string, Widget>, scale: number,
 ): void {
   const { palette } = input.theme;
@@ -501,16 +542,20 @@ export function paintExportObjects(ctx: CanvasRenderingContext2D,
 
   for (const painted of paintOrder(scoped)) {
     if (paintedByMatrix(painted)) continue;
-    const widget = resolve(painted.id) ?? painted;
+    const base = resolve(painted.id) ?? painted;
+    const widget = input.deck ? resolveDeckStyle(base, input.deck) : base;
     drawWidget(ctx, widget, scale, {
       selectedIds: [],
       resolve,
       theme: input.theme,
+      deck: input.deck,
+      frameChrome: input.frameChrome,
+      side: input.side?.(widget) ?? null,
       image: input.image,
       imageUnavailable: input.imageUnavailable,
     });
     if (widget.type === "frame" && widget.layout?.kind === "table") {
-      drawTable(ctx, widget, scoped, scale, palette, input.theme.fontFamily);
+      drawTable(ctx, widget, scoped, scale, palette, input.theme.fontFamily, input.deck);
     }
     const layout = layouts.get(painted.id);
     if (layout) {
@@ -542,8 +587,8 @@ export function renderScope(input: ExportRenderInput): ExportRenderResult | null
   if (!scoped.length) return null;
 
   const layouts = layoutsFor(input.widgets, input.kanbanStates);
-  const box = scopeBounds(scoped, layouts);
-  if (!box) return null;
+  const box = input.scopeBox ?? scopeBounds(scoped, layouts);
+  if (!box || box.width <= 0 || box.height <= 0) return null;
 
   let scale = Math.max(0.5, input.scale ?? 2);
   while (box.width * scale * box.height * scale > MAX_PIXELS && scale > 0.5) {
@@ -565,8 +610,13 @@ export function renderScope(input: ExportRenderInput): ExportRenderResult | null
   if (!ctx) return null;
 
   const { palette } = input.theme;
-  ctx.fillStyle = palette.canvas;
-  ctx.fillRect(0, 0, width, boardHeight);
+  const background = input.background ?? "canvas";
+  if (background !== "transparent") {
+    ctx.fillStyle = background === "deck-paper"
+      ? (input.deck?.paper ?? palette.paper)
+      : palette.canvas;
+    ctx.fillRect(0, 0, width, boardHeight);
+  }
   if (extra) {
     ctx.fillStyle = palette.panel;
     ctx.fillRect(0, boardHeight, width, extra);
@@ -659,70 +709,4 @@ export function canvasToBlob(
       quality,
     );
   });
-}
-
-/**
- * A minimal PDF around one JPEG.
- *
- * PDF has no dependency-free PNG embedding (it would need a Flate decoder), while a
- * JPEG can be an image XObject as-is. One page, the picture's aspect ratio, no fonts:
- * that is all an exported board needs, and it keeps the file readable by every viewer.
- *
- * `creator` names the product in the document's Info dictionary (ADR-254 §4.1), so a
- * person who opens the file's properties sees «Remuka», not the code name.
- */
-export function buildPdfFromJpeg(
-  jpeg: Uint8Array,
-  width: number,
-  height: number,
-  creator: string = BRAND.name.en,
-): Blob {
-  const pageWidth = Math.max(1, width / 2);
-  const pageHeight = Math.max(1, height / 2);
-  // PDF literal strings escape backslash and both parentheses.
-  const info = String(creator).replace(/[\\()]/g, (character) => `\\${character}`);
-  const encoder = new TextEncoder();
-  const chunks: Uint8Array[] = [];
-  let offset = 0;
-  const offsets: number[] = [];
-
-  const push = (text: string) => {
-    const bytes = encoder.encode(text);
-    chunks.push(bytes);
-    offset += bytes.length;
-  };
-  const pushBytes = (bytes: Uint8Array) => {
-    chunks.push(bytes);
-    offset += bytes.length;
-  };
-  const object = (number: number, body: string) => {
-    offsets[number] = offset;
-    push(`${number} 0 obj\n${body}\nendobj\n`);
-  };
-
-  push("%PDF-1.4\n");
-  object(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  object(
-    3,
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth.toFixed(2)} ${pageHeight.toFixed(2)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
-  );
-  offsets[4] = offset;
-  push(
-    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`,
-  );
-  pushBytes(jpeg);
-  push("\nendstream\nendobj\n");
-  const content = `q\n${pageWidth.toFixed(2)} 0 0 ${pageHeight.toFixed(2)} 0 0 cm\n/Im0 Do\nQ\n`;
-  object(5, `<< /Length ${content.length} >>\nstream\n${content}endstream`);
-  object(6, `<< /Creator (${info}) /Producer (${info}) >>`);
-
-  const xref = offset;
-  push("xref\n0 7\n0000000000 65535 f \n");
-  for (let number = 1; number <= 6; number += 1) {
-    push(`${String(offsets[number] ?? 0).padStart(10, "0")} 00000 n \n`);
-  }
-  push(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-
-  return new Blob(chunks as BlobPart[], { type: "application/pdf" });
 }

@@ -118,32 +118,41 @@ test("Space reveals the answer and then moves; the arrows walk the section", asy
   const { frameId, first, second, third } = await quizSection(page, "quiz-walk");
   await selectFrame(page, frameId);
 
-  const bar = page.locator(".present-bar");
   await page
     .locator(".section-answers-bar")
     .getByRole("button", { name: /^Quiz/ })
     .click();
 
+  // A quiz runs on the deck stage: the counter and the reveal are the presenter bar's.
+  const stage = page.locator(".deck-stage.is-presenter");
+  const count = stage.locator(".deck-stage-count");
+  const reveal = stage.locator(".deck-stage-reveal");
+  await expect(stage).toBeVisible();
   // The first card is the top-left note, not the first one written.
   await expect.poll(() => quiz(page)).toEqual({ frameId, cardId: first, reveal: false });
-  await expect(bar).toContainText("Card 1 of 3");
+  await expect(count).toHaveText("Card 1 of 3");
+  await expect(reveal).toHaveText("Show answer");
   await expect.poll(() => quizCard(page)).toEqual({ cardId: first, side: "front" });
 
   // Space reveals the answer to the room; the document keeps the question.
   await page.keyboard.press("Space");
   await expect.poll(() => quiz(page)).toEqual({ frameId, cardId: first, reveal: true });
   await expect.poll(() => quizCard(page)).toEqual({ cardId: first, side: "back" });
-  await expect(bar).toContainText("Answer shown");
+  await expect(count).toHaveText("Card 1 of 3");
+  await expect(reveal).toHaveText("Next");
   expect(await noteSide(page, first)).toBe("front");
 
   // A second Space moves on, and the next card starts with its question.
   await page.keyboard.press("Space");
   await expect.poll(() => quiz(page)).toEqual({ frameId, cardId: second, reveal: false });
   await expect.poll(() => quizCard(page)).toEqual({ cardId: second, side: "front" });
+  await expect(count).toHaveText("Card 2 of 3");
+  await expect(reveal).toHaveText("Show answer");
 
   // The arrows belong to the quiz while it runs: they move cards, never the camera.
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => quiz(page)).toEqual({ frameId, cardId: third, reveal: false });
+  await expect(count).toHaveText("Card 3 of 3");
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => quiz(page)).toEqual({ frameId, cardId: first, reveal: false });
   await page.keyboard.press("ArrowLeft");
@@ -153,7 +162,7 @@ test("Space reveals the answer and then moves; the arrows walk the section", asy
   await page.keyboard.press("Escape");
   await expect.poll(() => quiz(page)).toBeNull();
   await expect.poll(() => quizCard(page)).toBeNull();
-  await expect(bar).toHaveCount(0);
+  await expect(stage).toHaveCount(0);
 });
 
 test("a second page watches the same card, and the room's side never changes", async ({
@@ -173,12 +182,16 @@ test("a second page watches the same card, and the room's side never changes", a
       .locator(".section-answers-bar")
       .getByRole("button", { name: /^Quiz/ })
       .click();
-    await expect(page.locator(".present-bar")).toContainText("Card 1 of 3");
+    const stage = page.locator(".deck-stage.is-presenter");
+    await expect(stage.locator(".deck-stage-count")).toHaveText("Card 1 of 3");
 
     // The second page chooses to watch; it fits the same card without a document write.
     const join = other.locator(".present-join");
     await expect(join).toContainText("is presenting");
     await join.getByRole("button", { name: "Watch" }).click();
+    await expect(other.locator(".deck-stage.is-audience")).toBeVisible();
+    await expect(other.locator(".deck-stage-bar")).toHaveCount(0);
+    await expect(other.locator(".deck-stage-sr")).toHaveText("Card 1 of 3");
     await expect.poll(() => quiz(other)).toEqual({ frameId, cardId: first, reveal: false });
     await expect
       .poll(() => quizCard(other), { message: "the follower paints the question" })
@@ -195,6 +208,7 @@ test("a second page watches the same card, and the room's side never changes", a
     await page.keyboard.press("Escape");
     await expect.poll(() => quiz(other)).toBeNull();
     await expect.poll(() => quizCard(other)).toBeNull();
+    await expect(other.locator(".deck-stage")).toHaveCount(0);
   } finally {
     await other.close();
   }
@@ -243,8 +257,11 @@ test("the quiz bar fits a 390 px screen and the sheet opens it", async ({ page }
     .getByRole("button", { name: /^Quiz/ })
     .click();
 
-  const bar = page.locator(".present-bar");
-  await expect(bar).toContainText("Card 1 of 3");
+  const stage = page.locator(".deck-stage.is-presenter");
+  const bar = page.locator(".deck-stage-bar");
+  // The phone bar is icon-only: the card counter keeps its numbers, not its words.
+  await expect(stage.locator(".deck-stage-count")).toHaveText("1 / 3");
+  await expect(stage.locator(".deck-stage-sr")).toHaveText("Card 1 of 3");
   const overflow = await bar.evaluate((element) => element.scrollWidth - element.clientWidth);
   expect(overflow, "the bar never scrolls sideways").toBeLessThanOrEqual(1);
   const box = await bar.boundingBox();

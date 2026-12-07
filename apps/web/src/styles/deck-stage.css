@@ -1,0 +1,329 @@
+/*
+ * The clean deck stage (ADR-337, BUILD-BRIEF §12).
+ *
+ * The stage is opaque and fixed, so the board, its grid, selection, frame plates and
+ * comment pins are not behind it — they are simply not on screen. The only chrome is
+ * the dark presenter bar or the audience's one exit; both read the stage tokens, not
+ * the light app chrome. The slide picture itself is drawn by the canvas; this file owns
+ * the surround, the hairline, the shadow and the controls.
+ */
+
+.deck-stage {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  overflow: hidden;
+  background: var(--stage-bg);
+  outline: none;
+}
+
+.deck-stage-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The card is a frame for the picture: shadow and hairline only, never a second fill. */
+.deck-stage-card {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 1px solid var(--stage-edge);
+  background: transparent;
+  box-shadow: var(--shadow-pop);
+}
+
+.deck-stage-bar-wrap {
+  position: fixed;
+  left: 50%;
+  z-index: var(--z-dialog);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-4));
+  transform: translateX(-50%);
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.deck-stage-bar-wrap.is-idle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A focused control keeps the bar up even after the idle timer fired. */
+.deck-stage-bar-wrap.is-idle:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.deck-stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--stage-edge);
+  border-radius: var(--radius-pill);
+  background: var(--stage-control);
+  color: var(--stage-text);
+  box-shadow: var(--shadow-pop);
+}
+
+.deck-stage-bar .rm-btn {
+  flex: none;
+  color: var(--stage-text);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/*
+ * Figma's phone bar uses a 2 px gap. With the app's 32 px targets it is what keeps the
+ * visible bar at ~188 px; the desktop/tablet bar keeps the 4 px gap.
+ */
+.deck-stage-bar.is-icon-only {
+  gap: 2px;
+}
+
+/*
+ * The two named controls take the mockup's 12 px inset as *visible* inset: the app's
+ * ghost button carries a 1.5 px transparent border, so 11 px padding lands the text at
+ * the same place and keeps the RU/EN bar at its ~345/311 target.
+ */
+.deck-stage-bar:not(.is-icon-only) :is(.deck-stage-notes, .deck-stage-exit) {
+  padding-inline: calc(var(--space-3) - 1px);
+}
+
+.deck-stage-bar .rm-btn:hover:not(:disabled) {
+  background: var(--stage-control);
+}
+
+.deck-stage-bar .rm-btn:focus-visible {
+  outline: 2px solid var(--stage-text);
+  outline-offset: 2px;
+}
+
+.deck-stage-bar .rm-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The full-screen button is a toggle; its pressed look is the stage's, not the app's. */
+.deck-stage-bar .rm-btn[aria-pressed="true"] {
+  color: var(--stage-bg);
+  background: var(--stage-text);
+  border-color: transparent;
+}
+
+.deck-stage-bar .rm-btn-primary {
+  color: var(--stage-bg);
+  background: var(--stage-text);
+}
+
+.deck-stage-bar .rm-btn-primary:hover:not(:disabled) {
+  background: var(--stage-text);
+}
+
+.present-prev .rm-icon {
+  transform: rotate(180deg);
+}
+
+.deck-stage-count {
+  flex: none;
+  color: var(--stage-text);
+  font: var(--type-label);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.deck-stage-divider {
+  flex: none;
+  width: 1px;
+  height: var(--space-5);
+  background: var(--stage-edge);
+}
+
+.deck-stage-step {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--stage-text);
+  font: var(--type-caption);
+  opacity: 0.72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deck-stage-hint {
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--stage-control);
+  color: var(--stage-text);
+  font: var(--type-caption);
+  text-align: center;
+}
+
+/* The phone bar is icon-only: the counter stays, the labels and the step line go. */
+.deck-stage-bar.is-icon-only .rm-btn-label {
+  display: none;
+}
+
+/* A quiz's reveal is a named action, not an icon: the phone bar keeps its label. */
+.deck-stage-bar.is-icon-only .deck-stage-reveal .rm-btn-label {
+  display: inline;
+}
+
+/*
+ * The audience's only control (brief §12.3): a muted «Выйти · Esc» hint and a 32×32
+ * button at the top-right. The static frame has no chrome; the pair appears when the
+ * pointer is on that corner or a keyboard reaches the button. The stage covers the
+ * viewport, so `:hover` on the stage is always true and cannot be the trigger.
+ */
+.deck-stage-audience-exit {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: var(--z-dialog);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  opacity: 0;
+  /* The hidden corner must not swallow pointer events; only the 32×32 button is a target. */
+  pointer-events: none;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.deck-stage-audience-exit:hover,
+.deck-stage-audience-exit:focus-within {
+  opacity: 1;
+}
+
+.deck-stage-audience-exit-hint {
+  color: var(--stage-text);
+  font: var(--type-caption);
+  font-weight: 500;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+
+.deck-stage-audience-exit-btn {
+  color: var(--stage-text);
+  background: var(--stage-control);
+  border-color: var(--stage-edge);
+  pointer-events: auto;
+}
+
+.deck-stage-audience-exit-btn:hover:not(:disabled) {
+  color: var(--stage-text);
+  background: var(--stage-control);
+}
+
+.deck-stage-audience-exit-btn:focus-visible {
+  outline: 2px solid var(--stage-text);
+  outline-offset: 2px;
+}
+
+/* A touch screen has no hover: the one way out is always visible and big enough. */
+@media (hover: none) {
+  .deck-stage-audience-exit {
+    opacity: 1;
+  }
+}
+
+.deck-stage-notice {
+  position: fixed;
+  left: 50%;
+  top: var(--space-4);
+  z-index: var(--z-toast);
+  max-width: min(560px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--stage-edge);
+  border-radius: var(--radius-xl);
+  background: var(--stage-control);
+  color: var(--stage-text);
+  font: var(--type-caption);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+/* The notes fallback opens the existing deck panel; it must not hide under the stage. */
+.deck-stage ~ .deck-panel {
+  z-index: var(--z-toast);
+}
+
+.deck-stage-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-stage-bar-wrap,
+  .deck-stage-audience-exit {
+    transition: none;
+  }
+}
+
+/*
+ * The presenting peer's cursor on the audience stage (ADR-337 §12): presence, not slide
+ * content, so it sits above the picture and below the bar and exit. The colour is the
+ * peer's own presence colour, set inline; the fallback keeps one person's orange.
+ */
+.deck-stage-cursor {
+  --deck-cursor-color: var(--presence-1);
+  position: fixed;
+  z-index: var(--z-canvas-overlay);
+  /* The box is the arrow's, so a test and a person can both see it; the plate overflows it. */
+  width: var(--space-5);
+  height: var(--space-5);
+  pointer-events: none;
+}
+
+.deck-stage-cursor-arrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--space-5);
+  height: var(--space-5);
+  overflow: visible;
+  fill: var(--deck-cursor-color);
+  /* The stage's own light ink, not the theme's: presence colours stay light-theme in
+     both UI themes (ADR-078), so `--text-on-presence` would turn dark on a dark theme. */
+  stroke: var(--stage-text);
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.deck-stage-cursor-name {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-3);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--space-5);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--stage-edge);
+  border-radius: var(--radius-sm);
+  background: var(--deck-cursor-color);
+  color: var(--stage-text);
+  font: var(--type-note-id);
+  white-space: nowrap;
+}

@@ -57,6 +57,25 @@ describe("readWidget (ADR-171)", () => {
     expect(repaired?.tagIds).toEqual(["t1"]);
   });
 
+  it("drops materialised extra texts a client wrote into the widget record", () => {
+    const repaired = readWidget(
+      {
+        ...note,
+        backContent: "wire back",
+        notes: "wire notes",
+        notesRuns: [{ text: "wire" }],
+        notesLines: [{ text: "wire" }],
+      },
+      "n1",
+    );
+    // The snapshot rebuilds both from `texts`; a stored copy would survive a reload
+    // and shadow the shared value the presenter and the editor actually read.
+    expect(repaired).not.toHaveProperty("backContent");
+    expect(repaired).not.toHaveProperty("notes");
+    expect(repaired).not.toHaveProperty("notesRuns");
+    expect(repaired).not.toHaveProperty("notesLines");
+  });
+
   it("drops the field the model no longer has, even when it looks valid (ADR-209)", () => {
     const repaired = readWidget(
       {

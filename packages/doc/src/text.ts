@@ -2,6 +2,7 @@ import * as Y from "yjs";
 import {
   backTextKey,
   kindOf,
+  notesTextKey,
   type LineFormat,
   type StickySide,
   type TextDeltaOp,
@@ -112,6 +113,62 @@ export function withMaterializedBack(
   if (runs?.some(hasMarks)) next.backRuns = runs;
   if (lines?.some((line) => line.block)) next.backLines = lines;
   return next;
+}
+
+/**
+ * Materialize a slide's notes (ADR-337).
+ *
+ * Notes are generic: any widget can be a slide, so this deliberately does not gate on
+ * the widget type the way the back side does. Like the back, the value is never stored
+ * on the widget, and an empty or whitespace-only text means "no notes".
+ */
+export function withMaterializedNotes(
+  widget: Widget,
+  text: string,
+  runs: TextRun[] | undefined,
+  lines?: TextLine[],
+): Widget {
+  const next: Widget = { ...widget, notes: text };
+  delete next.notesRuns;
+  delete next.notesLines;
+  if (!text.trim()) {
+    delete next.notes;
+    return next;
+  }
+  if (runs?.some(hasMarks)) next.notesRuns = runs;
+  if (lines?.some((line) => line.block)) next.notesLines = lines;
+  return next;
+}
+
+/**
+ * Replace a slide's notes (ADR-337, BUILD-BRIEF §10).
+ *
+ * Notes are a second text, not a widget field: the write is one transaction and the
+ * `#notes` key is owned by the extra-text registry. Empty text deletes the key; the
+ * presenter window and the backup read the same value. `setWidgetText` cannot be used
+ * because its `side` is the sticky back, not an arbitrary text key.
+ */
+export function setWidgetNotes(board: BoardDocument, id: string, value: string): void {
+  const widget = board.readWidget(id);
+  if (!widget || widget.locked) return;
+  const key = notesTextKey(id);
+  const shared = board.texts.get(key);
+  const current = shared ? plainOf(shared) : "";
+  if (current === value) return;
+  board.transact(() => {
+    if (!value) {
+      board.texts.delete(key);
+      return;
+    }
+    if (shared instanceof Y.Text) {
+      shared.delete(0, shared.length);
+      shared.insert(0, value);
+      return;
+    }
+    const text = new Y.Text();
+    text.insert(0, value);
+    board.texts.set(key, text);
+  });
 }
 
 /**

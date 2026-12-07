@@ -43,6 +43,7 @@ export function useBoardKeyboard({
   forceRender,
   pasteSelection,
   onTool,
+  onDeck,
   toolArmed,
   onCancelTool,
   onTone,
@@ -68,6 +69,8 @@ export function useBoardKeyboard({
   pasteSelection: unknown;
   /** Creation from the rail; one function shared by clicks and keys (ADR-119). */
   onTool?: (tool: RailTool, code?: string) => void;
+  /** Toggle the deck panel with P (ADR-337 amendment). */
+  onDeck?: () => void;
   /** The armed shape tool, if any: Escape cancels it before it clears the selection. */
   toolArmed?: boolean;
   onCancelTool?: () => void;
@@ -362,6 +365,21 @@ useEffect(() => {
       return;
     }
 
+    // P is the deck toggle, not a creation tool: it opens and closes the panel.
+    if (
+      onDeck &&
+      !mod &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !event.repeat &&
+      (key === "p" || event.code === "KeyP") &&
+      !document.querySelector('[aria-modal="true"], [role="menu"]')
+    ) {
+      event.preventDefault();
+      onDeck();
+      return;
+    }
+
     // A tap takes the usual tool action. N/R/T also accept pointer placements while held.
     if (onTool && !mod && !event.altKey && !event.repeat) {
       if (document.querySelector('[aria-modal="true"], [role="menu"]')) return;
@@ -404,6 +422,7 @@ useEffect(() => {
   onDeleteWaypoint,
   onMoveWaypoint,
   onTool,
+  onDeck,
   onTone,
   onLineBlock,
   onAgentUndo,

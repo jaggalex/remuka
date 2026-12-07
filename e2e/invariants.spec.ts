@@ -78,7 +78,7 @@ for (const width of [1440, 390]) {
     await check("room menu", () => openBoardMenu(page));
     await check("room menu · more", () => openBoardMenu(page, "more"));
     await check("run menu", () => openFacilitation(page));
-    for (const tab of ["Timer", "Vote", "Follow", "Show"]) {
+    for (const tab of ["Timer", "Vote", "Follow"]) {
       await check(`run panel · ${tab}`, async () => {
         if (!(await page.locator(".facilitation-panel").isVisible())) {
           await openFacilitation(page);
@@ -87,6 +87,14 @@ for (const width of [1440, 390]) {
         await page.locator(".facilitation-panel").getByRole("tab", { name: tab, exact: true }).click();
       }, ".facilitation-panel");
     }
+    await check("deck panel", async () => {
+      if (!(await page.locator(".facilitation-panel").isVisible())) {
+        await openFacilitation(page);
+        await page.getByRole("menuitem", { name: /Timer/ }).click();
+      }
+      await page.locator(".facilitation-panel").getByRole("tab", { name: "Show", exact: true }).click();
+    }, ".deck-panel");
+    await page.keyboard.press("Escape");
     await page.locator(".facilitation-panel").getByRole("button", { name: /Close/ }).first().click().catch(() => {});
     await check("people menu", () => openPeople(page));
     await check("account menu", () => openAccount(page));

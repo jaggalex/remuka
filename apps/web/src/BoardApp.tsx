@@ -1,5 +1,6 @@
 import { FacilitationPanel } from "./FacilitationPanel";
-import { setAllowBringEveryone, setWidgetPositions } from "@remo/doc";
+import { presentationSlides, setAllowBringEveryone, setWidgetPositions } from "@remo/doc";
+import { onDeckNotes } from "./deck/noteRequest";
 import { useEffect, useRef, useState } from "react";
 import type { FitObjects } from "./useBoardCameraFit";
 import { currentRoom } from "./identity";
@@ -166,6 +167,7 @@ export function BoardApp() {
     shareFallback,
     closeShareFallback,
     inspectorOpen,
+    openProperties,
     closeProperties,
     toggleProperties,
     setCommentsPanel,
@@ -224,6 +226,12 @@ export function BoardApp() {
    * itself (ADR-266 §1.2). The draft lives here so closing the dialog forgets it.
    */
   const [agentDraft, setAgentDraft] = useState("");
+  /**
+   * The deck panel opens the same export dialog as the room menu, but on the deck
+   * scope. A counter is the whole hand-off: the dialog consumes the new value once and
+   * an ordinary later open keeps its usual default (ADR-337, BUILD-BRIEF §11).
+   */
+  const [deckExportRequest, setDeckExportRequest] = useState(0);
   const askAgent = (text: string) => {
     setAgentDraft(text);
     setAgentOpen(true);
@@ -237,6 +245,16 @@ export function BoardApp() {
    * the same ids from the search, so a row cannot exist in one surface only.
    */
   const canComment = Boolean(access?.capabilities.includes("board.comment"));
+  const slideCount = presentationSlides(board).length;
+  useEffect(
+    () =>
+      onDeckNotes((id) => {
+        setSelectedIds([id]);
+        openProperties();
+        setPresentOpen(false);
+      }),
+    [openProperties, setPresentOpen, setSelectedIds],
+  );
   const railCtx: ChromeContext = {
     can: {
       create: !writeBlocked,
@@ -249,6 +267,7 @@ export function BoardApp() {
       else if (id === "canvas.addKanban") addKanban();
       else if (id === "canvas.addComment") rail.onComment();
       else if (id === "room.template") setTemplateRequest((value) => value + 1);
+      else if (id === "deck.open") setPresentOpen(!presentOpen);
     },
   };
   useChromeSurfaceRegistration("rail", railCtx);
@@ -307,7 +326,7 @@ export function BoardApp() {
   }, [closeProperties, commentsOpen, inspectorOpen, setCommentsPanel]);
 
   return (
-    <div className={`app${inspectorOpen ? "" : " no-inspector"}${anonymousLink ? " guest-room" : ""}`}>
+    <div className={`app${inspectorOpen && !presentOpen ? "" : " no-inspector"}${anonymousLink ? " guest-room" : ""}`}>
       <FacilitationPanel tab={facilitationTab} onChange={setFacilitationTab}>
       <MoveNotice />
       <BoardDialogs
@@ -333,6 +352,7 @@ export function BoardApp() {
         setAuthOpen={setAuthOpen}
         exportOpen={exportOpen}
         setExportOpen={setExportOpen}
+        deckExportRequest={deckExportRequest}
         restoreRequest={restoreRequest}
         canExport={canExport}
         canBackup={canBackup}
@@ -457,6 +477,7 @@ export function BoardApp() {
         versionOrigin={boardVersionOrigin}
         canDelete={Boolean(access?.capabilities.includes("board.delete"))}
         canFacilitate={canFacilitate}
+        slideCount={slideCount}
         canAskAgents={canAskAgents}
         canUseApps={Boolean(boardOrgId)}
         setSettingsOpen={setSettingsOpen}
@@ -522,7 +543,13 @@ export function BoardApp() {
       />
 
       <div className="workspace">
-        <ToolRail {...rail} more={railMore} />
+        <ToolRail
+          {...rail}
+          more={railMore}
+          deckOpen={presentOpen}
+          deckVisible={canFacilitate || slideCount > 0}
+          onDeck={() => railCtx.run("deck.open")}
+        />
         <BoardCanvas
           fitObjectsRef={fitObjectsRef}
           boardTitle={title || boardTitle || ""}
@@ -544,6 +571,10 @@ export function BoardApp() {
           onOpenVote={() => setVoteOpen(true)}
           presentationOpen={presentOpen}
           onPresentationOpen={setPresentOpen}
+          onPresentationExport={() => {
+            setDeckExportRequest((request) => request + 1);
+            setExportOpen(true);
+          }}
           commentsOpen={commentsOpen}
           onCommentsOpen={setCommentsPanel}
           onCommentsUnread={setCommentsUnread}
@@ -652,6 +683,7 @@ export function BoardApp() {
         settings={settings}
         editingId={editingId}
         onGather={gatherSelection}
+        onOpenDeck={() => setPresentOpen(true)}
       />
       </div>
       </FacilitationPanel>

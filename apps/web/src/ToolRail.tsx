@@ -81,6 +81,9 @@ export function ToolRail({
   connectorRouting,
   onRouting,
   more,
+  deckOpen,
+  deckVisible,
+  onDeck,
 }: {
   writeBlocked: boolean;
   /** Why creation is off (view-only or the offline queue): the tooltip says it. */
@@ -121,6 +124,11 @@ export function ToolRail({
   onRouting: (routing: ConnectorRouting) => void;
   /** «More»: the same commands the search finds (T7, T8). */
   more: readonly RailMoreItem[];
+  /** The deck panel is open: the rail toggle is pressed, not the selected tool. */
+  deckOpen: boolean;
+  /** A reader with an empty deck has no toggle at all (ADR-337 amendment). */
+  deckVisible: boolean;
+  onDeck: () => void;
 }) {
   const { t } = useI18n();
   const quiet = useChromeQuiet();
@@ -174,6 +182,8 @@ export function ToolRail({
     disabled?: boolean;
     expanded?: boolean;
     locked?: boolean;
+    iconSize?: number;
+    className?: string;
     onDoubleClick?: () => void;
     onClick: () => void;
   }) => {
@@ -193,9 +203,9 @@ export function ToolRail({
         <IconButton
           icon={options.icon}
           label={t(options.label)}
-          iconSize={20}
+          iconSize={options.iconSize ?? 20}
           variant="ghost"
-          className="tool-rail-button"
+          className={`tool-rail-button${options.className ? ` ${options.className}` : ""}`}
           disabled={disabled}
           selected={options.expanded}
           aria-description={options.locked ? t("tool.seriesLocked") : undefined}
@@ -454,6 +464,21 @@ export function ToolRail({
             </Popover>
           )}
         </div>
+
+        {deckVisible && (
+          <>
+            <Separator />
+            {tool({
+              icon: "present",
+              label: "deck.open",
+              shortcut: "P",
+              expanded: deckOpen,
+              iconSize: 24,
+              className: "tool-rail-deck",
+              onClick: onDeck,
+            })}
+          </>
+        )}
 
         <Separator />
 

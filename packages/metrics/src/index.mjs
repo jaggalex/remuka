@@ -62,6 +62,7 @@ export const CHROME_CONTROLS = Object.freeze([
   { id: "canvas.addTable", where: "menu" },
   { id: "canvas.addKanban", where: "menu" },
   { id: "canvas.addComment", where: "menu" },
+  { id: "deck.open", where: "rail" },
   { id: "home.open", where: "header" },
   { id: "room.rename", where: "menu" },
   { id: "room.appearance", where: "menu" },

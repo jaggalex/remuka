@@ -15,6 +15,7 @@ import {
   type Widget,
 } from "@remo/model";
 import { drawCardMeta } from "./cardMeta";
+import type { DeckPaint } from "./deck";
 import { groundOfWidget, kanbanGroundOf } from "./ground";
 import { paintSticky } from "./stickyPaint";
 import type { FlipFrame } from "./flipMotion";
@@ -153,6 +154,10 @@ export interface DrawWidgetOptions {
   selectedIds?: readonly string[];
   /** Font family and text-size caps chosen in settings. */
   theme?: PaintTheme;
+  /** The deck paper and accent (ADR-337): slide frames paint the paper, roles resolve. */
+  deck?: DeckPaint;
+  /** Suppress a frame's border and name label on a deck stage (ADR-337); default true. */
+  frameChrome?: boolean;
   /**
    * The object under the inline editor. Its text is left to the DOM editor, so the
    * canvas does not paint a second copy behind it (ADR-033).
@@ -403,16 +408,23 @@ function paintWidget(
       break;
     }
     case "frame": {
-      castElevation(ctx, widget, zoom, palette, () => roundRect(ctx, left, top, widget.width, widget.height, 18));
-      ctx.fillStyle = withAlpha(palette.paper, 0.75);
+      const chrome = options.frameChrome !== false;
+      // The plate's shadow is board chrome too; the stage draws the card's own shadow.
+      if (chrome) castElevation(ctx, widget, zoom, palette, () => roundRect(ctx, left, top, widget.width, widget.height, 18));
+      // A deck slide is the deck paper, opaque; an ordinary frame keeps the 75 % body.
+      ctx.fillStyle = options.deck?.slideIds.has(widget.id)
+        ? options.deck.paper
+        : withAlpha(palette.paper, 0.75);
       roundRect(ctx, left, top, widget.width, widget.height, 18);
       ctx.fill();
-      ctx.strokeStyle = palette.objectInk;
-      ctx.lineWidth = 1.5 / zoom;
-      ctx.stroke();
-      // The name is content, so it is painted here: a PNG and a PDF show it too. The
-      // plate is also the frame's handle; the gesture machine hit-tests the same box.
-      drawFrameLabel(ctx, widget, palette, theme.fontFamily);
+      if (chrome) {
+        ctx.strokeStyle = palette.objectInk;
+        ctx.lineWidth = 1.5 / zoom;
+        ctx.stroke();
+        // The name is content, so it is painted here: a PNG and a PDF show it too. The
+        // plate is also the frame's handle; the gesture machine hit-tests the same box.
+        drawFrameLabel(ctx, widget, palette, theme.fontFamily);
+      }
       break;
     }
     case "sticky_note": {
@@ -435,7 +447,7 @@ function paintWidget(
       const size = widget.style?.fontSize ?? 16;
       // A caption has no fill: it lies on the canvas ground, or on the frame body it was
       // dropped into, so its ink follows that surface and not the theme (ADR-273 §2.4).
-      const ground = groundOfWidget(widget, palette, { resolve: options.resolve });
+      const ground = groundOfWidget(widget, palette, { resolve: options.resolve, deck: options.deck });
       const ink = inkFor(ground, widget.style?.color);
       ctx.fillStyle = ink.color;
       const runs: TextRun[] = widget.runs?.length
@@ -465,13 +477,15 @@ function paintWidget(
       }
       const lines = layoutRuns(ctx, runs, widget.width, size, theme.fontFamily);
       const lineHeight = size * 1.28;
+      const vAlign = widget.style?.textVAlign ?? "middle";
       const offset = ((lines.length - 1) * lineHeight) / 2;
+      const firstY = vAlign === "top" ? top + lineHeight / 2 : vAlign === "bottom" ? top + widget.height - (lines.length - 1) * lineHeight - lineHeight / 2 : widget.y - offset;
       const lineX =
         hAlign === "left" ? left : hAlign === "right" ? left + widget.width : widget.x;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       lines.forEach((line, i) => {
-        drawRichLine(ctx, line, lineX, widget.y - offset + i * lineHeight, size, hAlign, true, theme.fontFamily, {
+        drawRichLine(ctx, line, lineX, firstY + i * lineHeight, size, hAlign, true, theme.fontFamily, {
           palette,
           ground,
           paper: false,
@@ -562,7 +576,7 @@ function paintWidget(
     case "shape": {
       // A shape without a fill is a diagram node standing on what is under it: the frame
       // body or the canvas. Its outline and its text take that surface's ink (ADR-273).
-      const ground = groundOfWidget(widget, palette, { resolve: options.resolve });
+      const ground = groundOfWidget(widget, palette, { resolve: options.resolve, deck: options.deck });
       const fill = widget.style?.fillColor ?? palette.paper;
       const stroke = inkFor(ground, widget.style?.strokeColor, "lineStrong").color;
       ctx.fillStyle = fill;

@@ -267,20 +267,7 @@ export function scanDesignRules(root) {
  * Findings that wait for something outside the code, by file, rule and exact count
  * (ADR-229). An entry that no longer matches fails, so it is deleted with the fix.
  */
-export const PENDING = [
-  {
-    file: "apps/web/src/PresentationLayer.tsx",
-    rule: "DS-CTRL-01/button",
-    count: 4,
-    why: "slide arrows wait for chevron-left, arrow-up and arrow-down from the illustrator",
-  },
-  {
-    file: "apps/web/src/PresentationLayer.tsx",
-    rule: "DS-ICON-01",
-    count: 2,
-    why: "the ↑ ↓ glyphs of the slide arrows, the same icons",
-  },
-];
+export const PENDING = [];
 
 /**
  * The gate: every finding not covered by a pending entry, and every pending entry whose
