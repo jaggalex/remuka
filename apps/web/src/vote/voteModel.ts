@@ -134,9 +134,9 @@ export function publishedVoteText({
   meta,
 }: {
   title: string;
-  rows: readonly { label: string; votes: number }[];
+  rows: readonly { place: number; label: string; votes: number }[];
   meta: string;
 }): string {
-  const lines = rows.map((row, index) => `${index + 1}. ${row.label} — ${row.votes}`);
+  const lines = rows.map((row) => `${row.place}. ${row.label} — ${row.votes}`);
   return [title, ...lines, meta].join("\n");
 }

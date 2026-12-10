@@ -6,8 +6,9 @@ describe("published vote card (ADR-146)", () => {
     const text = publishedVoteText({
       title: "Voting results",
       rows: [
-        { label: "US-01: Risks", votes: 3 },
-        { label: "US-02: Debt", votes: 2 },
+        { place: 1, label: "US-01: Risks", votes: 3 },
+        { place: 1, label: "US-02: Debt", votes: 3 },
+        { place: 3, label: "Scope", votes: 0 },
       ],
       meta: "Voted: 5 people",
     });
@@ -15,7 +16,8 @@ describe("published vote card (ADR-146)", () => {
     expect(text.split("\n")).toEqual([
       "Voting results",
       "1. US-01: Risks — 3",
-      "2. US-02: Debt — 2",
+      "1. US-02: Debt — 3",
+      "3. Scope — 0",
       "Voted: 5 people",
     ]);
   });

@@ -12936,3 +12936,13 @@ panel without theme and format and no toggle on an empty deck; the run menu star
 from slide 1, shows the refusal without `board.facilitate`, opens the empty panel for an
 editor and is disabled for a reader on an empty deck. Figma: page «Deck · 01 Колода», row
 y = 17 500; components `Deck/Rail` and `Deck/RailToggle` on «Deck · 04 Компоненты».
+
+## ADR-338: Voting session routes recover their tenant before reading the session
+
+A room's vote list already runs inside its organisation. A URL containing only a
+session UUID needs the same context under row-level security. Resolve just the
+organisation from the stored session with a schema-owned lookup. All actions,
+including reads, keep the existing room access checks, voter identity and quota.
+Existing URLs and existing sessions continue to work. The snapshot published on
+the canvas uses the same scoped objects and competition ranks as its preview,
+including zero-vote options within the documented ten-row preview.
