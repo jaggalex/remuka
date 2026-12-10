@@ -6,7 +6,7 @@ import { api, type VoteSession } from "./api";
 import { HelpLink } from "./help/HelpLink";
 import { useI18n } from "./i18n";
 import { useNow } from "./useNow";
-import { publishedVoteText } from "./vote/voteModel";
+import { publishedVoteText, rankRows, voteRows } from "./vote/voteModel";
 import type { VoteController } from "./useVoteSessions";
 import { VoteHistory } from "./vote/VoteHistory";
 import { VoteManage } from "./vote/VoteManage";
@@ -140,10 +140,10 @@ export function VotePanel({
   const publish = (session: VoteSession) =>
     void run(async () => {
       const result = await api.publishVoteSession(session.id);
-      const top = result.results.objects.slice(0, 10);
+      const top = rankRows(voteRows(result.session)).rows.slice(0, 10);
       const content = publishedVoteText({
         title: t("facilitation.vote.publishedTitle"),
-        rows: top.map((row) => ({ label: label(row.object_id), votes: row.votes })),
+        rows: top.map((row) => ({ place: row.place, label: label(row.objectId), votes: row.votes })),
         meta: t("facilitation.vote.publishedMeta", { n: result.results.voters }),
       });
       const objectId = await onPublish(session.id, content);

@@ -44,6 +44,11 @@ async createVoteSession({
   return rows[0];
 },
 
+async voteSessionOrg(id) {
+  const { rows } = await this.pool.query("select remo_vote_session_org($1) as org_id", [id]);
+  return rows[0]?.org_id ?? null;
+},
+
 async getVoteSession(id) {
   const { rows } = await this.pool.query("select * from vote_sessions where id = $1", [id]);
   return rows[0] ?? null;

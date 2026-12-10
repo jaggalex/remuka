@@ -269,6 +269,19 @@ suite("row-level security (ADR-178 stage 2)", () => {
       const lookup = await appStore.boardLookup(boardB);
       expect(lookup).toEqual({ org_id: orgB, owner_id: userId });
 
+      // A stage client lists votes by room but casts them by session UUID (ADR-338).
+      const vote = await appStore.withTenant(orgA, () => appStore.createVoteSession({
+        boardId: boardA, orgId: orgA, createdBy: userId, objectIds: ["w1"],
+        votesPerSubject: 1, anonymous: true, minutes: 5,
+      }));
+      expect(await appStore.getVoteSession(vote.id)).toBeNull();
+      const sessionOrg = await appStore.voteSessionOrg(vote.id);
+      expect(sessionOrg).toBe(orgA);
+      await appStore.withTenant(sessionOrg, async () => {
+        await appStore.castVote({ sessionId: vote.id, subjectId: userId, objectId: "w1" });
+        expect((await appStore.voteTally(vote.id)).voters).toBe(1);
+      });
+
       // The organisation home: one query, one organisation, RLS on boards/widgets.
       const page = await appStore.withTenant(orgA, () =>
         appStore.listBoardDirectory(userId, { orgSlug: slugA }),

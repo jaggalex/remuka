@@ -405,6 +405,8 @@ function notSupported(response, store) {
  * switched on it moves behind a `security definer` lookup, not into the app role.
  */
 async function tenantOrgForRequest(store, url) {
+  const vote = /^\/vote-sessions\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i.exec(url.pathname);
+  if (vote && store.voteSessionOrg) return store.voteSessionOrg(vote[1]);
   const board = /^\/boards\/([^/]+)/.exec(url.pathname);
   if (board) {
     if (!store.getIamBoard) return null;

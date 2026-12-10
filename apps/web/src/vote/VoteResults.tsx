@@ -201,9 +201,9 @@ export function VoteResults({
         <h4 className="vote-subheading">{t("facilitation.vote.previewTitle")}</h4>
         <div className="vote-preview-card">
           <strong>{t("facilitation.vote.publishedTitle")}</strong>
-          {top.map((row, index) => (
+          {top.map((row) => (
             <p key={row.objectId} className="vote-preview-line">
-              {index + 1}. {label(row.objectId)} — {row.votes}
+              {row.place}. {label(row.objectId)} — {row.votes}
             </p>
           ))}
           <p className="vote-preview-meta">

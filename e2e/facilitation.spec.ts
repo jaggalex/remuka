@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   addSticky,
+  seedNote,
   freshBoard,
   register,
   openBoard,
@@ -61,8 +62,12 @@ test("the board timer repaints while nothing else changes", async ({ page }) => 
 test("the server caps votes and publishes the tally", async ({ page }) => {
   const account = await freshBoard(page, "vote");
   const objectId = await addSticky(page);
+  const alternatives = [];
+  for (let n = 1; n <= 2; n++) {
+    alternatives.push(await seedNote(page, account.boardId, { x: 300 * n, y: 0 }, undefined, `Option ${n}`));
+  }
   const created = await page.request.post(`/api/boards/${account.boardId}/vote-sessions`, {
-    data: { objectIds: [objectId], votesPerSubject: 2, minutes: 10, anonymous: true },
+    data: { objectIds: [objectId, ...alternatives], votesPerSubject: 2, minutes: 10, anonymous: true },
   });
   expect(created.status()).toBe(201);
 
@@ -94,8 +99,16 @@ test("the server caps votes and publishes the tally", async ({ page }) => {
   await confirm.getByRole("button", { name: "End voting" }).click();
 
   await expect(page.locator(".vote-board-bar")).toContainText("Voting is over");
+  const preview = await panel.locator(".vote-preview-line").allTextContents();
+  expect(preview).toHaveLength(3);
+  expect(preview.slice(1)).toEqual([expect.stringMatching(/^2\. .* — 0$/), expect.stringMatching(/^2\. .* — 0$/)]);
+  const publication = page.waitForRequest((req) =>
+    req.method() === "POST" && req.url().endsWith(`/boards/${account.boardId}/commands`) &&
+    req.postDataJSON()?.command === "board.item.create",
+  );
   await panel.getByRole("button", { name: "Publish in the room" }).click();
   await expect(panel.getByText("Published", { exact: true })).toBeVisible();
+  expect((await publication).postDataJSON().input.content.split("\n").slice(1, -1)).toEqual(preview);
   // Publishing is a server command, and the result object arrives over the socket.
   await expect.poll(textCount, { timeout: 15_000 }).toBe(textBefore + 1);
 

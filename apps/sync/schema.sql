@@ -1345,6 +1345,22 @@ begin
   end if;
 end $$;
 
+-- Session-only vote URLs need the tenant before RLS permits a session read.
+create or replace function remo_vote_session_org(wanted uuid)
+returns uuid language sql stable security definer
+set search_path = pg_catalog, pg_temp
+as $$
+  select s.org_id from public.vote_sessions s where s.id = wanted
+$$;
+
+revoke all on function remo_vote_session_org(uuid) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'remo_app') then
+    grant execute on function remo_vote_session_org(uuid) to remo_app;
+  end if;
+end $$;
+
 -- Identity bootstraps. Registration and the org switcher need rows before an
 -- organisation context exists; these functions return only that answer.
 create or replace function remo_user_orgs(uid uuid)
@@ -2155,5 +2171,5 @@ begin
   end if;
 end $$;
 
-insert into schema_meta (id, version) values (1, 49)
+insert into schema_meta (id, version) values (1, 50)
 on conflict (id) do update set version = excluded.version, updated_at = now();
