@@ -22,6 +22,8 @@ In an open session the results name who voted for what after it ends; in an anon
 
 **Quiz.** Select a section and choose **Quiz** on the section bar: the room walks its two-sided stickers one at a time. **Space** reveals the answer, a second **Space** moves to the next card; `→` and `↓` go next, `←` and `↑` go back, `Esc` ends. The order is the way a person reads: top to bottom, left to right inside a row; stickers without a back are skipped. Participants choose **Watch** and see the same card and the same answer. The section’s confirmed side does not change: after the quiz the section looks as it did before, and the quiz never reaches the document, export, the cover or a backup. A room editor and above can start it.
 
+Before the group reveal, a viewer, commenter or editor can select a two-sided sticker on the canvas and press **Space** to peek at the answer. An editor can also choose **Edit back side**.
+
 **Bring everyone to me** is an invitation. When automatic following (**Follow automatically**) is on, participants' view moves at once; otherwise each person gets a "Follow / Stay" question and decides. The invitation lives in **Run ▾ → Shared viewing → Bring everyone to me**.
 
 ## Example

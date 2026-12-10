@@ -19,6 +19,7 @@ export function ExternalAgentPermissionFields({
   return (
     <>
       <p>{t("externalAgent.consentScope")}</p>
+      <p>{t("externalAgent.connectorScope")}</p>
       <Input
         label={t("externalAgent.duration")}
         type="number" min={1} max={1440} required

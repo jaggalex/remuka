@@ -92,10 +92,15 @@ test("a frame copied in a version pastes into another room, and deletion closes 
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.keyboard.press("Meta+c");
   await expect(page.locator(".rm-toaster")).toContainText("Скопировано");
+  // The notice can render before the asynchronous clipboard write completes.
+  await expect.poll(async () => page.evaluate(async () =>
+    (await navigator.clipboard.readText()).includes("Снимок для переноса")
+  )).toBe(true);
 
   const created = await page.request.post(`/api/orgs/${account.orgId}/boards`, { data: { title: "Цель" } });
   const target = (await created.json()) as { board: { id: string; slug: string } };
   await openBoard(page, target.board.slug, { template: "empty", lang: "ru" });
+  await expect(page.getByRole("button", { name: "Стикер", exact: true })).toBeEnabled();
   await page.mouse.click(600, 400);
   await page.keyboard.press("Meta+v");
   await expect(page.locator(".rm-toaster")).toContainText("Вставлено");

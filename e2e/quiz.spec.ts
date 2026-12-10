@@ -118,10 +118,12 @@ test("Space reveals the answer and then moves; the arrows walk the section", asy
   const { frameId, first, second, third } = await quizSection(page, "quiz-walk");
   await selectFrame(page, frameId);
 
-  await page
-    .locator(".section-answers-bar")
-    .getByRole("button", { name: /^Quiz/ })
-    .click();
+  const bar = page.locator(".section-answers-bar");
+  const start = bar.getByRole("button", { name: /^Quiz/ });
+  const hint = "Anyone can peek at a card before you show the answer.";
+  await expect(bar.getByText(hint)).toBeVisible();
+  await expect(start).toHaveAccessibleDescription(hint);
+  await start.click();
 
   // A quiz runs on the deck stage: the counter and the reveal are the presenter bar's.
   const stage = page.locator(".deck-stage.is-presenter");
@@ -252,10 +254,9 @@ test("the quiz bar fits a 390 px screen and the sheet opens it", async ({ page }
   await selectFrame(page, frameId);
 
   // At 390 the section command lives in the bottom sheet.
-  await page
-    .locator(".section-answers-sheet")
-    .getByRole("button", { name: /^Quiz/ })
-    .click();
+  const sheet = page.locator(".section-answers-sheet");
+  await expect(sheet.getByText("Anyone can peek at a card before you show the answer.")).toBeInViewport();
+  await sheet.getByRole("button", { name: /^Quiz/ }).click();
 
   const stage = page.locator(".deck-stage.is-presenter");
   const bar = page.locator(".deck-stage-bar");

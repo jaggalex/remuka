@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { creationLayers, withLayer } from "@remo/model/stacking";
-import { CommandError } from "./command-error.mjs";
+import { CommandError, CONNECTOR_PACKAGE_ERROR } from "./command-error.mjs";
 import { Y } from "./y.mjs";
 
 const LOCAL_ID = /^[!-~]{1,100}$/;
@@ -46,8 +46,8 @@ export function externalAppendCommand(runCommand) {
         }
       }
       for (const connector of connectors) {
-        if (!knownFields(connector, LINK_FIELDS) || !types.has(connector.from) ||
-          !types.has(connector.to)) bad("connector endpoints must refer to objects in this package");
+        if (!knownFields(connector, LINK_FIELDS)) bad("connector fields are invalid");
+        if (!types.has(connector.from) || !types.has(connector.to)) bad(CONNECTOR_PACKAGE_ERROR);
       }
       return { objects, connectors };
     },

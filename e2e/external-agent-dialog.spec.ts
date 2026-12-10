@@ -23,6 +23,8 @@ test("the room manager configures and revokes an external agent grant", async ({
   const dialog = page.getByRole("dialog", { name: "External agent" });
   await dialog.getByText("Local setup with Node.js", { exact: true }).click();
   await expect(dialog.getByText(/edit the objects it creates/)).toBeVisible();
+  await expect(dialog).toContainText("Objects created by people or with other grants are read-only.");
+  await expect(dialog).toContainText("connect two objects it adds in the same request");
   const duration = dialog.getByRole("spinbutton", { name: "Duration in minutes (1–1440)" });
   await expect(duration).toHaveValue("60");
   await duration.fill("1441");

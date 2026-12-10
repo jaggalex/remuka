@@ -1,3 +1,4 @@
+import { CONNECTOR_PACKAGE_ERROR } from "./command-error.mjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleRequest } from "../../scripts/mcp-server.mjs";
 
@@ -134,6 +135,22 @@ describe("MCP room grant", () => {
       "https://boards.example.test/api/external-agent/objects?limit=1",
       "https://boards.example.test/api/external-agent/objects?cursor=next%26a%3F&limit=1",
     ]);
+  });
+
+  it("shows a known remediation for a connector outside the append package", async () => {
+    const { call } = await connect(
+      [{ error: "BAD_INPUT", message: CONNECTOR_PACKAGE_ERROR }, 422],
+      [{ error: "BAD_INPUT", message: "room-test-secret" }, 422],
+    );
+    const args = {
+      idempotencyKey: "link", objects: [{ id: "risk", type: "sticky_note", x: 0, y: 0 }],
+      connectors: [{ from: "risk", to: "existing" }],
+    };
+    const refusal = await call("append_objects", args);
+    expect(refusal.result.isError).toBe(true);
+    expect(refusal.result.content[0].text).toContain(CONNECTOR_PACKAGE_ERROR);
+    const unexpected = await call("append_objects", args);
+    expect(unexpected.result.content[0].text).not.toContain("room-test-secret");
   });
 
   it("blocks board selection and agent-tool calls and reports a read refusal from the server", async () => {

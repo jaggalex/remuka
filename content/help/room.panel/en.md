@@ -40,4 +40,4 @@ There are no **Shadow** items when the selection holds a sticky note or a card: 
 
 ## External agent
 
-In the room header, click **Invite**, then **External agent**. Copy the room’s MCP URL into a Streamable HTTP client and authorize it in the browser. The agent can read the room, render the room or a frame, add objects and correct its own additions. A room manager with edit rights can issue access when the organisation plan includes integrations. Use the same dialog to download the skill, copy an example or revoke access.
+In the room header, click **Invite**, then **External agent**. Copy the room’s MCP URL into a Streamable HTTP client and authorize it in the browser. The agent can read the room, render the room or a frame, add objects and edit the objects it creates with this grant. Objects created by people or with other grants are read-only. The agent can connect objects it adds in one request. A room editor can draw a connector to an existing object on the canvas. A room manager with edit rights can issue access when the organisation plan includes integrations. Use the same dialog to download the skill, copy an example or revoke access.

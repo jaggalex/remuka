@@ -23,6 +23,8 @@ import {
   seedStableNote,
   selectKanbanCard,
   setAccountTheme,
+  settleCamera,
+  waitForBoardEditor,
   watchSave,
 } from "./helpers";
 import { surfaceViolations } from "./invariants";
@@ -667,7 +669,9 @@ async function captureHeaderMenus(page: Page) {
     window.localStorage.setItem("remo.identity", JSON.stringify({ ...identity, color: "#1a6ad8" }));
   });
   await page.reload();
-  await expect(page.locator(".topbar")).toBeVisible();
+  // Let the room fit at its initial viewport before testing the header at other widths.
+  await waitForBoardEditor(page);
+  await settleCamera(page);
   await expect(page.locator(".canvas-hint")).toHaveCount(0);
 
   for (const width of [1024, 1280, 1920]) {

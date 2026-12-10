@@ -189,6 +189,14 @@ async function request(method, path, headers = {}, body, tenant) {
     const snapshot = (await use("GET", "/external-agent/objects", grant)).body.objects;
     const mine = snapshot.find(o => o.id === owned.body.result.ids.feature);
     const theirs = snapshot.find(o => !o.editable);
+    const outsidePackage = await use("POST", "/external-agent/append", grant, {
+      objects: [{ id: "risk", type: "sticky_note", x: 90, y: 120 }],
+      connectors: [{ from: "risk", to: mine.id }],
+    }, "new-risk");
+    expect(outsidePackage).toMatchObject({
+      status: 422, body: { error: "BAD_INPUT", message: expect.stringContaining("ask a room editor") },
+    });
+    expect((await use("GET", "/external-agent/objects", grant)).body.objects).toEqual(snapshot);
     const fix = (object, x) => ({ id: object.id, expectedRevision: object.revision, x });
     const correct = (objects, key) => use("POST", "/external-agent/update", grant, { objects }, key);
     expect(mine.editable).toBe(true);

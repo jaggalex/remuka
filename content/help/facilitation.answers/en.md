@@ -5,7 +5,8 @@ With one action a facilitator shows the answers of every two-sided sticker in a 
 ## Who can
 
 - Showing and hiding answers is for a room editor and above: the `board.facilitate` capability.
-- Commenters and viewers have no command: they see the confirmed side and the “Answers are visible” label.
+- When the room shows answers, commenters and viewers see the “Answers are visible” label.
+- Before the group reveal, a viewer, commenter or editor can select a two-sided sticker on the canvas and press **Space** to peek at the answer. An editor can also choose **Edit back side**.
 - During a presentation the bar is hidden: the presentation shows the confirmed state.
 
 ## Steps

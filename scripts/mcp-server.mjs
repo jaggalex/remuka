@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { toolsForRoomMode, roomToolContent, validateRoomTool } from "../apps/sync/room-mcp-tools.mjs";
+import { CONNECTOR_PACKAGE_ERROR } from "../apps/sync/command-error.mjs";
 import { BRAND } from "../packages/brand/src/index.mjs";
 
 const API = String(process.env.REMO_API_URL ?? "http://localhost:1234").replace(/\/$/, "");
@@ -56,7 +57,11 @@ async function api(path, init = {}) {
       const code = typeof body?.error === "string" && /^[A-Z][A-Z0-9_]{0,79}$/.test(body.error.trim())
         ? ` (${body.error.trim()})`
         : "";
-      throw new Error(`Room request failed: HTTP ${response.status}${code}`);
+      // Only a known validation message is safe to show in a room-token session.
+      const hint = path === "/external-agent/append" && response.status === 422 &&
+        body?.error === "BAD_INPUT" && body?.message === CONNECTOR_PACKAGE_ERROR
+        ? ` ${CONNECTOR_PACKAGE_ERROR}` : "";
+      throw new Error(`Room request failed: HTTP ${response.status}${code}${hint}`);
     }
     throw new Error(body?.message ?? body?.error ?? `HTTP ${response.status}`);
   }
