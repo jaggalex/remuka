@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Button, Icon } from "@remo/ui";
 import type { Widget } from "@remo/model";
 import { useI18n } from "./i18n";
@@ -41,6 +42,8 @@ export function SectionAnswersBar({
   onRetry,
 }: SectionAnswersBarProps) {
   const { t, typeCount } = useI18n();
+  const hintId = useId();
+  const showPeekHint = count > 0 && !shown;
   const name = frame.title?.trim() || t("section.title.placeholder");
   const action = shown ? "questions" : "answers";
   const actionLabel = shown ? t("section.hideAnswers") : t("section.showAnswers");
@@ -86,6 +89,7 @@ export function SectionAnswersBar({
           size="compact"
           icon="play"
           aria-label={`${t("quiz.start")} · ${name}`}
+          aria-describedby={showPeekHint ? hintId : undefined}
           onClick={() => requestQuizStart(frame.id)}
         >
           {t("quiz.start")}
@@ -98,6 +102,11 @@ export function SectionAnswersBar({
         </span>
         <span className="section-answers-count">{countText}</span>
       </span>
+      {showPeekHint && (
+        <span id={hintId} className="section-answers-peek-hint">
+          {t("quiz.peekHint")}
+        </span>
+      )}
       {shown && <span className="section-answers-chip">{t("section.answersShown")}</span>}
       {refused && (
         <span className="section-answers-notice is-error">

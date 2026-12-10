@@ -3,7 +3,7 @@ export const roomTools = [
   {
     name: "append_objects",
     description:
-      "Add a single package of new objects to the authorized room. For every object including frames, x and y locate its centre in absolute canvas coordinates. parentId sets membership only. Parent and connector identifiers refer to objects in the same package. Use notes, text or shapes as connector endpoints; frames cannot be endpoints. Reuse the same idempotency key and payload when retrying.",
+      "Add a single package of new objects to the authorized room. For every object including frames, x and y locate its centre in absolute canvas coordinates. parentId sets membership only. Parent IDs and both connector endpoints must be local IDs of new objects in this request. A room editor can draw a connector to an existing object on the canvas. Use notes, text or shapes as connector endpoints; frames cannot be endpoints. Reuse the same idempotency key and payload when retrying.",
     inputSchema: {
       type: "object",
       properties: {

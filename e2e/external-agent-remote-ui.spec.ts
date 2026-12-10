@@ -81,6 +81,8 @@ test("the signed-out OAuth flow preserves its consent ticket and returns to the 
     await expect(consent).toContainText("Remuka acceptance client");
     expect(guest.url() === request.href).toBe(true);
     await expect(consent.getByText(/edit the objects it creates/)).toBeVisible();
+    await expect(consent).toContainText("Objects created by people or with other grants are read-only.");
+    await expect(consent).toContainText("connect two objects it adds in the same request");
     await consent.getByRole("button", { name: "Allow access" }).click();
     await expect(guest.getByText("Authorization returned")).toBeVisible();
     expect(returned).toBe(true);

@@ -41,7 +41,8 @@ export const enCollab = {
   "externalAgent.consentRoom": "Room: {room}",
   "externalAgent.consentClient": "Client-reported name: {name}",
   "externalAgent.consentReturn": "After your decision, the browser returns to {origin}.",
-  "externalAgent.consentScope": "The agent can read this room, view an image of the canvas or a frame, add objects and edit the objects it creates with this access.",
+  "externalAgent.consentScope": "The agent can read this room, view an image of the canvas or a frame and add objects. It can edit the objects it creates with this access. Objects created by people or with other grants are read-only.",
+  "externalAgent.connectorScope": "The agent can connect two objects it adds in the same request. A room editor can draw a connection to an existing object on the canvas.",
   "externalAgent.consentExpired": "This request is no longer available. Start authentication again in your MCP client.",
   "externalAgent.allow": "Allow access",
   "externalAgent.deny": "Deny access",
@@ -543,7 +544,7 @@ export const enCollab = {
   "share.note":
     "We'll send a letter from Remuka with a link. If the person has no account, they'll make one in a minute.",
   "share.sent": "Letters are on their way. When your colleagues join, you'll see their cursors.",
-  "share.guestNote": "No account, view only. The guest says who they are.",
+  "share.guestNote": "Guests can view the room without an account and vote when the host opens a vote.",
   "share.passwordOption": "Password",
   "share.sourceDirect": "Directly",
   "share.sourceTeam": "Through team {name}",

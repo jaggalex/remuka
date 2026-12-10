@@ -64,12 +64,12 @@ export function SectionTitleLayer({
     setEditing({ id: frame.id, draft: frame.title ?? "" });
   }, [labelRequest, onSelect, readOnly, widgets]);
 
+  const editingId = editing?.id;
   useEffect(() => {
-    if (!editing) return;
-    const input = inputRef.current;
-    input?.focus();
-    input?.select();
-  }, [editing]);
+    if (!editingId) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [editingId]);
 
   if (presenting || camera.zoom < 0.2) return null;
 

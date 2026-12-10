@@ -552,6 +552,8 @@ test("a header boundary sets a manual width and a double click returns to Auto",
   // An interior boundary, not the last one: the handle has to sit above the header
   // hit area, or only the outer edge of the table can be resized.
   const handle = page.getByRole("separator", { name: /Width of column/ }).first();
+  await settleCamera(page);
+  await handle.hover({ trial: true });
   const box = (await handle.boundingBox())!;
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   expect(
@@ -786,12 +788,18 @@ test("the section title edits in place and the badge switches the view", async (
   await page.keyboard.press("F2");
   const input = page.locator(".section-title-input");
   await expect(input).toBeVisible();
-  await input.fill("Stages");
+  await input.pressSequentially("Этапы");
+  await expect(input).toHaveValue("Этапы");
+  for (let n = 0; n < 4; n++) await input.press("ArrowLeft");
+  await input.pressSequentially("X");
+  await expect(input).toHaveValue("ЭXтапы");
+  await input.press("Backspace");
+  await expect(input).toHaveValue("Этапы");
   await input.press("Enter");
   await expect
     .poll(async () => (await widgets(page)).find((widget) => widget.id === frameId)!.text)
-    .toBe("Stages");
-  await expect(page.getByRole("button", { name: "Rename section" })).toContainText("Stages");
+    .toBe("Этапы");
+  await expect(page.getByRole("button", { name: "Rename section" })).toContainText("Этапы");
 
   await page.getByRole("button", { name: "Section view: Table" }).click();
   await page

@@ -1,8 +1,7 @@
 ## Result
 
 The person gets access to the room with the chosen role, and you can see where the role comes
-from: directly, through a team or through the organisation. The guest link opens the room
-without an account, view only.
+from: directly, through a team or through the organisation. Guests can use the link to view the board and vote while a vote is open, without an account.
 
 Recipients with comment access see “Can comment” in the room header. If the organisation’s plan restricts the selected role, the invitation dialog explains the limit. Dismiss the notice to return to the address and role you entered.
 

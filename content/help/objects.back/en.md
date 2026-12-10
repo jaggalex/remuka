@@ -1,12 +1,12 @@
 ## Result
 
-A sticker can hold two sides: a question on the front and an answer on the back. The back side is stored in the room and synced, but the canvas shows it only when a facilitator asks: until then people read the question.
+A sticker can hold two sides: a question on the front and an answer on the back. The facilitator chooses the side shown to the whole room. Before the group reveal, anyone can select a sticker on the canvas and peek at its answer.
 
 ## How it works
 
 - Select a sticker and choose **Back side** on its bar. On a one-sided sticker the button says “Add back side”; once a back exists it says “Edit back side”.
 - The back side is edited with the same editor as the front: text size, bold, checklist, links and undo all work as usual.
-- A label above the editor names the side: “Front side”, “Back side · people see the question” or “Back side · everyone in the room can see this answer now”.
+- A label above the editor names the side: “Front side”, “Back side · the board shows the question” or “Back side · everyone in the room can see this answer now”.
 - An empty back is never saved. If you clear the text and close the editor, the sticker becomes one-sided again.
 - A two-sided sticker has a folded bottom-right corner and the “Back side” label on the back. This is only paint: size, connectors, hit area and layer order stay the same.
 - A copy, a duplicate and a room backup keep both sides with their formatting. PNG and PDF show the confirmed side; the room cover always shows the question.
@@ -14,7 +14,7 @@ A sticker can hold two sides: a question on the front and an answer on the back.
 
 ## Showing answers
 
-A back side does not show by itself: the facilitator chooses the side for the whole section. See [“A section’s answers”](/help/en/facilitation.answers).
+See [“A section’s answers”](/help/en/facilitation.answers).
 
 ## Looking at one answer
 
@@ -33,4 +33,3 @@ A back side does not show by itself: the facilitator chooses the side for the wh
 
 - Only a sticker has a back side. Shapes, text, cards and connectors do not have a second side.
 - Showing works inside a section: you can edit a back on a sticker outside a section, but there is no section to show it to the room.
-- There is no personal view: the facilitator picks the side for the whole section, not each person for themselves.

@@ -33,7 +33,7 @@ This needs the owner or co-owner role.
 3. Set a password and an expiry if you need them.
 4. Copy the link.
 
-Result: the link opens the room read-only; export and backup are not available.
+Guests can view the board and vote while a vote is open. Export and backup require separate permissions.
 
 On their first visit in this browser, guests enter the password if you set one, then choose a name. They can keep the suggested name and select **Enter room**. The browser remembers their choice for future visits.
 
@@ -56,7 +56,7 @@ Result: an open tab switches to read-only on its next action; new sign-ins are r
 | Symptom | Cause |
 |---|---|
 | An editor does not see the link block | only the owner and co-owner manage the link |
-| No export through the link | the link is view-only by design |
+| No export through the link | the guest link allows viewing and voting. Export requires separate permission |
 | Access "came back" after revocation | the person still has a second source of the role: a team or the organisation |
 | Someone outside the organisation got no access | roles apply to members: invite them or open the link |
 

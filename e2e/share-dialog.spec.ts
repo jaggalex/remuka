@@ -23,6 +23,7 @@ test("room access invites, opens the link and puts an error on its field", async
 
   const link = dialog.getByRole("switch", { name: "Guest link" });
   await expect(link).not.toBeChecked();
+  await expect(dialog.getByText("Guests can view the room without an account and vote when the host opens a vote.")).toBeVisible();
   // The switch paints its track over the 1 × 1 native input; a person clicks the track.
   await dialog.locator(".share-guest-head .rm-switch").click();
   await expect(link).toBeChecked();
