@@ -199,13 +199,14 @@ async function checkDensePan(page: Page) {
   await pan(8,4);
   const reuse = await counts();
   await compareWithFullPaint(page, "consecutive integer pans");
+  const beforeEdge = await counts();
   await pan(48,48);
+  const atEdge = await counts();
+  expect(atEdge.paints).toBeGreaterThan(beforeEdge.paints);
+  expect(atEdge.copies).toBe(beforeEdge.copies);
   expect(await colorAt(right)).toEqual([61,150,90]);
   expect(await colorAt(bottom)).toEqual([61,150,90]);
-  await compareWithFullPaint(page, "objects entering through the right and bottom edges", {
-    corners: [{ frame: edgeFrame }, { frame: edgeFrame, bottom: true }, { frame: edgeFrame, label: true }],
-    pixels: 24, delta: 2,
-  });
+  await compareWithFullPaint(page, "objects entering through the right and bottom edges");
   await pan(-128,-112);
   expect(await colorAt(left)).toEqual([61,150,90]);
   expect(await colorAt(top)).toEqual([61,150,90]);

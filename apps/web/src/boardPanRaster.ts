@@ -53,6 +53,10 @@ export class BoardPanRaster {
   invalidate(): void {
     this.scene = null;
     this.last = null;
+    this.discardRaster();
+  }
+
+  private discardRaster(): void {
     if (this.raster) {
       this.raster.canvas.remove();
       this.raster.canvas.width = 0;
@@ -148,6 +152,16 @@ export class BoardPanRaster {
   private refill(input: BoardPaintInput, previous: Camera, dpr: number, pad: number, visible: Rect): Raster | null {
     const { ctx, camera, viewport } = input;
     const { width, height } = ctx.canvas;
+    const oldView = visibleWorldRect(previous, viewport);
+    // When culling changes for an object with potentially overhanging ink, the
+    // previous viewport cannot seed the refill. Paint directly at this camera
+    // to keep the native glyph rasterisation for the whole viewport.
+    if (input.widgets.some(widget =>
+      !canPrefetch(widget, input) && isVisible(widget, oldView) !== isVisible(widget, visible)
+    )) {
+      this.discardRaster();
+      return null;
+    }
     const canvas = this.raster?.canvas ?? document.createElement("canvas");
     if (!this.raster) {
       // Remuka's inherited font smoothing affects Canvas glyph rasterisation in
@@ -175,12 +189,8 @@ export class BoardPanRaster {
     const source = { ...input, ctx: buffer };
     const shiftX = (previous.x - camera.x) * camera.zoom * dpr;
     const shiftY = (previous.y - camera.y) * camera.zoom * dpr;
-    const oldView = visibleWorldRect(previous, viewport);
-    // A change in the inclusion of e.g. a connector with an overhanging label
-    // can alter pixels deep inside the overlap. In that case rebuild from vectors.
     const copyOverlap = width > 4 && height > 4 && fitsPhase(input.grid, dpr, shiftX, shiftY) &&
-      Math.abs(shiftX) < width && Math.abs(shiftY) < height && !input.layouts.size &&
-      input.widgets.every(w => canPrefetch(w, input) || isVisible(w, oldView) === isVisible(w, visible));
+      Math.abs(shiftX) < width && Math.abs(shiftY) < height && !input.layouts.size;
     const interior = visibleWorldRect(previous, viewport, -VISIBILITY_MARGIN - 2 / (dpr * camera.zoom));
     let usedOverlap = false;
     this.visibleCount = 0;
