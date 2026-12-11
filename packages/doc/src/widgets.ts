@@ -12,7 +12,7 @@ import type { BoardDocument } from "./board";
 import { connectorsTo } from "./connectors";
 import { cardsOf } from "./kanbanState";
 import { seedTextField } from "./text";
-import { descendants } from "./tree";
+import { childrenByParent, descendantIds, descendants } from "./tree";
 import { growFramesAround } from "./frameGrowth";
 
 /**
@@ -176,6 +176,9 @@ export function moveWidgets(board: BoardDocument, positions: WidgetPosition[]): 
   board.transact(() => {
     const moved = new Set<string>();
     const direct = new Set<string>();
+    // Positions change together before membership is reconciled, so every moved
+    // object can share the same ownership tree for this part of the transaction.
+    const children = childrenByParent(board.readWidgets());
 
     const apply = (id: string, x: number, y: number) => {
       if (moved.has(id)) return;
@@ -189,7 +192,7 @@ export function moveWidgets(board: BoardDocument, positions: WidgetPosition[]): 
       board.widgets.set(id, { ...widget, x, y });
 
       // Children follow their parent by the same delta.
-      for (const childId of descendants(board, id)) {
+      for (const childId of descendantIds(children, id)) {
         const child = board.readWidget(childId);
         if (!child || child.type === "card") continue;
         const dx = x - widget.x;
@@ -210,16 +213,17 @@ export function moveWidgets(board: BoardDocument, positions: WidgetPosition[]): 
     // A frame owns what is dropped inside it and releases what is dragged out.
     // Only the final position matters, and only for the objects the gesture moved
     // directly; descendants followed their parent and keep their membership.
+    const frames = board.readWidgets().filter((widget) => widget.type === "frame");
     for (const id of direct) {
       const widget = board.readWidget(id);
       if (!widget) continue;
       if (widget.type === "frame") {
         // Frames nest by whole-box containment (ADR-242); a locked frame keeps its place.
-        if (!widget.locked) reparentFrame(board, widget);
+        if (!widget.locked) reparentFrame(board, widget, frames);
         continue;
       }
       if (!ADOPTABLE.has(widget.type)) continue;
-      const parent = frameContaining(board, widget);
+      const parent = frameContaining(frames, widget);
       const currentParent = widget.parentId ? board.readWidget(widget.parentId) : null;
       if (parent && widget.parentId !== parent.id) {
         board.widgets.set(id, { ...widget, parentId: parent.id });
@@ -239,14 +243,14 @@ const ADOPTABLE = new Set<Widget["type"]>([
 ]);
 
 /** The smallest frame whose box contains the centre of `widget`, if any. */
-function frameContaining(board: BoardDocument, widget: Widget): Widget | null {
+function frameContaining(candidates: readonly Widget[], widget: Widget): Widget | null {
   // Coordinates are centre-anchored (types.ts): `x`/`y` is the object's centre, so
   // the frame's box is x ± width/2. Reading `x` as a corner put the adoption region
   // half a frame to the right and down of the painted plate (ADR-141).
   const cx = widget.x;
   const cy = widget.y;
   let best: Widget | null = null;
-  board.readWidgets().forEach((candidate) => {
+  candidates.forEach((candidate) => {
     if (candidate.type !== "frame" || candidate.id === widget.id) return;
     if (candidate.locked) return;
     const halfWidth = candidate.width / 2;
@@ -271,15 +275,18 @@ function frameContaining(board: BoardDocument, widget: Widget): Widget | null {
  * whole box. Never the frame itself or one of its descendants, so the tree has no cycle,
  * and never a table section, whose children are cell content.
  */
-function frameHolding(board: BoardDocument, frame: Widget): Widget | null {
-  const below = new Set(descendants(board, frame.id));
+function frameHolding(
+  board: BoardDocument,
+  frame: Widget,
+  candidates: readonly Widget[] = board.readWidgets(),
+): Widget | null {
   const left = frame.x - frame.width / 2;
   const right = frame.x + frame.width / 2;
   const top = frame.y - frame.height / 2;
   const bottom = frame.y + frame.height / 2;
   let best: Widget | null = null;
-  board.readWidgets().forEach((candidate) => {
-    if (candidate.type !== "frame" || candidate.id === frame.id || below.has(candidate.id)) return;
+  candidates.forEach((candidate) => {
+    if (candidate.type !== "frame" || candidate.id === frame.id) return;
     if (candidate.locked || candidate.layout?.kind === "table") return;
     if (
       left < candidate.x - candidate.width / 2 ||
@@ -289,18 +296,28 @@ function frameHolding(board: BoardDocument, frame: Widget): Widget | null {
     ) {
       return;
     }
-    if (!best || candidate.width * candidate.height < best.width * best.height) best = candidate;
+    if (best && candidate.width * candidate.height >= best.width * best.height) return;
+    // Geometry is final, but an earlier frame in this drop may already have a
+    // new parent. Walk the live chain before adopting to keep the graph acyclic.
+    const seen = new Set<string>();
+    let parent = board.readWidget(candidate.id)?.parentId;
+    while (parent && !seen.has(parent)) {
+      if (parent === frame.id) return;
+      seen.add(parent);
+      parent = board.readWidget(parent)?.parentId;
+    }
+    best = candidate;
   });
   return best;
 }
 
 /** Give a frame the parent its box now says it has; true when it changed. */
-function reparentFrame(board: BoardDocument, frame: Widget): boolean {
+function reparentFrame(board: BoardDocument, frame: Widget, candidates?: readonly Widget[]): boolean {
   const current = frame.parentId ? board.readWidget(frame.parentId) : null;
   // Only frame membership is decided here: a frame placed in something else by another
   // rule keeps that parent.
   if (frame.parentId && current && current.type !== "frame") return false;
-  const next = frameHolding(board, frame)?.id ?? null;
+  const next = frameHolding(board, frame, candidates)?.id ?? null;
   if (next === (frame.parentId ?? null)) return false;
   board.widgets.set(frame.id, { ...frame, parentId: next });
   return true;
@@ -326,7 +343,7 @@ function reconcileFrameMembership(board: BoardDocument, frame: Widget): void {
   for (const id of candidates) {
     const widget = board.readWidget(id);
     if (!widget) continue;
-    const parent = frameContaining(board, widget);
+    const parent = frameContaining(board.readWidgets(), widget);
     // A free object joins this frame only if the resize put it in this frame; an
     // object that was already free inside a smaller frame keeps its non-membership
     // until the frame itself changes.

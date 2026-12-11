@@ -242,8 +242,10 @@ function clearDragPreview(env: GestureEnv) {
   setHoverCell(null);
   setMarquee(null);
   clearPreview();
-  setDragIds([]);
-  setDragGhostIds([]);
+  // Releasing a pan has no object preview to clear. Preserve the board inputs
+  // in that case so the next pan can still use the already painted scene.
+  setDragIds((ids) => ids.length ? [] : ids);
+  setDragGhostIds((ids) => ids.length ? [] : ids);
   setGuides([]);
 }
 

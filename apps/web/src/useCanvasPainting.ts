@@ -1,3 +1,4 @@
+import { BoardPanRaster } from "./boardPanRaster";
 import type { Tag } from "@remo/model";
 import { CursorMotion } from "./cursorMotion";
 import { FlipMotion, type FlipReadout } from "./flipMotion";
@@ -7,7 +8,6 @@ import { useQuizCard } from "./quizStore";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   prepareLayer,
-  paintBoardLayer,
   paintOverlayLayer,
   type BoardPaintInput,
   type OverlayPaintInput,
@@ -15,7 +15,7 @@ import {
 import { canvasPaletteFromTokens } from "./canvasPalette";
 import { connectorResolver, previewResolver, type ContinuePreview } from "./canvasGeometry";
 import { useProposalLayout } from "./proposalStore";
-import { imageFieldsOf, imageVariantFallbacks, imageVariantForWidget } from "@remo/canvas";
+import { LabelLayoutCache, imageFieldsOf, imageVariantFallbacks, imageVariantForWidget } from "@remo/canvas";
 import { boardImageCache } from "./imageCache";
 import type { Camera, DeckPaint, KanbanLayout } from "@remo/canvas";
 import { colorForAccount, type Presence } from "@remo/doc";
@@ -165,12 +165,16 @@ export function useCanvasPainting({
    * so wraps and the auto-fitted size are computed with the real letters.
    */
   const [fontsLoaded, setFontsLoaded] = useState(0);
+  const [labelLayouts] = useState(() => new LabelLayoutCache());
   useEffect(() => {
     const fonts = document.fonts;
     if (!fonts) return;
     let alive = true;
     const bump = () => {
-      if (alive) setFontsLoaded((count) => count + 1);
+      if (alive) {
+        labelLayouts.clear();
+        setFontsLoaded((count) => count + 1);
+      }
     };
     void fonts.ready.then(bump);
     fonts.addEventListener?.("loadingdone", bump);
@@ -178,12 +182,13 @@ export function useCanvasPainting({
       alive = false;
       fonts.removeEventListener?.("loadingdone", bump);
     };
-  }, []);
+  }, [labelLayouts]);
 
   /** Fonts, text caps, the card placeholder and the canvas palette. */
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fontsLoaded` only triggers a repaint.
   const paintTheme = useMemo(
     () => ({
+      labelLayouts,
       fontFamily: settings.text.fontFamily,
       fontCap: settings.notes.fontCap,
       shapeStrokeWidth: settings.shapes.strokeWidth,
@@ -201,8 +206,8 @@ export function useCanvasPainting({
       tags: new Map(Object.values(tags).map((tag) => [tag.id, tag])),
       assigneeColor: colorForAccount,
     }),
-    // `fontsLoaded` is not read: a new theme object is what makes both layers repaint.
-    [settings, t, palette, fontsLoaded, tags],
+    // A loaded font invalidates both cached fallback metrics and the pixels on screen.
+    [settings, t, palette, fontsLoaded, tags, labelLayouts],
   );
 
   /**
@@ -244,11 +249,26 @@ export function useCanvasPainting({
   const quiz = useQuizCard();
   const boardAgain = useRef(false);
 
+  const [panRaster] = useState(() => new BoardPanRaster());
+  // A camera-only update retains this identity. Clock ticks and hover changes affect
+  // pixels even though their values are consumed by the timer / motion painters.
+  const scene = useMemo(() => ({
+    settings, grid, widgets, layouts, cardTitles, groupNames, selectedIds, preview,
+    dragIds, dragGhostIds, draggedCardId, resolve: resolveLive, isCardOfKanban,
+    theme: paintTheme, deck, editingId, image: imageOf, imageUnavailable: imageIsUnavailable,
+    clock, hoverId, peek, quiz, viewport,
+  }), [
+    settings, grid, widgets, layouts, cardTitles, groupNames, selectedIds, preview,
+    dragIds, dragGhostIds, draggedCardId, resolveLive, isCardOfKanban,
+    paintTheme, deck, editingId, imageOf, imageIsUnavailable, clock, hoverId, peek, quiz, viewport,
+  ]);
+
   const paintBoard = useCallback(() => {
+    const { viewport, hoverId, dragIds, widgets, peek, quiz } = scene;
     const canvas = boardRef.current;
     if (!canvas) return;
     const started = performance.now();
-    const ctx = prepareLayer(canvas, viewport);
+    const ctx = prepareLayer(canvas, viewport, true);
     if (!ctx) return;
     // Paper in the hand (ADR-265 §4.2): the frame is the clock for hover and settle.
     const calm = motionReduced();
@@ -257,25 +277,7 @@ export function useCanvasPainting({
     const input: BoardPaintInput = {
       ctx,
       camera,
-      viewport,
-      settings,
-      grid,
-      widgets,
-      layouts,
-      cardTitles,
-      groupNames,
-      selectedIds,
-      preview,
-      dragIds,
-      dragGhostIds,
-      draggedCardId,
-      resolve: resolveLive,
-      isCardOfKanban,
-      theme: paintTheme,
-      deck,
-      editingId,
-      image: imageOf,
-      imageUnavailable: imageIsUnavailable,
+      ...scene,
       hand: (id) => objectHand.current.handOf(id, started),
       // A peeked or quizzed note draws its side at once: the room's turn belongs to the
       // room's own confirmed change (ADR-320 §4, ADR-326 §7).
@@ -286,39 +288,23 @@ export function useCanvasPainting({
       side: (id) =>
         peek?.id === id ? peek.side : quiz?.cardId === id ? quiz.side : null,
     };
-    paintBoardLayer(input);
+    labelLayouts.beginFrame();
     boardAgain.current =
       objectHand.current.moving(started) || flipMotion.current.moving(started);
+    ctx.save();
+    try {
+      panRaster.paint(input, scene, boardAgain.current, calm);
+    } catch (error) {
+      panRaster.invalidate();
+      throw error;
+    } finally {
+      ctx.restore();
+    }
     // The development probe reads what was painted; production ships no readout copy.
     if (import.meta.env.DEV) paintStats.current.flips = flipMotion.current.readout(started);
     paintStats.current.board += 1;
     paintStats.current.lastBoardMs = performance.now() - started;
-  }, [
-    camera,
-    cardTitles,
-    dragGhostIds,
-    dragIds,
-    draggedCardId,
-    editingId,
-    grid,
-    groupNames,
-    hoverId,
-    isCardOfKanban,
-    layouts,
-    paintTheme,
-    deck,
-    peek,
-    quiz,
-    preview,
-    selectedIds,
-    settings,
-    viewport,
-    resolveLive,
-    widgets,
-    isCardOfKanban,
-    imageOf,
-    imageIsUnavailable,
-  ]);
+  }, [boardRef, camera, scene, labelLayouts, panRaster]);
 
   /**
    * Remote cursors move on springs (ADR-265, `cursorMotion.ts`). The overlay paint feeds
@@ -507,7 +493,10 @@ export function useCanvasPainting({
     [schedulePaint],
   );
 
-  const invalidateBoard = useCallback(() => invalidate({ board: true }), [invalidate]);
+  const invalidateBoard = useCallback(() => {
+    panRaster.invalidate();
+    invalidate({ board: true });
+  }, [invalidate, panRaster]);
   const invalidateOverlay = useCallback(() => invalidate({ overlay: true }), [invalidate]);
   scheduleRef.current = schedulePaint;
   cursorWakeRef.current = invalidateOverlay;
@@ -521,6 +510,12 @@ export function useCanvasPainting({
     () => boardImageCache.subscribe(() => invalidateBoard()),
     [invalidateBoard],
   );
+
+  useEffect(() => {
+    const canvas = boardRef.current;
+    canvas?.addEventListener("contextrestored", invalidateBoard);
+    return () => canvas?.removeEventListener("contextrestored", invalidateBoard);
+  }, [boardRef, invalidateBoard]);
 
   // Board layer: camera, document, selection.
   const boardDeps = useRef<Record<string, unknown>>({});
@@ -545,9 +540,9 @@ export function useCanvasPainting({
       paintStats.current.boardInvalidations += 1;
       paintStats.current.lastBoardReason = changed.join(",") || "first";
     }
-    invalidateBoard();
+    invalidate({ board: true });
   }, [
-    invalidateBoard,
+    invalidate,
     camera,
     widgets,
     kanbanStates,
@@ -605,8 +600,9 @@ export function useCanvasPainting({
       }
       objectHand.current.reset();
       flipMotion.current.reset();
+      panRaster.invalidate();
     };
-  }, []);
+  }, [panRaster]);
   /**
    * Where the overlay would draw each peer's cursor right now, in board units.
    *

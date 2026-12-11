@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Widget } from "@remo/model";
 import {
   BoardDocument,
@@ -453,6 +453,30 @@ describe("transformSelection: connectors and no-ops (ADR-211)", () => {
 
 describe("frames nest (ADR-242)", () => {
   const parentOf = (board: BoardDocument, id: string) => board.readWidget(id)?.parentId ?? null;
+
+  it("reconciles one group drop without reading the whole document for each child", () => {
+    const widgets = Array.from({ length: 4 }, (_, i) => {
+      const at = { x: 300 * i, y: 0 };
+      return [
+        frame(`f${i}`, 160, 160, at),
+        ...Array.from({ length: 25 }, (_, j) => note(`n${i}-${j}`, at, `f${i}`)),
+      ];
+    }).flat();
+    const board = boardWith(widgets);
+    const scans = vi.spyOn(board, "readWidgets");
+    moveWidgets(board, widgets.map(({ id, x, y }) => ({ id, x: x + 40, y })));
+    expect(scans.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const widget of widgets) {
+      expect(board.readWidget(widget.id)).toMatchObject({ x: widget.x + 40, parentId: widget.parentId });
+    }
+  });
+
+  it("checks live ancestry when two equal frames land in the same place together", () => {
+    const board = boardWith([frame("a", 160, 160), frame("b", 160, 160, { x: 400, y: 0 })]);
+    moveWidgets(board, [{ id: "a", x: 200, y: 0 }, { id: "b", x: 200, y: 0 }]);
+    expect(parentOf(board, "a")).toBe("b");
+    expect(parentOf(board, "b")).toBeNull();
+  });
 
   it("adopts a frame dropped wholly inside another, the smallest one", () => {
     const board = boardWith([

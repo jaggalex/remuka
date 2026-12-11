@@ -1,6 +1,8 @@
 import { rotatedBounds, type Rect, type Widget } from "@remo/model";
 import type { Camera } from "./camera";
 
+export const VISIBILITY_MARGIN = 64;
+
 /**
  * The world rectangle currently on screen, grown by a margin so partially visible
  * objects and their shadows are not clipped.
@@ -8,7 +10,7 @@ import type { Camera } from "./camera";
 export function visibleWorldRect(
   camera: Camera,
   viewport: { width: number; height: number },
-  margin = 64,
+  margin = VISIBILITY_MARGIN,
 ): Rect {
   const width = viewport.width / camera.zoom;
   const height = viewport.height / camera.zoom;

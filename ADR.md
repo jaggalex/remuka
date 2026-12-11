@@ -12946,3 +12946,19 @@ including reads, keep the existing room access checks, voter identity and quota.
 Existing URLs and existing sessions continue to work. The snapshot published on
 the canvas uses the same scoped objects and competition ranks as its preview,
 including zero-vote options within the documented ten-row preview.
+
+## ADR-339: Drag shadows follow directly lifted objects at overview scale
+
+**Context.** Canvas 2D applies shadow blur and offset independently of the current
+transform. Dividing by camera zoom enlarged the shadow at overview scale. A local
+replay with four populated frames at 19.5% zoom spent more than 100 ms on a frame
+during the drag.
+
+**Decision.** Cast the transient shadow from the objects lifted directly. A frame's
+contents travel with it and keep their own styling. The shadow has 18 blur and a
+6-unit offset at 100%, shrinks with the board below 100%, and keeps its screen size
+above 100%. Account for the backing store's device density for both board objects
+and kanban cards in transit.
+
+**Consequence.** A frame reads as one lifted section. Zooming out reduces the area
+that needs blurring, including on high-density displays.

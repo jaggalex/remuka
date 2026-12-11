@@ -1,6 +1,6 @@
 import type { Widget } from "@remo/model";
 import { describe, expect, it } from "vitest";
-import { ELEVATION_SHADOW, paintedElevation } from "./elevation";
+import { ELEVATION_SHADOW, paintedElevation, setDragShadow } from "./elevation";
 import { type CanvasPalette, DEFAULT_PALETTE } from "./palette";
 import { DEFAULT_THEME, drawWidget } from "./render";
 
@@ -58,6 +58,17 @@ const widget = (
 
 const shadowed = (calls: ReturnType<typeof recorder>["calls"]) =>
   calls.filter((c) => c.name === "fill" && c.shadowColor && c.shadowColor !== "transparent");
+
+it("shrinks drag shadows in overview and caps them at their 100% screen size", () => {
+  for (const zoom of [0.195, 1, 2]) {
+    for (const density of [1, 2]) {
+      const { ctx } = recorder(zoom * density);
+      setDragShadow(ctx, zoom, DEFAULT_PALETTE.objectInk);
+      expect(ctx.shadowBlur).toBeCloseTo(18 * density * Math.min(1, zoom));
+      expect(ctx.shadowOffsetY).toBeCloseTo(6 * density * Math.min(1, zoom));
+    }
+  }
+});
 
 describe("elevation painter (ADR-245)", () => {
   it("leaves a flat object without any shadow", () => {

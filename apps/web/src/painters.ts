@@ -15,6 +15,7 @@ import {
   kanbanGroundOf,
   connectorPath,
   drawDragOrigin,
+  setDragShadow,
   drawGuide,
   drawKanban,
   kanbanWidgetForLayout,
@@ -74,10 +75,15 @@ import type { ConnectorSide } from "@remo/model";
 export function prepareLayer(
   canvas: HTMLCanvasElement,
   viewport: { width: number; height: number },
+  retainPixels = false,
 ): CanvasRenderingContext2D | null {
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(viewport.width * dpr);
-  canvas.height = Math.round(viewport.height * dpr);
+  const width = Math.round(viewport.width * dpr);
+  const height = Math.round(viewport.height * dpr);
+  if (!retainPixels || canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -119,9 +125,65 @@ export interface BoardPaintInput {
   side?: (id: string) => StickySide | null;
 }
 
-export function paintBoardLayer(input: BoardPaintInput): void {
-  const { ctx, camera, viewport, settings, grid, widgets, layouts, cardTitles, groupNames } =
-    input;
+export function paintBoardLayer(input: BoardPaintInput): number {
+  paintBoardGround(input);
+  return paintBoardObjects(input);
+}
+
+export function paintBoardGround({ ctx, camera, viewport, settings, grid, theme }: BoardPaintInput, pad = 0): void {
+  const { width, height } = viewport;
+  const palette = theme.palette;
+  ctx.fillStyle = palette.canvas;
+  ctx.fillRect(-pad, -pad, width + 2 * pad, height + 2 * pad);
+
+  // The grid is a view preference: it helps to line things up and must never be
+  // part of the document (ADR-031). A world-fixed step keeps it stable while
+  // panning; the step doubles or halves so it stays readable at any zoom.
+  let worldStep = settings.grid.size;
+  while (worldStep * camera.zoom < 12) worldStep *= 2;
+  while (worldStep * camera.zoom > 90) worldStep /= 2;
+  const step = worldStep * camera.zoom;
+
+  if (grid !== "off") {
+    const offsetX = ((-camera.x * camera.zoom + width / 2) % step + step) % step;
+    const offsetY = ((-camera.y * camera.zoom + height / 2) % step + step) % step;
+
+    // Include a dot or stroke straddling a viewport edge. The same world grid
+    // must cover that pixel when it lies inside a retained raster.
+    const extra = Math.ceil((pad + 2) / step);
+    const startX = offsetX - extra * step;
+    const startY = offsetY - extra * step;
+    if (grid === "lines") {
+      // A view preference drawn on the canvas, so its ink is the canvas ground's line.
+      ctx.strokeStyle = withAlpha(ink(palette.canvas, "lineStrong"), 0.12);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = startX; x < width + pad + 2; x += step) {
+        const at = Math.round(x) + 0.5;
+        ctx.moveTo(at, -pad);
+        ctx.lineTo(at, height + pad);
+      }
+      for (let y = startY; y < height + pad + 2; y += step) {
+        const at = Math.round(y) + 0.5;
+        ctx.moveTo(-pad, at);
+        ctx.lineTo(width + pad, at);
+      }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = withAlpha(ink(palette.canvas, "lineStrong"), 0.22);
+      for (let x = startX; x < width + pad + 2; x += step) {
+        for (let y = startY; y < height + pad + 2; y += step) {
+          ctx.fillRect(Math.round(x), Math.round(y), 1.5, 1.5);
+        }
+      }
+    }
+  }
+}
+
+/** A raster may retain the culling decisions that affect its pixels as the camera moves. */
+export function paintBoardObjects(input: BoardPaintInput, include?: (widget: Widget) => boolean): number {
+  let count = 0;
+  const { ctx, camera, viewport, widgets, layouts, cardTitles, groupNames } = input;
   const cards = new Map(widgets.filter((widget) => widget.type === "card").map((widget) => [widget.id, widget]));
   const { width, height } = viewport;
   const {
@@ -136,47 +198,6 @@ export function paintBoardLayer(input: BoardPaintInput): void {
     editingId,
   } = input;
   const palette = theme.palette;
-
-  ctx.fillStyle = palette.canvas;
-  ctx.fillRect(0, 0, width, height);
-
-  // The grid is a view preference: it helps to line things up and must never be
-  // part of the document (ADR-031). A world-fixed step keeps it stable while
-  // panning; the step doubles or halves so it stays readable at any zoom.
-  let worldStep = settings.grid.size;
-  while (worldStep * camera.zoom < 12) worldStep *= 2;
-  while (worldStep * camera.zoom > 90) worldStep /= 2;
-  const step = worldStep * camera.zoom;
-
-  if (grid !== "off") {
-    const offsetX = ((-camera.x * camera.zoom + width / 2) % step + step) % step;
-    const offsetY = ((-camera.y * camera.zoom + height / 2) % step + step) % step;
-
-    if (grid === "lines") {
-      // A view preference drawn on the canvas, so its ink is the canvas ground's line.
-      ctx.strokeStyle = withAlpha(ink(palette.canvas, "lineStrong"), 0.12);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = offsetX; x < width; x += step) {
-        const at = Math.round(x) + 0.5;
-        ctx.moveTo(at, 0);
-        ctx.lineTo(at, height);
-      }
-      for (let y = offsetY; y < height; y += step) {
-        const at = Math.round(y) + 0.5;
-        ctx.moveTo(0, at);
-        ctx.lineTo(width, at);
-      }
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = withAlpha(ink(palette.canvas, "lineStrong"), 0.22);
-      for (let x = offsetX; x < width; x += step) {
-        for (let y = offsetY; y < height; y += step) {
-          ctx.fillRect(Math.round(x), Math.round(y), 1.5, 1.5);
-        }
-      }
-    }
-  }
 
   ctx.save();
   ctx.translate(width / 2, height / 2);
@@ -208,6 +229,8 @@ export function paintBoardLayer(input: BoardPaintInput): void {
   // Endpoints resolve through the preview, so a line stays attached to an object
   // while it is carried or resized instead of waiting for the drop.
   const resolveForDrag = widgetById;
+  // The origin ghost and the lift shadow belong to the same directly held objects.
+  const lifted = new Set(dragGhostIds);
 
   // The dragged card is painted on the overlay, following the pointer. Keeping it
   // out of the matrix is what leaves only its ghost behind.
@@ -219,16 +242,16 @@ export function paintBoardLayer(input: BoardPaintInput): void {
     const layout = layouts.get(painted.id);
     const widget = layout ? kanbanWidgetForLayout(moved, layout) : moved;
     if (isCardOfKanban(widget)) continue;
-    if (!isVisible(widget, visible)) continue;
+    if (!(include ? include(widget) : isVisible(widget, visible))) continue;
+    count++;
     const dragging = dragIds.includes(widget.id);
 
-    if (dragging) {
+    const castsDragShadow = lifted.has(widget.id);
+    if (castsDragShadow) {
       // A lifted object carries a soft shadow, so it reads as "in hand" rather
       // than as a duplicate of what is still in place.
       ctx.save();
-      ctx.shadowColor = withAlpha(palette.objectInk, 0.28);
-      ctx.shadowBlur = 18 / camera.zoom;
-      ctx.shadowOffsetY = 6 / camera.zoom;
+      setDragShadow(ctx, camera.zoom, withAlpha(palette.objectInk, 0.28));
     }
     // The deck roles (`deck-accent`, `deck-surface`) become the theme's values before
     // the ordinary painters see the widget (ADR-337).
@@ -253,7 +276,7 @@ export function paintBoardLayer(input: BoardPaintInput): void {
     if (widget.type === "frame" && widget.layout?.kind === "table") {
       drawTable(ctx, widget, widgets, camera.zoom, palette, theme.fontFamily, input.deck);
     }
-    if (dragging) ctx.restore();
+    if (castsDragShadow) ctx.restore();
 
     if (layout) {
       // A dragged kanban takes its whole matrix with it: the patch on the widget is
@@ -346,6 +369,7 @@ export function paintBoardLayer(input: BoardPaintInput): void {
   }
 
   ctx.restore();
+  return count;
 }
 
 /** What the overlay needs: chrome, cursors, the gesture in flight (ADR-056). */
@@ -541,9 +565,7 @@ export function paintOverlayLayer(input: OverlayPaintInput): void {
       // the column it is still in until the drop writes the new one (ADR-267 §2.1).
       const cardFill = card.style?.fillColor ?? cardFillFor(columnAccentOf(layouts, card.id));
       ctx.save();
-      ctx.shadowColor = withAlpha(palette.objectInk, 0.3);
-      ctx.shadowBlur = 18 / camera.zoom;
-      ctx.shadowOffsetY = 6 / camera.zoom;
+      setDragShadow(ctx, camera.zoom, withAlpha(palette.objectInk, 0.3));
       // The real widget, so the card keeps its title and text while it is carried.
       drawWidget(
         ctx,

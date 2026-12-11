@@ -48,7 +48,7 @@ function dropStaleCell(board: BoardDocument, widget: Widget): void {
 /** Put one section's objects in their cells and size the section to the table. */
 export function reflowTable(board: BoardDocument, frameId: string): boolean {
   const frame = board.readWidget(frameId);
-  if (!frame || frame.type !== "frame") return false;
+  if (frame?.type !== "frame" || frame.layout?.kind !== "table" || frame.layout.active === false) return false;
   const widgets = board.readWidgets();
   const result = tableReflow(frame, widgets);
   if (!result) return false;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addSticky, createShape, freshBoard, openBoard, register, seedConnector, seedNote, seedObject } from "./helpers";
+import { addSticky, createShape, enableLink, freshBoard, openBoard, register, seedConnector, seedNote, seedObject, settleCamera, waitForBoardEditor } from "./helpers";
 
 /**
  * The pointer state machine in a real browser (ADR-059).
@@ -878,4 +878,110 @@ test("a frame dragged wholly into another becomes its child and moves with it (A
   await drag({ x: -400, y: 300 }, { x: -300, y: 300 });
   await expect.poll(async () => Math.round((await frameOf(innerId)).x - before.x)).toBe(100);
   expect((await frameOf(innerId)).parentId).toBe(outerId);
+});
+
+test("four selected frames carry 100 shapes in one snapped, synced and undoable drag", async ({
+  page, browser,
+}) => {
+  const { boardId, slug } = await register(page, "gesture-four-frames");
+  const frames: Array<{ id: string; x: number; y: number }> = [];
+  type Position = { x: number; y: number; parentId: string | null };
+  const positions: Record<string, Position> = {};
+  let firstShape = "";
+  for (const y of [-180, 90]) {
+    for (const x of [-270, 30]) {
+      const id = await seedObject(page, boardId, {
+        type: "frame", x, y, width: 220, height: 180, title: `Section ${frames.length + 1}`,
+      });
+      frames.push({ id, x, y });
+      positions[id] = { x, y, parentId: null };
+      for (let n = 0; n < 25; n++) {
+        const at = { x: x - 72 + 36 * (n % 5), y: y - 56 + 28 * Math.floor(n / 5), parentId: id };
+        const child = await seedObject(page, boardId, {
+          type: "shape", shapeKind: "rectangle", width: 24, height: 18, ...at,
+        });
+        positions[child] = at;
+        if (!firstShape) firstShape = child;
+      }
+    }
+  }
+  const fixed = await seedObject(page, boardId, {
+    type: "shape", x: 260, y: 80, width: 100, height: 34,
+  });
+  const edge = await seedConnector(page, boardId, firstShape, fixed);
+  const read = (client: Page) => client.evaluate(({ fixed, edge }) => {
+    type Row = Position & { id: string; start: string | null; end: string | null };
+    const rows = (window as unknown as { __remo?: { widgets: Row[] } }).__remo?.widgets ?? [];
+    const anchor = rows.find((row) => row.id === fixed);
+    const connector = rows.find((row) => row.id === edge);
+    return {
+      positions: Object.fromEntries(rows.filter((row) => row.id !== fixed && row.id !== edge)
+        .map(({ id, x, y, parentId }) => [id, { x, y, parentId }])),
+      anchor: anchor && { x: anchor.x, y: anchor.y },
+      endpoints: connector && [connector.start, connector.end],
+    };
+  }, { fixed, edge });
+  const expected = { positions, anchor: { x: 260, y: 80 }, endpoints: [firstShape, fixed] };
+  await openBoard(page, slug);
+  await waitForBoardEditor(page);
+  await expect.poll(() => read(page)).toEqual(expected);
+
+  // An independent read-only session can only observe what reached the room service.
+  await enableLink(page, boardId);
+  const observer = await browser.newContext();
+  try {
+    const peer = await observer.newPage();
+    await peer.goto(`/r/${slug}?lang=en`);
+    await peer.getByRole("button", { name: "Enter room", exact: true }).click();
+    await expect.poll(() => read(peer)).toEqual(expected);
+    await page.bringToFront();
+    await settleCamera(page);
+    const view = await geometry(page);
+    const labels = frames.map(({ x, y }) => toClient(view, { x: x - 90, y: y - 100 }));
+    await page.mouse.click(labels[0]!.x, labels[0]!.y);
+    await page.keyboard.down("Shift");
+    for (const label of labels.slice(1)) await page.mouse.click(label.x, label.y);
+    await page.keyboard.up("Shift");
+    await expect.poll(() => page.evaluate(() =>
+      (window as unknown as { __remo: { selectedIds: string[] } }).__remo.selectedIds,
+    )).toEqual(frames.map(({ id }) => id));
+
+    // The group's right edge (140) finishes just short of the anchor's left edge (210).
+    // Its children travel with the group and must never become snap targets themselves.
+    const handle = labels[3]!;
+    const dxPx = Math.round(70 * view.camera.zoom) - 3;
+    const drag = async (bypassSnap: boolean) => {
+      await page.mouse.move(handle.x, handle.y);
+      await page.mouse.down();
+      if (bypassSnap) await page.keyboard.down("Control");
+      await page.mouse.move(handle.x + dxPx / 2, handle.y, { steps: 4 });
+      await page.mouse.move(handle.x + dxPx, handle.y);
+      // Immediate release must commit the last pointer move even if its paint is pending.
+      await page.mouse.up();
+      if (bypassSnap) await page.keyboard.up("Control");
+    };
+    const translated = (dx: number) => ({
+      ...expected,
+      positions: Object.fromEntries(Object.entries(positions)
+        .map(([id, at]) => [id, { ...at, x: expect.closeTo(at.x + dx, 5) }])),
+    });
+    await drag(true);
+    await expect.poll(() => read(page)).toEqual(translated(dxPx / view.camera.zoom));
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => read(page)).toEqual(expected);
+
+    await drag(false);
+    const moved = translated(70);
+    await expect.poll(() => read(page)).toEqual(moved);
+    await expect.poll(() => read(peer)).toEqual(moved);
+
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => read(peer)).toEqual(expected);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(() => read(peer)).toEqual(moved);
+    await page.reload();
+    await expect.poll(() => read(page)).toEqual(moved);
+  } finally {
+    await observer.close();
+  }
 });
