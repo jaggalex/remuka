@@ -11,7 +11,6 @@ import {
   type CardStatus,
   type StickySide,
   type TagColor,
-  type TextRun,
   type Widget,
 } from "@remo/model";
 import { drawCardMeta } from "./cardMeta";
@@ -37,8 +36,9 @@ import { layoutLabel } from "./labelLayout";
 import { drawKanbanPlate } from "./kanbanPlate";
 export { deviceScale, roundRect } from "./path";
 import { DEFAULT_PALETTE, withAlpha, type CanvasPalette } from "./palette";
-import { layoutRuns, textCapFor } from "./textLayout";
-import { drawRichLine, drawTextInBox, fillWithHalo } from "./textPaint";
+import { textCapFor } from "./textLayout";
+import type { LabelLayoutCache } from "./labelLayoutCache";
+import { drawTextInBox, fillWithHalo } from "./textPaint";
 
 
 /**
@@ -205,6 +205,7 @@ export interface DrawWidgetOptions {
 
 /** Visual defaults that come from the person's settings. */
 export interface PaintTheme {
+  labelLayouts?: LabelLayoutCache;
   fontFamily: string;
   fontCap: { S: number; M: number; L: number };
   shapeStrokeWidth: number;
@@ -429,6 +430,7 @@ function paintWidget(
     }
     case "sticky_note": {
       paintSticky(ctx, widget, zoom, {
+        labelLayouts: theme.labelLayouts,
         palette,
         fontFamily: theme.fontFamily,
         fontCap: theme.fontCap,
@@ -450,49 +452,15 @@ function paintWidget(
       const ground = groundOfWidget(widget, palette, { resolve: options.resolve, deck: options.deck });
       const ink = inkFor(ground, widget.style?.color);
       ctx.fillStyle = ink.color;
-      const runs: TextRun[] = widget.runs?.length
-        ? widget.runs
-        : [{ text: widget.title ?? widget.content ?? "" }];
-      const hAlign = widget.style?.textAlign ?? "center";
-      // A text block with line formats is drawn by the block layout, the same one the
-      // hit test and the fit read (ADR-252 §7). Without `lines` the old path below is
-      // untouched, byte for byte.
-      if (widget.lines?.length) {
-        drawTextInBox(
-          ctx,
-          widget,
-          { x: left, y: top, width: widget.width, height: widget.height },
-          theme.fontFamily,
-          {
-            cap: size,
-            align: hAlign,
-            vAlign: widget.style?.textVAlign ?? "middle",
-            palette,
-            ground,
-            halo: ink.halo,
-            haloWidth: 1.5 / zoom,
-          },
-        );
-        break;
-      }
-      const lines = layoutRuns(ctx, runs, widget.width, size, theme.fontFamily);
-      const lineHeight = size * 1.28;
-      const vAlign = widget.style?.textVAlign ?? "middle";
-      const offset = ((lines.length - 1) * lineHeight) / 2;
-      const firstY = vAlign === "top" ? top + lineHeight / 2 : vAlign === "bottom" ? top + widget.height - (lines.length - 1) * lineHeight - lineHeight / 2 : widget.y - offset;
-      const lineX =
-        hAlign === "left" ? left : hAlign === "right" ? left + widget.width : widget.x;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      lines.forEach((line, i) => {
-        drawRichLine(ctx, line, lineX, firstY + i * lineHeight, size, hAlign, true, theme.fontFamily, {
-          palette,
-          ground,
-          paper: false,
-          paperFill: palette.panel,
-          halo: ink.halo,
-          haloWidth: 1.5 / zoom,
-        });
+      drawTextInBox(ctx, widget, { x: left, y: top, width: widget.width, height: widget.height }, theme.fontFamily, {
+        labelLayouts: theme.labelLayouts,
+        cap: size,
+        align: widget.style?.textAlign ?? "center",
+        vAlign: widget.style?.textVAlign ?? "middle",
+        palette,
+        ground,
+        halo: ink.halo,
+        haloWidth: 1.5 / zoom,
       });
       break;
     }
@@ -601,6 +569,7 @@ function paintWidget(
         const ink = inkFor(ground, widget.style?.textColor);
         ctx.fillStyle = ink.color;
         const clipped = drawTextInBox(ctx, widget, { x: left, y: top, width: widget.width, height: widget.height }, theme.fontFamily, {
+          labelLayouts: theme.labelLayouts,
           cap: textCapFor(widget, theme.fontCap),
           align: widget.style?.textAlign ?? "center",
           vAlign: widget.style?.textVAlign ?? "middle",

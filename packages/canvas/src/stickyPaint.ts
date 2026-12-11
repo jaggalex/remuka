@@ -14,6 +14,7 @@ import type { FlipFrame } from "./flipMotion";
 import { deviceScale, roundRect } from "./path";
 import { withAlpha, type CanvasPalette } from "./palette";
 import { STICKER_HOVER, stickerShadow } from "./stickerMotion";
+import type { LabelLayoutCache } from "./labelLayoutCache";
 import { drawTextInBox } from "./textPaint";
 import { textCapFor } from "./textLayout";
 
@@ -167,6 +168,7 @@ function backGlyph(
 }
 
 export interface StickyPaint {
+  labelLayouts?: LabelLayoutCache;
   palette: CanvasPalette;
   fontFamily: string;
   fontCap: { S: number; M: number; L: number };
@@ -348,6 +350,7 @@ export function paintSticky(
       },
       paint.fontFamily,
       {
+        labelLayouts: paint.labelLayouts,
         cap: textCapFor(widget, paint.fontCap),
         align: widget.style?.textAlign ?? "center",
         vAlign: widget.style?.textVAlign ?? "middle",

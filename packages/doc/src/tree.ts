@@ -1,4 +1,16 @@
 import type { BoardDocument } from "./board";
+import type { Widget } from "@remo/model";
+
+export function childrenByParent(widgets: readonly Widget[]): Map<string, string[]> {
+  const children = new Map<string, string[]>();
+  for (const widget of widgets) {
+    if (!widget.parentId) continue;
+    const siblings = children.get(widget.parentId);
+    if (siblings) siblings.push(widget.id);
+    else children.set(widget.parentId, [widget.id]);
+  }
+  return children;
+}
 
 /**
  * Widgets owned by `id`, transitively.
@@ -8,21 +20,18 @@ import type { BoardDocument } from "./board";
  * stack of frames, and moving a band with its stickies is the normal gesture.
  */
 export function descendants(board: BoardDocument, id: string): string[] {
-  const found: string[] = [];
+  return descendantIds(childrenByParent(board.readWidgets()), id);
+}
+
+export function descendantIds(children: ReadonlyMap<string, string[]>, id: string): string[] {
   const seen = new Set<string>([id]);
   const queue = [id];
-
-  while (queue.length) {
-    const parent = queue.shift()!;
-    // Read through the repair path: a peer may have written `null` into the map, and
-    // walking it raw would throw in copy, delete and grouping (ADR-171/ADR-174).
-    for (const widget of board.readWidgets()) {
-      const childId = widget.id;
-      if (widget.parentId !== parent || seen.has(childId)) continue;
+  for (let at = 0; at < queue.length; at++) {
+    for (const childId of children.get(queue[at]!) ?? []) {
+      if (seen.has(childId)) continue;
       seen.add(childId);
-      found.push(childId);
       queue.push(childId);
     }
   }
-  return found;
+  return queue.slice(1);
 }

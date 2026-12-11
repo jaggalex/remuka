@@ -8,6 +8,8 @@ import { canConnect, rotatedBounds } from "@remo/model";
 import type { ConnectorSide, Rect, ShapeKind, Vec2, Widget } from "@remo/model";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+const EMPTY_PREVIEW: ReadonlyMap<string, Partial<Widget>> = new Map();
+
 type DragState =
   | { mode: "place"; start: Vec2 }
   | { mode: "pan"; startScreen: { x: number; y: number }; startCamera: Camera }
@@ -221,11 +223,9 @@ export function useGestureEnv(deps: GestureDeps) {
    * endpoints, reshape handles — reads this one map, so a preview can never again be
    * drawn in one place and measured in another.
    */
-  const [preview, setPreview] = useState<ReadonlyMap<string, Partial<Widget>>>(
-    () => new Map(),
-  );
+  const [preview, setPreview] = useState(EMPTY_PREVIEW);
   /** The same map for handlers that must not wait for a render. */
-  const previewLive = useRef<ReadonlyMap<string, Partial<Widget>>>(new Map());
+  const previewLive = useRef(EMPTY_PREVIEW);
   /**
    * One preview commit per animation frame (ADR-212 step 1).
    *
@@ -253,8 +253,8 @@ export function useGestureEnv(deps: GestureDeps) {
       cancelAnimationFrame(previewFrame.current);
       previewFrame.current = null;
     }
-    previewLive.current = new Map();
-    setPreview(previewLive.current);
+    previewLive.current = EMPTY_PREVIEW;
+    setPreview(EMPTY_PREVIEW);
   }, []);
   useEffect(
     () => () => {

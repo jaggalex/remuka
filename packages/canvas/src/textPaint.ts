@@ -6,10 +6,11 @@
  * the padding and the line height come from `textLayout`, so this file places lines
  * and never decides their size.
  */
-import type { TextRun, Widget } from "@remo/model";
+import type { Widget } from "@remo/model";
 import { ink as inkOn, stickyFill } from "@remo/model";
 import { type CanvasPalette, DEFAULT_PALETTE, withAlpha } from "./palette";
 import { roundRect } from "./path";
+import { layoutWidgetLabel, type LabelLayoutCache, type MeasuredLine } from "./labelLayoutCache";
 import {
   type BlockLine,
   type BlockMarker,
@@ -19,20 +20,14 @@ import {
   CHECKBOX_STROKE,
   CHECKED_TEXT_ALPHA,
   LINK_UNDERLINE,
-  layoutWidgetBlocks,
   MARKER_GAP_EM,
   type WidgetBlockLayout,
 } from "./textBlocks";
 import {
   DEFAULT_FONT_FAMILY,
-  fitNoteFont,
   fontFor,
-  layoutRuns,
   lineHeightFor,
   linesClipped,
-  notePadding,
-  type RichLine,
-  textFloorFor,
 } from "./textLayout";
 import { CODE_PADDING_EM } from "./textMetrics";
 
@@ -79,13 +74,13 @@ export function fillWithHalo(
 /**
  * Draw one line of formatted text.
  *
- * `align` matters for the widget being painted: a sticky note is left-aligned, a
- * text block is centred, so the line is measured twice — once per segment to place
- * it, once in total to shift it.
+ * The wrap width positions the whole line for its alignment. The stored advances
+ * place each segment inside that line, including kerning and inline-code padding.
+ * Both are relative to the label, so the same measurements travel with it.
  */
 export function drawRichLine(
   ctx: CanvasRenderingContext2D,
-  line: RichLine,
+  line: MeasuredLine,
   x: number,
   /** Top of the line box, or its vertical centre when `centre` is set. */
   y: number,
@@ -103,25 +98,14 @@ export function drawRichLine(
   let cursor = align === "center" ? x - line.width / 2 : align === "right" ? x - line.width : x;
   const ink = ctx.fillStyle as string;
 
-  // Underline and strikethrough belong to the text's baseline, not to the line box:
-  // with the baseline guessed from the box top they drifted into the letters.
-  // The ascent must be measured with the font this line is drawn in: measuring it
-  // before setting the font used whichever widget painted last, and the first line of
-  // every block landed a few pixels off (a fitted label then looked clipped at the top).
-  // The ascent is measured against the baseline, so the baseline mode must be set
-  // before the probe: with the caller's `top` still active the ascent came out
-  // negative and the first line of every block was drawn a few pixels too high.
   let font = fontFor(fontPx, line.segments[0], family);
   ctx.font = font;
   ctx.textBaseline = "alphabetic";
-  const probe = ctx.measureText("Mg");
-  const ascent = probe.actualBoundingBoxAscent || fontPx * 0.8;
-  const descent = probe.actualBoundingBoxDescent || fontPx * 0.2;
-  const baseline = centre ? y + (ascent - descent) / 2 : y + ascent;
+  const baseline = centre ? y + (line.ascent - line.descent) / 2 : y + line.ascent;
 
-  for (const segment of line.segments) {
-    // One font per mark set: the first segment already wears the font the probe used,
-    // and most lines are plain, so a paint no longer parses the same font per segment.
+  for (const [index, segment] of line.segments.entries()) {
+    // The first segment's font is already set. Plain runs can share it until a
+    // mark changes the font.
     const next = fontFor(fontPx, segment, family);
     if (next !== font) {
       ctx.font = next;
@@ -130,7 +114,7 @@ export function drawRichLine(
 
     // Inline code is a plate: the padding belongs to the segment, not to its letters.
     const pad = segment.code ? fontPx * CODE_PADDING_EM : 0;
-    const width = ctx.measureText(segment.text).width + pad * 2;
+    const width = line.advances[index]!;
     if (segment.code) {
       ctx.fillStyle = withAlpha(ink, 0.14);
       roundRect(ctx, cursor, baseline - fontPx, width, fontPx * 1.3, CHECKBOX_RADIUS);
@@ -355,6 +339,7 @@ export function drawTextInBox(
   family: string,
   options: {
     cap: number;
+    labelLayouts?: LabelLayoutCache;
     align: "left" | "center" | "right";
     vAlign: "top" | "middle" | "bottom";
     clip?: boolean;
@@ -384,14 +369,12 @@ export function drawTextInBox(
     alpha,
   };
 
-  // Block text takes the block layout, exactly as it was measured for the fit; every
-  // other note keeps the inline path below, byte for byte (ADR-252, rule 2).
-  if (widget.lines?.length) {
-    const measured = layoutWidgetBlocks(ctx, widget, box, options.cap, family, {
-      align: options.align,
-      vAlign: options.vAlign,
-    });
-    if (!measured) return false;
+  if (!widget.lines?.length && !widget.runs?.length && !widget.content &&
+      !(widget.type === "text" && widget.title)) return false;
+
+  const label = layoutWidgetLabel(ctx, widget, box, family, options, options.labelLayouts);
+  if (label.kind === "block") {
+    const measured = { ...label.block, contentX: box.x + label.block.contentX, contentY: box.y + label.block.contentY };
     ctx.save();
     ctx.globalAlpha = alpha;
     if (options.clip) {
@@ -407,18 +390,9 @@ export function drawTextInBox(
     return clipped;
   }
 
-  const content = widget.content ?? "";
-  const runs: TextRun[] = widget.runs?.length ? widget.runs : content ? [{ text: content }] : [];
-  if (!runs.length) return false;
-
-  const explicit = widget.style?.fontSize;
-  const size =
-    explicit ??
-    fitNoteFont(ctx, runs, box.width, box.height, options.cap, textFloorFor(widget), family);
-
-  const padding = notePadding(size);
-  const lines = layoutRuns(ctx, runs, Math.max(box.width - padding * 2, 8), size, family);
-  const lineHeight = lineHeightFor(size);
+  const { size, padding, lines } = label;
+  const standalone = widget.type === "text";
+  const lineHeight = standalone ? size * 1.28 : lineHeightFor(size);
   const total = lines.length * lineHeight;
   const startY =
     options.vAlign === "top"
@@ -442,7 +416,8 @@ export function drawTextInBox(
   }
   ctx.textAlign = "left";
   lines.forEach((line, i) => {
-    drawRichLine(ctx, line, lineX, startY + i * lineHeight, size, options.align, false, family, paint);
+    const y = startY + i * lineHeight + (standalone ? lineHeight / 2 : 0);
+    drawRichLine(ctx, line, lineX, y, size, options.align, standalone, family, paint);
   });
   ctx.restore();
   // The mark comes from the lines this paint already laid out: asking again through

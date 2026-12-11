@@ -2,6 +2,14 @@ import { type Elevation, elevationOf, type Widget } from "@remo/model";
 import type { CanvasPalette } from "./palette";
 import { deviceScale } from "./path";
 
+/** Canvas shadows ignore the transform. Shrink the cast in overview, cap it at 100% zoom. */
+export function setDragShadow(ctx: CanvasRenderingContext2D, zoom: number, color: string): void {
+  const scale = deviceScale(ctx, zoom) / Math.max(1, zoom);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 18 * scale;
+  ctx.shadowOffsetY = 6 * scale;
+}
+
 /**
  * Shadow geometry of each level, in board units at zoom 1 (ADR-245, ADR-267). The colours
  * are tokens (`canvas-raise-cast`, `canvas-float-cast`, the object ink); only the shape

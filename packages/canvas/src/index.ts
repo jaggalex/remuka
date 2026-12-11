@@ -13,6 +13,7 @@ export * from "./hit";
 export * from "./imagePaint";
 export * from "./kanban";
 export * from "./labelLayout";
+export { LabelLayoutCache } from "./labelLayoutCache";
 export * from "./layout";
 export * from "./lockBadge";
 export * from "./palette";
