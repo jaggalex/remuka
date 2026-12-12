@@ -12992,3 +12992,15 @@ to the application role.
 The transition and recovery releases share schema 51. Deploy the transition
 release first on both replicas, then enable `REMO_ROOM_PROJECTION_RECOVERY=1`.
 Rolling back disables new captures and retries while preserving pending jobs.
+
+## ADR-342: Share authentication attempt windows across sync processes
+
+Registration and password login run before a tenant context exists. When sync uses
+PostgreSQL, record their fixed-window budgets in a shared service table. An atomic
+upsert reserves a slot before password hashing. The existing IP and account limits,
+window lengths, and HTTP responses apply across the installation. A correct
+password clears only the account bucket. Expired rows are pruned in bounded batches.
+
+The table stores key digests, counts, and expiry, with no tenant content. The
+application role receives DML permission. If the shared budget cannot be reserved,
+return 503 and do not attempt authentication. Disk mode retains local budgets.
