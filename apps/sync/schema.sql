@@ -2195,5 +2195,18 @@ as $$
 $$;
 revoke all on function remo_due_room_projection_jobs() from public;
 
-insert into schema_meta (id, version) values (1, 51)
+create table if not exists sync_rate_limits (
+  key bytea primary key,
+  used bigint not null,
+  expires_at timestamptz not null
+);
+create index if not exists sync_rate_limits_expires on sync_rate_limits (expires_at);
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'remo_app') then
+    grant select, insert, update, delete on sync_rate_limits to remo_app;
+  end if;
+end $$;
+
+insert into schema_meta (id, version) values (1, 52)
 on conflict (id) do update set version = excluded.version, updated_at = now();
