@@ -12962,3 +12962,33 @@ and kanban cards in transit.
 
 **Consequence.** A frame reads as one lifted section. Zooming out reduces the area
 that needs blurring, including on high-density displays.
+
+## ADR-340: Reconcile the room projection from durable state at close
+
+**Context.** Two sync processes can close the same board with different in-memory
+documents. Both acknowledged edits can survive in PostgreSQL while the last
+projection pass drops one from search.
+
+**Decision.** Serialize journal appends and compaction on the board row, advance
+the durable revision, and derive the closing projection from the merged snapshot
+and journal. Reject live projection writes based on an older revision. Apply the
+additive schema migration after draining the pre-revision processes. Both replicas
+must run the compatible journal and closing projection before enabling background
+recovery. Roll back to that compatible release with the new schema in place.
+
+**Consequences.** Compaction reads and diffs the stored projection in its transaction.
+If projection writes fail, closing still preserves the durable document. The
+subsequent recovery release adds a persistent retry job for that case.
+
+## ADR-341: Retry failed closing projections from PostgreSQL
+
+When closing projection fails, the fallback compaction records a retry in the
+same transaction as the durable snapshot. A bounded worker scans due jobs,
+locks the board first, and rebuilds the projection under the owning organisation.
+The job is removed only when its projection commits. Transient errors retain the
+job and postpone its next attempt. The due lookup exposes only job routing keys
+to the application role.
+
+The transition and recovery releases share schema 51. Deploy the transition
+release first on both replicas, then enable `REMO_ROOM_PROJECTION_RECOVERY=1`.
+Rolling back disables new captures and retries while preserving pending jobs.

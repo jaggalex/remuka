@@ -65,6 +65,11 @@ async function main() {
           throw new Error(`Expected database schema ${SCHEMA_VERSION}.`);
         }
         await applyRls(client);
+        const { rows: [{ grant_sql: grantSql }] } = await client.query(
+          "select format('grant execute on function public.remo_due_room_projection_jobs() to %I', $1::text) as grant_sql",
+          [app.role],
+        );
+        await client.query(grantSql);
         const { rows, missing, unprotected, appAccessProblems } = await inspectRls(client, app.role);
         const problems = [...missing, ...[...unprotected, ...appAccessProblems].map((row) => row.relname)];
         if (problems.length) throw new Error(`RLS verification failed for: ${[...new Set(problems)].join(", ")}`);

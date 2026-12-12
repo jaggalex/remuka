@@ -269,8 +269,7 @@ export class PostgresStore {
    * Detached even when a request is in flight: a projection or log flush outlives the
    * response, and reusing the request's connection would run on a released client.
    */
-  async withRoomTenant(docName, fn) {
-    const orgId = this.roomTenants.get(docName);
+  async withRoomTenant(docName, fn, orgId = this.roomTenants.get(docName)) {
     return withoutTenant(() => withTenant(this.pool, orgId ?? null, fn));
   }
 

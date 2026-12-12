@@ -171,16 +171,16 @@ suite("postgres store", () => {
     });
     await store.flushLog(store.rooms.get(room));
 
-    const originalProjection = store.refreshProjection.bind(store);
+    const originalProjection = store.reconcileRoomProjection.bind(store);
     let projections = 0;
     let release;
     const gate = new Promise((resolve) => {
       release = resolve;
     });
-    store.refreshProjection = async (target) => {
+    store.reconcileRoomProjection = async (...args) => {
       projections += 1;
       if (projections === 1) await gate;
-      return originalProjection(target);
+      return originalProjection(...args);
     };
 
     // The closing socket starts a teardown and does not wait for it.
@@ -192,7 +192,7 @@ suite("postgres store", () => {
     try {
       await Promise.all([closing, binding]);
     } finally {
-      store.refreshProjection = originalProjection;
+      store.reconcileRoomProjection = originalProjection;
     }
 
     expect(projections).toBe(1);
@@ -206,11 +206,8 @@ suite("postgres store", () => {
   }, 15000);
 
   it("does not lose an update that lands while the snapshot is being written", async () => {
-    // The dangerous window is between encoding the snapshot and reading the log
-    // watermark: an update logged in there would be covered by `snapshot_through`
-    // without being part of the snapshot, and the delete would discard it. The
-    // update is injected deterministically, right after the watermark query returns,
-    // so what is under test is the ordering, not the timing.
+    // A second replica logs a durable update before compaction acquires the
+    // board lock. The closing document does not contain that update.
     const room = `${BOARD}-race`;
     const live = new Y.Doc();
     await ensureBoard(store, room);
@@ -234,16 +231,12 @@ suite("postgres store", () => {
       const client = await originalConnect();
       const clientQuery = client.query.bind(client);
       client.query = async (sql, params) => {
-        if (!injected && /max\(id\)/.test(String(sql))) {
-          // An edit arrives exactly here: applied to the document and logged, just
-          // as flushLog would do it. This is the window that matters.
+        if (!injected && String(sql).includes("for no key update")) {
           injected = true;
-          Y.applyUpdate(live, arrivingUpdate);
           await injector.query("insert into board_updates (board_id, update) values ($1, $2)", [
             room,
             arrivingUpdate,
           ]);
-          store.rooms.get(room).pendingUpdates.length = 0;
         }
         return clientQuery(sql, params);
       };
@@ -263,7 +256,7 @@ suite("postgres store", () => {
     try {
       const replica = new Y.Doc();
       await reopened.bindState(room, replica);
-      // "a" comes from the snapshot, "b" from the log entry the compaction kept.
+      // Compaction merges both the live document and the independent replica log.
       expect([...replica.getMap("widgets").keys()].sort()).toEqual(["a", "b"]);
     } finally {
       await reopened.pool.query("delete from boards where id = $1", [room]).catch(() => {});

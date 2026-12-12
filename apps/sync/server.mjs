@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Metrics, describeConsentMetrics, describeMfaMetrics, serveMetrics, watchEventLoop } from "./metrics.mjs";
 import { PostgresStore, connectWithRetry, resolveDatabaseUrl } from "./postgres.mjs";
+import { startRoomProjectionRecovery } from "./pg/room-projection-recovery.mjs";
 import { emitMetric } from "./metrics-events.mjs";
 import { accessForBoard, handleIam, linkUnlockToken, sessionFromRequest } from "./iam-api.mjs";
 import { readBoard } from "./sync-read-api.mjs";
@@ -385,6 +386,7 @@ const pulse = await createPulseRuntime({
 const metricsStore = pulse.metricsStore;
 
 setPersistence(guardPersistence(store, { metrics }));
+const stopProjectionRecovery = startRoomProjectionRecovery(store);
 /** The disk fallback has no query layer; say so instead of returning an empty list. */
 function notSupported(response, store) {
   response.writeHead(501, { "Content-Type": "application/json" });
@@ -775,6 +777,7 @@ const shutdown = async (signal, exitCode = 0) => {
   pulse.peerCollector.stop();
   connections.stopSweep();
   try {
+    await stopProjectionRecovery?.();
     await store.close();
   } catch (error) {
     console.error("[sync] flush on shutdown failed:", error.message);
