@@ -106,7 +106,7 @@ describe("a room while the database fails", () => {
   it("still acknowledges a durable batch when the compaction check fails", async () => {
     const query = vi.fn(async (sql) => {
       if (sql.startsWith("select count")) throw new Error("connection lost");
-      return { rows: [] };
+      return { rows: [{ room_revision: "1" }] };
     });
     const store = storeWith({ query });
     store.onPersisted = vi.fn();
@@ -133,7 +133,8 @@ describe("a room while the database fails", () => {
   });
 
   it("writes a backlog in bounded batches instead of failing on the parameter limit", async () => {
-    const query = vi.fn(async () => ({ rows: [{ pending: 0 }] }));
+    const query = vi.fn(async (sql) => ({ rows: [sql.startsWith("with head")
+      ? { room_revision: "1" } : { pending: 0 }] }));
     const store = storeWith({ query });
     store.onPersisted = vi.fn();
     const room = openRoom(store);
@@ -142,7 +143,7 @@ describe("a room while the database fails", () => {
     await store.flushLog(room);
     clearTimeout(room.logTimer);
 
-    expect(query.mock.calls[0][1]).toHaveLength(1001);
+    expect(query.mock.calls[0][1][1]).toHaveLength(1000);
     expect(room.pendingUpdates).toHaveLength(500);
     // The rest is not on disk yet, so nothing may be acknowledged.
     expect(store.onPersisted).not.toHaveBeenCalled();
@@ -158,9 +159,13 @@ describe("a room while the database fails", () => {
     const complete = { rows: [{ pending: 0 }] };
     const store = storeWith({
       query: vi.fn(async (sql) => {
-        if (sql.startsWith("insert into board_updates") && ++inserts === 2) {
-          secondInsertStarted.resolve();
-          return secondInsert.promise;
+        if (sql.startsWith("with head")) {
+          inserts++;
+          if (inserts === 2) {
+            secondInsertStarted.resolve();
+            return secondInsert.promise;
+          }
+          return { rows: [{ room_revision: "1" }] };
         }
         if (sql.startsWith("select count(*)") && ++counts === 1) {
           firstCountStarted.resolve();
@@ -182,7 +187,7 @@ describe("a room while the database fails", () => {
     await older;
     expect(store.hasPendingWrites(room.docName)).toBe(true);
     const earlyCallbacks = store.onPersisted.mock.calls.length;
-    secondInsert.resolve(complete);
+    secondInsert.resolve({ rows: [{ room_revision: "2" }] });
     await newer;
 
     expect(earlyCallbacks).toBe(0);

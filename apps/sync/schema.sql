@@ -2171,5 +2171,29 @@ begin
   end if;
 end $$;
 
-insert into schema_meta (id, version) values (1, 50)
+alter table boards add column if not exists room_revision bigint not null default 0;
+alter table boards add column if not exists snapshot_revision bigint not null default 0;
+alter table board_updates add column if not exists room_revision bigint not null default 0;
+create index if not exists board_updates_room_revision_idx on board_updates (board_id, room_revision);
+
+create table if not exists room_projection_jobs (
+  board_id text primary key references boards (id) on delete cascade,
+  org_id uuid not null references orgs (id) on delete cascade,
+  attempts integer not null default 0,
+  retry_at timestamptz not null default now()
+);
+create index if not exists room_projection_jobs_due_idx on room_projection_jobs (retry_at, board_id);
+
+create or replace function remo_due_room_projection_jobs()
+returns table (board_id text, org_id uuid)
+language sql security definer set search_path = pg_catalog, public
+as $$
+  select j.board_id, j.org_id from public.room_projection_jobs j
+  join public.boards b on b.id = j.board_id and b.org_id = j.org_id
+  where j.retry_at <= clock_timestamp()
+  order by j.retry_at, j.board_id limit 8
+$$;
+revoke all on function remo_due_room_projection_jobs() from public;
+
+insert into schema_meta (id, version) values (1, 51)
 on conflict (id) do update set version = excluded.version, updated_at = now();

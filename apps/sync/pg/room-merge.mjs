@@ -57,6 +57,7 @@ const SPECIAL = [
   // Addresses are never moved: the source's rows become tombstones and the merged
   // board keeps or receives its own address (ADR-336).
   "board_addresses",
+  "room_projection_jobs",
 ];
 
 /** An empty Yjs state update is two bytes; anything longer carries content. */
@@ -209,6 +210,17 @@ export const roomMergeMethods = {
         ],
       );
     }
+
+    // The pending repair follows the canonical board; the old job is removed
+    // with the duplicate. Recompute from the combined document after the merge.
+    await client.query(
+      `insert into room_projection_jobs (board_id, org_id)
+       select b.id, b.org_id from boards b
+        where b.id = $2 and b.org_id is not null
+          and exists (select 1 from room_projection_jobs j where j.board_id = $1)
+       on conflict (board_id) do update set attempts = 0, retry_at = clock_timestamp()`,
+      [sourceId, targetId],
+    );
 
     // One log, one projection, one set of grants and links: the source's rows move to the
     // target. Rows that already exist there are duplicates of the same key, so the source

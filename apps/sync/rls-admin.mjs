@@ -7,6 +7,7 @@ export const RLS_TABLES = [
   "board_versions",
   "board_version_copies",
   "board_updates",
+  "room_projection_jobs",
   "kanban_cards",
   "kanban_columns",
   "kanban_swimlanes",

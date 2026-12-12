@@ -6,13 +6,36 @@
  */
 import { Y } from "../y.mjs";
 import { diffRows, projectBoard } from "../project.mjs";
+import { currentTenant } from "../tenant.mjs";
+import { queueRoomProjection } from "./room-projection-recovery.mjs";
+import { readStoredProjection, writeProjectionChanges } from "./room-projection.mjs";
 
 const PROJECTION_DEBOUNCE_MS = 1500;
 const LOG_FLUSH_MS = 800;
 const COMPACT_AFTER_UPDATES = 200;
 const WRITE_TIMEOUT_MS = 10_000;
-/** One insert stays far below the 65 535 parameters Postgres accepts (ADR-160). */
+/** Keep each flush bounded even when a failed database has accumulated updates. */
 const MAX_LOG_BATCH = 1000;
+
+function projectionChanges(previous, next) {
+  const widgetDiff = diffRows(previous.widgets, next.widgets, (row) => row.id);
+  const columnDiff = diffRows(
+    previous.kanban.columns,
+    next.kanban.columns,
+    (row) => `${row.kanbanId}|${row.id}`,
+  );
+  const swimlaneDiff = diffRows(
+    previous.kanban.swimlanes,
+    next.kanban.swimlanes,
+    (row) => `${row.kanbanId}|${row.id}`,
+  );
+  const cardDiff = diffRows(
+    previous.kanban.cards,
+    next.kanban.cards,
+    (row) => `${row.kanbanId}|${row.cardId}`,
+  );
+  return { widgetDiff, columnDiff, swimlaneDiff, cardDiff };
+}
 
 export const roomMethods = {
 /**
@@ -68,19 +91,35 @@ async loadRoom(docName, provided = null) {
     }
 
     const ydoc = provided ?? new Y.Doc();
-    await this.loadRoomState(docName, ydoc);
-    this.attachRoom(docName, ydoc);
+    // HTTP and workers can open a room before its first socket. Use their verified
+    // tenant for the detached load and keep it for the room's subsequent timers.
+    const orgId = currentTenant()?.orgId;
+    const revision = await this.loadRoomState(docName, ydoc, orgId);
+    if (orgId) this.noteRoomTenant(docName, orgId);
+    this.attachRoom(docName, ydoc, revision);
     return ydoc;
   });
 },
 
 /** Read the snapshot and the log as one consistent state into a fresh document. */
-async loadRoomState(docName, ydoc) {
-  return this.withRoomTenant(docName, () => this.loadRoomStateInTenant(docName, ydoc));
+async loadRoomState(docName, ydoc, orgId) {
+  return this.withRoomTenant(docName, () => this.loadRoomStateInTenant(docName, ydoc), orgId);
 },
 
 /** The body of `loadRoomState`, already inside the room's tenant context. */
 async loadRoomStateInTenant(docName, ydoc) {
+  const state = await this.readRoomStateInTenant(docName);
+  if (!state) {
+    // Unknown rooms must never become ownerless shells (ADR-174).
+    throw new Error(`room ${docName} does not exist`);
+  }
+  if (state.snapshot?.length) Y.applyUpdate(ydoc, state.snapshot);
+  for (const update of state.updates) Y.applyUpdate(ydoc, update);
+  this.log.log(`[sync] loaded ${docName} (snapshot${state.snapshot?.length ? "" : ": none"}, ${state.updates.length} updates)`);
+  return BigInt(state.room_revision);
+},
+
+async readRoomStateInTenant(docName) {
   const client = await this.pool.connect();
   try {
     // Snapshot and log must be read as one consistent state. A teardown of the previous
@@ -88,45 +127,26 @@ async loadRoomStateInTenant(docName, ydoc) {
     // the log into the snapshot and deletes the folded rows; two separate reads could
     // take the old snapshot and then find the log already empty — an empty room that
     // projected itself over the stored board. One statement cannot straddle a commit.
-    const { rows } = await client.query(
-      `select b.snapshot, b.snapshot_through, u.id as update_id, u.update
-         from boards b
-         left join board_updates u
-           on u.board_id = b.id and u.id > coalesce(b.snapshot_through, 0)
-        where b.id = $1
-        order by u.id asc`,
+    const { rows: [board] } = await client.query(
+      `select b.snapshot, b.room_revision, array(
+                select u.update from board_updates u where u.board_id = b.id order by u.id
+              ) as updates
+         from boards b where b.id = $1`,
       [docName],
     );
 
-    if (rows.length === 0) {
-      // A room is created by `createIamBoard`, with an owner (ADR-174). Creating a shell
-      // here produced an ownerless row that the socket then opened to anyone with the id.
-      // An unknown room is a load failure, and the socket has already answered 404.
-      throw new Error(`room ${docName} does not exist`);
-    } else {
-      const snapshot = rows[0].snapshot;
-      if (snapshot?.length) Y.applyUpdate(ydoc, new Uint8Array(snapshot));
-
-      let updates = 0;
-      for (const row of rows) {
-        if (!row.update) continue;
-        Y.applyUpdate(ydoc, new Uint8Array(row.update));
-        updates += 1;
-      }
-      this.log.log(
-        `[sync] loaded ${docName} (snapshot${snapshot?.length ? "" : ": none"}, ${updates} updates)`,
-      );
-    }
+    return board ?? null;
   } finally {
     client.release();
   }
 },
 
 /** Create the room object for a loaded document and start its timers. */
-attachRoom(docName, ydoc) {
+attachRoom(docName, ydoc, revision = 0n) {
   const room = {
     docName,
     ydoc,
+    revision,
     pendingUpdates: [],
     writing: false,
     writingSince: 0,
@@ -219,8 +239,7 @@ async flushLog(room) {
 
 async flushLogInTenant(room) {
   if (this.isBusy(room) || room.logWriting) {
-    // A projection or an earlier flush is in progress; try again rather than
-    // leaving the log timer empty and the save indicator stuck on `pending`.
+    // Keep the retry timer even if projection never reaches its completion path.
     this.scheduleLogFlush(room);
     return;
   }
@@ -228,17 +247,21 @@ async flushLogInTenant(room) {
   room.logWriting = true;
   const batch = room.pendingUpdates.splice(0, MAX_LOG_BATCH);
   try {
-    const values = [];
-    const params = [];
-    batch.forEach((update, index) => {
-      values.push(`($1, $${index + 2})`);
-      params.push(update);
-    });
-    await this.pool.query(
-      `insert into board_updates (board_id, update) values ${values.join(", ")}`,
-      [room.docName, ...params],
+    const { rows: [written] } = await this.pool.query(
+      `with head as (
+         update boards set room_revision = room_revision + 1, updated_at = now()
+          where id = $1 returning id, room_revision
+       ), appended as (
+         insert into board_updates (board_id, update, room_revision)
+         select id, bytes, room_revision from head cross join unnest($2::bytea[]) as bytes
+       )
+       select room_revision from head`,
+      [room.docName, batch],
     );
-    await this.pool.query("update boards set updated_at = now() where id = $1", [room.docName]);
+    if (!written) throw new Error("room disappeared during journal flush");
+    const revision = BigInt(written.room_revision);
+    // A gap can contain another process's updates, even when our own batch is durable.
+    if (room.revision + 1n === revision) room.revision = revision;
   } catch (error) {
     // Put the batch back so a later flush can retry, and keep serving clients.
     room.pendingUpdates.unshift(...batch);
@@ -308,7 +331,9 @@ async refreshProjectionInTenant(room) {
   // A retired room (its reload replaced it) must not write the mirror: its document is
   // older than the one that owns the room now (ADR-148).
   if (!this.isCurrentRoom(room)) return;
-  if (!this.beginWrite(room, "projection")) return;
+  if (room.teardown) return;
+if (!this.beginWrite(room, "projection")) return;
+const projectedRevision = room.revision;
   let next;
   let previous;
   try {
@@ -328,81 +353,24 @@ async refreshProjectionInTenant(room) {
   if (room.fullRefresh) {
     // Drop and rewrite inside the same transaction, so the mirror cannot keep a
     // row the document no longer has.
-    await this.fullProjection(room, next);
+    await this.fullProjection(room, next, projectedRevision);
     return;
   }
 
-  const widgetDiff = diffRows(previous.widgets, next.widgets, (row) => row.id);
-  const columnDiff = diffRows(
-    previous.kanban.columns,
-    next.kanban.columns,
-    (row) => `${row.kanbanId}|${row.id}`,
-  );
-  const swimlaneDiff = diffRows(
-    previous.kanban.swimlanes,
-    next.kanban.swimlanes,
-    (row) => `${row.kanbanId}|${row.id}`,
-  );
-  const cardDiff = diffRows(
-    previous.kanban.cards,
-    next.kanban.cards,
-    (row) => `${row.kanbanId}|${row.cardId}`,
-  );
+  const changes = projectionChanges(previous, next);
+  const { widgetDiff, cardDiff } = changes;
 
   let client;
   try {
     client = await this.pool.connect();
     await client.query("begin");
-
-    for (const row of widgetDiff.removed) {
-      await client.query("delete from widgets where board_id = $1 and id = $2", [
-        room.docName,
-        row.id,
-      ]);
+    if (!await this.isProjectionCurrent(client, room, projectedRevision)) {
+      await client.query("rollback");
+      room.fullRefresh = true;
+      return;
     }
-    await this.upsertWidgets(client, room.docName, [...widgetDiff.inserted, ...widgetDiff.updated]);
 
-    for (const row of columnDiff.removed) {
-      await client.query(
-        "delete from kanban_columns where board_id = $1 and kanban_id = $2 and id = $3",
-        [room.docName, row.kanbanId, row.id],
-      );
-    }
-    await this.upsertKanbanColumns(client, room.docName, [
-      ...columnDiff.inserted,
-      ...columnDiff.updated,
-    ]);
-
-    for (const row of swimlaneDiff.removed) {
-      await client.query(
-        "delete from kanban_swimlanes where board_id = $1 and kanban_id = $2 and id = $3",
-        [room.docName, row.kanbanId, row.id],
-      );
-    }
-    await this.upsertKanbanSwimlanes(client, room.docName, [
-      ...swimlaneDiff.inserted,
-      ...swimlaneDiff.updated,
-    ]);
-
-    for (const row of cardDiff.removed) {
-      await client.query(
-        "delete from kanban_cards where board_id = $1 and kanban_id = $2 and card_id = $3",
-        [room.docName, row.kanbanId, row.cardId],
-      );
-    }
-    await this.upsertKanbanCards(client, room.docName, [...cardDiff.inserted, ...cardDiff.updated]);
-
-    // The document names the board, but an empty `meta.title` is not a statement that
-    // the name was cleared: a board created through the API has a row title and an
-    // untouched document. Writing `''` here made a named board look legacy, so the next
-    // open dropped the guard and seeded a template over it (ADR: seed once, not on every
-    // reload). Keep the stored name until the document has one of its own.
-    await client.query(
-      `update boards
-          set title = coalesce(nullif($2, ''), title), updated_at = now()
-        where id = $1`,
-      [room.docName, next.title ?? ""],
-    );
+    await writeProjectionChanges(this, client, room, next, changes);
     // The room may have been replaced while this pass waited on the database. Its
     // document is older than the one that owns the mirror now, so drop the work
     // instead of writing it (ADR-148).
@@ -441,11 +409,16 @@ async refreshProjectionInTenant(room) {
  * room, a second sync process, a replay after a crash — therefore converge on the
  * document instead of failing on `widgets_pkey` or on a partially rewritten table.
  */
-async fullProjection(room, next) {
+async fullProjection(room, next, projectedRevision) {
   let client;
   try {
     client = await this.pool.connect();
     await client.query("begin");
+    if (!await this.isProjectionCurrent(client, room, projectedRevision)) {
+      await client.query("rollback");
+      room.fullRefresh = true;
+      return;
+    }
 
     await client.query(
       "delete from widgets where board_id = $1 and not (id = any($2::text[]))",
@@ -527,33 +500,41 @@ async fullProjection(room, next) {
 
 /** Rows of `widgets` for one board; every column the read path needs. */
 async upsertWidgets(client, boardId, rows) {
-  for (const row of rows) {
+  const batchSize = 250;
+  const maxBatchBytes = 8 * 1024 * 1024;
+  for (let offset = 0; offset < rows.length;) {
+    const params = [boardId];
+    const tuples = [];
+    let bytes = 0;
+    for (; tuples.length < batchSize && offset < rows.length; offset++) {
+      const row = rows[offset];
+      const values = [
+        row.id, row.type, row.parentId, row.x, row.y, row.width, row.height, row.title,
+        row.content, row.fillColor, row.cardTheme, row.rotation ?? 0,
+        row.props ? JSON.stringify(row.props) : null,
+      ];
+      // Three bytes per UTF-16 code unit bounds UTF-8. Leave room for parameter framing.
+      const rowBytes = values.reduce((total, value) =>
+        total + (typeof value === "string" ? 4 + value.length * 3 : 32), 0);
+      // A large row keeps the existing singleton write path.
+      if (tuples.length && bytes + rowBytes > maxBatchBytes) break;
+      const first = params.length + 1;
+      const placeholders = values.map((_, index) => "$" + (first + index));
+      params.push(...values);
+      tuples.push("($1," + placeholders.join(",") + ",now())");
+      bytes += rowBytes;
+    }
     await client.query(
       `insert into widgets (board_id, id, type, parent_id, x, y, width, height, title,
                             content, fill_color, card_theme, rotation, props, updated_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, now())
+       values ${tuples.join(",\n")}
        on conflict (board_id, id) do update set
          type = excluded.type, parent_id = excluded.parent_id, x = excluded.x, y = excluded.y,
          width = excluded.width, height = excluded.height, title = excluded.title,
          content = excluded.content, fill_color = excluded.fill_color,
          card_theme = excluded.card_theme, rotation = excluded.rotation,
          props = excluded.props, updated_at = now()`,
-      [
-        boardId,
-        row.id,
-        row.type,
-        row.parentId,
-        row.x,
-        row.y,
-        row.width,
-        row.height,
-        row.title,
-        row.content,
-        row.fillColor,
-        row.cardTheme,
-        row.rotation ?? 0,
-        row.props ? JSON.stringify(row.props) : null,
-      ],
+      params,
     );
   }
 },
@@ -584,55 +565,100 @@ async upsertKanbanSwimlanes(client, boardId, rows) {
 },
 
 async upsertKanbanCards(client, boardId, rows) {
-  for (const row of rows) {
+  const batchSize = 250;
+  for (let offset = 0; offset < rows.length; offset += batchSize) {
+    const batch = rows.slice(offset, offset + batchSize);
     await client.query(
       `insert into kanban_cards (board_id, kanban_id, card_id, column_id, swimlane_id, order_key)
-       values ($1,$2,$3,$4,$5,$6)
+       select $1, card.kanban_id, card.card_id, card.column_id, card.swimlane_id, card.order_key
+       from unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
+         as card(kanban_id, card_id, column_id, swimlane_id, order_key)
        on conflict (board_id, kanban_id, card_id) do update set
          column_id = excluded.column_id, swimlane_id = excluded.swimlane_id,
          order_key = excluded.order_key`,
-      [boardId, row.kanbanId, row.cardId, row.columnId, row.swimlaneId, row.orderKey],
+      [
+        boardId,
+        batch.map((row) => row.kanbanId),
+        batch.map((row) => row.cardId),
+        batch.map((row) => row.columnId),
+        batch.map((row) => row.swimlaneId),
+        batch.map((row) => row.orderKey),
+      ],
     );
   }
 },
 
-async compact(room) {
-  return this.withRoomTenant(room.docName, () => this.compactInTenant(room));
+async reconcileRoomProjection(client, room, state) {
+  const durable = new Y.Doc();
+  try {
+    Y.applyUpdate(durable, state);
+    const projection = projectBoard(durable);
+    const before = await readStoredProjection(client, room.docName, projection);
+    await writeProjectionChanges(this, client, room, projection, projectionChanges(before, projection));
+  } finally {
+    durable.destroy();
+  }
 },
 
-async compactInTenant(room) {
+async isProjectionCurrent(client, room, revision) {
+  const { rows: [board] } = await client.query(
+    "select room_revision from boards where id = $1 for no key update", [room.docName],
+  );
+  return Boolean(board && BigInt(board.room_revision) === revision);
+},
+
+async compact(room, repairProjection = false, enqueueRepair = false) {
+  return this.withRoomTenant(room.docName, () => this.compactInTenant(room, repairProjection, enqueueRepair));
+},
+
+async compactInTenant(room, repairProjection, enqueueRepair) {
   // A room that already lost the map is a retired document: its watermark would cover
   // updates that belong to the replacement room and delete them (ADR-128, ADR-148).
   if (!this.isCurrentRoom(room)) return;
   let client;
   try {
     client = await this.pool.connect();
-    const { rows } = await client.query(
-      "select coalesce(max(id), 0)::bigint as watermark from board_updates where board_id = $1",
+    await client.query("begin");
+    const { rows: [board] } = await client.query(
+      "select snapshot, snapshot_through from boards where id = $1 for no key update",
       [room.docName],
     );
-    const watermark = Number(rows[0].watermark);
-
-    // Anything already applied to the document is in this state, including
-    // updates that are still pending in memory.
-    const state = Y.encodeStateAsUpdate(room.ydoc);
-
-    await client.query("begin");
-    await client.query(
+    if (!board || !this.isCurrentRoom(room)) {
+      await client.query("rollback");
+      return;
+    }
+    // Merge exactly the visible rows we retire. A late commit can have a lower
+    // sequence id, so readers must also replay every row left in the journal.
+    const { rows } = await client.query(
+      "delete from board_updates where board_id = $1 returning id, update",
+      [room.docName],
+    );
+    const states = [Y.encodeStateAsUpdate(room.ydoc)];
+    if (board.snapshot?.length) states.push(board.snapshot);
+    let watermark = BigInt(board.snapshot_through ?? 0);
+    for (const row of rows) {
+      states.push(row.update);
+      if (BigInt(row.id) > watermark) watermark = BigInt(row.id);
+    }
+    const state = Y.mergeUpdates(states);
+    if (repairProjection) await this.reconcileRoomProjection(client, room, state);
+    const { rows: [compacted] } = await client.query(
       `update boards
-          set snapshot = $2, snapshot_through = $3, updated_at = now()
-        where id = $1`,
-      [room.docName, Buffer.from(state), watermark],
+          set snapshot = $2, snapshot_through = $3, updated_at = now(),
+              room_revision = room_revision + 1, snapshot_revision = room_revision + 1
+        where id = $1
+        returning room_revision`,
+      [room.docName, Buffer.from(state), watermark.toString()],
     );
-    await client.query(
-      "delete from board_updates where board_id = $1 and id <= $2",
-      [room.docName, watermark],
-    );
+    if (enqueueRepair) await queueRoomProjection(client, room.docName);
     await client.query("commit");
+    const revision = BigInt(compacted.room_revision);
+    if (room.revision + 1n === revision) room.revision = revision;
     this.metrics?.inc("remo_store_compactions_total");
     this.log.log(
       `[sync] compacted ${room.docName} (${state.length} bytes, log through #${watermark})`,
     );
+    if (repairProjection) return true;
   } catch (error) {
     await client?.query("rollback").catch(() => {});
     this.log.error(`[sync] compaction failed for ${room.docName}:`, error.message);
@@ -650,10 +676,8 @@ async compactInTenant(room) {
  * no-op (ADR-128, ADR-148).
  */
 async writeState(docName, ydoc) {
-  return this.withRoomTenant(docName, () => this.writeStateInTenant(docName, ydoc));
-},
-
-async writeStateInTenant(docName, ydoc) {
+  // Flush, projection, and compaction each acquire their own tenant connection.
+  // Holding one here would consume a pool slot while waiting for the lock and teardown.
   return this.withRoomLock(docName, async () => {
     const room = this.rooms.get(docName);
     if (!room) return;
@@ -678,8 +702,11 @@ async releaseRoom(room) {
     room.projectionTimer = null;
 
     await this.flushLog(room);
-    await this.refreshProjection(room);
-    await this.compact(room);
+    let repaired = await this.compact(room, true);
+    if (!repaired && this.isCurrentRoom(room)) repaired = await this.compact(room, true);
+    if (!repaired && this.isCurrentRoom(room)) {
+      await this.compact(room, false, this.roomProjectionRecoveryEnabled === true);
+    }
 
     // Retire before removing: a projection of this document that is still in flight
     // must roll back instead of writing stale rows over the live mirror.
