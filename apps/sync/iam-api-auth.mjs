@@ -45,6 +45,17 @@ function preferencesOf(row) {
   return { theme: row?.theme ?? null, lang: row?.lang ?? null, motion: row?.motion ?? null };
 }
 
+async function reserveAuthBudget(store, response, key, limit, windowMs = 15 * 60_000) {
+  try {
+    return store.reserveAuthAttempt
+      ? await store.reserveAuthAttempt(key, { limit, windowMs })
+      : reserveAttempt(key, { limit, windowMs });
+  } catch {
+    fail(response, 503, "ADMISSION_UNAVAILABLE", "the request budget is temporarily unavailable");
+    return null;
+  }
+}
+
 export async function handleAuthRoutes(ctx) {
   const { request, response, url, parts, store, method, user, session, secure, audit, legal } = ctx;
 
@@ -76,12 +87,10 @@ export async function handleAuthRoutes(ctx) {
     // Registration is a second expensive hash and an account factory. Reserve one
     // attempt per address before hashing, so a burst cannot queue scrypt work.
     const registerIp = ctx.ip ?? "unknown";
-    if (
-      !reserveAttempt(`register:${registerIp}`, {
-        limit: Number(process.env.REMO_REGISTER_LIMIT ?? 20),
-        windowMs: 60 * 60_000,
-      })
-    ) {
+    const allowed = await reserveAuthBudget(store, response, `register:${registerIp}`,
+      Number(process.env.REMO_REGISTER_LIMIT ?? 20), 60 * 60_000);
+    if (allowed === null) return true;
+    if (!allowed) {
       return json(
         response,
         429,
@@ -223,11 +232,9 @@ export async function handleAuthRoutes(ctx) {
     const ipKey = `login-ip:${ip}`;
     // Reserve before the database lookup and scrypt: two parallel requests that both
     // read a count of nine must not both reach the hash.
-    if (
-      !reserveAttempt(ipKey, {
-        limit: Number(process.env.REMO_LOGIN_IP_LIMIT ?? 100),
-      })
-    ) {
+    const ipAllowed = await reserveAuthBudget(store, response, ipKey, Number(process.env.REMO_LOGIN_IP_LIMIT ?? 100));
+    if (ipAllowed === null) return true;
+    if (!ipAllowed) {
       return json(
         response,
         429,
@@ -235,11 +242,9 @@ export async function handleAuthRoutes(ctx) {
         { "Retry-After": "900" },
       ), true;
     }
-    if (
-      !reserveAttempt(key, {
-        limit: Number(process.env.REMO_LOGIN_LIMIT ?? 10),
-      })
-    ) {
+    const accountAllowed = await reserveAuthBudget(store, response, key, Number(process.env.REMO_LOGIN_LIMIT ?? 10));
+    if (accountAllowed === null) return true;
+    if (!accountAllowed) {
       return json(
         response,
         429,
@@ -268,7 +273,12 @@ export async function handleAuthRoutes(ctx) {
       // The attempt is already reserved; a failure leaves it counted.
       return fail(response, 401, "INVALID_CREDENTIALS", "wrong email or password"), true;
     }
-    clearFailures(key);
+    try {
+      if (store.clearAuthAttempts) await store.clearAuthAttempts(key);
+      else clearFailures(key);
+    } catch {
+      return fail(response, 503, "ADMISSION_UNAVAILABLE", "the request budget is temporarily unavailable"), true;
+    }
     // The password is right; the second factor, when the account has one, is the next
     // step. Nothing before this line reads `user_mfa`, so a wrong password costs and
     // answers exactly what it did for an account without a factor (§5.5).

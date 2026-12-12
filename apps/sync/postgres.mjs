@@ -15,6 +15,7 @@ import { coverMethods } from "./pg/room-covers.mjs";
 import { boardMethods } from "./pg/boards.mjs";
 import { roomMethods } from "./pg/rooms.mjs";
 import { iamUserMethods } from "./pg/iam-users.mjs";
+import { authAdmissionMethods } from "./pg/auth-admission.mjs";
 import { accountMethods } from "./pg/accounts.mjs";
 import { consentMethods } from "./pg/consent.mjs";
 import { legalMethods } from "./pg/legal.mjs";
@@ -443,6 +444,7 @@ Object.assign(
   coverMethods,
   iamUserMethods,
   accountMethods,
+  authAdmissionMethods,
   consentMethods,
   legalMethods,
   iamBoardMethods,
