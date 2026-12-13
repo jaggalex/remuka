@@ -1,12 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { beforeAll, expect, it } from "vitest";
 import sharp from "sharp";
 import { renderRoomView } from "./room-covers.mjs";
+import { buildTestRoomRenderer } from "./test-room-renderer.mjs";
 import { Y } from "./y.mjs";
 
-beforeAll(() => execFileSync(process.execPath, ["apps/web/build-room-cover.mjs"], {
-  cwd: new URL("../../", import.meta.url),
-}));
+beforeAll(buildTestRoomRenderer);
 
 it("renders current text, overhanging children, and the complete room through the export painter", async () => {
   const doc = new Y.Doc();

@@ -8,6 +8,7 @@ import { handleExternalAgentRoutes } from "./external-agent-api.mjs";
 import { runTourCommand, listTours } from "./pg/tours.mjs";
 import { startTask, taskCommand } from "./pg/tour-tasks.mjs";
 import { handleRoomMcpRoute } from "./room-mcp-route.mjs";
+import { buildTestRoomRenderer } from "./test-room-renderer.mjs";
 import { testDatabaseStore } from "./test-db.mjs";
 
 const store = (await testDatabaseStore("tour MCP clients"))?.store;
@@ -20,6 +21,7 @@ const init = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { na
 
 beforeAll(async () => {
   if (!store) return;
+  buildTestRoomRenderer();
   server = createServer(async (request, response) => {
     const url = new URL(request.url, origin);
     url.pathname = url.pathname.replace(/^\/api/, "");
@@ -100,11 +102,16 @@ async function fixture() {
   return { target, source, denied, owner, base: created.tour };
 }
 
-async function tool(client, name, args) {
+async function toolContent(client, name, args) {
   const response = await client("tools/call", { name, arguments: args });
   expect(response.error).toBeUndefined();
   expect(response.result.isError, response.result.content?.[0]?.text).not.toBe(true);
-  return JSON.parse(response.result.content[0].text);
+  return response.result.content;
+}
+
+async function tool(client, name, args) {
+  const [item] = await toolContent(client, name, args);
+  return JSON.parse(item.text);
 }
 
 async function refused(client, name, args) {
@@ -142,8 +149,9 @@ describe.skipIf(!store)("scoped MCP tour work", () => {
         expect(JSON.stringify(wrong)).not.toContain("Private control text");
         const page = await tool(reader, "read_objects", {});
         expect(page.objects).toMatchObject([{ id: source.widgetId, content: "Frames do not include their contents" }]);
-        const image = await reader("tools/call", { name: "render_view", arguments: {} });
-        expect(image.result.content[0].type).toBe("image");
+        const [image] = await toolContent(reader, "render_view", {});
+        expect(image).toMatchObject({ type: "image", mimeType: "image/png" });
+        expect(image.data).toMatch(/^iVBORw0KGgo/);
         await refused(reader, "read_tour", ids);
         expect((await tool(author, "read_objects", {})).objects).toMatchObject([{ id: target.widgetId }]);
         const brief = await tool(author, "read_tour", ids);
