@@ -1,0 +1,120 @@
+.tf-panel.guest-card {
+  display: flex;
+  flex-direction: column;
+  width: min(var(--dialog-md), 100% - var(--space-6));
+  max-height: calc(100dvh - var(--space-6));
+  padding: 0;
+  gap: 0;
+}
+
+.tf-panel:focus,
+.tf-content:focus {
+  outline: none;
+}
+.tf-panel .ta-head {
+  flex-wrap: wrap;
+  border-bottom: var(--panel-border-width) solid var(--border-subtle);
+}
+.tf-panel .ta-head h2 {
+  min-width: fit-content;
+}
+.tf-content,
+.tf-thread,
+.tf-row,
+.tf-contact,
+.tf-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tf-content {
+  padding: var(--space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tf-content > * {
+  flex: none;
+}
+.tf-content .rm-btn {
+  max-width: none;
+  height: auto;
+  min-height: var(--control-default);
+  white-space: normal;
+}
+.tf-content .rm-btn-label {
+  white-space: normal;
+}
+.tf-content h3 {
+  margin: 0;
+  font: var(--type-card-title);
+}
+.tf-content .tf-hint {
+  font: var(--type-caption);
+}
+.tf-shortcuts,
+.tf-tags,
+.tf-identity {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tf-identity span {
+  font: var(--type-caption);
+  color: var(--text-secondary);
+}
+.tf-row,
+.tf-scene {
+  background: var(--bg-raised);
+  border: var(--panel-border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+  gap: var(--space-2);
+}
+.tf-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+.tf-scene .guest-thumbnail {
+  margin: 0;
+  height: calc(var(--control-large) * 2);
+}
+.tf-row .tf-summary {
+  justify-content: flex-start;
+  text-align: start;
+  max-width: 100%;
+}
+.tf-row .tf-summary .rm-btn-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.tf-team .comment-avatar {
+  background: var(--accent-chosen);
+  color: var(--text-on-chosen);
+}
+.tf-guest .comment-avatar {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+.tf-contact,
+.tf-moderation,
+.tf-messages {
+  border-top: var(--panel-border-width) solid var(--border-subtle);
+  padding-top: var(--space-3);
+}
+.tf-error {
+  padding: var(--space-3);
+  color: var(--text-danger);
+}
+.guest-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-6));
+}

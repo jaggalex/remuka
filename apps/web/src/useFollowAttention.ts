@@ -47,8 +47,8 @@ export function useFollowAttention({
   const appliedCamera = useRef("");
   const followTarget = useRef(follow.target);
   useEffect(() => {
-    followTarget.current = follow.target;
-  }, [follow.target]);
+    followTarget.current = follow.paused ? null : follow.target;
+  }, [follow.target, follow.paused]);
 
   useEffect(() => {
     const awareness = connection?.awareness;
@@ -59,14 +59,14 @@ export function useFollowAttention({
     const broadcast = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        awareness.setLocalStateField("camera", cameraStore.get());
+        awareness.setLocalStateField("camera", cameraStore.shared());
       }, 80);
     };
     broadcast();
     const unsubscribe = cameraStore.subscribe((source) => {
       // A follow-applied camera is not a local move; anything else pauses the mirror.
       if (source !== "follow" && followTarget.current) dispatchFollow({ type: "localMove" });
-      broadcast();
+      if (source !== "tour") broadcast();
     });
     return () => {
       unsubscribe();

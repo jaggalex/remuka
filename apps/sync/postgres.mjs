@@ -258,6 +258,39 @@ export class PostgresStore {
     }
   }
 
+  // ADR-346. The release is already inaccessible at its deadline.
+  // Bound each maintenance pass and skip rows still locked by a live copy.
+  async purgeExpiredPublications() {
+    return this.withOwnerClient(async sql => {
+      const { rowCount } = await sql.query(
+        `select remo_close_release(publication_id) from (
+           select publication_id from tour_publications
+           where (case when state='ready' then prepared_until else coalesce(delete_at,expires_at) end)<=now()
+           order by (case when state='ready' then prepared_until else coalesce(delete_at,expires_at) end)
+           limit 1000 for update skip locked
+         ) due`,
+      );
+      // The grant check stops reads immediately. Bound background work to
+      // one batch and erase unaccepted agent output with its source references.
+      await sql.query(
+        `delete from tour_tasks where task_id in (
+           select task_id from tour_tasks where expires_at<=clock_timestamp()
+           order by expires_at limit 1000 for update skip locked
+         )`,
+      );
+      // Expired browser principals can no longer receive a reply. Erase
+      // contact secrets and pending letters even when the link lives longer.
+      await sql.query(
+        `delete from tour_contacts where thread_id in (
+           select c.thread_id from tour_contacts c join tour_feedback f using(org_id,publication_id,thread_id)
+           where f.guest_expires_at<=clock_timestamp() or f.status='hidden'
+           limit 1000 for update of c skip locked
+         )`,
+      );
+      return rowCount;
+    });
+  }
+
   /** Remember which organisation owns a room, for work that runs outside a request. */
   noteRoomTenant(docName, orgId) {
     if (orgId) this.roomTenants.set(docName, orgId);

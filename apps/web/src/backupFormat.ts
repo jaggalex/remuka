@@ -71,6 +71,7 @@ export interface BoardBackup {
    * (or none at all). A file is restored by the server when it can re-process the bytes.
    */
   assets?: BackupAsset[];
+  tours?: { schema: 1; items: unknown[] };
 }
 
 export class BackupError extends Error {
@@ -196,8 +197,14 @@ export async function verifyBoardBackup(bundle: unknown): Promise<BoardBackup> {
     throw new BackupError("NOT_A_BACKUP");
   }
   const version = candidate.manifest.version;
-  // 1 and 2 still open; 3 adds the embedded pictures and nothing else (ADR-249 §5.3).
-  if ((version !== 1 && version !== 2 && version !== 3) || candidate.version !== version) {
+  // A tour-bearing backup must take the server import path, including when there are no pictures.
+  if ((version !== 1 && version !== 2 && version !== 3 && version !== 4) || candidate.version !== version) {
+    throw new BackupError("VERSION");
+  }
+  if (version === 4) {
+    if (!Array.isArray(candidate.assets) || candidate.tours?.schema !== 1 ||
+        !Array.isArray(candidate.tours.items) || !candidate.tours.items.length) throw new BackupError("SHAPE");
+  } else if ("tours" in candidate) {
     throw new BackupError("VERSION");
   }
   const { manifest, ...content } = candidate as BoardBackup;

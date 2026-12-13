@@ -217,6 +217,7 @@ export function effective({ board, viewer, grants = [], policy = {}, link = null
   // leaves with its owner (§2.5, ADR-247). Applied after the archive rule so a room in
   // the trash stays a trash row.
   const frozen = Boolean(board.frozenAt || board.orgReadOnlyAt);
+  const canRevokeTourPublications = frozen && capabilities.includes("board.manage");
   const canRevokeExternalAgentGrants = frozen && capabilities.includes("board.manage") && capabilities.includes("board.edit");
   if (frozen) {
     const readOnly = new Set(["board.read", "board.export", "board.backup"]);
@@ -228,6 +229,7 @@ export function effective({ board, viewer, grants = [], policy = {}, link = null
     role,
     capabilities,
     ...(canRevokeExternalAgentGrants ? { canRevokeExternalAgentGrants } : {}),
+    ...(canRevokeTourPublications ? { canRevokeTourPublications } : {}),
     sources: [...new Set(sources)],
     reason: "ALLOW",
     // The version an ETag or a socket must compare before trusting a cached decision.

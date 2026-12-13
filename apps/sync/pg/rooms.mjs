@@ -185,6 +185,10 @@ attachRoom(docName, ydoc, revision = 0n) {
         `[debug] update on ${docName}: ${update.length}B origin=${String(origin)} widgets=${ydoc.getMap("widgets").size} kanbans=${ydoc.getMap("kanbans").size}`,
       );
     }
+    if (origin === DURABLE_IMPORT) {
+      this.scheduleProjection(room);
+      return;
+    }
     room.pendingUpdates.push(Buffer.from(update));
     this.scheduleLogFlush(room);
     this.scheduleProjection(room);
@@ -247,19 +251,7 @@ async flushLogInTenant(room) {
   room.logWriting = true;
   const batch = room.pendingUpdates.splice(0, MAX_LOG_BATCH);
   try {
-    const { rows: [written] } = await this.pool.query(
-      `with head as (
-         update boards set room_revision = room_revision + 1, updated_at = now()
-          where id = $1 returning id, room_revision
-       ), appended as (
-         insert into board_updates (board_id, update, room_revision)
-         select id, bytes, room_revision from head cross join unnest($2::bytea[]) as bytes
-       )
-       select room_revision from head`,
-      [room.docName, batch],
-    );
-    if (!written) throw new Error("room disappeared during journal flush");
-    const revision = BigInt(written.room_revision);
+    const revision = await appendRoomBatch(this.pool, room.docName, batch);
     // A gap can contain another process's updates, even when our own batch is durable.
     if (room.revision + 1n === revision) room.revision = revision;
   } catch (error) {
@@ -747,3 +739,23 @@ async flushRoom(docName, deadlineMs = 5000) {
   return false;
 }
 };
+
+// A backup including routes appends the staged update and the route rows in
+// one transaction. Signal the live document only after the commit has succeeded.
+export const DURABLE_IMPORT = Symbol("durable room import");
+
+export async function appendRoomBatch(sql, boardId, batch) {
+  const { rows: [written] } = await sql.query(
+    `with head as (
+       update boards set room_revision = room_revision + 1, updated_at = now()
+        where id = $1 returning id, room_revision
+     ), appended as (
+       insert into board_updates (board_id, update, room_revision)
+       select id, bytes, room_revision from head cross join unnest($2::bytea[]) as bytes
+     )
+     select room_revision from head`,
+    [boardId, batch],
+  );
+  if (!written) throw new Error("room disappeared during journal flush");
+  return BigInt(written.room_revision);
+}

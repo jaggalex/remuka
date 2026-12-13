@@ -22,7 +22,9 @@ import { Shake } from "./Shake";
  * and the privacy policy (ADR-256 §3). No document means no dashed box at all — a self-host
  * installation must not promise a consent it does not keep.
  */
-export function SignUpScreen() {
+export function SignUpScreen({ flow }: {
+  flow?: { onCreated: () => void; onSignIn: () => void; onBack: () => void };
+}) {
   const { t, lang, legal, productName } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -62,6 +64,7 @@ export function SignUpScreen() {
       announceLegalSession();
       setPassword("");
       setDone(true);
+      flow?.onCreated();
     } catch (failure) {
       const code = failure instanceof Error ? (failure as { code?: string }).code ?? "" : "";
       refuse(
@@ -87,7 +90,11 @@ export function SignUpScreen() {
               {zone !== "eu" && <h1 id="signup-title">{t("signup.title")}</h1>}
               <p>
                 {t("signup.haveAccount")}{" "}
-                <a className="signup-signin" href="/?signin=1">
+                <a className="signup-signin" href="/?signin=1" onClick={event => {
+                  if (!flow) return;
+                  event.preventDefault();
+                  flow.onSignIn();
+                }}>
                   {t("auth.enter")}
                 </a>
               </p>
@@ -164,6 +171,9 @@ export function SignUpScreen() {
               {done ? t("signup.created") : busy ? t("auth.working") : t("auth.create")}
             </Button>
 
+            {flow && zone !== "eu" && <Button type="button" onClick={flow.onBack} disabled={busy}>
+              {t("tg.back")}
+            </Button>}
             {done && (
               <p className="signup-done" role="status">
                 {t("signup.doneBefore")}
@@ -176,7 +186,7 @@ export function SignUpScreen() {
           </form>
         </Shake>
   );
-  if (zone === "eu") return <AuthScreen step="eu" title={t("signup.title")}>{form}</AuthScreen>;
+  if (zone === "eu") return <AuthScreen step="eu" onBack={flow?.onBack} title={t("signup.title")}>{form}</AuthScreen>;
 
   return (
     <div className="signup-screen screen-motion">

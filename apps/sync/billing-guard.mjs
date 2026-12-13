@@ -9,7 +9,7 @@
  * With `REMO_BILLING=off` every answer is "allowed": `entitlementsFor` returns the
  * `unlimited` entitlement without reading a row, and a null limit never refuses.
  */
-import { entitlementsFor } from "./billing.mjs";
+import { billingEnabled, entitlementsFor, entitlementsFromSubscription } from "./billing.mjs";
 
 /** A wording for the client when it has no translation for the limit code. */
 const LIMIT_MESSAGES = {
@@ -29,7 +29,26 @@ function overLimit(entitlements, limit, current) {
 
 /** Is there room for one more active room (not in the trash)? */
 export async function roomLimit(store, orgId) {
-  const entitlements = await entitlementsFor(store, orgId);
+  return roomLimitFor(store, orgId, await entitlementsFor(store, orgId));
+}
+
+// Ordinary creates and tour copies compete for the same last room. Lock before
+// looking up a copy receipt so an exact retry still succeeds at the ceiling.
+export async function lockRoomCreation(sql, orgId) {
+  await sql.query(
+    "select pg_advisory_xact_lock(hashtextextended('room-create:' || $1::uuid::text, 0))",
+    [orgId],
+  );
+}
+
+// Both reads use the transaction's pinned destination connection. The tour
+// copy transaction has already selected that destination with SET LOCAL.
+export async function roomLimitInTransaction(store, orgId) {
+  if (!billingEnabled()) return null;
+  return roomLimitFor(store, orgId, entitlementsFromSubscription(await store.liveSubscription(orgId)));
+}
+
+async function roomLimitFor(store, orgId, entitlements) {
   if (entitlements.limits.rooms === null) return null;
   // The count is a database trip, so it is skipped on a plan that does not limit rooms.
   const current = await store.activeRoomCount(orgId);

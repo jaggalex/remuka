@@ -131,10 +131,14 @@ describe.skipIf(!store)("room OAuth for a native client", () => {
     const clientId = await registration();
     expect((await authorize(room.id, clientId, { redirect_uri: "https://example.test/elsewhere" })).response.status).toBe(400);
     expect((await authorize(room.id, clientId, { code_challenge_method: "plain" })).response.status).toBe(400);
-    expect((await authorize(room.id, clientId, { scope: "room.append" })).response.status).toBe(400);
+    for (const scope of ["room.append", "room.tour.source", "room.tour.draft", "room.collaborate room.tour.draft"]) {
+      expect((await authorize(room.id, clientId, { scope })).response.status).toBe(400);
+    }
     const { ticket } = await authorize(room.id, clientId);
     const path = prefix + "/consent/" + ticket;
-    expect((await request("POST", path, {decision: "allow", mode: "read_append"}, room.cookie)).status).toBe(400);
+    for (const mode of ["read_append", "tour_source", "tour_draft"]) {
+      expect((await request("POST", path, {decision: "allow", mode}, room.cookie)).status).toBe(400);
+    }
     const denied = await request("POST", path, {decision: "deny"}, room.cookie);
     expect(new URL(denied.body.redirectUri).searchParams.get("error")).toBe("access_denied");
     expect((await request("POST", path, {decision: "allow", mode: "collaborate"}, room.cookie)).body.status).toBe("denied");

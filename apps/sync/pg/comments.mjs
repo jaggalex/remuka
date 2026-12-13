@@ -193,10 +193,10 @@ export const commentMethods = {
    * display name is kept and the account link is dropped — a restored thread is history,
    * not an invitation to impersonate.
    */
-  async replaceCommentsFromBackup(boardId, threads) {
-    const client = await this.pool.connect();
+  async replaceCommentsFromBackup(boardId, threads, transaction = null) {
+    const client = transaction ?? await this.pool.connect();
     try {
-      await client.query("begin");
+      if (!transaction) await client.query("begin");
       await client.query("delete from comment_threads where board_id = $1", [boardId]);
       let restored = 0;
       for (const thread of Array.isArray(threads) ? threads : []) {
@@ -248,13 +248,13 @@ export const commentMethods = {
         );
         restored += 1;
       }
-      await client.query("commit");
+      if (!transaction) await client.query("commit");
       return restored;
     } catch (error) {
-      await client.query("rollback").catch(() => {});
+      if (!transaction) await client.query("rollback").catch(() => {});
       throw error;
     } finally {
-      client.release();
+      if (!transaction) client.release();
     }
   },
 

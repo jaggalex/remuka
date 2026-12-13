@@ -26,6 +26,7 @@ import {
   refuseSecondFactor,
   sessionCookie,
 } from "./iam-http.mjs";
+import { endAnonymousFeedback } from "./feedback-input.mjs";
 import { csrfToken } from "./csrf.mjs";
 import { issueAuthToken } from "./auth-tokens.mjs";
 import { hashedClientIp, requestUserAgent } from "./ip-hash.mjs";
@@ -58,6 +59,11 @@ async function reserveAuthBudget(store, response, key, limit, windowMs = 15 * 60
 
 export async function handleAuthRoutes(ctx) {
   const { request, response, url, parts, store, method, user, session, secure, audit, legal } = ctx;
+
+  function signedIn(token) {
+    endAnonymousFeedback(request,response,secure);
+    return sessionCookie(token,secure);
+  }
 
   if (url.pathname === "/auth/register" && method === "POST") {
     const body = await readBody(request);
@@ -218,7 +224,7 @@ export async function handleAuthRoutes(ctx) {
         team,
         capabilities: capabilitiesFor("owner"),
       },
-      { "Set-Cookie": sessionCookie(sessionToken, secure) },
+      { "Set-Cookie": signedIn(sessionToken) },
     );
     return true;
   }
@@ -323,7 +329,7 @@ export async function handleAuthRoutes(ctx) {
           preferences: preferencesOf(found),
         },
       },
-      { "Set-Cookie": sessionCookie(sessionToken, secure) },
+      { "Set-Cookie": signedIn(sessionToken) },
     );
     return true;
   }
@@ -407,7 +413,7 @@ export async function handleAuthRoutes(ctx) {
         },
         ...(result.recovery ? { recoveryLeft: result.remaining } : {}),
       },
-      { "Set-Cookie": sessionCookie(sessionToken, secure) },
+      { "Set-Cookie": signedIn(sessionToken) },
     );
     return true;
   }

@@ -1,0 +1,105 @@
+.guest-tour {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font: var(--type-body);
+}
+.guest-tour > :is(p, .guest-card) {
+  margin: auto;
+}
+
+.guest-card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  width: min(var(--dialog-sm), 100% - var(--space-6));
+  padding: var(--space-6);
+  background: var(--bg-panel);
+  border: var(--panel-border-width) solid var(--border-ink);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-bar);
+  overflow-wrap: anywhere;
+}
+.guest-card h1 {
+  font: var(--type-title);
+  margin: 0;
+}
+.guest-card p {
+  color: var(--text-secondary);
+  margin: 0;
+  white-space: pre-wrap;
+}
+.guest-card p[role="alert"] {
+  color: var(--text-danger);
+}
+.guest-cover {
+  width: min(var(--dialog-md), 100% - var(--space-6));
+}
+.guest-cover h1 {
+  font: var(--type-title-lg);
+}
+.guest-cover > span {
+  font: var(--type-label);
+  color: var(--text-secondary);
+}
+.guest-buttons {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-block-start: var(--space-2);
+}
+.guest-buttons .rm-btn {
+  flex: auto;
+  min-height: var(--control-large);
+}
+
+.guest-stage.canvas-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+}
+.guest-thumbnail {
+  position: relative;
+  height: clamp(calc(var(--space-10) * 3), 32dvh, calc(var(--space-10) * 7));
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  margin-block: var(--space-2);
+}
+.guest-paint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    var(--bg-dot) var(--panel-border-width),
+    transparent var(--panel-border-width)
+  );
+  background-size: var(--space-6) var(--space-6);
+}
+.guest-action {
+  position: absolute;
+  top: max(env(safe-area-inset-top), var(--space-3));
+  right: max(env(safe-area-inset-right), var(--space-3));
+  border-radius: var(--radius-card);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-bar);
+}
+
+@media (max-width: 520px) {
+  .guest-card {
+    padding: var(--space-4);
+    gap: var(--space-2);
+  }
+  .guest-cover h1 {
+    font: var(--type-title);
+  }
+  .guest-buttons {
+    flex-direction: column;
+  }
+}

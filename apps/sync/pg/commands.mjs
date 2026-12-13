@@ -32,22 +32,9 @@ async recordCommandRun({
   const client = await this.pool.connect();
   try {
     await client.query("begin");
-    const { rows } = await client.query(
-      `insert into command_runs
-         (board_id, actor_id, actor_type, command, idempotency_key, result, version)
-       values ($1, $2, $3, $4, $5, $6::jsonb, $7)
-       on conflict (board_id, actor_id, idempotency_key) do nothing
-       returning id, result, version`,
-      [
-        boardId,
-        actorId,
-        actorType ?? "user",
-        command,
-        idempotencyKey,
-        JSON.stringify(result),
-        version,
-      ],
-    );
+    const rows = await insertCommandRun(client, {
+      boardId, actorId, actorType, command, idempotencyKey, result, version,
+    });
     if (rows[0] && events.length) {
       await insertEvents(client, {
         boardId,
@@ -71,3 +58,26 @@ async recordCommandRun({
   return { result: existing?.result ?? result, version: existing?.version ?? version, replayed: true };
 },
 };
+
+/** Also used when a database-backed command already owns the transaction (ADR-344). */
+export async function insertCommandRun(client, {
+  boardId, actorId, actorType, command, idempotencyKey, result, version,
+}) {
+  const { rows } = await client.query(
+    `insert into command_runs
+       (board_id, actor_id, actor_type, command, idempotency_key, result, version)
+     values ($1, $2, $3, $4, $5, $6::jsonb, $7)
+     on conflict (board_id, actor_id, idempotency_key) do nothing
+     returning id, result, version`,
+    [
+      boardId,
+      actorId,
+      actorType ?? "user",
+      command,
+      idempotencyKey,
+      JSON.stringify(result),
+      version,
+    ],
+  );
+  return rows;
+}

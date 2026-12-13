@@ -13004,3 +13004,122 @@ password clears only the account bucket. Expired rows are pruned in bounded batc
 The table stores key digests, counts, and expiry, with no tenant content. The
 application role receives DML permission. If the shared budget cannot be reserved,
 return 503 and do not attempt authentication. Disk mode retains local budgets.
+
+## ADR-343: Qualify recorded tours in isolation before enabling authoring
+
+A live presentation shares a room, while multiple recorded explanations need independent
+revisions. A normal document update must never authorize a route change. Test an
+authoritative server record outside the client-writable document, including mixed and
+deferred updates. Preserve the existing presentation order. Use an explicit command for
+creation from a presentation. Assign stable room, tour, step and immutable publication IDs.
+
+Build an external release from an allowlist into a fresh room and check the full result.
+For the qualification fixture only plain front text, simple frames and placement are
+eligible. Reject unsupported public objects including media pending an asset policy.
+Exclude history, backs, private discussions, external references and other routes.
+A public viewer may not read team threads. Reuse comment presentation and anchors for
+future private feedback, scoped to one publication revision and step. Render guest input
+as plain text without executable markup or active links. A name is self-reported.
+
+Test a source grant without write authority independently of existing collaboration grants.
+A draft never grants publication rights. No tour endpoints, guest comment rights or new
+public grant issuance are enabled by this experiment. Require PostgreSQL and live
+revocation evidence before depending on these boundaries. Any unproven boundary blocks
+its dependent release work.
+
+The database may accept a source-only grant for qualification. Do not issue it to a
+client until every sync node enforces the explicit operation list. Before downgrading
+to a node that does not understand that mode, revoke and remove all such grants under
+the migration procedure. The older append fallback cannot serve those grants.
+
+## ADR-344: Team tours and personal playback
+
+A room needs multiple explanations without taking over the live presentation. Following
+ADR-343, store validated named routes in PostgreSQL with independent opaque revisions,
+audited editor commands and authenticated room reads. Do not serve link-only users.
+Edits use an expected revision. Keep the deck and the room document untouched. Explicit
+conversion derives a new route from the current presentation. For T1 a route references
+live targets and can need repair after restoration of room content. Keep route storage
+independent of legacy room snapshots, and require a separate versioned exchange path
+before relying on backup or moving routes across rooms.
+
+Offer the editor from the presentation panel. A route is data with ordered stable steps,
+not executable input. Play one revision in the local tab. Navigation and timing control
+the local camera, without leading other participants or requesting inference. Exploration
+pauses playback. No publication, guest questions or agent authoring are enabled here.
+
+## ADR-345: Exchange team routes only in validated room backups
+
+Independent tour storage in ADR-344 keeps working routes out of client-supplied updates.
+A room transfer should preserve explanations without binding an imported explanation to
+its source. Extend the room backup format only for rooms with routes. Include ordered
+tour data under the content checksum, validate it before import, and regenerate route,
+revision and step identities together with mapping of targets into the destination.
+Keep the legacy no-tour format readable. Fail closed on invalid, unsupported or broken
+references, and never include feedback or guest access. A saved canvas version remains
+a separate operation and does not replace routes. A downlevel reader must not silently
+accept an archive with tours and discard its routes.
+
+## ADR-346: Issue a frozen tour with no access to the live room
+
+A camera cannot restrict access to a synchronized document. A guest gets a standalone,
+immutable presentation room stored as a versioned projection in PostgreSQL. It has
+no regular room ID, IAM link, Yjs history, socket, attachments or persistent browser
+replica. Deliver only an explicit set of simple supported objects, plain front text,
+placement, one route and fresh identities. Do not infer inclusion from containment or
+a viewport. The issuer sees the exact guest projection and must approve it before
+activation. Reject unsupported goals and resources. A public link is a bearer
+capability for this release only. Public access follows organization and room policy.
+Recheck the approved snapshot, version and permissions before replacing an active
+release in one audited command. No redirection to a new audience.
+
+Use a separate no-store viewer. Expiring, fail-closed leases clear the rendered
+content on revocation, loss of connectivity or denial. No live sync or file path
+is opened. Copies are opt-in and require a signed-in recipient with creation rights
+and available quota. Only the server can materialize a copy, with fresh IDs, private
+access, an audited idempotent command and no grants or comments from the original.
+Do not propagate the link secret through authentication URLs. No feedback or agent
+execution in this stage. Plan an independent guest session boundary before T3.
+
+Use the same destination quota lock for tour copies and interactive new-room
+creation. Recheck the current limit under that lock in the insertion transaction
+so the two commands cannot both take the last slot. Keep existing plan rules.
+
+On a live room link becoming inactive, return to the existing entry gate and
+unmount the entire room, including its canvas, panels and notifications.
+Shared-room publication and import records belong to their organization and refer
+to the account tombstone like board versions. This does not preserve personal rooms.
+
+## ADR-347: Keep guest questions scoped to a released step and one browser
+
+The room comment feed exposes membership and internal conversations. Keep its
+thread interaction and plain text conventions, with a separate server projection
+and authorization for feedback. Enable questions explicitly per release. Bind
+guest access to the active key and a short-lived HttpOnly browser secret tied to
+the current sign-in state. Names are self-declared. A code only verifies the
+mailbox on that question. Never include the conversation or the viewing key in
+email, logs or audit. Verify eligibility again before dispatch. Limit and validate
+writes, reject links and markup, render only text, and deduplicate retries.
+
+Managers with non-link room access can inspect the original step, respond
+explicitly on active releases, moderate and delete. Reported abuse is visible to
+managers. Closing a release cuts off guest access, replies and notifications.
+Retain the frozen snapshot with its questions privately for up to 30 days from
+closure, show its deletion date and allow earlier erasure. Do not retain unused
+releases. Delete contact and verification material on closure. Reuse the
+publication transaction, tenant boundary, room audit, mail and cleanup mechanisms.
+
+## ADR-348: Give a personal agent a scoped tour proposal, never publication authority
+
+A collaborator can edit objects and a room link cannot identify a reviewer.
+Instead, an authorised manager explicitly starts a short task on a saved route.
+Bind a draft grant to its revision and one new route id. Require separate
+confirmation for each additional room under the same organisation and manager.
+Use expiring, read-only source grants. Restrict both MCP transports and direct
+requests through the same tool matrix. Recheck all linked access and revisions
+before using a proposal. Keep source bindings and proposed text outside the shared
+document. Only the initiating human can accept into a new route through the tour
+command, after review. JSON proposals use the same validation without claiming
+provenance. Existing releases never change. A revoked grant prevents further use
+but cannot retract material already seen by a model. Authors must check wording
+before sharing. Audit decisions without tokens or source text.

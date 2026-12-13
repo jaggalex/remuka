@@ -1,7 +1,7 @@
 /**
  * Organisation routes: creating an org, its boards, teams and member list.
  */
-import { featureLimit, planFeatureResponse, planLimitResponse, roomLimit } from "./billing-guard.mjs";
+import { featureLimit, planFeatureResponse, planLimitResponse } from "./billing-guard.mjs";
 import { emitMetric } from "./metrics-events.mjs";
 import { orgCapabilitiesFor } from "./iam.mjs";
 import { boardIdFor, fail, json, orgSlugFor, readBody } from "./iam-http.mjs";
@@ -91,8 +91,6 @@ export async function handleOrgRoutes(ctx) {
         "guests cannot create boards; ask an administrator",
       ), true;
     }
-    const roomProblem = await roomLimit(store, orgId);
-    if (roomProblem) return planLimitResponse(response, roomProblem), true;
     const body = await readBody(request);
     const teams = await store.listTeams(orgId);
     const team = body?.teamId
@@ -101,13 +99,15 @@ export async function handleOrgRoutes(ctx) {
     if (!team) return fail(response, 422, "TEAM_REQUIRED", "create a team first"), true;
 
     const id = boardIdFor(body?.title ?? "board");
-    const board = await store.createIamBoard({
+    const board = await store.withTenant(orgId, () => store.createIamBoard({
       id,
       orgId,
       teamId: team.id,
       ownerId: me.id,
       title: String(body?.title ?? "Untitled board"),
-    });
+      enforceRoomLimit: true,
+    }));
+    if (board.roomProblem) return planLimitResponse(response, board.roomProblem), true;
     await audit({ actorId: me.id, orgId, boardId: id, action: "board.create", subject: board.title });
     emitMetric({
       name: "board.created",

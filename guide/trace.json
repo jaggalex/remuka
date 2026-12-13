@@ -281,16 +281,45 @@
   "capabilities/presentation": {
     "adr": [
       108,
-      165
+      165,
+      344,
+      346,
+      347,
+      348
     ],
     "code": [
       "packages/doc/src/presentation.ts",
       "apps/web/src/usePresentation.ts",
-      "apps/web/src/PresentationLayer.tsx"
+      "apps/web/src/PresentationLayer.tsx",
+      "apps/web/src/tours/TourEditor.tsx",
+      "apps/web/src/tours/TourPlayer.tsx",
+      "apps/web/src/tours/Publisher.tsx",
+      "apps/web/src/tours/GuestTour.tsx",
+      "apps/sync/tour-snapshot.mjs",
+      "apps/sync/pg/publications.mjs",
+      "apps/sync/tour-copy.mjs",
+      "apps/web/src/tours/FeedbackPanel.tsx",
+      "apps/sync/pg/tour-feedback.mjs",
+      "apps/sync/tour-contact.mjs",
+      "apps/sync/feedback-input.mjs",
+      "apps/web/src/tours/DraftTask.tsx",
+      "apps/sync/tour-task-api.mjs",
+      "apps/sync/pg/tour-tasks.mjs",
+      "apps/sync/room-mcp-tools.mjs",
+      "scripts/mcp-server.mjs"
     ],
     "tests": [
       "packages/doc/src/presentation.test.ts",
-      "e2e/presentation.spec.ts"
+      "e2e/presentation.spec.ts",
+      "e2e/tours.spec.ts",
+      "e2e/tour-public.spec.ts",
+      "apps/sync/tour-issue.db.test.mjs",
+      "apps/sync/tour-feedback.db.test.mjs",
+      "apps/sync/tour-contact.db.test.mjs",
+      "apps/sync/tour-api.db.test.mjs",
+      "apps/sync/tour-tasks.db.test.mjs",
+      "e2e/tour-draft.spec.ts",
+      "apps/sync/tour-mcp.db.test.mjs"
     ]
   },
   "how-to/comment": {

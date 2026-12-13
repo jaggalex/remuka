@@ -32,6 +32,7 @@ const SIMPLE = [
   "board_updates",
   "board_version_copies",
   "board_versions",
+  "board_tours",
   "comment_threads",
   "comments",
   "files",
@@ -40,6 +41,8 @@ const SIMPLE = [
 
 /** Tables with separate merge rules or whose source rows are removed by cascade. */
 const SPECIAL = [
+  "tour_publications",
+  "tour_copy_receipts",
   "widgets",
   "kanban_columns",
   "kanban_swimlanes",
@@ -54,6 +57,7 @@ const SPECIAL = [
   // Keep the grant bound to the exact room issued. Its source-room row expires
   // with the duplicate board, and grants already on the canonical board stay.
   "external_agent_grants",
+  "tour_tasks",
   // Addresses are never moved: the source's rows become tombstones and the merged
   // board keeps or receives its own address (ADR-336).
   "board_addresses",

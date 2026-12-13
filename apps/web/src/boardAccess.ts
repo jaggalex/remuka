@@ -4,6 +4,7 @@ export interface Access {
   principalId?: string | null;
   pdfExportAvailable?: boolean;
   /** Existing grants remain revocable when the organisation plan freezes edits. */
+  canRevokeTourPublications?: boolean;
   canRevokeExternalAgentGrants?: boolean;
   role: string | null;
   capabilities: string[];

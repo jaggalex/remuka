@@ -4,7 +4,7 @@ import { CommandError } from "./command-error.mjs";
 import { readJsonBodyResult } from "./http-body.mjs";
 import { json } from "./iam-http.mjs";
 import { productName } from "./product-name.mjs";
-import { toolsForRoomMode, roomToolContent, validateRoomTool } from "./room-mcp-tools.mjs";
+import { toolsForRoomMode, roomToolContent, validateRoomTool, tourInstructions } from "./room-mcp-tools.mjs";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const instructions = readFileSync(new URL("../../skills/remuka-mcp/SKILL.md", import.meta.url), "utf8")
@@ -47,7 +47,7 @@ export async function handleRoomMcpHttp({
     const mediaType = String(request.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
     if (mediaType !== "application/json") return rpcError(response, 415, null, -32000, "Use application/json");
 
-    const body = await readJsonBodyResult(request);
+    const body = await readJsonBodyResult(request, principal.mode === "tour_draft" ? 256 * 1024 : undefined);
     if (!body.ok) {
       return body.error === "TOO_LARGE"
         ? rpcError(response, 413, null, -32000, "Message too large")
@@ -83,7 +83,7 @@ export async function handleRoomMcpHttp({
         protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: "remuka", title: productName(), version: buildInfo().version },
-        instructions,
+        instructions: tourInstructions(principal.mode) ?? instructions,
       });
     }
     if (message.method === "ping") return rpcResult(response, id, {});
@@ -104,11 +104,12 @@ export async function handleRoomMcpHttp({
     return rpcResult(response, id, { content: roomToolContent(params.name, value) });
   } catch (error) {
     if (!(error instanceof CommandError)) throw error;
-    if (error.status === 401) {
+    if (error.status === 401 && !/^Bearer remo_room_/i.test(request.headers.authorization ?? "") && !request.headers["x-remo-room-token"]) {
       response.setHeader("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadataUrl}"`);
     }
     if (id !== null && [400, 409, 422].includes(error.status)) {
-      return rpcResult(response, id, { isError: true, content: [{ type: "text", text: `${error.code}: ${error.message}` }] });
+      const step = error.stepId ? ` (step ${error.stepId})` : "";
+      return rpcResult(response, id, { isError: true, content: [{ type: "text", text: `${error.code}: ${error.message}${step}` }] });
     }
     return rpcError(response, error.status, id, -32000, error.code);
   }

@@ -12,6 +12,10 @@ import { buildBoardBackup, verifyBoardBackup } from "./backup.mjs";
 import { BACKUP_ASSET_LIMIT, BackupTooLarge, collectBackupAssets } from "./backup-assets.mjs";
 import { applyBoardBackup, assetOutcome } from "./backup-restore.mjs";
 import { Y } from "./y.mjs";
+import { listTours } from "./pg/tours.mjs";
+import { remapTourBackup, validTourSection } from "./backup-tours.mjs";
+import { importTourBackup } from "./backup-tour-import.mjs";
+import { CommandError } from "./command-error.mjs";
 
 /**
  * The scopes an export job accepts (ADR-071, ADR-337).
@@ -190,7 +194,7 @@ export function createExportRoutes({
         response.end(JSON.stringify({ error: "FORBIDDEN" }));
         return true;
       }
-      const live = docs.get(boardId);
+      const live = docs.get(boardId) ?? store.rooms?.get(boardId)?.ydoc;
       const state = live ? Y.encodeStateAsUpdate(live) : await store.readBoardState?.(boardId);
       const comments = await store.commentsForBackup?.(boardId);
       // `?assets=none` is the explicit backup without images (§5.3, §9.9): the same
@@ -200,7 +204,13 @@ export function createExportRoutes({
       // Two passes over one state: the first names the files the document uses, the
       // second carries their bytes. Reading ids from the finished bundle means the
       // archive can never name a file the widgets do not.
-      const draft = buildBoardBackup({ state, boardId, title, comments });
+      const tours = store.pool && orgId ? await listTours(store, orgId, boardId) : [];
+      const draft = buildBoardBackup({ state, boardId, title, comments, tours });
+      if (!validTourSection(draft)) {
+        response.writeHead(422, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ error: "TOUR_TARGET_MISSING" }));
+        return true;
+      }
       let assets = [];
       try {
         assets = await collectBackupAssets({
@@ -223,7 +233,7 @@ export function createExportRoutes({
         return true;
       }
       const bundle = assets.length
-        ? buildBoardBackup({ state, boardId, title, comments, assets })
+        ? buildBoardBackup({ state, boardId, title, comments, assets, tours })
         : draft;
       const body = JSON.stringify(bundle);
       await store.recordAudit?.({
@@ -297,13 +307,23 @@ export function createExportRoutes({
         );
         return true;
       }
-      const bundle = body.value;
+      let bundle = body.value;
       // The checksum is verified on the server too: the browser's check protects the
       // person who chose the file, this one protects the room from any other caller.
       if (!verifyBoardBackup(bundle)) {
         response.writeHead(422, { "Content-Type": "application/json" });
         response.end(JSON.stringify({ error: "BAD_BACKUP" }));
         return true;
+      }
+
+      if (bundle.version === 4) {
+        try {
+          bundle = remapTourBackup(bundle);
+        } catch {
+          response.writeHead(422, { "Content-Type": "application/json" });
+          response.end(JSON.stringify({ error: "BAD_BACKUP" }));
+          return true;
+        }
       }
 
       // Assets with bytes become rows in the target organisation through the upload
@@ -375,43 +395,59 @@ export function createExportRoutes({
         response.end(JSON.stringify({ error: "RESOURCE_NOT_AVAILABLE" }));
         return true;
       }
-      const applied = applyBoardBackup(doc, bundle, { fileIds });
-      const persisted = await store.flushRoom?.(boardId);
-      if (store.flushRoom && !persisted) {
-        response.writeHead(503, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ error: "NOT_PERSISTED" }));
-        return true;
-      }
+      const outcome = assetOutcome(bundle);
+      const finish = async (applied, canManage, transaction = null) => {
+        // A discussion is separately governed (`board.manage`, ADR-161): an editor may
+        // replace the document, but an import must not become a way to erase comments.
+        if (canManage && Array.isArray(bundle.comments)) {
+          await store.replaceCommentsFromBackup?.(boardId, bundle.comments, transaction);
+          await store.recordAudit?.({
+            actorId,
+            orgId,
+            boardId,
+            action: "comment.restored",
+            after: { threads: bundle.comments.length },
+          });
+        }
 
-      // A discussion is separately governed (`board.manage`, ADR-161): an editor may
-      // replace the document, but an import must not become a way to erase comments.
-      const canManage = access.resolved.access.capabilities.includes("board.manage");
-      if (canManage && Array.isArray(bundle.comments)) {
-        await store.replaceCommentsFromBackup?.(boardId, bundle.comments);
         await store.recordAudit?.({
           actorId,
           orgId,
           boardId,
-          action: "comment.restored",
-          after: { threads: bundle.comments.length },
+          action: "board.imported",
+          subject: "backup",
+          after: {
+            version: bundle.manifest.version,
+            widgets: applied.widgets,
+            assets: outcome.restored,
+            placeholders: outcome.placeholders,
+            comments: canManage && Array.isArray(bundle.comments),
+          },
         });
-      }
+      };
+      let applied;
+      if (bundle.version === 4) {
+        try {
+          applied = await importTourBackup({
+            store, boardId, orgId, actorId, doc, bundle, fileIds, finish,
+            getAccess: () => boardAccessForRequest(request, boardId),
+          });
+        } catch (error) {
+          response.writeHead(error instanceof CommandError ? error.status : 503, { "Content-Type": "application/json" });
+          response.end(JSON.stringify({ error: error instanceof CommandError ? error.code : "NOT_PERSISTED" }));
+          return true;
+        }
+      } else {
+        applied = applyBoardBackup(doc, bundle, { fileIds });
+        const persisted = await store.flushRoom?.(boardId);
+        if (store.flushRoom && !persisted) {
+          response.writeHead(503, { "Content-Type": "application/json" });
+          response.end(JSON.stringify({ error: "NOT_PERSISTED" }));
+          return true;
+        }
 
-      const outcome = assetOutcome(bundle);
-      await store.recordAudit?.({
-        actorId,
-        orgId,
-        boardId,
-        action: "board.imported",
-        subject: "backup",
-        after: {
-          version: bundle.manifest.version,
-          widgets: applied.widgets,
-          assets: outcome.restored,
-          placeholders: outcome.placeholders,
-          comments: canManage && Array.isArray(bundle.comments),
-        },
-      });
+        await finish(applied, access.resolved.access.capabilities.includes("board.manage"));
+      }
       emitMetric({
         name: "board.imported",
         orgId,

@@ -1,4 +1,6 @@
 import { featureLimit, planFeatureResponse } from "./billing-guard.mjs";
+import { agentTask, assertTaskGrant } from "./pg/tour-tasks.mjs";
+import { toolsForRoomMode, tourOperations, validateRoomTool } from "./room-mcp-tools.mjs";
 import { roomMcpOrigin } from "./room-mcp-oauth-state.mjs";
 import { kekFromEnv } from "./secrets.mjs";
 import { isStage } from "./stage.mjs";
@@ -110,7 +112,17 @@ async function authorizeGrant(store, hash, expectedBoardId) {
     throw new CommandError("FORBIDDEN", "the issuer no longer has access to manage this room", 403);
   }
   await requireRoomPlan(store, grant.org_id);
+  if (isTourMode(grant.mode)) await assertTaskGrant(store, grant.id);
   return grant;
+}
+
+const isTourMode = mode => mode === "tour_source" || mode === "tour_draft";
+
+function roomCredential(request) {
+  const authorization = request.headers.authorization ?? "";
+  return isStage() && /^Basic /i.test(authorization)
+    ? `Bearer ${request.headers["x-remo-room-token"] ?? ""}`
+    : authorization;
 }
 
 async function handleGrantRequest({ store, request, response, url, parts, fileStore }) {
@@ -119,10 +131,7 @@ async function handleGrantRequest({ store, request, response, url, parts, fileSt
   if (request.method !== (reading ? "GET" : "POST")) {
     return fail(response, 405, "METHOD_NOT_ALLOWED", reading ? "use GET" : "use POST");
   }
-  const authorization = request.headers.authorization ?? "";
-  const credential = isStage() && /^Basic /i.test(authorization)
-    ? `Bearer ${request.headers["x-remo-room-token"] ?? ""}`
-    : authorization;
+  const credential = roomCredential(request);
   const secret = /^Bearer (remo_room_[A-Za-z0-9_-]{43})$/i.exec(credential)?.[1];
   if (!secret) return fail(response, 401, "ROOM_GRANT_INVALID", "send a room grant bearer token");
 
@@ -132,10 +141,10 @@ async function handleGrantRequest({ store, request, response, url, parts, fileSt
   const args = { cursor: url.searchParams.get("cursor"), limit: url.searchParams.get("limit") };
   if (!reading) {
     args.idempotencyKey = request.headers["idempotency-key"];
-    if (operation !== "render" && (typeof args.idempotencyKey !== "string" || !/^[!-~]{1,128}$/.test(args.idempotencyKey))) {
+    if (["append", "update", "save-tour-draft"].includes(operation) && (typeof args.idempotencyKey !== "string" || !/^[!-~]{1,128}$/.test(args.idempotencyKey))) {
       return fail(response, 400, "IDEMPOTENCY_KEY_REQUIRED", "send an Idempotency-Key header");
     }
-    const body = await readJsonBodyResult(request);
+    const body = await readJsonBodyResult(request, tourByPath.has(operation) ? 256 * 1024 : undefined);
     if (!body.ok) return fail(response, body.error === "TOO_LARGE" ? 413 : 400, body.error, "expected a JSON body");
     args.input = body.value;
   }
@@ -149,13 +158,19 @@ export async function roomPrincipal(store, hash, expectedBoardId) {
   return { hash, orgId, boardId: grant.board_id, mode: grant.mode };
 }
 
-export function remoteRoomPrincipal(store, request, boardId) {
-  const secret = /^Bearer (remo_mcp_[A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? "")?.[1];
+export async function remoteRoomPrincipal(store, request, boardId) {
+  const secret = /^Bearer (remo_(?:mcp|room)_[A-Za-z0-9_-]{43})$/i.exec(roomCredential(request))?.[1];
   if (!secret) throw new CommandError("ROOM_GRANT_INVALID", "authorize this MCP room", 401);
-  return roomPrincipal(store, hashOf(secret), boardId);
+  const principal = await roomPrincipal(store, hashOf(secret), boardId);
+  // Task grants are issued by the editor. OAuth remains a separate, explicitly approved collaboration.
+  if (secret.startsWith("remo_room_") !== isTourMode(principal.mode)) {
+    throw new CommandError("ROOM_GRANT_INVALID", "authorize this MCP room", 401);
+  }
+  return principal;
 }
 
-const operations = { read_objects: "objects", append_objects: "append", update_objects: "update", render_view: "render" };
+const tourByPath = new Map([...tourOperations].map(([tool, path]) => [path, tool]));
+const operations = { ...Object.fromEntries(tourOperations), read_objects: "objects", append_objects: "append", update_objects: "update", render_view: "render" };
 
 export function remoteRoomTool(store, principal, name, args, fileStore) {
   if (!Object.hasOwn(operations, name)) throw new CommandError("BAD_INPUT", "unsupported room tool");
@@ -169,8 +184,23 @@ async function roomOperation(store, { orgId, boardId, hash }, operation, args, f
     const audit = (action, subject) => store.recordAudit({
       actorId: initial.id, actorType: "external_agent", orgId, boardId, action, subject,
     });
-    if (["render", "update"].includes(operation) && initial.mode !== "collaborate") {
-      throw new CommandError("SCOPE_REQUIRED", "this operation requires a collaboration grant", 403);
+    if (!toolsForRoomMode(initial.mode).some(({ name }) => operations[name] === operation)) {
+      throw new CommandError("SCOPE_REQUIRED", "the room grant does not allow this operation", 403);
+    }
+    if (tourByPath.has(operation)) {
+      const tool = tourByPath.get(operation);
+      const input = args.input;
+      if (tool === "save_tour_draft" && input && typeof input === "object" && !Array.isArray(input)) {
+        if (Object.hasOwn(input, "idempotencyKey")) throw new CommandError("BAD_INPUT", "use the idempotency header");
+        input.idempotencyKey = args.idempotencyKey;
+      }
+      try {
+        validateRoomTool(tool, input);
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        throw new CommandError("BAD_INPUT", error.message);
+      }
+      return agentTask(store, initial.id, tool, input);
     }
     if (operation === "render") {
       const input = args.input;
@@ -187,9 +217,6 @@ async function roomOperation(store, { orgId, boardId, hash }, operation, args, f
       return view;
     }
     if (operation === "objects") {
-      if (initial.mode === "append") {
-        throw new CommandError("SCOPE_REQUIRED", "the room grant does not allow reading", 403);
-      }
       const cursor = args.cursor ?? null;
       const limit = Number(args.limit ?? 100);
       if ((cursor !== null && (!cursor || cursor.length > 200 || cursor.includes("\0"))) ||
@@ -212,6 +239,7 @@ async function roomOperation(store, { orgId, boardId, hash }, operation, args, f
         ...(owned ? { editable: owned.has(id), revision: objectRevision(doc, id) } : {}),
         name: props?.name ?? null, from: props?.startItem ?? null, to: props?.endItem ?? null,
       }));
+      if (isTourMode(initial.mode)) await authorizeGrant(store, hash, boardId);
       await audit("external_agent.objects.read", initial.id);
       return { objects, nextCursor: ids.length > limit ? ids[limit - 1] : null };
     }
@@ -235,7 +263,7 @@ export async function handleExternalAgentRoutes({ request, response, url, store,
   }
   const parts = pathSegments(url);
   const data = parts.length === 2 && parts[0] === "external-agent" &&
-    ["append", "objects", "capabilities", "render", "update"].includes(parts[1]);
+    (tourByPath.has(parts[1]) || ["append", "objects", "capabilities", "render", "update"].includes(parts[1]));
   const management = parts[0] === "boards" && parts[2] === "external-agent-grants" &&
     (parts.length === 3 || parts.length === 4);
   if (!data && !management) return false;
@@ -251,6 +279,7 @@ export async function handleExternalAgentRoutes({ request, response, url, store,
   } catch (error) {
     if (!(error instanceof CommandError)) throw error;
     if (error.problem) planFeatureResponse(response, error.problem);
+    else if (error.stepId) json(response, error.status, { error: error.code, stepId: error.stepId });
     else fail(response, error.status, error.code, error.message);
   }
   return true;

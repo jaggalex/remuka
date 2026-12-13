@@ -1,3 +1,4 @@
+import { clientConfig } from "./mcpConfig";
 import { useEffect, useState } from "react";
 import { Banner, Button, Dialog, Input, Textarea } from "@remo/ui";
 import skillUrl from "../../../skills/remuka-mcp/SKILL.md?url";
@@ -12,24 +13,9 @@ import {
 
 interface RoomGrant {
   id: string;
-  mode: ExternalAgentMode;
+  mode: ExternalAgentMode | "tour_draft" | "tour_source";
   expiresAt: string;
   revokedAt: string | null;
-}
-
-function clientConfig(secret: string) {
-  return JSON.stringify({
-    mcpServers: {
-      remuka: {
-        command: "node",
-        args: ["/path/to/remuka/scripts/mcp-server.mjs"],
-        env: {
-          REMO_API_URL: new URL("/api", window.location.origin).href,
-          REMO_ROOM_TOKEN: secret,
-        },
-      },
-    },
-  }, null, 2);
 }
 
 export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
@@ -210,7 +196,8 @@ export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
                 {visibleGrants.map((grant) => (
                   <li key={grant.id} className="external-agent-grant">
                     <span>
-                      {t(({ append: "externalAgent.append", read_append: "externalAgent.readAppend", collaborate: "externalAgent.collaborate" } as const)[grant.mode])}
+                      {t(({ append: "externalAgent.append", read_append: "externalAgent.readAppend", collaborate: "externalAgent.collaborate",
+                        tour_draft: "td.baseGrant", tour_source: "td.sourceGrant" } as const)[grant.mode])}
                       <br />
                       <span className="muted">{t("externalAgent.expires", { at: formatDate.format(new Date(grant.expiresAt)) })}</span>
                     </span>

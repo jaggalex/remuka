@@ -1,14 +1,16 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { testPostgresUrl } from "../../scripts/test-environment.mjs";
 import { hashToken } from "./iam.mjs";
 import { Metrics, serveMetrics } from "./metrics.mjs";
+import { runFeedback, visitPublication } from "./pg/publications.mjs";
+import { agentTask, startTask, taskCommand } from "./pg/tour-tasks.mjs";
 import { PostgresStore } from "./postgres.mjs";
 import { applyRls, inspectRls } from "./rls-admin.mjs";
 import { testDatabaseStore } from "./test-db.mjs";
-import { testPostgresUrl } from "../../scripts/test-environment.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -452,6 +454,121 @@ suite("row-level security (ADR-178 stage 2)", () => {
           ]);
         });
       }
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+suite("tour publication RLS", () => {
+  it("resolves a keyed guest without revealing rows, creates a copy only in the destination", async () => {
+    await setupPolicies();
+    const { orgA, orgB, boardA, userId } = await seed();
+    await store.pool.query("insert into teams (org_id,name) values ($1,'Recipients')", [orgB]);
+    await store.pool.query("insert into org_policies (org_id,tour_publications_enabled) values ($1,true)", [orgA]);
+    const key = randomBytes(32).toString("base64url");
+    const hash = createHash("sha256").update(key).digest("hex");
+    const publicationId = randomUUID();
+    const stepId = randomUUID();
+    const snapshot = {
+      schema: 1,
+      widgets: [{ id: "frame", type: "frame", title: "A", x: 0, y: 0, width: 40, height: 40 }],
+      tour: {
+        schema: 1, tourId: randomUUID(), revision: randomUUID(), order: [stepId], goal: "", title: "A",
+        locale: "en", byId: { [stepId]: {
+          stepId, seconds: 5, title: "", caption: "", target: { kind: "widget", widgetId: "frame" },
+        } },
+      },
+    };
+    await store.pool.query(
+      `insert into tour_publications (publication_id,org_id,board_id,tour_id,revision,state,expires_at,allow_copy,
+        snapshot,snapshot_hash,source_hash,key_hash)
+       values ($1,$2,$3,$4,$5,'active',now()+interval '1 hour',true,$6,'preview','source',$7)`,
+      [publicationId, orgA, boardA, randomUUID(), randomUUID(), snapshot, hash],
+    );
+    const url = new URL(database.url);
+    url.searchParams.set("options", "-c role=remo_app");
+    const app = new PostgresStore({
+      connectionString: url.toString(), migrationConnectionString: database.url, log: { log() {}, error() {} },
+    });
+    try {
+      await app.connect();
+      const input = { orgId: orgB, requestId: randomUUID(), stepId, key };
+      const params = { store: app, input, action: "copies", publicationId, userId };
+      await expect(visitPublication({ ...params, input: { ...input, key: "wrong" } }))
+        .rejects.toMatchObject({ status: 404 });
+      await store.pool.query("update tour_publications set allow_feedback=true where publication_id=$1", [publicationId]);
+      const question = await runFeedback({
+        store: app, publicationId, guestHash: "a".repeat(64),
+        input: { key, stepId, action: "ask", requestId: randomUUID(), text: "Private" },
+      });
+      const feedback = async () => (await app.pool.query(
+        "select thread_id from tour_feedback join tour_feedback_receipts using(org_id,publication_id,thread_id)",
+      )).rows;
+      expect(await feedback()).toEqual([]);
+      expect(await app.withTenant(orgA, feedback)).toEqual([{ thread_id: question.threadId }]);
+      expect(await app.withTenant(orgB, feedback)).toEqual([]);
+      const copy = await visitPublication(params);
+      expect(copy.boardId).not.toBe(boardA);
+      expect(await visitPublication(params)).toEqual(copy);
+      const rows = async () => (await app.pool.query(
+        `select (select count(*)::int from tour_publications) as sources,
+                (select count(*)::int from tour_copy_receipts) as copies`,
+      )).rows[0];
+      expect(await rows()).toEqual({ sources: 0, copies: 0 });
+      expect(await app.withTenant(orgA, rows)).toEqual({ sources: 1, copies: 0 });
+      expect(await app.withTenant(orgB, rows)).toEqual({ sources: 0, copies: 1 });
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+suite("personal tour task RLS", () => {
+  it("keeps a private draft in its tenant through acceptance as the app role", async () => {
+    await setupPolicies();
+    const { orgA, orgB, userId } = await seed();
+    const boardId = randomUUID();
+    const baseTourId = randomUUID();
+    const baseRevision = randomUUID();
+    const stepId = randomUUID();
+    const base = {
+      schema: 1, tourId: baseTourId, title: "Internal", goal: "Review", locale: "en",
+      order: [stepId], byId: { [stepId]: {
+        stepId, seconds: 5, title: "", caption: "", target: { kind: "overview" },
+      } },
+    };
+    await store.pool.query("insert into boards (id,title,org_id,owner_id) values ($1,'Tours',$2,$3)",
+      [boardId, orgA, userId]);
+    await store.pool.query(
+      "insert into board_tours (org_id,board_id,tour_id,revision,body) values ($1,$2,$3,$4,$5)",
+      [orgA, boardId, baseTourId, baseRevision, base],
+    );
+    const url = new URL(database.url);
+    url.searchParams.set("options", "-c role=remo_app");
+    const app = new PostgresStore({
+      connectionString: url.toString(), migrationConnectionString: database.url, log: { log() {}, error() {} },
+    });
+    try {
+      await app.connect();
+      const actor = { orgId: orgA, boardId, actorId: userId, sessionId: randomUUID() };
+      const { taskId, tourId, grantId } = await startTask(app, {
+        ...actor, baseTourId, baseRevision, seconds: 10, goal: "Visit", audience: "Customer",
+      });
+      const { digest } = await app.withTenant(orgA, () => agentTask(app, grantId, "save_tour_draft", {
+        taskId, tourId, baseRevision, idempotencyKey: randomUUID(), draft: { ...base, tourId, revision: null },
+      }));
+      const read = async () => (await app.pool.query(
+        "select proposal->>'digest' as digest from tour_tasks where task_id=$1", [taskId],
+      )).rows;
+      expect(await read()).toEqual([]);
+      expect(await app.withTenant(orgB, read)).toEqual([]);
+      expect(await app.withTenant(orgA, read)).toEqual([{ digest }]);
+      const result = await taskCommand(app, {
+        ...actor, input: { taskId, action: "accept", digest, requestId: randomUUID() },
+      });
+      expect(result.tour.tourId).toBe(tourId);
+      expect(await app.withTenant(orgA, read)).toEqual([]);
     } finally {
       await app.close();
     }

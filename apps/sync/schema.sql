@@ -1117,7 +1117,7 @@ alter table mail_outbox add constraint mail_outbox_template_check
     'payment_succeeded', 'payment_failed', 'trial_ending', 'renewal_upcoming',
     'subscription_suspended', 'subscription_canceled', 'payment_method_expiring',
     'price_change', 'payment_method_migrate', 'account_deletion', 'legal_update',
-    'payment_refunded', 'operator_action',
+    'payment_refunded', 'operator_action', 'tour_code', 'tour_reply',
     -- The second factor's letters (ADR-262 §6, `spec/totp.md` §7).
     'mfa_enabled', 'mfa_disabled', 'mfa_reset', 'mfa_recovery_regenerated', 'mfa_recovery_used',
     -- Payment and plan letters and the welcome letter (ADR-319).
@@ -2066,7 +2066,7 @@ create table if not exists external_agent_grants (
 );
 alter table external_agent_grants drop constraint if exists external_agent_grants_mode_check;
 alter table external_agent_grants add constraint external_agent_grants_mode_check
-  check (mode in ('append', 'read_append', 'collaborate'));
+  check (mode in ('append', 'read_append', 'collaborate', 'tour_source', 'tour_draft'));
 
 -- One durable decision per OAuth browser handoff. Legacy grants have no request hash.
 alter table external_agent_grants add column if not exists oauth_request_hash bytea;
@@ -2208,5 +2208,251 @@ begin
   end if;
 end $$;
 
-insert into schema_meta (id, version) values (1, 52)
+-- Recorded tours (ADR-344). A tombstone prevents old links and stale saves from
+-- acquiring a different meaning. Never put route text into the command log.
+create table if not exists board_tours (
+  org_id uuid not null references orgs (id) on delete cascade,
+  board_id text not null references boards (id) on delete cascade,
+  tour_id uuid not null,
+  revision uuid not null,
+  body jsonb,
+  retired_steps uuid[] not null default '{}',
+  created_at timestamptz not null default now(),
+  primary key (org_id, board_id, tour_id)
+);
+create index if not exists board_tours_board_idx on board_tours (board_id);
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'remo_app') then
+    grant select, insert, update, delete on board_tours to remo_app;
+  end if;
+  if (select relrowsecurity from pg_class where oid = 'boards'::regclass) then
+    alter table board_tours enable row level security;
+    alter table board_tours force row level security;
+    drop policy if exists board_tours_tenant on board_tours;
+    create policy board_tours_tenant on board_tours
+      using (org_id = nullif(current_setting('app.org_id', true), '')::uuid)
+      with check (org_id = nullif(current_setting('app.org_id', true), '')::uuid);
+  end if;
+end $$;
+
+-- ADR-348. One short-lived review per task. Source metadata and unaccepted
+-- text must never be part of the board document, backups or publications.
+create table if not exists tour_tasks (
+  task_id uuid primary key,
+  org_id uuid not null references orgs (id) on delete cascade,
+  board_id text not null references boards (id) on delete cascade,
+  draft_grant uuid not null unique references external_agent_grants (id) on delete cascade,
+  source_grants uuid[] not null,
+  context jsonb not null,
+  proposal jsonb,
+  receipts jsonb not null default '[]',
+  expires_at timestamptz not null
+);
+create index if not exists tour_tasks_expiry_idx on tour_tasks (expires_at);
+create index if not exists tour_tasks_source_idx on tour_tasks using gin (source_grants);
+create index if not exists tour_tasks_board_idx on tour_tasks (board_id);
+
+-- ADR-346. Independent frozen rooms. Deleting the editable tour does not
+-- unpublish a release. Deleting its board does.
+alter table org_policies add column if not exists tour_publications_enabled boolean not null default false;
+create table if not exists tour_publications (
+  publication_id uuid primary key,
+  org_id uuid not null references orgs(id) on delete cascade,
+  board_id text not null references boards(id) on delete cascade,
+  actor_id uuid references users(id) on delete set null,
+  tour_id uuid not null,
+  revision uuid not null,
+  state text not null default 'ready' check (state in ('ready','active')),
+  expires_at timestamptz not null,
+  prepared_until timestamptz not null default (now() + interval '20 minutes'),
+  allow_copy boolean not null,
+  snapshot jsonb not null,
+  snapshot_hash text not null,
+  source_hash text not null,
+  key_hash text,
+  check ((state = 'active') = (key_hash is not null))
+);
+create unique index if not exists tour_publications_live on tour_publications (org_id, board_id, tour_id)
+  where state='active';
+create index if not exists tour_publications_board on tour_publications(board_id);
+create index if not exists tour_publications_due on tour_publications
+  ((case when state='ready' then prepared_until else expires_at end));
+create table if not exists tour_copy_receipts (
+  org_id uuid not null references orgs(id) on delete cascade,
+  actor_id uuid not null references users(id) on delete cascade,
+  request_id uuid not null,
+  payload_hash text not null,
+  board_id text references boards(id) on delete set null,
+  tour_id uuid not null,
+  step_id uuid,
+  primary key(org_id,actor_id,request_id)
+);
+
+-- ADR-347. The release, its questions and contact material are one tenant.
+-- Neither this conversation nor its request keys enter a room's comment stream.
+alter table tour_publications add column if not exists allow_feedback boolean not null default false;
+alter table tour_publications add column if not exists delete_at timestamptz;
+alter table tour_publications drop constraint if exists tour_publications_state_check;
+alter table tour_publications add constraint tour_publications_state_check
+  check (state in ('ready','active','closed') and (state='closed')=(delete_at is not null));
+create unique index if not exists tour_publications_org on tour_publications(org_id,publication_id);
+create index if not exists tour_publications_cleanup on tour_publications
+  ((case when state='ready' then prepared_until else coalesce(delete_at,expires_at) end));
+
+create table if not exists tour_feedback (
+  org_id uuid not null,
+  publication_id uuid not null,
+  thread_id uuid primary key,
+  guest_hash text not null,
+  step_id uuid not null,
+  name text not null,
+  verified boolean not null default false,
+  status text not null default 'open' check (status in ('open','answered','hidden')),
+  reported boolean not null default false,
+  messages jsonb not null check (jsonb_array_length(messages) between 1 and 100),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key (org_id,publication_id) references tour_publications(org_id,publication_id) on delete cascade,
+  unique (org_id,publication_id,thread_id)
+);
+alter table tour_feedback add column if not exists guest_expires_at timestamptz not null default (now()+interval '24 hours');
+create index if not exists tour_feedback_session on tour_feedback(guest_expires_at);
+create index if not exists tour_feedback_owner on tour_feedback(org_id,updated_at desc,thread_id);
+create index if not exists tour_feedback_guest on tour_feedback(org_id,publication_id,guest_hash,updated_at desc);
+
+create table if not exists tour_feedback_receipts (
+  org_id uuid not null,
+  publication_id uuid not null,
+  principal text not null,
+  request_id uuid not null,
+  action text not null,
+  payload_hash text not null,
+  thread_id uuid not null,
+  created_at timestamptz not null default clock_timestamp(),
+  primary key (org_id, publication_id, principal, request_id),
+  foreign key (org_id,publication_id) references tour_publications(org_id,publication_id) on delete cascade
+);
+alter table tour_feedback_receipts add column if not exists invalid_code boolean not null default false;
+create index if not exists tour_feedback_burst on tour_feedback_receipts(org_id,publication_id,created_at);
+
+create table if not exists tour_contacts (
+  org_id uuid not null,
+  publication_id uuid not null,
+  thread_id uuid primary key,
+  locale text not null,
+  secret jsonb not null,
+  code_hash text,
+  deadline timestamptz not null,
+  attempts int not null default 0,
+  verified_at timestamptz,
+  issued_at timestamptz not null default now(),
+  foreign key (org_id,publication_id,thread_id) references tour_feedback(org_id,publication_id,thread_id)
+    on delete cascade
+);
+create index if not exists tour_contacts_mail on mail_outbox ((params->>'threadId'))
+  where template in ('tour_code','tour_reply');
+create or replace function remo_forget_tour_contact() returns trigger language plpgsql as $$
+begin
+  delete from public.mail_outbox where template in ('tour_code','tour_reply')
+    and params->>'threadId'=old.thread_id::text;
+  return null;
+end $$;
+drop trigger if exists forget_tour_contact on tour_contacts;
+create trigger forget_tour_contact after delete on tour_contacts
+  for each row execute function remo_forget_tour_contact();
+
+-- Lock first so a concurrent first question is either included or refused.
+-- The clock starts at expiry, even if maintenance was delayed. Existing
+-- archives can only be purged, never extended by another administrative event.
+create or replace function remo_close_release(wanted uuid) returns void language plpgsql as $$
+declare
+  p public.tour_publications%rowtype;
+  deadline timestamptz;
+begin
+  select * into p from public.tour_publications where publication_id=wanted for update;
+  if not found then return; end if;
+  deadline := coalesce(p.delete_at, least(p.expires_at,clock_timestamp()) + interval '720 hours');
+  if deadline<=clock_timestamp() or not exists (
+    select from public.tour_feedback where org_id=p.org_id and publication_id=wanted
+  ) then
+    delete from public.tour_publications where publication_id=wanted;
+  elsif p.state='active' then
+    update public.tour_publications set state='closed',key_hash=null,delete_at=deadline
+      where publication_id=wanted;
+    delete from public.tour_contacts where org_id=p.org_id and publication_id=wanted;
+    delete from public.tour_feedback_receipts where org_id=p.org_id and publication_id=wanted;
+  end if;
+end $$;
+
+-- Removing a source or its right to publish closes the release permanently.
+-- Include unapproved previews so restoring the source cannot revive an old approval.
+-- The issuer takes the same source rows under lock before inserting a preview.
+create or replace function remo_close_tour_publications() returns trigger language plpgsql as $$
+begin
+  if tg_table_name='boards' then
+    if old.org_id is distinct from new.org_id then
+      -- An archive belongs to its original organisation. Never transfer it.
+      delete from public.tour_publications where org_id=old.org_id and board_id=old.id;
+    else
+      perform public.remo_close_release(publication_id) from public.tour_publications
+        where org_id=old.org_id and board_id=old.id and state<>'closed' order by publication_id;
+    end if;
+  elsif tg_table_name='orgs' then
+    perform public.remo_close_release(publication_id) from public.tour_publications
+      where org_id=old.id and state<>'closed' order by publication_id;
+  else
+    perform public.remo_close_release(publication_id) from public.tour_publications
+      where org_id=old.org_id and state<>'closed' order by publication_id;
+  end if;
+  return null;
+end $$;
+
+drop trigger if exists close_tours_on_archive on boards;
+create trigger close_tours_on_archive after update of archived_at,org_id on boards
+  for each row when (new.archived_at is not null or new.org_id is distinct from old.org_id)
+  execute function remo_close_tour_publications();
+drop trigger if exists close_tours_on_suspension on orgs;
+create trigger close_tours_on_suspension after update of suspended_at on orgs
+  for each row when (new.suspended_at is not null)
+  execute function remo_close_tour_publications();
+drop trigger if exists close_tours_on_policy on org_policies;
+create trigger close_tours_on_policy after update of can_share,tour_publications_enabled on org_policies
+  for each row when (not new.can_share or not new.tour_publications_enabled)
+  execute function remo_close_tour_publications();
+drop trigger if exists close_tours_on_policy_removal on org_policies;
+create trigger close_tours_on_policy_removal after delete on org_policies
+  for each row execute function remo_close_tour_publications();
+
+-- Resolve the tenant only for a matching capability, then recheck all
+-- conditions under the tenant policy. Never return content here.
+create or replace function remo_tour_publication_org(wanted uuid, digest text)
+returns uuid language sql stable security definer set search_path = pg_catalog, public as $$
+  select p.org_id from public.tour_publications p
+   where p.publication_id=wanted and p.key_hash=digest and p.state='active' and p.expires_at>now()
+$$;
+revoke all on function remo_tour_publication_org(uuid,text) from public;
+
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_roles where rolname = 'remo_app') then
+    grant select, insert, update, delete on tour_publications, tour_copy_receipts, tour_feedback, tour_feedback_receipts, tour_contacts, tour_tasks to remo_app;
+    grant execute on function remo_tour_publication_org(uuid,text) to remo_app;
+  end if;
+  if (select relrowsecurity from pg_class where oid = 'boards'::regclass) then
+    foreach t in array array['tour_publications','tour_copy_receipts','tour_feedback','tour_feedback_receipts','tour_contacts','tour_tasks'] loop
+      execute format('alter table %I enable row level security',t);
+      execute format('alter table %I force row level security',t);
+      execute format('drop policy if exists %I on %I', t || '_tenant',t);
+      execute format(
+        'create policy %I on %I using (org_id = nullif(current_setting(''app.org_id'', true), '''')::uuid) with check (org_id = nullif(current_setting(''app.org_id'', true), '''')::uuid)',
+        t || '_tenant', t
+      );
+    end loop;
+  end if;
+end $$;
+
+insert into schema_meta (id, version) values (1, 57)
 on conflict (id) do update set version = excluded.version, updated_at = now();

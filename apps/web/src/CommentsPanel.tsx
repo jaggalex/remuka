@@ -14,7 +14,7 @@ import { currentRoom } from "./identity";
 import { threadInFrame } from "./commentScope";
 import { CommentPlacementLayer } from "./CommentPlacementLayer";
 import { Button, ConfirmDialog as UiConfirmDialog, Dialog, IconButton, Textarea } from "@remo/ui";
-import { formatMoment } from "./format";
+import { PlainComment, PlainReply } from "./PlainComment";
 import { deletedUserName } from "./deletedUser";
 import { useI18n } from "./i18n";
 
@@ -64,7 +64,7 @@ export function CommentsPanel({
   /** Unread count for the header button; a badge the panel already computes. */
   onUnread: (value: number) => void;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [reply, setReply] = useState("");
@@ -403,44 +403,36 @@ export function CommentsPanel({
                       {t("comments.about", { anchor: anchorLabel(thread) })}
                     </span>
                     {thread.comments.map((comment) => (
-                      <div key={comment.id} className="comment-message">
-                        <span
-                          className="comment-avatar"
-                          style={{ background: colorForAccount(comment.authorId) }}
-                          aria-hidden="true"
-                        >
-                          {(comment.authorName || "?").trim().charAt(0).toLocaleUpperCase()}
-                        </span>
-                        <div className="comment-body">
-                          <span className="comment-meta">
-                            <b>{deletedUserName(comment.authorName, t("user.deleted"))}</b>
-                            <span>{formatMoment(comment.createdAt, lang)}</span>
-                            {comment.editedAt && <span>{t("comments.edited")}</span>}
-                          </span>
-                          <p>{comment.deletedAt ? t("comments.deleted") : comment.body}</p>
-                          {!comment.deletedAt && (comment.authorId === meId || canManage) && (
-                            <Button
-                              variant="ghost"
-                              size="compact"
-                              disabled={busy}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                remove(comment);
-                              }}
-                            >
-                              {t("comments.delete")}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
+                      <PlainComment
+                        key={comment.id}
+                        author={deletedUserName(comment.authorName, t("user.deleted"))}
+                        avatar={comment.authorName || "?"}
+                        background={colorForAccount(comment.authorId)}
+                        createdAt={comment.createdAt}
+                        annotation={comment.editedAt ? t("comments.edited") : undefined}
+                        text={comment.deletedAt ? t("comments.deleted") : comment.body}
+                      >
+                        {!comment.deletedAt && (comment.authorId === meId || canManage) && (
+                          <Button
+                            variant="ghost"
+                            size="compact"
+                            disabled={busy}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              remove(comment);
+                            }}
+                          >
+                            {t("comments.delete")}
+                          </Button>
+                        )}
+                      </PlainComment>
                     ))}
                     {!thread.resolvedAt && (
                       <div className="comment-reply">
-                        <Textarea
+                        <PlainReply
                           rows={1}
                           disabled={!canComment || !online || busy}
                           value={active === thread.id ? reply : ""}
-                          maxLength={4000}
                           aria-label={t("comments.replyPlaceholder")}
                           placeholder={online ? t("comments.replyHint") : t("comments.replyOffline")}
                           onFocus={() => setActive(thread.id)}
@@ -448,11 +440,7 @@ export function CommentsPanel({
                             setActive(thread.id);
                             setReply(event.target.value);
                           }}
-                          onKeyDown={(event) => {
-                            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-                            event.preventDefault();
-                            sendReply();
-                          }}
+                          onSend={sendReply}
                         />
                         <Button
                           variant="secondary"

@@ -195,10 +195,10 @@ describe("board backup (ADR-071)", () => {
       expect(verifyBoardBackup(JSON.parse(JSON.stringify(bundle)))).toBe(true);
     }
     // A version this reader does not know is refused, not guessed at.
-    const future = { ...v2, version: 4 };
+    const future = { ...v2, version: 5 };
     expect(
       verifyBoardBackup({
-        manifest: { format: "remo.board.backup", version: 4, checksum: checksumOf(future) },
+        manifest: { format: "remo.board.backup", version: 5, checksum: checksumOf(future) },
         ...future,
       }),
     ).toBe(false);

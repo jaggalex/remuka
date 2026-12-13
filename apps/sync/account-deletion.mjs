@@ -42,6 +42,8 @@ export const USER_REFERENCES = {
   // reference, and the list shows an empty author rather than inventing one.
   "board_versions.created_by": "keep",
   "board_version_copies.actor_id": "keep",
+  "tour_publications.actor_id": "keep",
+  "tour_copy_receipts.actor_id": "keep",
   "hint_texts.updated_by": "keep",
   "sessions.user_id": "delete",
   "auth_tokens.user_id": "delete",

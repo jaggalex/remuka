@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { Y } from "./y.mjs";
 import { buildBoardBackup, checksumOf } from "./backup.mjs";
@@ -32,6 +33,24 @@ function state() {
 }
 
 describe("board backup import (ADR-071)", () => {
+  it("opens checksummed v4 and refuses to downgrade the tour section", async () => {
+    const server = buildBoardBackup({
+      state: state(), boardId: "board-1",
+      tours: [{
+        schema: 1, tourId: randomUUID(), revision: randomUUID(), title: "Team",
+        goal: "", locale: "en", order: [], byId: {},
+      }],
+    });
+    const value = JSON.parse(JSON.stringify(server));
+    const verified = await verifyBoardBackup(value);
+    expect(verified.manifest.version).toBe(4);
+    expect(verified.tours.items).toHaveLength(1);
+    value.tours.items[0].title = "Edited";
+    await expect(verifyBoardBackup(value)).rejects.toMatchObject({ code: "CHECKSUM" });
+    value.manifest.version = value.version = 3;
+    await expect(verifyBoardBackup(value)).rejects.toMatchObject({ code: "VERSION" });
+  });
+
   it("matches the SHA-256 test vectors", () => {
     const encoder = new TextEncoder();
     expect(sha256Hex(encoder.encode(""))).toBe(

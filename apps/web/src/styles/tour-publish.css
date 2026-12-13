@@ -1,0 +1,55 @@
+.tour-publish .ta-scroll,
+.tour-publish section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.tour-publish .ta-scroll {
+  padding-block-start: var(--space-3);
+}
+.tour-publish section {
+  padding-block: var(--space-4);
+  border-top: var(--panel-border-width) solid var(--border-subtle);
+}
+.tour-publish .ta-scroll > * {
+  flex: none;
+}
+.tour-publish h2 {
+  min-width: 0;
+}
+.tour-publish ul {
+  border-radius: var(--radius-card);
+  background: var(--bg-active);
+  list-style: none;
+  margin: 0;
+  padding: var(--space-3);
+  max-height: 24dvh;
+  overflow: auto;
+}
+.tour-publish li + li {
+  margin-top: var(--space-3);
+}
+.tour-publish li span {
+  font: var(--type-label);
+  color: var(--text-secondary);
+}
+.tour-publish li div {
+  white-space: pre-wrap;
+}
+.tour-publish .pub-warning {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+}
+.tour-publish section .rm-btn {
+  min-height: var(--control-large);
+  height: auto;
+  white-space: normal;
+  max-width: none;
+}
+.tour-publish section .rm-btn-label {
+  white-space: normal;
+}

@@ -93,6 +93,30 @@ export const STORAGE_REGISTRY = Object.freeze(
       httpOnly: false,
     },
     {
+      name: "remo_tour_guest",
+      kind: "cookie",
+      category: "necessary",
+      owner: "sync",
+      purpose: {
+        ru: "Открывает только ваши вопросы в конкретной экскурсии",
+        en: "Limits access to your own questions in a guest tour",
+      },
+      lifetime: "24 hours",
+      httpOnly: true,
+    },
+    {
+      name: "remo_tour_context",
+      kind: "cookie",
+      category: "necessary",
+      owner: "sync",
+      purpose: {
+        ru: "Отделяет вопросы без входа от переписки после входа",
+        en: "Separates anonymous tour questions from signed-in conversations",
+      },
+      lifetime: "24 hours",
+      httpOnly: true,
+    },
+    {
       name: "remo_link_unlock",
       kind: "cookie",
       category: "necessary",
