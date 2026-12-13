@@ -60,6 +60,8 @@ describe("the storage registry (ADR-255 §2)", () => {
         "remo_consent",
         "remo_csrf",
         "remo_link_unlock",
+        "remo_tour_context",
+        "remo_tour_guest",
         "remo_session",
         "remo_visitor",
         "remuka.hints.*",

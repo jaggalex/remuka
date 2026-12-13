@@ -17,15 +17,31 @@ const INITIAL: Camera = { x: 0, y: 0, zoom: 0.4 };
  * Who moved the camera. `follow` must not pause the mirror; `fit` (a full-screen fit or
  * an imported board) is a local move from the follower's point of view.
  */
-export type CameraSource = "local" | "follow" | "fit";
+export type CameraSource = "local" | "follow" | "fit" | "tour";
 
 class CameraStore {
   private value: Camera = INITIAL;
+  private beforeTour: Camera | null = null;
   private listeners = new Set<(source: CameraSource) => void>();
 
   get = (): Camera => this.value;
 
+  // Awareness may reconnect or finish a pending broadcast during the tour.
+  // It must always expose the last room camera, even while the canvas is moving.
+  shared = (): Camera => this.beforeTour ?? this.value;
+
+  beginTour = (): (() => void) => {
+    const previous = this.value;
+    this.beforeTour = previous;
+    for (const listener of this.listeners) listener("tour");
+    return () => {
+      this.beforeTour = null;
+      this.set(previous, "tour");
+    };
+  };
+
   set = (next: Camera, source: CameraSource = "local"): void => {
+    if (this.beforeTour && (source === "follow" || source === "fit")) return;
     if (
       next.x === this.value.x &&
       next.y === this.value.y &&
@@ -34,7 +50,7 @@ class CameraStore {
       return;
     }
     this.value = next;
-    for (const listener of this.listeners) listener(source);
+    for (const listener of this.listeners) listener(this.beforeTour ? "tour" : source);
   };
 
   update = (change: (camera: Camera) => Camera, source: CameraSource = "local"): void => {

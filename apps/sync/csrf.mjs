@@ -23,7 +23,7 @@ export const CSRF_COOKIE = "remo_csrf";
 export const CSRF_HEADER = "x-csrf-token";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const SESSION_COOKIES = ["remo_session", "remo_link_unlock"];
+const SESSION_COOKIES = ["remo_session", "remo_link_unlock", "remo_tour_guest"];
 const CSRF_MAX_AGE = 30 * 24 * 60 * 60;
 
 /** A mutation is anything a browser would not replay from a link or a prefetch. */

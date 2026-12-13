@@ -7,6 +7,7 @@
  * never sent at all.
  */
 import { backoffMs } from "./backoff.mjs";
+import { deliverTourLetter } from "./tour-contact.mjs";
 import { mailFrom } from "./mail.mjs";
 import { supportContact } from "./compliance.mjs";
 import { render } from "./mail-templates.mjs";
@@ -84,13 +85,20 @@ export function createMailDrain({
       return;
     }
 
+    if (row.template === "tour_code" || row.template === "tour_reply") {
+      return deliverTourLetter(store, row, kek ?? kekFromEnv(), to => dispatch(row, to));
+    }
+    return dispatch(row, row.to_email);
+  }
+
+  async function dispatch(row, to) {
     // A stand may use a real driver only for the people and domains it named (§5). The
     // row stays in the outbox as `suppressed`, so the reason is visible, not a silent
     // "nothing happened".
     if (
       config?.stage &&
       config.externalMail &&
-      !recipientAllowed(row.to_email, config.allowRecipients ?? [])
+      !recipientAllowed(to, config.allowRecipients ?? [])
     ) {
       await store.markMailSuppressed(row.id, { reason: "RECIPIENT_NOT_ALLOWED" });
       metrics?.inc("remo_mail_suppressed_total", { template: row.template });
@@ -115,7 +123,7 @@ export function createMailDrain({
         id: row.id,
         template: row.template,
         link: typeof params.link === "string" ? params.link : null,
-        to: row.to_email,
+        to,
         from: mailFrom(config, row.locale),
         replyTo: config.replyTo ?? undefined,
         subject,

@@ -1,3 +1,9 @@
+import { enTourDraft, ruTourDraft } from "./i18n/tourDraft";
+import { enTourFeedback, ruTourFeedback } from "./i18n/tourFeedback";
+import { enTourGuest, ruTourGuest } from "./i18n/tourGuest";
+import { enPublish, ruPublish } from "./i18n/tourPublish";
+import { enTourAuthor, ruTourAuthor } from "./i18n/tourAuthor";
+import { enTourPlayer, ruTourPlayer } from "./i18n/tourPlayer";
 import { useHintCatalog, catalogueStrings, emptyCatalog, type Catalog } from "./hintCatalog";
 import { hintStrings } from "./hintSlots";
 import {
@@ -91,6 +97,18 @@ const en = {
   ...enMfa,
   ...enVersion,
   ...enDeck,
+  ...enTourAuthor,
+  ...enTourPlayer,
+  ...enTourGuest,
+  ...enTourDraft,
+  ...enTourFeedback,
+  ...enPublish,
+  "tour.entry": "Tours",
+  "tour.loading": "Loading tours…",
+  "tour.loadFailed": "Could not open tours",
+  "tour.missingLink": "The tour or step is no longer available",
+  "tour.retry": "Retry",
+  "tour.dismiss": "Close",
 };
 
 type Key = keyof typeof en;
@@ -118,6 +136,18 @@ const ru: Record<Key, string> = {
   ...ruMfa,
   ...ruVersion,
   ...ruDeck,
+  ...ruTourAuthor,
+  ...ruTourPlayer,
+  ...ruTourGuest,
+  ...ruTourDraft,
+  ...ruTourFeedback,
+  ...ruPublish,
+  "tour.entry": "Экскурсии",
+  "tour.loading": "Загружаем экскурсии…",
+  "tour.loadFailed": "Не удалось открыть экскурсии",
+  "tour.missingLink": "Экскурсия или шаг больше недоступны",
+  "tour.retry": "Повторить",
+  "tour.dismiss": "Закрыть",
 };
 
 const STRINGS: Record<Lang, Record<Key, string>> = { en, ru };

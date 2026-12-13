@@ -4,6 +4,8 @@ import { MAIL_TEMPLATES, render } from "./mail-templates.mjs";
 const BILLING_URL = "https://app.example.com/?billing=acme";
 
 const CASES = {
+  tour_code: { code: "012345" },
+  tour_reply: {},
   verify_email: { name: "Анна", link: "https://app.example.com/?verify=tok123" },
   password_reset: { link: "https://app.example.com/?reset=tok456" },
   password_changed: {
@@ -213,6 +215,8 @@ describe("MAIL_TEMPLATES", () => {
       "autopay_disabled",
       "seats_over_limit",
       "welcome",
+      "tour_code",
+      "tour_reply",
     ]);
   });
 });
@@ -220,7 +224,7 @@ describe("MAIL_TEMPLATES", () => {
 describe("render", () => {
   for (const template of MAIL_TEMPLATES) {
     for (const locale of ["ru", "en"]) {
-      it(`renders ${template} in ${locale} with text and a clickable link`, () => {
+      it(`renders ${template} in ${locale} with its delivery instructions`, () => {
         const params = CASES[template];
         const link = linkOf(template, params);
         const mail = render(template, locale, params);
@@ -230,9 +234,16 @@ describe("render", () => {
         expect(mail.html.length).toBeGreaterThan(0);
 
         // A plain-text reader is not a second-class reader: the same link must work there.
-        expect(mail.text).toContain(link);
-        expect(mail.html).toContain(link);
-        expect(mail.html).toContain(`href="${link}"`);
+        if (template === "tour_code" || template === "tour_reply") {
+          for (const body of [mail.text, mail.html]) {
+            expect(body).not.toMatch(/watch=|#key=|your account|вашем аккаунте/);
+            expect(body).toContain(template === "tour_code" ? params.code : locale === "ru" ? "браузере" : "browser");
+          }
+        } else {
+          expect(mail.text).toContain(link);
+          expect(mail.html).toContain(link);
+          expect(mail.html).toContain(`href="${link}"`);
+        }
 
         for (const part of [mail.subject, mail.text, mail.html]) {
           expect(part).not.toMatch(/undefined|\[object Object\]/);

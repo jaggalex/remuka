@@ -3,13 +3,8 @@ import type { BoardConnection, Presence } from "@remo/doc";
 import { presentationSlides, presentationSteps, quizSteps } from "@remo/doc";
 import type { BoardDocument } from "@remo/doc";
 import type { PresentationStep } from "@remo/doc";
-import {
-  cellRect,
-  columnHeaderRect,
-  layoutTable,
-  rowHeaderRect,
-  type Camera,
-} from "@remo/canvas";
+import type { Camera } from "@remo/canvas";
+import { presentationCell } from "./presentationGeometry";
 import type { Widget } from "@remo/model";
 import type { TranslationKey } from "./i18n";
 import { movedStepIndex } from "./presentationNavigation";
@@ -166,30 +161,10 @@ export function usePresentation({
       if (!slide) return;
       let box = slideBox(slide, widgetsById(widgets));
       if (step.cell) {
-        const grid =
-          slide.layout?.kind === "table" && slide.layout.active !== false
-            ? layoutTable(slide, widgets)
-            : null;
-        const rect = grid ? cellRect(grid, step.cell.rowId, step.cell.columnId) : null;
-        const column = grid ? columnHeaderRect(grid, step.cell.columnId) : null;
-        const row = grid ? rowHeaderRect(grid, step.cell.rowId) : null;
-        const frames = [rect, column, row].filter(
-          (entry): entry is NonNullable<typeof entry> => Boolean(entry),
-        );
-        if (frames.length) {
-          // The cell plus its own column and row headers: the audience sees which cell
-          // is speaking without the whole table shrinking to a stamp. Padding keeps the
-          // focus ring away from the present bar and the screen edge.
-          const left = Math.min(...frames.map((entry) => entry.x));
-          const top = Math.min(...frames.map((entry) => entry.y));
-          const right = Math.max(...frames.map((entry) => entry.x + entry.width));
-          const bottom = Math.max(...frames.map((entry) => entry.y + entry.height));
-          box = {
-            x: left + (right - left) / 2,
-            y: top + (bottom - top) / 2,
-            width: right - left + 120,
-            height: bottom - top + 120,
-          };
+        const cell = presentationCell(slide, widgets, step.cell);
+        if (cell) {
+          const { x, y, width, height } = cell.box;
+          box = { x: x + width / 2, y: y + height / 2, width: width + 120, height: height + 120 };
         }
       }
       const width = Math.max(320, window.innerWidth - 120);

@@ -6,12 +6,15 @@
  * `fileId` is new, the bytes are readable through the target room, the storage counts
  * against that organisation once, and an asset without `data` becomes a placeholder.
  */
+import { randomUUID } from "node:crypto";
+import { checksumOf, verifyBoardBackup } from "./backup.mjs";
+import { Y } from "./y.mjs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createExportRoutes } from "./sync-export.mjs";
 import { createFilesApi } from "./files-api.mjs";
 import { createFileStore } from "./files-store.mjs";
@@ -275,5 +278,104 @@ suite("backup import with images (ADR-249 §5.3)", () => {
     const response = await owner.api("POST", `/boards/${boardId}/backup/import`, { json: body });
     expect(response.status).toBe(422);
     expect(response.body.error).toBe("BAD_BACKUP");
+  });
+});
+
+suite("recorded tours in a room backup (ADR-345)", () => {
+  it("checks the entire archive before replacement, then rekeys repeated targets and commits with audit", async () => {
+    const from = await account("tours-source");
+    const to = await account("tours-destination");
+    const source = await boardOf(from.api, from.orgId, "Tour source");
+    const dest = await boardOf(to.api, to.orgId, "Destination");
+    const input = "/boards/" + source;
+    const output = "/boards/" + dest;
+    const doc = await store.withTenant(from.orgId, () => store.roomDocument(source));
+    const frame = randomUUID();
+    const note = randomUUID();
+    const rowId = randomUUID();
+    const columnId = randomUUID();
+    const cell = { rowId, columnId };
+    const geometry = { x: 50, y: 10, width: 120, height: 100 };
+    doc.getMap("widgets").set(frame, {
+      ...geometry, id: frame, type: "frame",
+      layout: {
+        kind: "table", columns: [{ id: columnId }, { id: randomUUID() }], rows: [{ id: rowId }],
+        appearance: { cells: { [rowId + ":" + columnId]: "fill" } },
+        spans: [{ ...cell, rowSpan: 1, columnSpan: 2 }],
+      },
+    });
+    doc.getMap("widgets").set(note, {
+      ...geometry, id: note, type: "sticky_note", cell, parentId: frame, link: { kind: "widget", widgetId: frame },
+    });
+    doc.getMap("texts").set(note + "#back", new Y.Text("Remember"));
+    doc.getArray("presentation").push([frame, note]);
+    doc.getMap("meta").set("coverFrameId", frame);
+    const targets = [
+      { kind: "cell", frameId: frame, ...cell }, { kind: "widget", widgetId: note },
+      { kind: "widget", widgetId: note }, { kind: "rect", x: 0, y: 0, w: 55, h: 40 },
+    ];
+    const steps = targets.map((target) => ({
+      stepId: randomUUID(), title: "Step", caption: "Read", seconds: 15, target, point: note,
+    }));
+    const tour = {
+      schema: 1, title: "Intro", revision: null, tourId: randomUUID(), locale: "en", goal: "Learn",
+      order: steps.map((step) => step.stepId), byId: Object.fromEntries(steps.map((step) => [step.stepId, step])),
+    };
+    const created = await from.api("POST", input + "/tours", { json: { action: "save", requestId: randomUUID(), tour } });
+    expect(created.status).toBe(200);
+    const bundle = (await from.api("GET", input + "/backup")).body;
+    expect(bundle.manifest.version).toBe(4);
+    expect(bundle.manifest.counts.tours).toBe(1);
+    expect(verifyBoardBackup(bundle)).toBe(true);
+    const live = await store.withTenant(to.orgId, () => store.roomDocument(dest));
+    live.getMap("meta").set("title", "Keep");
+    live.getMap("widgets").set("sentinel", { ...geometry, id: "sentinel", type: "frame" });
+    const before = Y.encodeStateAsUpdate(live);
+    const restore = (json) => to.api("POST", output + "/backup/import", { json });
+    const changed = structuredClone(bundle);
+    changed.tours.items[0].title = "Wrong checksum";
+    expect((await restore(changed)).status).toBe(422);
+    const { manifest, ...content } = changed;
+    content.tours.schema = 99;
+    manifest.checksum = checksumOf(content);
+    expect((await restore(changed)).status).toBe(422);
+    content.tours.schema = 1;
+    content.tours.items[0].byId[tour.order[0]].target.rowId = "missing";
+    manifest.checksum = checksumOf(content);
+    expect((await restore(changed)).status).toBe(422);
+    const audit = vi.spyOn(store, "recordAudit").mockRejectedValueOnce(new Error("not available"));
+    try {
+      expect((await restore(bundle)).status).toBe(503);
+    } finally {
+      audit.mockRestore();
+    }
+    expect(Y.encodeStateAsUpdate(live)).toEqual(before);
+    expect((await to.api("GET", output + "/tours")).body.tours).toEqual([]);
+    const restored = await restore(bundle);
+    expect(restored.status, JSON.stringify(restored.body)).toBe(200);
+    const [copy] = (await to.api("GET", output + "/tours")).body.tours;
+    const reopened = new Y.Doc();
+    Y.applyUpdate(reopened, await store.withTenant(to.orgId, () => store.readBoardState(dest)));
+    expect(reopened.getMap("widgets").toJSON()).toEqual(live.getMap("widgets").toJSON());
+    const [newFrame, newNote] = reopened.getArray("presentation").toArray();
+    const layout = reopened.getMap("widgets").get(newFrame).layout;
+    const mapped = { rowId: layout.rows[0].id, columnId: layout.columns[0].id };
+    expect(layout.spans[0]).toMatchObject(mapped);
+    expect(layout.appearance.cells[mapped.rowId + ":" + mapped.columnId]).toBe("fill");
+    expect(reopened.getMap("widgets").get(newNote)).toMatchObject({
+      parentId: newFrame, cell: mapped, link: { widgetId: newFrame },
+    });
+    expect(reopened.getMap("texts").get(newNote + "#back").toString()).toBe("Remember");
+    expect(reopened.getMap("meta").get("coverFrameId")).toBe(newFrame);
+    expect(copy.order.map((id) => copy.byId[id].target)).toEqual([
+      { kind: "cell", frameId: newFrame, ...mapped }, { kind: "widget", widgetId: newNote },
+      { kind: "widget", widgetId: newNote }, targets[3],
+    ]);
+    expect(copy.order.every((id) => copy.byId[id].point === newNote)).toBe(true);
+    const after = JSON.stringify([copy, reopened.getMap("widgets").toJSON()]);
+    for (const old of [frame, note, rowId, columnId, ...tour.order, tour.tourId, created.body.tour.revision]) {
+      expect(after).not.toContain(old);
+    }
+    reopened.destroy();
   });
 });

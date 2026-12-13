@@ -73,6 +73,7 @@ export interface DeckPanelProps {
   /** The deck could not be read; the order is unchanged and the list is hidden. */
   error?: boolean;
   onRetry?: () => void;
+  onTours?: () => void;
   onClose: () => void;
   onSelect: (ids: string[]) => void;
   onStart: () => void;
@@ -99,6 +100,7 @@ export function DeckPanel({
   watching,
   error = false,
   onRetry,
+  onTours,
   onClose,
   onSelect,
   onStart,
@@ -473,6 +475,7 @@ export function DeckPanel({
               (n) => count("slides", n),
             )}
           </span>
+          {onTours && <Button size="compact" onClick={onTours}>{t("tour.entry")}</Button>}
           <IconButton
             icon="close"
             size="compact"

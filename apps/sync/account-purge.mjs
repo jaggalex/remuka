@@ -124,6 +124,12 @@ export function createAccountPurge({
     if (typeof store.accountsDueForDeletion !== "function") return 0;
     running = true;
     try {
+      // The hourly retention pass runs even on installations without mail.
+      try {
+        await store.purgeExpiredPublications?.();
+      } catch (error) {
+        log.error("[tour] purge pass failed:", error.message);
+      }
       const due = await store.accountsDueForDeletion({
         cutoff: new Date(now().getTime() - graceMs),
         limit,

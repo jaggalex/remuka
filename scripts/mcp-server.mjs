@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { toolsForRoomMode, roomToolContent, validateRoomTool } from "../apps/sync/room-mcp-tools.mjs";
+import { toolsForRoomMode, roomToolContent, validateRoomTool, tourOperations } from "../apps/sync/room-mcp-tools.mjs";
 import { CONNECTOR_PACKAGE_ERROR } from "../apps/sync/command-error.mjs";
 import { BRAND } from "../packages/brand/src/index.mjs";
 
@@ -61,7 +61,8 @@ async function api(path, init = {}) {
       const hint = path === "/external-agent/append" && response.status === 422 &&
         body?.error === "BAD_INPUT" && body?.message === CONNECTOR_PACKAGE_ERROR
         ? ` ${CONNECTOR_PACKAGE_ERROR}` : "";
-      throw new Error(`Room request failed: HTTP ${response.status}${code}${hint}`);
+      const step = typeof body?.stepId === "string" && /^[a-f0-9-]{36}$/.test(body.stepId) ? ` step ${body.stepId}` : "";
+      throw new Error(`Room request failed: HTTP ${response.status}${code}${hint}${step}`);
     }
     throw new Error(body?.message ?? body?.error ?? `HTTP ${response.status}`);
   }
@@ -199,6 +200,14 @@ const agentTools = [
 
 async function callRoomTool(name, args) {
   validateRoomTool(name, args);
+  if (tourOperations.has(name)) {
+    const { idempotencyKey, ...input } = args;
+    return api("/external-agent/" + tourOperations.get(name), {
+      method: "POST",
+      headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      body: JSON.stringify(input),
+    });
+  }
   if (name === "append_objects") {
     const { idempotencyKey, objects, connectors } = args;
     return api("/external-agent/append", {
@@ -333,6 +342,7 @@ export async function handleRequest(message, { callToolImpl = callTool } = {}) {
       return { jsonrpc: "2.0", id, error: { code: -32000, message: error.message } };
     }
   }
+  if (method === "tools/call" && id === null) return null;
   if (method === "tools/call") {
     const name = params?.name;
     const args = params?.arguments ?? {};

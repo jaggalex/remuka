@@ -1,0 +1,129 @@
+/* A transparent modal gives the camera to the viewer and keeps edits out of playback. */
+.rm-tour-player {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.rm-tour-player::backdrop { background: transparent; }
+
+.rm-tour-surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.rm-tour-surface:active { cursor: grabbing; }
+
+.rm-tour-focus,
+.rm-tour-pointer {
+  position: absolute;
+  pointer-events: none;
+}
+
+.rm-tour-focus {
+  outline: var(--space-1) solid var(--border-focus);
+  border-radius: var(--radius-sm);
+}
+
+.rm-tour-pointer {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  width: var(--control-default);
+  height: var(--control-default);
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  outline: var(--panel-border-width) solid var(--bg-raised);
+  box-shadow: var(--shadow-hard-s);
+  transform: translate(-25%, -25%);
+}
+
+.rm-tour-controls {
+  position: absolute;
+  bottom: max(env(safe-area-inset-bottom), var(--space-4));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(var(--space-13) * 10), 100% - var(--space-6));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border: var(--panel-border-width) solid var(--accent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-bar);
+  font: var(--type-body);
+}
+
+.rm-tour-copy {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 25dvh;
+  overscroll-behavior: contain;
+}
+.rm-tour-copy strong { font: var(--type-action-strong); }
+.rm-tour-copy p { margin: 0; color: var(--text-secondary); }
+.rm-tour-context,
+.rm-tour-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font: var(--type-label);
+  white-space: nowrap;
+}
+.rm-tour-context > span:first-child,
+.rm-tour-nav > [role="status"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rm-tour-track {
+  background: var(--bg-active);
+  height: var(--space-1);
+}
+.rm-tour-track > div {
+  background: var(--border-focus);
+  transform-origin: left;
+  height: 100%;
+}
+.rm-tour-nav { padding: var(--space-2) var(--space-3); }
+.rm-tour-nav > [role="status"] { margin-right: auto; }
+.rm-tour-nav .rm-btn {
+  min-height: var(--control-large);
+  min-width: var(--control-large);
+  flex-shrink: 0;
+}
+.rm-tour-nav .rm-btn-primary { border-radius: var(--radius-pill); }
+.rm-tour-player[data-state="missing"] [role="status"] { color: var(--text-danger); }
+
+@media (max-width: 520px) {
+  .rm-tour-nav { flex-wrap: wrap; justify-content: center; padding-inline: var(--space-1); }
+  .rm-tour-nav > [role="status"] { flex-basis: 100%; text-align: center; }
+  .rm-tour-controls { bottom: max(env(safe-area-inset-bottom), var(--space-2)); }
+  .rm-tour-copy { padding: var(--space-2) var(--space-3); }
+}
+
+/* The player makes the room inert. Keep the view clear of tools that cannot be used. */
+.app:has(.rm-tour-player[open]) :is(.tool-rail, .canvas-hud, .canvas-hint, .kanban-bar, .section-answers-bar) {
+  visibility: hidden;
+}

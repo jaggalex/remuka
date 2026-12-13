@@ -73,6 +73,8 @@ export const REGISTRY = [
 |---|---|---|---|
 | `remo_session` | cookie, HttpOnly | necessary | `iam-http.mjs` `sessionCookie` |
 | `remo_csrf` | cookie | necessary | sync; читает `apps/web/src/csrf.ts` |
+| `remo_tour_guest` | cookie, HttpOnly | necessary | `feedback-input.mjs`, сеанс конкретного выпуска до 24 часов |
+| `remo_tour_context` | cookie, HttpOnly | necessary | `feedback-input.mjs`, анонимный контекст до 24 часов, сброс при входе |
 | `remo_link_unlock` | cookie, HttpOnly | necessary | `iam-http.mjs` `linkUnlockCookie` |
 | `remo_visitor` | cookie | necessary | `vote-api.mjs`: один голос гостя |
 | `remo_consent` | cookie | necessary | этот модуль (§4) |

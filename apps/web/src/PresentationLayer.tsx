@@ -1,3 +1,6 @@
+import { useContext, useState } from "react";
+import { TourAccess } from "./tours/TourAccess";
+import { TourLayer, type PlayingTour } from "./tours/TourLayer";
 import { type Camera, cellRect, layoutTable } from "@remo/canvas";
 import type { BoardConnection, BoardDocument, Presence } from "@remo/doc";
 import { slideLabel } from "@remo/doc";
@@ -69,6 +72,14 @@ export function PresentationLayer({
     t,
   });
   const deck = useDeckPaint(board);
+  const access = useContext(TourAccess);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [playing, play] = useState<PlayingTour | null>(null);
+  const allowTours = access?.enabled && !presentation.local && !presentation.watching;
+  useEffect(() => {
+    if (!access?.enabled) setTourOpen(false);
+    if (!allowTours) play(null);
+  }, [allowTours, access?.enabled]);
 
   // The stage publishes its pointer through the same awareness field as the board; the
   // audience reads it back from the presenting peer (ADR-337 §12).
@@ -78,8 +89,8 @@ export function PresentationLayer({
   );
 
   useEffect(() => {
-    onPresentingChange(Boolean(presentation.local || presentation.remote));
-  }, [onPresentingChange, presentation.local, presentation.remote]);
+    onPresentingChange(Boolean(playing || presentation.local || presentation.remote));
+  }, [onPresentingChange, playing, presentation.local, presentation.remote]);
 
   // The section bar asks for a quiz; the presenter starts it (ADR-326 §5).
   const { startQuiz } = presentation;
@@ -340,8 +351,15 @@ export function PresentationLayer({
         </div>
       )}
 
-      {presentation.panelOpen && (
+      {allowTours && <TourLayer board={board} widgets={widgets} camera={camera} viewport={viewport}
+        setCamera={setCamera} selectedIds={selectedIds} editing={tourOpen} visible={panelOpen}
+        closeEditor={() => setTourOpen(false)} playing={playing} play={play} />}
+      {presentation.panelOpen && !(tourOpen && allowTours) && !playing && (
         <DeckPanel
+          onTours={allowTours && (access.canEdit || access.publisher.manage || access.tours.length) ? () => {
+            setTourOpen(true);
+            void access.reload().catch(() => {});
+          } : undefined}
           board={board}
           widgets={widgets}
           selectedIds={selectedIds}

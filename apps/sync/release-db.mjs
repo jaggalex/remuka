@@ -67,6 +67,10 @@ async function main() {
         await applyRls(client);
         const { rows: [{ grant_sql: grantSql }] } = await client.query(
           `select format('grant execute on function public.remo_due_room_projection_jobs() to %1$I;
+                         grant execute on function public.remo_tour_publication_org(uuid,text) to %1$I;
+                         grant select, insert, update, delete on public.board_tours, public.tour_tasks,
+                           public.tour_publications, public.tour_copy_receipts,
+                           public.tour_feedback, public.tour_feedback_receipts, public.tour_contacts to %1$I;
                          grant select, insert, update, delete on public.sync_rate_limits to %1$I', $1::text) as grant_sql`,
           [app.role],
         );

@@ -5,6 +5,8 @@
  * archived flag is checked before ACL so a trashed board cannot be opened through a link.
  */
 import { Y } from "../y.mjs";
+import { billingEnabled } from "../billing.mjs";
+import { lockRoomCreation, roomLimitInTransaction } from "../billing-guard.mjs";
 import { insertCurrentAddress } from "./room-addresses.mjs";
 
 export const iamBoardMethods = {
@@ -157,10 +159,20 @@ async validLinkUnlock({ boardId, tokenHash, passwordVersion }) {
   return rows.length > 0;
 },
 
-async createIamBoard({ id, orgId, teamId, ownerId, title }) {
+async createIamBoard({ id, orgId, teamId, ownerId, title, enforceRoomLimit = false }) {
   const client = await this.pool.connect();
   try {
     await client.query("begin");
+    // POST /orgs/:id/boards opts in. Seeds and internal provisioning keep
+    // their own lifecycle and do not consume this command's admission check.
+    if (enforceRoomLimit && billingEnabled()) {
+      await lockRoomCreation(client, orgId);
+      const roomProblem = await roomLimitInTransaction(this, orgId);
+      if (roomProblem) {
+        await client.query("rollback");
+        return { roomProblem };
+      }
+    }
     const { rows } = await client.query(
       `insert into boards (id, title, org_id, team_id, owner_id, created_by)
        values ($1, $2, $3, $4, $5, $5)

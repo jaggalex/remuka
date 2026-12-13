@@ -210,10 +210,12 @@ describe("consent check: the real tree", () => {
       "remo_session",
       "remo_csrf",
       "remo_link_unlock",
+      "remo_tour_context",
+      "remo_tour_guest",
       "remo_visitor",
     ]) {
       expect(names, `${expected} is used by the code`).toContain(expected);
     }
-    expect(result.entries).toBe(25);
+    expect(result.entries).toBe(27);
   });
 });

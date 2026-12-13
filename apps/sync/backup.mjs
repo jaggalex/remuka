@@ -11,6 +11,7 @@
  * file store and the 200 MiB decision stays in one place (`backup-assets.mjs`).
  */
 import { createHash } from "node:crypto";
+import { validTourSection } from "./backup-tours.mjs";
 import { Y } from "./y.mjs";
 
 /** Stable key order, so the checksum is the same on every export. */
@@ -41,6 +42,7 @@ export function checksumOf(content) {
  *   boardId: string,
  *   title?: string,
  *   comments?: unknown[],
+ *   tours?: unknown[],
  *   assets?: Array<{ fileId: string, sha256: string, mime: string, width: number,
  *     height: number, alt?: string, data?: string }>,
  * }} input
@@ -50,6 +52,7 @@ export function buildBoardBackup({
   boardId,
   title,
   comments = [],
+  tours = [],
   assets = [],
 }) {
   const doc = new Y.Doc();
@@ -97,7 +100,7 @@ export function buildBoardBackup({
     // Version 3 fills the `assets` section that earlier versions reserved (ADR-249 §5.3).
     // A reader that knows only 1 and 2 still opens it: the extra array is ignored, and
     // the manifest version says which shape to expect.
-    version: 3,
+    version: tours.length ? 4 : 3,
     board: { id: boardId, title: title ?? meta.title ?? "" },
     widgets,
     texts,
@@ -109,17 +112,19 @@ export function buildBoardBackup({
     presentation,
     comments,
     assets,
+    ...(tours.length ? { tours: { schema: 1, items: tours } } : {}),
   };
   const widgetList = Object.values(widgets);
   const counts = {
     widgets: widgetList.length,
     connectors: widgetList.filter((widget) => widget?.type === "connector").length,
     assets: assets.length,
+    ...(tours.length ? { tours: tours.length } : {}),
   };
   return {
     manifest: {
       format: "remo.board.backup",
-      version: 3,
+      version: content.version,
       boardId,
       title: content.board.title,
       exportedAt: new Date().toISOString(),
@@ -136,6 +141,7 @@ export function buildBoardBackup({
         "presentation",
         "comments",
         "assets",
+        ...(tours.length ? ["tours"] : []),
       ],
     },
     ...content,
@@ -170,10 +176,10 @@ export function verifyBoardBackup(bundle) {
   // Versions 1 and 2 are still readable: 2 added `groupNames` and `tags`, 3 fills
   // `assets`. A reader accepts every version it understands and refuses the rest.
   const version = bundle.manifest.version;
-  if ((version !== 1 && version !== 2 && version !== 3) || bundle.format !== "remo.board") {
+  if ((version !== 1 && version !== 2 && version !== 3 && version !== 4) || bundle.format !== "remo.board") {
     return false;
   }
-  if (bundle.version !== version) return false;
+  if (bundle.version !== version || !validTourSection(bundle)) return false;
   const { manifest, ...content } = bundle;
   return checksumOf(content) === manifest.checksum;
 }

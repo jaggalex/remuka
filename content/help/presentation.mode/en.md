@@ -1,6 +1,7 @@
 ## Result
 
 Show the room one slide at a time. You can use a frame or another object as a slide and choose the order. Participants see the current slide. When you stop presenting, your previous view returns.
+A tour lets each person follow a route at their own pace without a presenter.
 
 ## Before you start
 
@@ -33,3 +34,44 @@ Show the room one slide at a time. You can use a frame or another object as a sl
 - One presenter; followers cannot advance. If a presentation is already running, a second one cannot start: the product names the presenter and offers Watch.
 - The presentation is not recorded and does not enter room history.
 - A link visitor may watch but cannot start a presentation.
+
+## Record a tour for teammates
+
+Editors, co-owners and the owner can create and change tours.
+
+1. Open **Deck → Tours**. Choose **New tour** or **From presentation**. The latter copies the slide order and leaves the presentation unchanged.
+2. Name the tour and describe its goal. Add **Board overview**, then select an object and click **Selection**. On a phone, tap **Collapse to select objects on the board**, select the object and tap **Resume editing**. To keep a fixed area regardless of object movement, choose **Current view**.
+3. Write a caption and set the step duration. Click **Preview**, close the player and choose **Save tour**.
+4. To share a specific step with a teammate, reopen the tour for editing, select a step and click **Copy step link**. The link works for members with room access. A public room link alone is insufficient.
+
+To watch privately, open a tour in the list. Panning pauses playback. Click **Return to step** to continue.
+
+## Show a tour without giving room access
+
+1. Under **Deck → Tours**, click **Share** next to a saved tour. You need room management and export permissions. If publishing is off, the organization owner can enable it.
+2. Choose a link lifetime (1, 7 or 30 days) and decide whether guests can make a copy. Click **Review contents**. The release includes the tour text, sticky note fronts and simple frame titles selected as step or pointer targets. Include at least one such target. Check every object and the text, then select **View as guest**.
+3. Confirm the review and click **Create link** or **Replace link**. Choose the cover or a step and copy the link right away. Anyone with the link can watch the whole release. Viewing requires a connection.
+4. To stop sharing, choose **Guest links → Revoke link**. Guests keep copies they already created.
+
+## Ask a question about a step
+
+If the author enabled questions, click **Ask a question** during playback. Write plain text without links or formatting. Your name is optional. Click **Send question**. Look for “Question sent”. Read replies here or under **My questions** on the cover.
+
+If playback starts immediately, click **Close tour**, then **My questions**. Reopen the original link in the same browser profile within 24 hours of first opening it. If the link closes sooner, the conversation closes too. Changing accounts ends access to previous questions. If email is available, choose **Notify me by email** after sending and verify your address with a code. The email does not grant access to the conversation.
+
+## Reply to a guest
+
+Select **Allow questions** when creating the link. Go to **Deck → Tours → Guest questions**, choose a conversation and click **Open original step**. Close the player, enter your reply and click **Send reply**. Room managers can reply while the link and guest session are active.
+
+After the link closes, managers can read the release and questions for up to 30 days. Each thread shows the deletion date. **Delete closed release** removes the snapshot and all its conversations early.
+
+## Ask your personal agent to draft a tour
+
+You need a saved tour, room management and editing rights, and a plan with integrations.
+
+1. Open **Tours → Draft with an agent**. Choose the original tour, audience, viewer action and duration.
+2. Review the rooms. Include only rooms whose entire contents you can share with your agent. Confirm permission to share the materials and select **Start task**.
+3. Select **Copy MCP settings**. Paste them into your client’s private configuration because they contain access keys. Set the local path to `mcp-server.mjs`. Paste only the text from **Copy prompt** into chat. Keep the panel open.
+4. Wait for the proposal or select **Check for proposal**. Compare the steps and check for internal information in the text. Tick **I checked the text and sources** and select **Save as new tour**. The new tour opens in the editor.
+
+The task lasts up to an hour. Select **Cancel task** to stop it. You cannot take back material the agent has already received.

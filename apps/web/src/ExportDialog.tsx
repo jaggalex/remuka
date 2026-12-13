@@ -236,6 +236,7 @@ export function ExportDialog({
   const failureText = (failure: unknown) => {
     const code = failure instanceof ApiError ? failure.code : "";
     if (code === "FORBIDDEN") return t("export.forbidden");
+    if (code === "TOUR_TARGET_MISSING") return t("export.repairTours");
     if (failure instanceof Error && failure.message === "EMPTY_SCOPE") {
       return t("export.emptyScope");
     }
@@ -454,7 +455,7 @@ export function ExportDialog({
       const parsed = JSON.parse(await file.text()) as unknown;
       const bundle = await verifyBoardBackup(parsed);
       const { board: model, kanbanStates: states, textDeltas, comments } = backupToBoard(bundle);
-      // `assets` present (even empty) is the version 3 shape: the server restores it.
+      // `assets` present (even empty) is the version 3 or 4 shape: the server restores it.
       const server = Array.isArray(bundle.assets);
       setPendingImport({
         filename: file.name,
@@ -752,7 +753,8 @@ export function ExportDialog({
                   {t("export.importConfirm", {
                     name: pendingImport.filename,
                     count: pendingImport.objects,
-                  })}
+                  })}{" "}
+                  {t(pendingImport.bundle?.tours ? "export.replaceTours" : "export.keepTours")}
                 </p>
                 <div className="export-actions">
                   <Button

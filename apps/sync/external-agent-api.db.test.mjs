@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { handleExternalAgentRoutes } from "./external-agent-api.mjs";
+import { toolsForRoomMode } from "./room-mcp-tools.mjs";
+import { handleExternalAgentRoutes, roomPrincipal } from "./external-agent-api.mjs";
 import { runCommand } from "./commands.mjs";
 import { hashToken } from "./iam.mjs";
 import { testDatabaseStore } from "./test-db.mjs";
@@ -157,6 +158,29 @@ async function request(method, path, headers = {}, body, tenant) {
     ));
     expect((await use("GET", "/external-agent/objects", lostOwner)).status).toBe(403);
   });
+  it.each(["tour_source", "tour_draft"])("rejects unbound %s grants, including direct requests", async (mode) => {
+    const owner = await actorWithRoom();
+    const grants = `/boards/${owner.boardId}/external-agent-grants`;
+    const session = { cookie: owner.cookie };
+    expect((await request("POST", grants, session, { mode }, owner.orgId)).status).toBe(422);
+
+    const secret = "remo_room_" + randomBytes(32).toString("base64url");
+    const hash = hashToken(secret);
+    const grant = await store.withTenant(owner.orgId, () => store.createExternalAgentGrant({
+      orgId: owner.orgId, boardId: owner.boardId, issuerId: owner.issuerId,
+      mode, minutes: 60, hash,
+    }));
+    const headers = { authorization: `Bearer ${secret}`, "idempotency-key": "source" };
+    await expect(roomPrincipal(store, hash, owner.boardId)).rejects.toMatchObject({ code: "RESOURCE_NOT_AVAILABLE" });
+    await expect(roomPrincipal(store, hash, (await actorWithRoom()).boardId))
+      .rejects.toMatchObject({ code: "ROOM_GRANT_INVALID" });
+    expect(toolsForRoomMode("unknown")).toEqual([]);
+    expect((await request("GET", "/external-agent/objects", headers)).status).toBe(404);
+    expect((await request("POST", "/external-agent/append", headers, {})).status).toBe(404);
+    expect((await request("DELETE", grants + "/" + grant.id, session, undefined, owner.orgId)).status).toBe(200);
+    await expect(roomPrincipal(store, hash)).rejects.toMatchObject({ code: "ROOM_GRANT_INVALID" });
+  });
+
   it("keeps earlier grants at their issued scope after the schema upgrade", async () => {
     const owner = await actorWithRoom();
     for (const mode of ["append", "read_append"]) {

@@ -59,3 +59,8 @@
 @import "./styles/deck-gallery.css";
 @import "./styles/deck-inspector.css";
 @import "./styles/deck-stage.css";
+@import "./styles/tour-editor.css";
+@import "./styles/tour-player.css";
+@import "./styles/tour-publish.css";
+@import "./styles/tour-guest.css";
+@import "./styles/tour-feedback.css";

@@ -88,7 +88,7 @@ export function RoomEntry({ slug, versionId }: { slug: string; versionId: string
     return versionId ? (
       <VersionViewer roomId={entry.id} roomSlug={entry.slug} versionId={versionId} />
     ) : (
-      <BoardApp />
+      <BoardApp onLinkInactive={() => setEntry({ kind: "gate", code: "LINK_INACTIVE" })} />
     );
   }
 

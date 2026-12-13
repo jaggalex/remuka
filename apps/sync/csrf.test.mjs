@@ -102,3 +102,9 @@ describe("the CSRF boundary", () => {
     ).toBeNull();
   });
 });
+
+it("protects a browser using only the tour guest cookie", () => {
+  const options = {origin:"http://boards.example.com",cookie:"remo_tour_guest=secret; remo_csrf=token"};
+  expect(csrfProblem(request("POST", options))).toBe("CSRF_TOKEN_MISSING");
+  expect(csrfProblem(request("POST", {...options, "x-csrf-token":"token"}))).toBeNull();
+});

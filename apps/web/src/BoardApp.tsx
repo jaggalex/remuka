@@ -1,3 +1,4 @@
+import { TourAccess, useRoomTours } from "./tours/TourAccess";
 import { FacilitationPanel } from "./FacilitationPanel";
 import { presentationSlides, setAllowBringEveryone, setWidgetPositions } from "@remo/doc";
 import { onDeckNotes } from "./deck/noteRequest";
@@ -36,7 +37,7 @@ import { useChromeSurfaceRegistration } from "./chromeSurfaces";
  * here is the layout, so a change to the screen does not have to be read past two
  * hundred lines of hooks (ADR-093).
  */
-export function BoardApp() {
+export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
   const fitObjectsRef = useRef<FitObjects>(null);
   const {
     board,
@@ -237,6 +238,10 @@ export function BoardApp() {
     setAgentOpen(true);
   };
 
+  useEffect(() => {
+    if (denied && access?.reason === "LINK_INACTIVE") onLinkInactive();
+  }, [access?.reason, denied, onLinkInactive]);
+
   /**
    * «More» on the rail is the command registry, not a second list (T8, ADR-266).
    *
@@ -246,6 +251,17 @@ export function BoardApp() {
    */
   const canComment = Boolean(access?.capabilities.includes("board.comment"));
   const slideCount = presentationSlides(board).length;
+  const tours = useRoomTours(
+    currentRoom(),
+    Boolean(me && access?.allowed && access.sources.some(source => source !== "link")),
+    Boolean(!writeBlocked && access?.capabilities.includes("board.edit")),
+    synced,
+    {
+      manage: canManage || Boolean(access?.canRevokeTourPublications),
+      limited: !canManage && Boolean(access?.canRevokeTourPublications),
+      publish: canManage && canExport && saveState.state === "saved" && !writeBlocked,
+    },
+  );
   useEffect(
     () =>
       onDeckNotes((id) => {
@@ -360,6 +376,7 @@ export function BoardApp() {
         onImported={() => {
           setExportOpen(false);
           setSelectedIds([]);
+          void tours.reload().catch(() => {});
           applyImportedCamera();
           showNotice(t("export.importDone"));
         }}
@@ -547,9 +564,10 @@ export function BoardApp() {
           {...rail}
           more={railMore}
           deckOpen={presentOpen}
-          deckVisible={canFacilitate || slideCount > 0}
+          deckVisible={canFacilitate || slideCount > 0 || tours.canEdit || tours.publisher.manage || tours.tours.length > 0}
           onDeck={() => railCtx.run("deck.open")}
         />
+        <TourAccess.Provider value={tours}>
         <BoardCanvas
           fitObjectsRef={fitObjectsRef}
           boardTitle={title || boardTitle || ""}
@@ -626,6 +644,7 @@ export function BoardApp() {
           suggestSeries={suggestSeries}
           creationTool={creationTool}
         />
+        </TourAccess.Provider>
         <CanvasChrome
           follow={follow}
           dispatchFollow={dispatchFollow}

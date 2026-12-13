@@ -1,3 +1,4 @@
+import { GuestTour } from "./tours/GuestTour";
 import { OrganisationPage } from "./OrganisationPage";
 import { RoomEntry } from "./RoomEntry";
 import { organisationTab } from "./organisationRoute";
@@ -24,6 +25,10 @@ export function App() {
   // The last line of defence (ADR-171): a render failure anywhere below shows a way out
   // instead of a blank page. Panels inside the room have their own, narrower boundary.
   const params = new URLSearchParams(window.location.search);
+  const publicationId = params.get("watch");
+  if (publicationId !== null) {
+    return <Contained scope="panel"><LegalProvider><GuestTour publicationId={publicationId} /></LegalProvider></Contained>;
+  }
   const fakePay = params.get("fake_pay");
   const inviteToken = params.get("invite");
   const mail = readMailLinks();

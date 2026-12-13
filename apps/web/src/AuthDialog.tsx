@@ -14,11 +14,13 @@ export function AuthDialog({
   open,
   onClose,
   onSignedIn,
+  onSignUp,
   onForgot,
   notice,
 }: {
   open: boolean;
   onClose: () => void;
+  onSignUp?: () => void;
   onSignedIn: (user: SessionUser) => void;
   /** Opens the "Forgot password" form; the board without one goes to the home route. */
   onForgot?: () => void;
@@ -205,7 +207,11 @@ export function AuthDialog({
             <>
               <p>
                 {t("auth.noAccount")}{" "}
-                <a className="signup-signin" href={signupHref}>
+                <a className="signup-signin" href={signupHref} onClick={event => {
+                  if (!onSignUp) return;
+                  event.preventDefault();
+                  onSignUp();
+                }}>
                   {t("auth.signUpLink")}
                 </a>
               </p>

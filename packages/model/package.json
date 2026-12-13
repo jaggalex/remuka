@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./kanban-sizing": { "types": "./src/kanbanSizing.d.mts", "default": "./src/kanbanSizing.mjs" },
+    "./feedback-text": { "types": "./src/feedbackText.d.mts", "default": "./src/feedbackText.mjs" },
     "./stacking": { "types": "./src/stacking.d.mts", "default": "./src/stacking.mjs" }
   },
   "dependencies": {

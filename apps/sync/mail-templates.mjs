@@ -36,6 +36,8 @@ export const MAIL_TEMPLATES = [
   // Payment and plan (ADR-319) and the welcome letter.
   ...BILLING_TEMPLATES,
   "welcome",
+  "tour_code",
+  "tour_reply",
 ];
 
 import {
@@ -643,7 +645,25 @@ function signatureFor(lang, { product, ownProduct, support }) {
   };
 }
 
+// Guest mail confirms a mailbox or signals a reply. Neither message
+// carries a capability URL, guest text, title or account-workflow link.
+function tourLetter(lang, values, verify) {
+  const ru = lang === "ru";
+  const code = verify ? param(values, "code") : null;
+  const subject = verify
+    ? (ru ? "Код подтверждения почты для вопроса" : "Verify your email for a tour question")
+    : (ru ? "На ваш вопрос об экскурсии ответили" : "Your tour question has a reply");
+  const text = verify
+    ? (ru ? `Введите код ${code} в окне экскурсии. Он действует 10 минут. Если вы не запрашивали код, удалите письмо.`
+          : `Enter ${code} in the tour window within 10 minutes. If you didn't request a code, ignore this email.`)
+    : (ru ? "Чтобы прочитать ответ, откройте исходную ссылку на экскурсию в том же браузере, где задали вопрос."
+          : "To read the reply, open the original tour link in the browser where you asked your question.");
+  return { subject, text, html: `<p>${escapeHtml(text)}</p>` };
+}
+
 const RENDERERS = {
+  tour_code: (lang, values) => tourLetter(lang, values, true),
+  tour_reply: (lang, values) => tourLetter(lang, values, false),
   verify_email: verifyEmail,
   password_reset: passwordReset,
   password_changed: passwordChanged,
@@ -664,7 +684,7 @@ const RENDERERS = {
 };
 
 /**
- * @param {"verify_email"|"password_reset"|"password_changed"|"invitation"|"payment_succeeded"|"payment_failed"|"trial_ending"|"renewal_upcoming"|"subscription_suspended"|"subscription_canceled"|"payment_method_expiring"|"price_change"|"payment_method_migrate"|"account_deletion"|"legal_update"|"payment_refunded"|"operator_action"|"mfa_enabled"|"mfa_disabled"|"mfa_reset"|"mfa_recovery_regenerated"|"mfa_recovery_used"} template
+ * @param {"tour_code"|"tour_reply"|"verify_email"|"password_reset"|"password_changed"|"invitation"|"payment_succeeded"|"payment_failed"|"trial_ending"|"renewal_upcoming"|"subscription_suspended"|"subscription_canceled"|"payment_method_expiring"|"price_change"|"payment_method_migrate"|"account_deletion"|"legal_update"|"payment_refunded"|"operator_action"|"mfa_enabled"|"mfa_disabled"|"mfa_reset"|"mfa_recovery_regenerated"|"mfa_recovery_used"} template
  * @param {"ru"|"en"} locale
  * @param {Record<string, unknown>} params
  * @returns {{ subject: string, text: string, html: string }}
@@ -688,7 +708,10 @@ export function render(template, locale, params = {}, { stage = false, support }
     ownProduct: Boolean(explicitProduct),
     support,
   });
-  const deliveryNote = template === "invitation"
+  const deliveryNote = template === "tour_code" || template === "tour_reply"
+    ? (lang === "ru" ? "Подтверждение почты действует только для одного вопроса."
+      : "Email verification only applies to one question.")
+    : template === "invitation"
     ? (lang === "ru" ? "Вы получили это письмо, потому что участник команды отправил вам приглашение."
       : "You received this email because a team member invited you.")
     : (lang === "ru" ? `Это служебное письмо о вашем аккаунте в ${ruNoun(lang, { product, ownProduct: Boolean(explicitProduct) }, "prepositional")}.`

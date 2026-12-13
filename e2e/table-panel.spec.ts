@@ -1203,3 +1203,23 @@ test("the header size field scrubs by its label and steps with the keyboard", as
   await panel.getByLabel("Header height").press("ArrowUp");
   await expect.poll(height).toBeGreaterThan(scrubbed);
 });
+
+test("a tour records a stable table cell and previews it without changing the deck", async ({page}) => {
+  const {account, frameId} = await openTable(page,"table-tour");
+  const table = (await widgets(page)).find(w=>w.id===frameId)!.layout!;
+  const button = (name:string) => page.getByRole("button",{name,exact:true});
+  await page.locator(".tool-rail-deck").click();
+  await button("Tours").click();
+  await button("New tour").click();
+  await page.getByLabel("Tour title",{exact:true}).fill("Team responsibilities");
+  await button("Add table cell").click();
+  await button("Preview").click();
+  await expect(page.locator(".rm-tour-focus")).toBeVisible();
+  await button("Close tour").click();
+  await button("Save tour").click();
+  await expect(button("Play Team responsibilities")).toBeVisible();
+  const result = await page.request.get("/api/boards/"+account.boardId+"/tours");
+  const [route] = (await result.json()).tours;
+  expect(route.byId[route.order[0]].target).toEqual({kind:"cell",frameId,
+    rowId:table.rows![0]!.id,columnId:table.columns![0]!.id});
+});
