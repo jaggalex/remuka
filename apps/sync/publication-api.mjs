@@ -23,11 +23,12 @@ function valid(input) {
       return fields(input, [...base, "enabled"]) && typeof input.enabled === "boolean";
     case "prepare":
       return (
-        fields(input, [...base, "tourId", "revision", "days", "allowCopy", "allowFeedback"]) &&
+        fields(input, [...base, "tourId", "revision", "days", "allowCopy", "allowFeedback", "includeFrameContents"]) &&
         uuid(input.tourId) &&
         uuid(input.revision) &&
         [1, 7, 30].includes(input.days) &&
         typeof input.allowCopy === "boolean" &&
+        (input.includeFrameContents === undefined || typeof input.includeFrameContents === "boolean") &&
         (input.allowFeedback === undefined || typeof input.allowFeedback === "boolean")
       );
     case "activate":

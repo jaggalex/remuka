@@ -10,7 +10,8 @@
 }
 
 body[data-stage] {
-  padding-top: var(--stage-banner-height);
+  --stage-inset: var(--stage-banner-height);
+  padding-top: var(--stage-inset);
 }
 
 .stage-banner {

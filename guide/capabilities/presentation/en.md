@@ -40,7 +40,9 @@ A backup of a room with tours includes every tour. Fix any missing targets befor
 
 Under **Deck → Tours**, choose **Share** next to a saved tour. You need room management and export permissions. The organization owner must enable publishing first. It is off by default.
 
-A release captures the tour text, selected sticky note fronts and simple frame titles. Pointer targets are included too. Overviews, areas and frames do not include objects inside them automatically. Choose at least one sticky note or simple frame as a step or pointer target.
+A release captures the tour text, selected sticky note fronts and simple frame titles. Choose at least one sticky note or simple frame as a step or pointer target. An overview, camera area or pointer does not add a frame’s contents.
+
+To show a slide, select its frame as a step target. Before **Review contents**, turn on **Include contents of step frames**. This applies to all step frames. Guests can see plain text, shapes, sticky note fronts and connections between these objects. The objects must belong directly to the frame. Overlapping objects, nested frames and files stay out. Check the preview for missing details and formatting changes. To update a link, review the new release and replace the link.
 
 Choose a link lifetime (1, 7 or 30 days). Click **Review contents** and view the release as a guest. Confirm the review and click **Create link**. Select the cover or a step and copy the link right away. After closing the panel you will need a new link. Viewing requires a connection.
 

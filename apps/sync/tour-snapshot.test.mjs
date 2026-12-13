@@ -83,3 +83,33 @@ it("blocks missing targets, unsupported content and ambiguous front keys before 
     expect(() => buildTourSnapshot(doc, tour)).toThrow("review the public tour targets");
   }
 });
+
+it("expands only opted-in step frames and remaps internal diagram links", () => {
+  const { doc, tour, widgets, steps } = room();
+  const box = { x: 40, y: 50, width: 100, height: 50, parentId: "PRIVATE_FRAME" };
+  const add = (id, type, extra = {}) => widgets.set(id, { ...box, id, type, ...extra });
+  add("PRIVATE_TEXT", "text", { content: "PRIVATE_OLD", notes: "PRIVATE_NOTES" });
+  doc.getMap("texts").set("PRIVATE_TEXT", new Y.Text("Heading"));
+  add("PRIVATE_SHAPE", "shape", { content: "Next", shapeKind: "diamond" });
+  add("PRIVATE_OVERLAP", "text", { content: "PRIVATE_ORPHAN", parentId: null });
+  add("PRIVATE_NESTED", "frame", { title: "PRIVATE_SUBFRAME" });
+  add("PRIVATE_NESTED_TEXT", "text", { parentId: "PRIVATE_NESTED", content: "PRIVATE_FOOTER" });
+  const start = { item: "PRIVATE_SHAPE", side: "left", note: "PRIVATE_META" };
+  add("PRIVATE_LINK", "connector", { start, end: { item: "PRIVATE_NOTE" }, arrow: "end" });
+  add("PRIVATE_OUTSIDE", "connector", { start, end: { item: "PRIVATE_OVERLAP" }, content: "PRIVATE_LINE" });
+  const options = { includeFrameContents: true, review: { omitted: 0 } };
+  // A pointer to a frame is not permission to include its contents.
+  expect(buildTourSnapshot(doc, tour, options).widgets).toHaveLength(2);
+  steps[3].target = { kind: "widget", widgetId: "PRIVATE_FRAME" };
+  expect(buildTourSnapshot(doc, tour).widgets).toHaveLength(2);
+  const snap = buildTourSnapshot(doc, tour, options);
+  expect(options.review.omitted).toBe(3);
+  expect(JSON.stringify(snap)).not.toContain("PRIVATE_");
+  expect(snap.widgets).toHaveLength(5);
+  const [frame, note, heading, shape, edge] = snap.widgets;
+  expect(heading).toMatchObject({ content: "Heading", parentId: frame.id });
+  expect(shape).toMatchObject({ shapeKind: "diamond", parentId: frame.id });
+  expect(note).toMatchObject({ content: "Hello", parentId: frame.id });
+  expect(edge.start).toEqual({ item: shape.id, side: "left" });
+  expect(edge.end).toEqual({ item: note.id });
+});

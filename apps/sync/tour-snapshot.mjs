@@ -24,19 +24,28 @@ function front(doc, source, stepId) {
 }
 
 // This is the only projection used for preview, public playback and copy.
-// Never enumerate a frame's descendants or clone source widgets/Yjs histories.
-export function buildTourSnapshot(doc, tour) {
+// Only step targets can opt into direct children. Never clone raw widgets or Yjs histories.
+export function buildTourSnapshot(doc, tour, { includeFrameContents = false, review } = {}) {
   validateTourCommand({ action: "save", requestId: tour.tourId, tour });
   const source = doc.getMap("widgets");
   const ids = new Map();
   const widgets = [];
-  function include(key, stepId) {
+  const frames = new Map();
+  const children = new Map();
+  const maxSize = 512 * 1024;
+  let size = 0;
+  function append(item) {
+    size += Buffer.byteLength(JSON.stringify(item));
+    if (size > maxSize) refuse(undefined, "TOUR_SIZE");
+    widgets.push(item);
+  }
+  function include(key, stepId, parentId = null) {
     if (ids.has(key)) return ids.get(key);
     const raw = source.get(key);
     if (!raw) refuse(stepId, "TOUR_TARGET_MISSING");
-    if (widgetIdOfTextKey(key) !== key || raw.id !== key) refuse(stepId);
+    if (typeof key !== "string" || widgetIdOfTextKey(key) !== key || raw.id !== key) refuse(stepId);
     const { type, x, y, width, height } = raw;
-    if (!["frame", "sticky_note"].includes(type) || raw.layout || raw.fileId) refuse(stepId);
+    if ((!parentId && !["frame", "sticky_note"].includes(type)) || raw.layout || raw.fileId) refuse(stepId);
     if (
       ![x, y, width, height].every((n) => Number.isFinite(n) && Math.abs(n) <= 1e8) ||
       width < 1 ||
@@ -44,16 +53,36 @@ export function buildTourSnapshot(doc, tour) {
     )
       refuse(stepId);
     const id = randomUUID();
-    const item = { id, type, parentId: null, x, y, width, height };
+    const item = { id, type, parentId, x, y, width, height };
     const color = raw.style?.color;
     if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) item.style = { color };
+    if (
+      type === "shape" &&
+      ["rectangle", "round_rectangle", "triangle", "diamond", "ellipse"].includes(raw.shapeKind)
+    ) {
+      item.shapeKind = raw.shapeKind;
+    }
+    if (type === "text" || type === "shape") {
+      const style = raw.style ?? {};
+      for (const field of ["fillColor", "strokeColor", "textColor"]) {
+        const value = style[field];
+        if (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)) (item.style ??= {})[field] = value;
+      }
+      if (Number.isFinite(style.fontSize) && style.fontSize > 0 && style.fontSize <= 512)
+        (item.style ??= {}).fontSize = style.fontSize;
+      if (["left", "center", "right"].includes(style.textAlign))
+        (item.style ??= {}).textAlign = style.textAlign;
+      if (["top", "middle", "bottom"].includes(style.textVAlign))
+        (item.style ??= {}).textVAlign = style.textVAlign;
+    }
     if (Number.isFinite(raw.rotation) && Math.abs(raw.rotation) <= 360) item.rotation = raw.rotation;
     const text = type === "frame" ? (raw.title ?? "") : front(doc, raw, stepId);
     if (typeof text !== "string" || !text.isWellFormed() || text.includes("\0")) refuse(stepId);
     if (text.length > 16000) refuse(stepId, "TOUR_SIZE");
     if (type === "frame") item.title = text;
     else item.content = text;
-    widgets.push(item);
+    append(item);
+    if (parentId) children.set(key, item);
     ids.set(key, id);
     return id;
   }
@@ -78,6 +107,7 @@ export function buildTourSnapshot(doc, tour) {
         break;
       case "widget":
         focus = { kind: "widget", widgetId: include(target.widgetId, key) };
+        if (source.get(target.widgetId).type === "frame") frames.set(target.widgetId, key);
         break;
       case "rect": {
         const { x, y, w, h } = target;
@@ -98,8 +128,64 @@ export function buildTourSnapshot(doc, tour) {
       ...(point ? { point: include(point, key) } : {}),
     };
   }
+  if (includeFrameContents && frames.size) {
+    // Membership is explicit. A note hovering above a slide stays private.
+    const omitted = () => {
+      if (review) review.omitted++;
+    };
+    for (const [key, raw] of source) {
+      if (!frames.has(raw?.parentId) || raw.type === "connector") continue;
+      if (!["sticky_note", "text", "shape"].includes(raw.type) || raw.fileId || raw.layout) {
+        if (!ids.has(key)) omitted();
+        continue;
+      }
+      const parentId = ids.get(raw.parentId);
+      if (ids.has(key)) {
+        const item = widgets.find((w) => w.id === ids.get(key));
+        item.parentId = parentId;
+        children.set(key, item);
+      } else include(key, frames.get(raw.parentId), parentId);
+    }
+    // Edges must never pull another endpoint into a release.
+    for (const [key, raw] of source) {
+      if (raw?.type !== "connector") continue;
+      const a = children.get(raw.start?.item);
+      const b = children.get(raw.end?.item);
+      if (!a || !b || a.parentId !== b.parentId || (raw.parentId && ids.get(raw.parentId) !== a.parentId)) {
+        if (frames.has(raw.parentId)) omitted();
+        continue;
+      }
+      const frameKey = source.get(raw.start.item).parentId;
+      if (typeof key !== "string" || raw.id !== key || widgetIdOfTextKey(key) !== key || raw.fileId || raw.layout)
+        refuse(frames.get(frameKey));
+      const endpoint = (item, side) =>
+        ["left", "right", "top", "bottom"].includes(side) ? { item: item.id, side } : { item: item.id };
+      const edge = {
+        id: randomUUID(),
+        type: "connector",
+        parentId: a.parentId,
+        x: a.x,
+        y: a.y,
+        width: 1,
+        height: 1,
+        start: endpoint(a, raw.start.side),
+        end: endpoint(b, raw.end.side),
+      };
+      if (["none", "start", "end", "both"].includes(raw.arrow)) edge.arrow = raw.arrow;
+      if (["straight", "elbow", "curved"].includes(raw.routing)) edge.routing = raw.routing;
+      // Unparented links supply geometry only. Their captions are not part of the frame.
+      if (raw.parentId) {
+        const label = front(doc, raw, frames.get(frameKey));
+        if (label.length > 16000 || !label.isWellFormed() || label.includes("\0"))
+          refuse(frames.get(frameKey));
+        edge.content = label;
+      }
+      append(edge);
+    }
+    widgets.sort((a, b) => Number(Boolean(a.parentId)) - Number(Boolean(b.parentId)));
+  }
   if (!widgets.length) refuse(undefined, "TOUR_EMPTY");
   const snapshot = { schema: 1, widgets, tour: route };
-  if (Buffer.byteLength(JSON.stringify(snapshot)) > 512 * 1024) refuse(undefined, "TOUR_SIZE");
+  if (Buffer.byteLength(JSON.stringify(snapshot)) > maxSize) refuse(undefined, "TOUR_SIZE");
   return snapshot;
 }

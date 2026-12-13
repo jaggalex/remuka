@@ -196,7 +196,12 @@ export function TourEditor(props: TourEditorProps) {
       onClose={() => setQuestions(false)} />;
   }
   if (publishId !== null && access?.publisher.manage) {
-    return <Publisher boardId={access.boardId} canPublish={access.publisher.publish}
+    const route = tours.find(t => t.tourId === publishId);
+    const hasFrames = route?.order.some(id => {
+      const target = route.byId[id]!.target;
+      return target.kind === "widget" && board.readWidget(target.widgetId)?.type === "frame";
+    });
+    return <Publisher hasFrames={Boolean(hasFrames)} boardId={access.boardId} canPublish={access.publisher.publish}
       tours={tours} initialId={publishId} onClose={() => setPublishId(null)} />;
   }
 

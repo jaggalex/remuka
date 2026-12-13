@@ -23,6 +23,7 @@ interface Settings {
   publications: Active[];
 }
 interface Prepared {
+  omitted?: number;
   publicationId: string;
   expiresAt: string;
   allowCopy: boolean;
@@ -31,6 +32,7 @@ interface Prepared {
   hash: string;
 }
 interface Props {
+  hasFrames: boolean;
   boardId: string;
   canPublish: boolean;
   tours: Tour[];
@@ -96,12 +98,13 @@ function PublicLink({ release, secret }: { release: Prepared; secret: string }) 
   );
 }
 
-export function Publisher({ boardId, canPublish, tours, initialId, onClose }: Props) {
+export function Publisher({ hasFrames, boardId, canPublish, tours, initialId, onClose }: Props) {
   const { t, lang } = useI18n();
   const path = "/boards/" + encodeURIComponent(boardId) + "/publications";
   const [settings, setSettings] = useState<Settings>();
   const [days, setDays] = useState("7");
   const [allowFeedback, setAllowFeedback] = useState(false);
+  const [includeFrameContents, setIncludeFrameContents] = useState(false);
   const [allowCopy, setAllowCopy] = useState(false);
   const [prepared, setPrepared] = useState<Prepared>();
   const [checked, setChecked] = useState(false);
@@ -213,6 +216,7 @@ export function Publisher({ boardId, canPublish, tours, initialId, onClose }: Pr
         tourId: tour.tourId,
         revision: tour.revision,
         days: Number(days),
+        ...(hasFrames && includeFrameContents ? { includeFrameContents: true } : {}),
         allowCopy,
         allowFeedback,
       });
@@ -279,6 +283,13 @@ export function Publisher({ boardId, canPublish, tours, initialId, onClose }: Pr
         {settings?.enabled && settings.canShare && tour && !prepared && (
           <section>
             <p>{t("pub.targets")}</p>
+            {hasFrames && (
+              <>
+                <Checkbox label={t("pub.includeFrames")} checked={includeFrameContents} disabled={busy}
+                  onChange={e => setIncludeFrameContents(e.target.checked)} />
+                <p>{t(includeFrameContents ? "pub.frameDetails" : "pub.frameTitles")}</p>
+              </>
+            )}
             <Select
               label={t("pub.days")}
               value={days}
@@ -313,11 +324,14 @@ export function Publisher({ boardId, canPublish, tours, initialId, onClose }: Pr
         {prepared && !secret && (
           <section>
             <p>{t("pub.frozen")}</p>
+            {hasFrames && <p>{t(includeFrameContents ? "pub.frameDetails" : "pub.frameTitles")}</p>}
+            {prepared.omitted && <p role="alert">{t("pub.omitted", { count: prepared.omitted })}</p>}
             <strong>{t("pub.inventory", { count: prepared.snapshot.widgets.length })}</strong>
             <ul>
               {prepared.snapshot.widgets.map((w) => (
                 <li key={w.id}>
-                  <span>{t(w.type === "frame" ? "pub.frame" : "pub.note")}</span>
+                  <span>{t(w.type === "frame" ? "pub.frame" : w.type === "text" ? "pub.text" :
+                    w.type === "shape" ? "pub.shape" : w.type === "connector" ? "pub.connector" : "pub.note")}</span>
                   <div>{w.title}</div>
                   <div>{w.content || (!w.title && t("pub.emptyText"))}</div>
                 </li>

@@ -13123,3 +13123,19 @@ command, after review. JSON proposals use the same validation without claiming
 provenance. Existing releases never change. A revoked grant prevents further use
 but cannot retract material already seen by a model. Authors must check wording
 before sharing. Audit decisions without tokens or source text.
+
+## ADR-349: Review frame contents explicitly before issuing a guest tour
+
+A step targeting a slide previously carried only its frame, so a guest could
+see an empty rectangle. Keep that narrow default for existing clients and
+releases. Let the author explicitly include the direct text, shapes and sticky
+fronts of frames targeted by steps, plus internal connectors between included
+children. Use parent membership, never overlap, pointers or camera bounds.
+Rebuild a small allowlist of presentation fields with fresh identifiers for
+preview, playback and copying. Report skipped content in the review and require
+the existing human confirmation. Do not include nested frames, files, private
+metadata, links, comments, backs or presenter notes. Plain text can lose rich
+formatting. Publish a new release to change a previous snapshot.
+
+The fixed deck and tour panels must reserve the installation banner's height
+on desktop and narrow screens. Keep the ordinary installation layout unchanged.

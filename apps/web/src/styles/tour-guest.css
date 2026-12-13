@@ -1,6 +1,6 @@
 .guest-tour {
   position: fixed;
-  inset: 0;
+  inset: var(--stage-inset, 0px) 0 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   overflow: auto;
@@ -60,7 +60,7 @@
 
 .guest-stage.canvas-wrap {
   position: fixed;
-  inset: 0;
+  inset: var(--stage-inset, 0px) 0 0;
   z-index: var(--z-popover);
 }
 .guest-thumbnail {

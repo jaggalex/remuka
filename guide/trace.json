@@ -285,7 +285,8 @@
       344,
       346,
       347,
-      348
+      348,
+      349
     ],
     "code": [
       "packages/doc/src/presentation.ts",
@@ -319,6 +320,7 @@
       "apps/sync/tour-api.db.test.mjs",
       "apps/sync/tour-tasks.db.test.mjs",
       "e2e/tour-draft.spec.ts",
+      "e2e/tour-frames.spec.ts",
       "apps/sync/tour-mcp.db.test.mjs"
     ]
   },

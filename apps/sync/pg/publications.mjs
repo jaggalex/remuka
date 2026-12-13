@@ -178,7 +178,10 @@ async function prepare(sql, { orgId, boardId, actorId, doc, input }) {
     [orgId, boardId, input.tourId, input.revision],
   );
   if (!row?.body) throw stale();
-  const snapshot = buildTourSnapshot(doc, { ...row.body, revision: input.revision });
+  const review = { omitted: 0 };
+  const snapshot = buildTourSnapshot(doc, { ...row.body, revision: input.revision }, {
+    includeFrameContents: input.includeFrameContents === true, review,
+  });
   const source = digest(Y.encodeStateAsUpdate(doc));
   const publicationId = randomUUID();
   const expiresAt = new Date(Date.now() + input.days * 86400000).toISOString();
@@ -215,7 +218,7 @@ async function prepare(sql, { orgId, boardId, actorId, doc, input }) {
       view.allowFeedback,
     ],
   );
-  return { ...view, hash };
+  return { ...view, hash, ...(review.omitted ? { omitted: review.omitted } : {}) };
 }
 
 // Activation retries need the original client nonce AND a server-generated
@@ -264,7 +267,7 @@ async function replay(sql, { orgId, boardId, actorId, input }, result) {
     [orgId, boardId, actorId, result.publicationId],
   );
   if (!row) throw stale();
-  if (input.action === "prepare") return { ...guestView(row), hash: row.snapshot_hash };
+  if (input.action === "prepare") return { ...guestView(row), hash: row.snapshot_hash, ...(result.omitted ? { omitted: result.omitted } : {}) };
   const key = linkKey(result.seed, input.requestId);
   if (digest(key) !== row.key_hash) throw stale();
   return { publicationId: row.publication_id, key };
@@ -331,7 +334,7 @@ export async function runPublicationCommand(params) {
         actorId,
         command,
         idempotencyKey,
-        result: { hash, publicationId, seed },
+        result: { hash, publicationId, seed, omitted: response.omitted },
         version: randomUUID(),
       });
       if (!rows.length) throw conflict();
