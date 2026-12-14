@@ -33,8 +33,15 @@ export const ruPublish = {
   "pub.warning":
     "Любой, у кого есть ссылка, сможет осмотреть весь выпуск. Проверьте текст шагов и каждый объект.",
   "pub.frozen":
-    "В выпуск входят лицевые стороны выбранных стикеров, названия фреймов и шаги. Обсуждения, обороты и история остаются в комнате.",
+    "Обсуждения, заметки докладчика, обороты стикеров и история остаются в комнате.",
   "pub.inventory": "Объекты выпуска · {count}",
+  "pub.includeFrames": "Включить содержимое фреймов из шагов",
+  "pub.frameTitles": "Без этой опции у фреймов видны только рамка и название. Отдельно выбранные объекты останутся видны.",
+  "pub.frameDetails": "Гость увидит текст без форматирования, фигуры, лицевые стороны стикеров и связи внутри каждого фрейма шага. Файлы, таблицы и вложенные фреймы не входят. Проверьте состав.",
+  "pub.omitted": "Пропущено объектов внутри фреймов · {count}. Проверьте показ глазами гостя.",
+  "pub.text": "Текст",
+  "pub.shape": "Фигура",
+  "pub.connector": "Связь",
   "pub.frame": "Фрейм",
   "pub.note": "Стикер",
   "pub.emptyText": "Без текста",
@@ -102,8 +109,15 @@ export const enPublish: Record<keyof typeof ruPublish, string> = {
   "pub.warning":
     "Anyone with the link can explore this entire release. Check the text of each step and every object.",
   "pub.frozen":
-    "Only selected sticky fronts, frame titles and steps are included. Comments, backs and history stay in the room.",
+    "Comments, speaker notes, sticky backs and history stay in the room.",
   "pub.inventory": "Included objects · {count}",
+  "pub.includeFrames": "Include contents of step frames",
+  "pub.frameTitles": "Without this option, frames show only their outline and title. Separately selected objects remain visible.",
+  "pub.frameDetails": "Guests see plain text, shapes, sticky fronts and connections inside each step frame. Files, tables and nested frames are excluded. Check the contents.",
+  "pub.omitted": "Objects skipped inside frames · {count}. Check the guest preview.",
+  "pub.text": "Text",
+  "pub.shape": "Shape",
+  "pub.connector": "Connector",
   "pub.frame": "Frame",
   "pub.note": "Sticky note",
   "pub.emptyText": "No text",

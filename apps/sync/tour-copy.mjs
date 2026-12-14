@@ -19,7 +19,7 @@ function materialize(snapshot) {
   const doc = new Y.Doc();
   try {
     for (const item of snapshot.widgets) frozen.getMap("widgets").set(item.id, item);
-    const { widgets, tour } = buildTourSnapshot(frozen, snapshot.tour);
+    const { widgets, tour } = buildTourSnapshot(frozen, snapshot.tour, { includeFrameContents: true });
     doc.getMap("meta").set("title", tour.title);
     for (const item of widgets) {
       doc.getMap("widgets").set(item.id, item);

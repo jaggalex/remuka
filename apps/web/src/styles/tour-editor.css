@@ -1,7 +1,7 @@
 .tour-editor {
   position: fixed;
   z-index: var(--z-popover);
-  inset-block: var(--topbar-height) 0;
+  inset-block: calc(var(--topbar-height) + var(--stage-inset, 0px)) 0;
   inset-inline-end: 0;
   display: flex;
   flex-direction: column;
@@ -237,7 +237,7 @@
 }
 @media (max-width: 560px) {
   .tour-editor {
-    inset-block-start: 0;
+    inset-block-start: var(--stage-inset, 0px);
     width: 100%;
     z-index: var(--z-popover);
     border-inline-start: 0;

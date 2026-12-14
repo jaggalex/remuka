@@ -45,7 +45,7 @@
   --deck-theme-swatch-height: 45px;
   position: fixed;
   z-index: var(--z-bar);
-  inset-block: var(--topbar-height) 0;
+  inset-block: calc(var(--topbar-height) + var(--stage-inset, 0px)) 0;
   inset-inline-end: 0;
   display: flex;
   flex-direction: column;
@@ -767,7 +767,7 @@
    header. The 390 gallery is already full-screen. */
 @media (max-width: 560px) {
   .deck-panel {
-    inset-block: 0;
+    inset-block: var(--stage-inset, 0px) 0;
     width: 100%;
     border-inline-start: 0;
     /* Above the room header, below a modal dialog: the export sheet is opened from the

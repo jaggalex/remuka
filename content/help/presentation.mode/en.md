@@ -49,7 +49,7 @@ To watch privately, open a tour in the list. Panning pauses playback. Click **Re
 ## Show a tour without giving room access
 
 1. Under **Deck → Tours**, click **Share** next to a saved tour. You need room management and export permissions. If publishing is off, the organization owner can enable it.
-2. Choose a link lifetime (1, 7 or 30 days) and decide whether guests can make a copy. Click **Review contents**. The release includes the tour text, sticky note fronts and simple frame titles selected as step or pointer targets. Include at least one such target. Check every object and the text, then select **View as guest**.
+2. Choose a link lifetime (1, 7 or 30 days) and decide whether guests can make a copy. To show slide text, shapes, sticky note fronts and their connections, target the frame in a step and select **Include contents of step frames**. This applies to all step frames. Files and nested frames stay out. Click **Review contents**. The release includes the tour text, sticky note fronts and simple frame titles selected as step or pointer targets. Include at least one such target. Check every object and the text, then select **View as guest**.
 3. Confirm the review and click **Create link** or **Replace link**. Choose the cover or a step and copy the link right away. Anyone with the link can watch the whole release. Viewing requires a connection.
 4. To stop sharing, choose **Guest links → Revoke link**. Guests keep copies they already created.
 
