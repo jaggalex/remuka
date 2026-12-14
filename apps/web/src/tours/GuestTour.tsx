@@ -81,7 +81,7 @@ export function GuestTour({ publicationId }: { publicationId: string }) {
             data.publicationId !== publicationId ||
             !Number.isFinite(expiry) ||
             ![1, 2].includes(data.snapshot.schema) ||
-            data.snapshot.tour.schema !== data.snapshot.schema ||
+            (data.snapshot.tour.schema !== 1 && data.snapshot.tour.schema !== data.snapshot.schema) ||
             !data.snapshot.tour.order.length
           )
             return deny();

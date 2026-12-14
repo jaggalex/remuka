@@ -1,3 +1,4 @@
+import { StickerVisualButton } from "./StickerVisualButton";
 import { Button } from "@remo/ui";
 import { useI18n } from "./i18n";
 import { barContent, BarControl } from "./object-panel/ObjectBar";
@@ -44,6 +45,9 @@ export function StickySheet({
           >
             {target.hasBack ? t("sticky.editBack") : t("sticky.addBack")}
           </Button>
+        </BarControl>
+        <BarControl id="sticky.visual">
+          <StickerVisualButton key={target.id} target={target} actions={actions} mobile />
         </BarControl>
         <BarControl id="more">
           <Button

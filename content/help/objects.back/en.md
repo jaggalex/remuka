@@ -4,6 +4,7 @@ A sticker can hold two sides: a question on the front and an answer on the back.
 
 ## How it works
 
+- If **Illustration** is available, select a sticker with its front showing and click **Illustration**. Choose a drawing or search for an emoji by name. Open **Illustration** again to replace or remove it. When text needs more space, the picture shrinks or hides. Enlarge the sticker or shorten the text to bring it back.
 - Select a sticker and choose **Back side** on its bar. On a one-sided sticker the button says “Add back side”; once a back exists it says “Edit back side”.
 - The back side is edited with the same editor as the front: text size, bold, checklist, links and undo all work as usual.
 - A label above the editor names the side: “Front side”, “Back side · the board shows the question” or “Back side · everyone in the room can see this answer now”.

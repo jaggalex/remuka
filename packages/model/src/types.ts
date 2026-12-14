@@ -204,6 +204,7 @@ export interface Widget extends Rect {
    * Never stored on the widget; `readWidget` drops it and the snapshot calls `sideOf`
    * with the frame state. Absent on one-sided stickers and every other kind.
    */
+  frontVisual?: import("./frontVisual.mjs").FrontVisual;
   side?: "front" | "back";
 
   /** Short caption under a sticker, or the title of a vertical lane label. */

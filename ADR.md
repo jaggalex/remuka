@@ -13227,3 +13227,19 @@ In a one-step timed guest presentation the arrows move between cue starts. Prese
 instant when returning from questions or copying a timed release. Carry only a validated
 relative offset to the new room, alongside its new tour and step IDs. Do not store it
 in the copy or forward the guest capability. Archived questions always open paused.
+
+## ADR-356: Keep sticker illustrations on the front and in its publication boundary
+
+Store one optional frontVisual on a sticky note. Accept only versioned built-in art
+or one RGI emoji. Never resolve a URL or interpret supplied drawing markup. Reuse
+one canvas painter and reserve at most 40% of height after fitting the text.
+The back retains its full area. REMO_STICKER_VISUALS=1 enables authoring independently
+of tours. Turning it off preserves rendering, existing releases and data.
+
+Include this value in front review and only in an approved sticker projection.
+A release with an illustration requires a schema 2 reader even for a schema 1
+route. The route alone determines timing. Unknown art falls back to text in the
+room and blocks publication until a supported illustration is chosen or removed.
+
+Allow one extra direct action on the front sticker bar relative to ADR-300.
+Keep the seven-button limit for other desktop bars and the existing More action.

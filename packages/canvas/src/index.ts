@@ -27,4 +27,5 @@ export * from "./textBlocks";
 export * from "./textLayout";
 export * from "./proposal";
 export * from "./stickyPaint";
+export * from "./stickerVisual";
 export * from "./stickerMotion";

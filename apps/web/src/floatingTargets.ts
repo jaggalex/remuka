@@ -323,6 +323,7 @@ export function noteBarTarget(args: {
     richBlocks: kindOf(widget.type).richBlocks,
     editable: !widget.locked,
     side,
+    frontVisual: widget.frontVisual,
     hasBack: hasBackSide(widget),
   };
 }

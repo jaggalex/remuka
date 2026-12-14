@@ -128,6 +128,24 @@ const url = (link, action) => "/publications/" + link.publicationId + "/" + acti
 const open = (link) => guest("POST", url(link, "open"), { key: link.key });
 
 suite("frozen public tours", () => {
+  it("requires a visual reader for both review and activation of an illustrated untimed route", async () => {
+    const { publish, enable, prepare, doc } = await setup();
+    await enable();
+    const frontVisual = { kind: "art", key: "v1/goal" };
+    doc.getMap("widgets").set("note", {
+      id: "note", type: "sticky_note", parentId: "frame", x: 100, y: 50, width: 50, height: 50, frontVisual,
+    });
+    const headers = { "x-remo-tour-schema": "2" };
+    const input = { ...prepare, includeFrameContents: true };
+    expect((await publish(prepare)).body.snapshot.schema).toBe(1);
+    expect((await publish(input)).body.error).toBe("TOUR_UPGRADE_REQUIRED");
+    const preview = await publish(input, headers);
+    expect(preview.body.snapshot).toMatchObject({ schema: 2, tour: { schema: 1 } });
+    expect(preview.body.snapshot.widgets[1].frontVisual).toEqual(frontVisual);
+    expect((await publish(approve(preview.body))).body.error).toBe("TOUR_UPGRADE_REQUIRED");
+    expect((await publish(approve(preview.body), headers)).status).toBe(201);
+  });
+
   it("rolls back timed issuance without revoking approved links and renews all copy identities", async () => {
     const { publish: legacy, enable, owner, path, doc } = await setup();
     await enable();

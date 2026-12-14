@@ -1,3 +1,4 @@
+import { StickerVisualButton } from "../StickerVisualButton";
 import { Button, Icon, IconButton, Popover, Tooltip } from "@remo/ui";
 import {
   SHAPE_PRESETS,
@@ -401,6 +402,9 @@ export function StickyPanel({
         )}
       </BarControl>
 
+      <BarControl id="sticky.visual">
+        <StickerVisualButton key={target.id} target={target} actions={actions} />
+      </BarControl>
       <BarControl id="more">
         <Tooltip label={t("inspector.moreActions")}>
           <IconButton

@@ -177,6 +177,9 @@ describe.skipIf(!store)("copy a frozen release", () => {
 
   it("creates one private room with fresh IDs, an editable tour and the requested focus", async () => {
     const { run, dest, snapshot, orgId, userId } = await fixture();
+    snapshot.schema = 2;
+    const frontVisual = { kind: "art", key: "v1/rocket" };
+    snapshot.widgets[1].frontVisual = frontVisual;
     snapshot.widgets.push({
       id: randomUUID(), type: "text", parentId: snapshot.widgets[0].id,
       x: 0, y: 0, width: 150, height: 60, content: "Inside the slide",
@@ -211,6 +214,7 @@ describe.skipIf(!store)("copy a frozen release", () => {
       expect(doc.getMap("texts").get(child.id).toString()).toBe("Inside the slide");
       expect(widgets.get(target.widgetId)).toMatchObject({ type: "frame", title: "Overview" });
       expect(widgets.get(point)).toMatchObject({
+        frontVisual,
         type: "sticky_note",
         style: { color: "#ffaa22" },
         rotation: 5,

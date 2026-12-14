@@ -1,3 +1,4 @@
+import { validFrontVisual } from "@remo/model/front-visual";
 import { randomUUID } from "node:crypto";
 import { widgetIdOfTextKey } from "./answer-keys.mjs";
 import { CommandError } from "./command-error.mjs";
@@ -56,6 +57,10 @@ export function buildTourSnapshot(doc, tour, { includeFrameContents = false, rev
       refuse(stepId);
     const id = randomUUID();
     const item = { id, type, parentId, x, y, width, height };
+    if (type === "sticky_note" && raw.frontVisual !== undefined) {
+      if (!validFrontVisual(raw.frontVisual)) refuse(stepId, "TOUR_VISUAL_UNSUPPORTED");
+      item.frontVisual = raw.frontVisual;
+    }
     const color = raw.style?.color;
     if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) item.style = { color };
     if (
@@ -64,9 +69,12 @@ export function buildTourSnapshot(doc, tour, { includeFrameContents = false, rev
     ) {
       item.shapeKind = raw.shapeKind;
     }
-    if (type === "text" || type === "shape") {
+    if (type === "text" || type === "shape" || item.frontVisual) {
       const style = raw.style ?? {};
-      for (const field of ["fillColor", "strokeColor", "textColor"]) {
+      if (item.frontVisual && ["S", "M", "L"].includes(style.stickySize))
+        (item.style ??= {}).stickySize = style.stickySize;
+      const colors = item.frontVisual ? ["fillColor", "textColor"] : ["fillColor", "strokeColor", "textColor"];
+      for (const field of colors) {
         const value = style[field];
         if (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)) (item.style ??= {})[field] = value;
       }
@@ -192,7 +200,7 @@ export function buildTourSnapshot(doc, tour, { includeFrameContents = false, rev
     projectTiming(tour, route, ids, new Map(widgets.map(item => [item.id, item])));
     validateTourCommand({ action: "save", requestId: route.tourId, tour: route });
   }
-  const snapshot = { schema: tour.schema, widgets, tour: route };
+  const snapshot = { schema: widgets.some(w => w.frontVisual) ? 2 : tour.schema, widgets, tour: route };
   if (Buffer.byteLength(JSON.stringify(snapshot)) > maxSize) refuse(undefined, "TOUR_SIZE");
   return snapshot;
 }

@@ -198,6 +198,7 @@ async function prepare(sql, { orgId, boardId, actorId, doc, input, supportsTimin
   const snapshot = buildTourSnapshot(doc, { ...row.body, revision: input.revision }, {
     includeFrameContents: input.includeFrameContents === true, review,
   });
+  requireReader(snapshot.schema, supportsTiming);
   const source = digest(Y.encodeStateAsUpdate(doc));
   const publicationId = randomUUID();
   const expiresAt = new Date(Date.now() + input.days * 86400000).toISOString();
@@ -260,6 +261,7 @@ async function activate(sql, { orgId, boardId, actorId, doc, input, supportsTimi
   )
     throw stale();
   checkPublication(doc, row, supportsTiming);
+  requireReader(row.snapshot.schema, supportsTiming);
   const key = linkKey(seed, input.requestId);
   await sql.query(
     `select remo_close_release(publication_id) from tour_publications
