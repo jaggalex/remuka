@@ -1,4 +1,3 @@
-import { stickerVisualTop } from "@remo/canvas";
 import {
   BACK_TEXT_TOP,
   CARD_RADIUS,
@@ -6,6 +5,7 @@ import {
   groundOfWidget,
   noteFontSizeFor,
   notePadding,
+  stickerVisualLayout,
   textCapFor,
   textFloorFor,
   type Camera,
@@ -109,8 +109,16 @@ export function editorTargetFor({
     .filter((op) => op.insert)
     .map((op) => ({ text: op.insert!, ...op.attributes }));
 
-  const textTop = side === "back" ? BACK_TEXT_TOP :
-    stickerVisualTop({ ...widget, runs }, textCapFor(widget, settings.notes.fontCap), settings.text.fontFamily);
+  const visual = side === "front" && widget.frontVisual
+    ? stickerVisualLayout(
+        { ...widget, runs },
+        textCapFor(widget, settings.notes.fontCap),
+        settings.text.fontFamily,
+        undefined,
+        true,
+      )
+    : null;
+  const textTop = side === "back" ? BACK_TEXT_TOP : (visual?.textTop ?? 0);
   const textHeight = height - textTop;
 
   // The editor must use exactly the size the painter picked, or the caret sits at a
@@ -156,9 +164,9 @@ export function editorTargetFor({
     id: widget.id,
     rect: {
       left: topLeft.left,
-      top: topLeft.top + textTop * camera.zoom,
+      top: topLeft.top + (visual ? 0 : textTop * camera.zoom),
       width: width * camera.zoom,
-      height: textHeight * camera.zoom,
+      height: (visual ? height : textHeight) * camera.zoom,
     },
     delta,
     side,
@@ -172,7 +180,10 @@ export function editorTargetFor({
     // A card is a title and a connector label is a single line: inline marks only.
     richBlocks: kindOf(widget.type).richBlocks,
     fontWeight: widget.style?.fontSize && widget.style.fontSize > 24 ? 700 : 400,
-    fill,
+    // The caption inset can cross the drawing. Keep the border around the
+    // whole sheet and let the canvas show through the editor.
+    fill: visual ? "transparent" : fill,
+    ...(visual ? { captionInset: textTop * camera.zoom } : {}),
     // The caret and the letters must be the painter's ink, never the theme's (ADR-273):
     // a black text on the dark canvas opens as a black editor with its halo colour.
     ink: inkFor(

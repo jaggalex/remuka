@@ -52,6 +52,14 @@ for (const width of [1360, 390]) {
     await expect(button("Remove illustration")).toHaveCount(0);
     if (width === 1360) {
       await button("Launch").click();
+      await canvas.dblclick();
+      const editor = page.locator(".inline-editor");
+      await expect(editor).toBeVisible();
+      await expect(editor).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(editor).toContainText("Launch");
+      await page.screenshot({ path: info.outputPath("editing.png") });
+      await page.mouse.click(1100, 520);
+      await expect(editor).toBeHidden();
       await openBoardMenu(page);
       await page.getByRole("menuitem", { name: /^Export/ }).click();
       const dialog = page.locator(".export-dialog");

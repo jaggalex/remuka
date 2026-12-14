@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { readWidget, type Widget } from "@remo/model";
 import { stickerArtKeys } from "@remo/model/front-visual";
 import art from "./stickerArt.v1.json";
-import { stickerVisualTop } from "./stickerVisual";
+import { stickerVisualLayout } from "./stickerVisual";
 
 const ctx = {
   save() {},
@@ -24,13 +24,36 @@ const base: Widget = {
   content: "Idea",
 };
 
-it("reserves at most 40 percent and gives all space back to long text", () => {
-  const top = (widget: Widget) => stickerVisualTop(widget, 20, "sans-serif", ctx);
-  expect(top(base)).toBe(80);
-  expect(top({ ...base, content: "Text\n".repeat(5) })).toBeLessThan(80);
-  expect(top({ ...base, content: "Text\n".repeat(12) })).toBe(0);
-  expect(top({ ...base, width: 16 })).toBe(0);
-  expect(top({ ...base, type: "shape" })).toBe(0);
+const layout = (widget: Widget) => stickerVisualLayout(widget, 20, "sans-serif", ctx);
+
+it("centres the pair and moves art up for more lines without widening the gap", () => {
+  for (const count of [1, 2, 3]) {
+    const result = layout({ ...base, content: Array(count).fill("Idea").join("\n") })!;
+    const firstLine = (base.height + result.textTop - count * 23) / 2;
+    const leading = result.centerY - result.size / 2;
+    expect(result.size).toBe(72);
+    expect(leading).toBeGreaterThanOrEqual(17);
+    expect(firstLine - leading - result.size).toBeCloseTo(9);
+    expect((leading + firstLine + count * 23) / 2).toBeCloseTo(97);
+  }
+});
+
+it("keeps the gap for explicit vertical alignment", () => {
+  for (const textVAlign of ["top", "bottom"] as const) {
+    const result = layout({ ...base, style: { ...base.style, textVAlign } })!;
+    const firstLine = textVAlign === "top" ? result.textTop + 14 : 200 - 14 - 23;
+    expect(firstLine - result.centerY - result.size / 2).toBeCloseTo(9);
+  }
+});
+
+it("centres standalone artwork and gives priority to longer captions", () => {
+  expect(layout({ ...base, content: "" })?.centerY).toBe(100);
+  const editing = stickerVisualLayout({ ...base, content: "" }, 20, "sans-serif", ctx, true);
+  expect(editing).toEqual(layout(base));
+  expect(layout({ ...base, content: "Text\n".repeat(4) })!.size).toBeLessThan(72);
+  expect(layout({ ...base, content: "Text\n".repeat(12) })).toBeNull();
+  expect(layout({ ...base, width: 16 })).toBeNull();
+  expect(layout({ ...base, type: "shape" })).toBeNull();
 });
 
 it("has art for every built-in key and preserves text on unsupported inputs", () => {
