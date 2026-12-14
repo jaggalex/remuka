@@ -56,6 +56,8 @@ export interface EditorTarget {
   fontSize: number;
   /** Inner padding in screen pixels, matching what the painter draws. */
   padding: number;
+  /** Additional top padding for an illustrated sticker front. */
+  captionInset?: number;
   align: "left" | "center" | "right";
   /** Vertical placement, like a sticky note; cards keep text at the top. */
   vAlign: "top" | "middle" | "bottom";
@@ -470,7 +472,9 @@ export function InlineEditor({
         // Matches the painted metrics (line height is 1.25 of the font) so the caret
         // sits where the drawn text is.
         lineHeight: 1.25,
-        padding,
+        padding: target.captionInset
+          ? [padding + target.captionInset, padding, padding].map((value) => value + "px").join(" ")
+          : padding,
         justifyContent: vAlign === "top" ? "flex-start" : vAlign === "bottom" ? "flex-end" : "center",
         background: fill ?? DEFAULT_EDITOR_SURFACE,
         // The ink of the surface under the object, not the theme's text colour

@@ -13243,3 +13243,15 @@ room and blocks publication until a supported illustration is chosen or removed.
 
 Allow one extra direct action on the front sticker bar relative to ADR-300.
 Keep the seven-button limit for other desktop bars and the existing More action.
+
+## ADR-357: Compose sticker artwork and its caption as one group
+
+For illustrated fronts, measure the caption at the original fit before placing
+the artwork. Use up to 36% of the sheet height for art, reserve a small gap
+and centre the pair slightly above the geometric midpoint. Respect explicit
+top and bottom alignment. Reduce outer whitespace first, then shrink or hide
+the picture. Centre emoji using their ink bounds where the font supplies them.
+
+Share the caption inset with the editor and checklist hit tests. This is a
+renderer change for all views including existing guest snapshots. No stored
+positions, snapshot formats, back sides or unillustrated notes change.
