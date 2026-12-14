@@ -1,3 +1,4 @@
+import { backupImportError } from "./apiBackup";
 import { brandName } from "@remo/brand";
 import { DECK_THEME_BY_ID } from "@remo/deck";
 import {
@@ -137,6 +138,7 @@ export function ExportDialog({
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
+  const [includeTours, setIncludeTours] = useState(true);
   const [includeComments, setIncludeComments] = useState(false);
   /** The room is over the 200 MiB backup limit: the offer, not a dead end (§5.3). */
   const [backupTooLarge, setBackupTooLarge] = useState(false);
@@ -236,6 +238,7 @@ export function ExportDialog({
   const failureText = (failure: unknown) => {
     const code = failure instanceof ApiError ? failure.code : "";
     if (code === "FORBIDDEN") return t("export.forbidden");
+    if (code === "TOUR_OMISSION_UNAVAILABLE") return t("export.noTourOmission");
     if (code === "TOUR_TARGET_MISSING") return t("export.repairTours");
     if (failure instanceof Error && failure.message === "EMPTY_SCOPE") {
       return t("export.emptyScope");
@@ -281,7 +284,7 @@ export function ExportDialog({
       if (format === "backup") {
         // A room over 200 MiB is offered the same backup without pictures (§5.3): the
         // assets keep their metadata and lose their bytes.
-        const result = await api.downloadBackup(boardId, options.withoutImages === true);
+        const result = await api.downloadBackup(boardId, options.withoutImages === true, includeTours);
         operation.signal.throwIfAborted();
         download(result.blob, result.filename);
         setStatus("done");
@@ -487,13 +490,6 @@ export function ExportDialog({
     }
   };
 
-  const importFailureText = (failure: unknown) => {
-    const code = failure instanceof ApiError ? failure.code : "";
-    if (code === "TOO_LARGE") return t("export.importTooLarge");
-    if (code === "BAD_TYPE") return t("export.importBadImage");
-    return t("export.importFailed");
-  };
-
   const confirmImport = async () => {
     if (!pendingImport) return;
     setImportBusy(true);
@@ -507,7 +503,7 @@ export function ExportDialog({
       } catch (failure) {
         const notice = planLimitFrom(failure);
         if (notice) setPlanLimit(notice);
-        setImportError(importFailureText(failure));
+        setImportError(t(backupImportError(failure)));
         setImportBusy(false);
         return;
       }
@@ -639,6 +635,8 @@ export function ExportDialog({
             busy={status === "running"}
             onFormat={chooseFormat}
             onScope={chooseScope}
+            includeTours={includeTours}
+            onTours={setIncludeTours}
             onComments={setIncludeComments}
           />
         )}

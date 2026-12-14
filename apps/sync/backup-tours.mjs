@@ -11,9 +11,10 @@ export function validTourSection(bundle) {
   try {
     const section = bundle.tours;
     if (bundle.version !== 4) return !Object.hasOwn(bundle, "tours");
-    if (section?.schema !== 1 || Object.keys(section).length !== 2 ||
+    if (!section || ![1, 2].includes(section.schema) || Object.keys(section).length !== 2 ||
         !Array.isArray(section.items) || !section.items.length || section.items.length > 20 ||
         !Array.isArray(bundle.assets) || !bundle.widgets || Array.isArray(bundle.widgets)) return false;
+    if (section.items.some(tour => tour?.schema === 2) !== (section.schema === 2)) return false;
     const widgets = new Map(Object.entries(bundle.widgets));
     for (const [key, item] of widgets) {
       if (!key || key !== item?.id || typeof item.type !== "string") return false;
@@ -94,6 +95,21 @@ function remapTour(source, objects, tables) {
       ...cellIds(tables.get(target.frameId), target), frameId: mapped(objects, target.frameId),
     };
     if (step.point) step.point = mapped(objects, step.point);
+    if (source.schema === 2) {
+      const accents = freshIds(sourceStep.accents.map(cue => cue.id));
+      step.accents = sourceStep.accents.map(cue => ({
+        ...cue,
+        id: mapped(accents, cue.id),
+        anchor: cue.anchor?.kind === "widget"
+          ? { kind: "widget", widgetId: mapped(objects, cue.anchor.widgetId) }
+          : cue.anchor,
+      }));
+      step.captions = sourceStep.captions.map(cue => ({
+        ...cue,
+        id: randomUUID(),
+        ...(cue.linkedAccentId ? { linkedAccentId: mapped(accents, cue.linkedAccentId) } : {}),
+      }));
+    }
     byId[step.stepId] = step;
   }
   return {
@@ -153,6 +169,6 @@ export function remapTourBackup(bundle) {
   return {
     ...bundle, widgets, texts, textDeltas, meta, kanbans, comments,
     presentation: (bundle.presentation ?? []).map((id) => mapped(objects, id)),
-    tours: { schema: 1, items: bundle.tours.items.map((tour) => remapTour(tour, objects, tables)) },
+    tours: { schema: bundle.tours.schema, items: bundle.tours.items.map((tour) => remapTour(tour, objects, tables)) },
   };
 }

@@ -6,6 +6,7 @@ import type { GuestSnapshot } from "./GuestCanvas";
 export interface FeedbackThread {
   threadId: string;
   stepId: string;
+  offsetMs: number | null;
   stepTitle: string;
   stepNumber: number;
   publicationId: string;

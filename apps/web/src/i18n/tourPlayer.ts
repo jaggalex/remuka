@@ -1,5 +1,9 @@
 export const enTourPlayer = {
+  "tour.player.seek": "Tour position",
+  "tour.player.skipAccent": "Skip accent",
   "tour.player.previous": "Previous step",
+  "tour.player.previousCue": "Previous moment",
+  "tour.player.nextCue": "Next moment",
   "tour.player.next": "Next step",
   "tour.player.pause": "Pause",
   "tour.player.resume": "Resume",
@@ -14,7 +18,11 @@ export const enTourPlayer = {
   "tour.player.paused": "Paused",
 };
 export const ruTourPlayer = {
+  "tour.player.seek": "Позиция показа",
+  "tour.player.skipAccent": "Пропустить акцент",
   "tour.player.previous": "Предыдущий шаг",
+  "tour.player.previousCue": "Предыдущий фрагмент",
+  "tour.player.nextCue": "Следующий фрагмент",
   "tour.player.next": "Следующий шаг",
   "tour.player.pause": "Пауза",
   "tour.player.resume": "Продолжить",

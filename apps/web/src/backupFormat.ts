@@ -71,7 +71,7 @@ export interface BoardBackup {
    * (or none at all). A file is restored by the server when it can re-process the bytes.
    */
   assets?: BackupAsset[];
-  tours?: { schema: 1; items: unknown[] };
+  tours?: { schema: 1 | 2; items: unknown[] };
 }
 
 export class BackupError extends Error {
@@ -202,7 +202,7 @@ export async function verifyBoardBackup(bundle: unknown): Promise<BoardBackup> {
     throw new BackupError("VERSION");
   }
   if (version === 4) {
-    if (!Array.isArray(candidate.assets) || candidate.tours?.schema !== 1 ||
+    if (!Array.isArray(candidate.assets) || (candidate.tours?.schema !== 1 && candidate.tours?.schema !== 2) ||
         !Array.isArray(candidate.tours.items) || !candidate.tours.items.length) throw new BackupError("SHAPE");
   } else if ("tours" in candidate) {
     throw new BackupError("VERSION");

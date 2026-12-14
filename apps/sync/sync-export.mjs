@@ -14,7 +14,7 @@ import { applyBoardBackup, assetOutcome } from "./backup-restore.mjs";
 import { Y } from "./y.mjs";
 import { listTours } from "./pg/tours.mjs";
 import { remapTourBackup, validTourSection } from "./backup-tours.mjs";
-import { importTourBackup } from "./backup-tour-import.mjs";
+import { importTourBackup, requireTourRestoreSupport } from "./backup-tour-import.mjs";
 import { CommandError } from "./command-error.mjs";
 
 /**
@@ -204,7 +204,8 @@ export function createExportRoutes({
       // Two passes over one state: the first names the files the document uses, the
       // second carries their bytes. Reading ids from the finished bundle means the
       // archive can never name a file the widgets do not.
-      const tours = store.pool && orgId ? await listTours(store, orgId, boardId) : [];
+      const omitTours = url.searchParams.get("tours") === "none";
+      const tours = !omitTours && store.pool && orgId ? await listTours(store, orgId, boardId) : [];
       const draft = buildBoardBackup({ state, boardId, title, comments, tours });
       if (!validTourSection(draft)) {
         response.writeHead(422, { "Content-Type": "application/json" });
@@ -269,6 +270,7 @@ export function createExportRoutes({
       response.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": backupDisposition(title),
+        ...(omitTours ? { "X-Remo-Backup-Tours": "none" } : {}),
       });
       response.end(body);
       return true;
@@ -316,7 +318,15 @@ export function createExportRoutes({
         return true;
       }
 
+      const supportsTiming = request.headers?.["x-remo-tour-schema"] === "2";
       if (bundle.version === 4) {
+        try {
+          await requireTourRestoreSupport(store.pool, orgId, boardId, bundle, supportsTiming);
+        } catch (error) {
+          response.writeHead(error instanceof CommandError ? error.status : 503, { "Content-Type": "application/json" });
+          response.end(JSON.stringify({ error: error instanceof CommandError ? error.code : "NOT_PERSISTED" }));
+          return true;
+        }
         try {
           bundle = remapTourBackup(bundle);
         } catch {
@@ -429,7 +439,7 @@ export function createExportRoutes({
       if (bundle.version === 4) {
         try {
           applied = await importTourBackup({
-            store, boardId, orgId, actorId, doc, bundle, fileIds, finish,
+            store, boardId, orgId, actorId, doc, bundle, fileIds, finish, supportsTiming,
             getAccess: () => boardAccessForRequest(request, boardId),
           });
         } catch (error) {

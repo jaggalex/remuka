@@ -73,7 +73,7 @@ describe("CORS during the move", () => {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
       "Access-Control-Allow-Headers":
-        "Content-Type, If-Match, Idempotency-Key, Authorization, X-CSRF-Token",
+        "Content-Type, If-Match, Idempotency-Key, Authorization, X-CSRF-Token, X-Remo-Tour-Schema",
     });
   });
 });

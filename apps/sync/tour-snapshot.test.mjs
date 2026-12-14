@@ -113,3 +113,41 @@ it("expands only opted-in step frames and remaps internal diagram links", () => 
   expect(edge.start).toEqual({ item: shape.id, side: "left" });
   expect(edge.end).toEqual({ item: note.id });
 });
+
+it("maps only projected timed references, including linked captions and internal edges", () => {
+  const { doc, tour, widgets, steps } = room();
+  const { stepId } = steps[0];
+  const id = randomUUID();
+  const caption = randomUUID();
+  const span = { startMs: 1000, endMs: 1500 };
+  const anchor = { kind: "widget", widgetId: "PRIVATE_NOTE" };
+  const step = {
+    stepId, title: "Visit", caption: "", durationMs: 1700, target: { kind: "widget", widgetId: "PRIVATE_FRAME" },
+    accents: [{ id, ...span, effect: "reveal", anchor }],
+    captions: [{ id: caption, ...span, text: "Hi", linkedAccentId: id }],
+  };
+  Object.assign(tour, { schema: 2, order: [stepId], byId: { [stepId]: step } });
+  const build = () => buildTourSnapshot(doc, tour, { includeFrameContents: true });
+  expect(() => buildTourSnapshot(doc, tour)).toThrowError(expect.objectContaining({ stepId }));
+  widgets.set("PRIVATE_B", { ...widgets.get("PRIVATE_NOTE"), id: "PRIVATE_B", content: "B" });
+  widgets.set("PRIVATE_EDGE", { id: "PRIVATE_EDGE", type: "connector", parentId: "PRIVATE_FRAME",
+    start: { item: "PRIVATE_NOTE" }, end: { item: "PRIVATE_B" } });
+  for (const type of ["sticky_note", "connector"]) {
+    if (type === "connector") Object.assign(anchor, { widgetId: "PRIVATE_EDGE" });
+    const release = build();
+    const published = release.tour.byId[release.tour.order[0]];
+    expect(release.schema).toBe(2);
+    expect(published.accents[0].anchor.widgetId).toBe(release.widgets.find(w => w.type === type).id);
+    expect(published.captions[0].linkedAccentId).toBe(published.accents[0].id);
+    for (const key of ["PRIVATE_", stepId, tour.tourId, id, caption]) expect(JSON.stringify(release)).not.toContain(key);
+  }
+  widgets.set("PRIVATE_B", { ...widgets.get("PRIVATE_B"), parentId: null });
+  expect(build).toThrow();
+  anchor.widgetId = "PRIVATE_B";
+  expect(build).toThrow();
+  step.accents[0].effect = "dim";
+  step.accents[0].anchor = { kind: "region", x: 0, y: 0, w: 0.5, h: 0.5 };
+  expect(build().widgets).toHaveLength(2);
+  expect(() => buildTourSnapshot(doc, tour)).toThrow();
+  doc.destroy();
+});

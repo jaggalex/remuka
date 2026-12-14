@@ -292,3 +292,39 @@
   cursor: pointer;
   font: var(--type-action-emphasis);
 }
+
+.ta-attention summary {
+  cursor: pointer;
+  padding-block: var(--space-2);
+}
+.ta-attention .ta-options {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.rm-recorder .rm-tour-surface { cursor: crosshair; }
+.rm-recorder .tr-controls {
+  padding: var(--space-3);
+  gap: var(--space-2);
+  max-height: 55dvh;
+  overflow: auto;
+  pointer-events: auto;
+  font-variant-numeric: tabular-nums;
+}
+.tr-controls .ta-strip {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.tr-controls .ta-strip > * { max-width: 100%; min-width: 0; }
+.tr-controls .ta-strip strong { font: var(--type-action-strong); }
+.tr-controls [role=status] { color: var(--text-secondary); }
+
+@media (max-width: 560px) {
+  .tr-controls .tr-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-1);
+  }
+  .tr-actions > :last-child { grid-column: 2; }
+}

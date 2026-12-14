@@ -112,7 +112,7 @@ export function buildBoardBackup({
     presentation,
     comments,
     assets,
-    ...(tours.length ? { tours: { schema: 1, items: tours } } : {}),
+    ...(tours.length ? { tours: { schema: tours.some(tour => tour.schema === 2) ? 2 : 1, items: tours } } : {}),
   };
   const widgetList = Object.values(widgets);
   const counts = {

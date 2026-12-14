@@ -15,6 +15,8 @@ import { TourPlayer } from "./TourPlayer";
 export interface PlayingTour {
   tour: Tour;
   startId?: string;
+  startOffsetMs?: number;
+  startPaused?: boolean;
 }
 
 async function copyStepLink(tour: Tour, stepId: string) {
@@ -28,6 +30,7 @@ async function copyStepLink(tour: Tour, stepId: string) {
 
 interface Props {
   board: BoardDocument;
+  onVisibility: (hidden: ReadonlySet<string> | null) => void;
   widgets: Widget[];
   camera: Camera;
   setCamera: (camera: Camera) => void;
@@ -42,6 +45,7 @@ interface Props {
 
 export function TourLayer({
   board,
+  onVisibility,
   widgets,
   camera,
   setCamera,
@@ -62,8 +66,12 @@ export function TourLayer({
   useEffect(() => {
     if (!link || !ready || status !== "ready") return;
     const tour = tours.find((item) => item.tourId === link);
-    const startId = new URLSearchParams(location.search).get("step") ?? undefined;
-    if (tour && tour.order.length && (!startId || tour.order.includes(startId))) play({ tour, startId });
+    const params = new URLSearchParams(location.search);
+    const startId = params.get("step") ?? undefined;
+    const at = Number(params.get("atMs") ?? NaN);
+    const startOffsetMs = tour?.schema === 2 && startId && Number.isInteger(at) && at >= 0 &&
+      at < (tour.byId[startId]?.durationMs ?? 0) ? at : undefined;
+    if (tour && tour.order.length && (!startId || tour.order.includes(startId))) play({ tour, startId, startOffsetMs });
     else setMissing(true);
     setLink(null);
   }, [link, ready, status, tours, play]);
@@ -97,7 +105,7 @@ export function TourLayer({
     <>
       {editing && (
         <div hidden={!visible || Boolean(playing)}>
-          <TourEditor
+          <TourEditor camera={camera} viewport={viewport} visible={visible && !playing}
             board={board}
             widgets={widgets}
             selectedIds={selectedIds}
@@ -115,9 +123,9 @@ export function TourLayer({
             onDelete={access.remove}
             onReload={reload}
             onLink={copyStepLink}
-            onPlay={(tour, startId) => {
+            onPlay={(tour, startId, startOffsetMs?: number, autoplay?: boolean) => {
               previousFocus.current = document.activeElement as HTMLElement;
-              play({ tour, startId });
+              play({ tour, startId, startOffsetMs, startPaused: autoplay ? false : undefined });
             }}
             onClose={closeEditor}
           />
@@ -126,6 +134,7 @@ export function TourLayer({
       {playing && (
         <TourPlayer
           {...playing}
+          onVisibility={onVisibility}
           board={board}
           widgets={widgets}
           camera={camera}

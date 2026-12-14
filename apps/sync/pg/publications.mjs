@@ -4,6 +4,8 @@ import { CommandError } from "../command-error.mjs";
 import { accessForBoard } from "../iam-http.mjs";
 import { feedbackCommand } from "./tour-feedback.mjs";
 import { copyPublication } from "../tour-copy.mjs";
+import { publicTimingEnabled } from "./tours.mjs";
+import { reviewTour } from "../tour-review.mjs";
 import { buildTourSnapshot } from "../tour-snapshot.mjs";
 import { Y } from "../y.mjs";
 import { insertCommandRun } from "./commands.mjs";
@@ -170,14 +172,28 @@ async function changePolicy(sql, orgId, enabled) {
   return { enabled };
 }
 
-async function prepare(sql, { orgId, boardId, actorId, doc, input }) {
+function requireReader(schema, supportsTiming) {
+  if (schema === 2 && !supportsTiming)
+    throw new CommandError("TOUR_UPGRADE_REQUIRED", "update client to review timed tours", 409);
+}
+
+function checkPublication(doc, row, supportsTiming) {
+  requireReader(row.body.schema, supportsTiming);
+  if (row.body.schema !== 2) return;
+  if (!publicTimingEnabled()) throw new CommandError("TOUR_TIMING_DISABLED", "timed publishing disabled", 403);
+  const issue = reviewTour(doc, row.body, row.review_basis).issues[0];
+  if (issue) throw Object.assign(new CommandError("TOUR_REVIEW_REQUIRED", "review the step", 409), { stepId: issue.stepId });
+}
+
+async function prepare(sql, { orgId, boardId, actorId, doc, input, supportsTiming }) {
   const {
     rows: [row],
   } = await sql.query(
-    "select body from board_tours where org_id=$1 and board_id=$2 and tour_id=$3 and revision=$4",
+    "select body, review_basis from board_tours where org_id=$1 and board_id=$2 and tour_id=$3 and revision=$4",
     [orgId, boardId, input.tourId, input.revision],
   );
   if (!row?.body) throw stale();
+  checkPublication(doc, row, supportsTiming);
   const review = { omitted: 0 };
   const snapshot = buildTourSnapshot(doc, { ...row.body, revision: input.revision }, {
     includeFrameContents: input.includeFrameContents === true, review,
@@ -227,11 +243,11 @@ function linkKey(seed, requestId) {
   return createHash("sha256").update(seed).update(requestId).digest("base64url");
 }
 
-async function activate(sql, { orgId, boardId, actorId, doc, input }, seed) {
+async function activate(sql, { orgId, boardId, actorId, doc, input, supportsTiming }, seed) {
   const {
     rows: [row],
   } = await sql.query(
-    `select p.* from tour_publications p join board_tours t using(org_id,board_id,tour_id,revision)
+    `select p.*, t.body, t.review_basis from tour_publications p join board_tours t using(org_id,board_id,tour_id,revision)
       where p.org_id=$1 and p.board_id=$2 and p.actor_id=$3 and p.publication_id=$4
         and p.state='ready' and p.prepared_until>clock_timestamp() and t.body is not null for update of p`,
     [orgId, boardId, actorId, input.publicationId],
@@ -243,6 +259,7 @@ async function activate(sql, { orgId, boardId, actorId, doc, input }, seed) {
     digest(Y.encodeStateAsUpdate(doc)) !== row.source_hash
   )
     throw stale();
+  checkPublication(doc, row, supportsTiming);
   const key = linkKey(seed, input.requestId);
   await sql.query(
     `select remo_close_release(publication_id) from tour_publications
@@ -256,7 +273,7 @@ async function activate(sql, { orgId, boardId, actorId, doc, input }, seed) {
   return { publicationId: input.publicationId, key };
 }
 
-async function replay(sql, { orgId, boardId, actorId, input }, result) {
+async function replay(sql, { orgId, boardId, actorId, input, supportsTiming }, result) {
   if (input.action === "policy") return { enabled: input.enabled };
   if (input.action === "revoke") return { ok: true };
   const {
@@ -267,6 +284,7 @@ async function replay(sql, { orgId, boardId, actorId, input }, result) {
     [orgId, boardId, actorId, result.publicationId],
   );
   if (!row) throw stale();
+  requireReader(row.snapshot.schema, supportsTiming);
   if (input.action === "prepare") return { ...guestView(row), hash: row.snapshot_hash, ...(result.omitted ? { omitted: result.omitted } : {}) };
   const key = linkKey(result.seed, input.requestId);
   if (digest(key) !== row.key_hash) throw stale();

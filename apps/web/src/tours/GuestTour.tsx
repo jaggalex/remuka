@@ -80,7 +80,8 @@ export function GuestTour({ publicationId }: { publicationId: string }) {
           if (
             data.publicationId !== publicationId ||
             !Number.isFinite(expiry) ||
-            data.snapshot.schema !== 1 ||
+            ![1, 2].includes(data.snapshot.schema) ||
+            data.snapshot.tour.schema !== data.snapshot.schema ||
             !data.snapshot.tour.order.length
           )
             return deny();
@@ -152,6 +153,8 @@ function Experience({
   const valid = tour.order.includes(start);
   const [playing, setPlaying] = useState(valid);
   const [feedback, setFeedback] = useState<"ask" | "list">();
+  const [ended, setEnded] = useState(false);
+  const [offsetMs, setOffset] = useState<number>();
   const [copying, setCopying] = useState(false);
   const [stepId, setStepId] = useState(valid ? start : tour.order[0]!);
   const requests = useRef(new Map<string, string>());
@@ -166,7 +169,7 @@ function Experience({
     return (
       <FeedbackPanel
         path={path}
-        guest={{ secret, snapshot, stepId, ask: feedback === "ask" }}
+        guest={{ secret, snapshot, stepId, offsetMs, ask: feedback === "ask" }}
         onClose={() => setFeedback(undefined)}
       />
     );
@@ -177,17 +180,25 @@ function Experience({
         path={path}
         secret={secret}
         stepId={stepId}
+        offsetMs={tour.schema === 2 ? offsetMs : undefined}
         requests={requests.current}
         onBack={() => setCopying(false)}
         onDeny={onDeny}
       />
     );
 
-  const copy = allowCopy && (
-    <Button icon="copy" onClick={() => setCopying(true)}>
-      {t("tg.copy")}
-    </Button>
-  );
+  const copy = (before?: () => void) =>
+    allowCopy && (
+      <Button
+        icon="copy"
+        onClick={() => {
+          before?.();
+          setCopying(true);
+        }}
+      >
+        {t("tg.copy")}
+      </Button>
+    );
   if (playing)
     return (
       <GuestCanvas
@@ -195,23 +206,50 @@ function Experience({
         snapshot={snapshot}
         play={{
           startId: stepId,
+          startOffsetMs: offsetMs,
+          startEnded: ended,
           onStep: remember,
-          onClose: () => setPlaying(false),
-          action: (copy || release.allowFeedback) && (
-            <div className="guest-action">
-              {release.allowFeedback && (
-                <Button icon="comment" onClick={() => setFeedback("ask")}>
-                  {t("tf.ask")}
-                </Button>
-              )}
-              {copy}
-            </div>
-          ),
+          onClose: () => {
+            setPlaying(false);
+            setOffset(undefined);
+            setEnded(false);
+          },
+          action: (capture) => {
+            const rememberTime = () => {
+              const moment = capture();
+              remember(moment.stepId);
+              setOffset(moment.offsetMs);
+              setEnded(moment.ended);
+            };
+            return (
+              (allowCopy || release.allowFeedback) && (
+                <div className="guest-action">
+                  {release.allowFeedback && (
+                    <Button
+                      icon="comment"
+                      onClick={() => {
+                        rememberTime();
+                        setFeedback("ask");
+                      }}
+                    >
+                      {t("tf.ask")}
+                    </Button>
+                  )}
+                  {copy(rememberTime)}
+                </div>
+              )
+            );
+          },
         }}
       />
     );
 
-  const seconds = tour.order.reduce((sum, id) => sum + tour.byId[id]!.seconds, 0);
+  const seconds = Math.ceil(
+    tour.order.reduce(
+      (sum, id) => sum + (tour.schema === 2 ? tour.byId[id]!.durationMs : tour.byId[id]!.seconds * 1000),
+      0,
+    ) / 1000,
+  );
   const duration = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   const resume = stepId !== tour.order[0];
   return (
@@ -226,7 +264,7 @@ function Experience({
         <Button variant="primary" icon="play" onClick={() => setPlaying(true)}>
           {resume ? t("tg.resume", { number: tour.order.indexOf(stepId) + 1 }) : t("tg.start")}
         </Button>
-        {copy}
+        {copy()}
       </div>
       {release.allowFeedback && (
         <Button variant="ghost" icon="comment" onClick={() => setFeedback("list")}>

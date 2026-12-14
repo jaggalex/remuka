@@ -6,6 +6,7 @@ import { orgCapabilitiesFor } from "./iam.mjs";
 import { insertCurrentAddress } from "./pg/room-addresses.mjs";
 import { projectBoard } from "./project.mjs";
 import { currentTenant } from "./tenant.mjs";
+import { reviewTour } from "./tour-review.mjs";
 import { buildTourSnapshot } from "./tour-snapshot.mjs";
 import { Y } from "./y.mjs";
 
@@ -25,7 +26,8 @@ function materialize(snapshot) {
       doc.getMap("widgets").set(item.id, item);
       doc.getMap("texts").set(item.id, new Y.Text(item.title ?? item.content ?? ""));
     }
-    return { tour, state: Buffer.from(Y.encodeStateAsUpdate(doc)), rows: projectBoard(doc).widgets };
+    const basis = tour.schema === 2 ? reviewTour(doc, tour).basis : {};
+    return { tour, basis, state: Buffer.from(Y.encodeStateAsUpdate(doc)), rows: projectBoard(doc).widgets };
   } finally {
     frozen.destroy();
     doc.destroy();
@@ -79,7 +81,7 @@ async function createCopy(store, input, snapshot, index) {
     rows: [team],
   } = await sql.query("select id from teams where org_id=$1 order by name, id limit 1 for share", [orgId]);
   if (!team) throw new CommandError("TEAM_REQUIRED", "create a team first");
-  const { tour, state, rows } = materialize(snapshot);
+  const { tour, basis, state, rows } = materialize(snapshot);
   const { revision, ...body } = tour;
   const { title, tourId } = tour;
   const stepId = tour.order[index];
@@ -91,12 +93,13 @@ async function createCopy(store, input, snapshot, index) {
   );
   const slug = await insertCurrentAddress(sql, { boardId, title });
   await store.upsertWidgets(sql, boardId, rows);
-  await sql.query("insert into board_tours (org_id,board_id,tour_id,revision,body) values ($1,$2,$3,$4,$5)", [
+  await sql.query("insert into board_tours (org_id,board_id,tour_id,revision,body,review_basis) values ($1,$2,$3,$4,$5,$6)", [
     orgId,
     boardId,
     tourId,
     revision,
     body,
+    basis,
   ]);
   await sql.query(
     `insert into tour_copy_receipts (org_id,actor_id,request_id,payload_hash,board_id,tour_id,step_id)
@@ -125,7 +128,7 @@ export async function copyPublication(input) {
     throw new CommandError("BAD_INPUT", "expected organization and request ids");
   }
   const { snapshot } = publication;
-  if (snapshot?.schema !== 1) throw unavailable();
+  if (snapshot?.schema !== 1 && !(snapshot?.schema === 2 && process.env.REMO_TOUR_TIMING === "1")) throw unavailable();
   const index = stepId == null ? 0 : snapshot.tour.order.indexOf(stepId);
   if (!snapshot.tour.order[index]) throw new CommandError("BAD_INPUT", "unknown public step");
   const sql = store.pool;

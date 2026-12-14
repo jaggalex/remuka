@@ -129,10 +129,11 @@ afterAll(async () => {
 
 function client() {
   let cookie = "";
-  return async (method, path, { json, form } = {}) => {
+  return async (method, path, { json, form, headers } = {}) => {
     const response = await fetch(`${base}${path}`, {
       method,
       headers: {
+        ...headers,
         ...(json ? { "Content-Type": "application/json" } : {}),
         ...(cookie ? { Cookie: cookie } : {}),
       },
@@ -282,6 +283,56 @@ suite("backup import with images (ADR-249 §5.3)", () => {
 });
 
 suite("recorded tours in a room backup (ADR-345)", () => {
+  it("rebases timed references on import before any edits and offers a board-only escape hatch", async () => {
+    vi.stubEnv("REMO_TOUR_TIMING", "1");
+    try {
+      const from = await account("time-source");
+      const to = await account("time-dest");
+      const source = await boardOf(from.api, from.orgId, "Story");
+      const dest = await boardOf(to.api, to.orgId, "Copy");
+      const input = "/boards/" + source, output = "/boards/" + dest;
+      const doc = await store.withTenant(from.orgId, () => store.roomDocument(source));
+      const id = randomUUID();
+      doc.getMap("widgets").set(id, { id, type: "sticky_note", x: 10, y: 20, width: 111, height: 90 });
+      doc.getMap("texts").set(id, new Y.Text("First"));
+      const stepId = randomUUID();
+      const range = { startMs: 500, endMs: 1500 };
+      const accent = { ...range, id: randomUUID(), effect: "outline", anchor: { kind: "widget", widgetId: id } };
+      const caption = { ...range, id: randomUUID(), linkedAccentId: accent.id, text: "Look here" };
+      const step = { stepId, target: { kind: "overview" }, durationMs: 3000,
+        title: "", caption: "", accents: [accent], captions: [caption] };
+      const tour = { schema: 2, title: "Timed", revision: null, tourId: randomUUID(), locale: "en",
+        goal: "", order: [stepId], byId: { [stepId]: step } };
+      const timing = { "X-Remo-Tour-Schema": "2" };
+      const save = { action: "save", requestId: randomUUID(), tour };
+      expect((await from.api("POST", input + "/tours", { json: save, headers: timing })).status).toBe(200);
+      const bundle = (await from.api("GET", input + "/backup")).body;
+      expect(bundle.tours.schema).toBe(2);
+      expect(JSON.stringify(bundle)).not.toContain("review_basis");
+      const restore = await to.api("POST", output + "/backup/import", { json: bundle, headers: timing });
+      expect(restore.status, JSON.stringify(restore.body)).toBe(200);
+      const live = await store.withTenant(to.orgId, () => store.roomDocument(dest));
+      const [newId] = live.getMap("widgets").keys();
+      expect(newId).not.toBe(id);
+      live.getMap("texts").get(newId).insert(0, "Changed ");
+      const { tours: [copy], reviews } = (await to.api("GET", output + "/tours", { headers: timing })).body;
+      const next = copy.byId[copy.order[0]];
+      expect(next.accents[0].id).not.toBe(accent.id);
+      expect(next.captions[0].id).not.toBe(caption.id);
+      expect(next.captions[0].linkedAccentId).toBe(next.accents[0].id);
+      expect(next.accents[0].anchor.widgetId).toBe(newId);
+      expect(reviews[copy.tourId]).toMatchObject([{ status: "changed", accentId: next.accents[0].id }]);
+      doc.getMap("widgets").delete(id);
+      expect((await from.api("GET", input + "/backup")).status).toBe(422);
+      const boardOnly = await from.api("GET", input + "/backup?assets=none&tours=none");
+      expect(boardOnly.headers.get("x-remo-backup-tours")).toBe("none");
+      expect(boardOnly.body).not.toHaveProperty("tours");
+      expect(verifyBoardBackup(boardOnly.body)).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("checks the entire archive before replacement, then rekeys repeated targets and commits with audit", async () => {
     const from = await account("tours-source");
     const to = await account("tours-destination");

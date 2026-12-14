@@ -39,6 +39,7 @@ export function PresentationLayer({
   panelOpen,
   onPanelOpen,
   onPresentingChange,
+  onTourVisibility,
   onExport,
 }: {
   board: BoardDocument;
@@ -55,6 +56,7 @@ export function PresentationLayer({
   onPanelOpen: (value: boolean) => void;
   /** Tells the canvas to hide state marks that are not content (ADR-193). */
   onPresentingChange: (presenting: boolean) => void;
+  onTourVisibility: (hidden: ReadonlySet<string> | null) => void;
   /** Opens the export dialog; the deck PDF scope is a separate follow-up. */
   onExport?: () => void;
 }) {
@@ -351,7 +353,7 @@ export function PresentationLayer({
         </div>
       )}
 
-      {allowTours && <TourLayer board={board} widgets={widgets} camera={camera} viewport={viewport}
+      {allowTours && <TourLayer onVisibility={onTourVisibility} board={board} widgets={widgets} camera={camera} viewport={viewport}
         setCamera={setCamera} selectedIds={selectedIds} editing={tourOpen} visible={panelOpen}
         closeEditor={() => setTourOpen(false)} playing={playing} play={play} />}
       {presentation.panelOpen && !(tourOpen && allowTours) && !playing && (

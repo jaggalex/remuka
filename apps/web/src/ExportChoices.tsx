@@ -347,6 +347,8 @@ export function ExportOrdinaryBody({
   deckSlides,
   deckFormat,
   includeComments,
+  includeTours,
+  onTours,
   busy,
   onFormat,
   onScope,
@@ -365,6 +367,8 @@ export function ExportOrdinaryBody({
   deckSlides: number;
   deckFormat: string;
   includeComments: boolean;
+  includeTours: boolean;
+  onTours: (checked: boolean) => void;
   busy: boolean;
   onFormat: (format: ExportFormat) => void;
   onScope: (scope: ExportScope) => void;
@@ -387,7 +391,11 @@ export function ExportOrdinaryBody({
         />
       </section>
       {format === "backup" ? (
-        <p className="export-note export-backup-note">{t("export.backupWholeBoard")}</p>
+        <section className="export-section">
+          <p className="export-note export-backup-note">{t("export.backupWholeBoard")}</p>
+          <Checkbox label={t("export.includeTours")} checked={includeTours} disabled={busy}
+            onChange={event => onTours(event.target.checked)} />
+        </section>
       ) : (
         <section className="export-section">
           <h3>{t("export.scopeTitle")}</h3>

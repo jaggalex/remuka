@@ -2220,6 +2220,8 @@ create table if not exists board_tours (
   created_at timestamptz not null default now(),
   primary key (org_id, board_id, tour_id)
 );
+-- ADR-350. Private dependency fingerprints for the editor, never part of route JSON.
+alter table board_tours add column if not exists review_basis jsonb not null default '{}';
 create index if not exists board_tours_board_idx on board_tours (board_id);
 
 do $$
@@ -2317,6 +2319,7 @@ create table if not exists tour_feedback (
   foreign key (org_id,publication_id) references tour_publications(org_id,publication_id) on delete cascade,
   unique (org_id,publication_id,thread_id)
 );
+alter table tour_feedback add column if not exists offset_ms integer check (offset_ms >= 0 and offset_ms < 120000);
 alter table tour_feedback add column if not exists guest_expires_at timestamptz not null default (now()+interval '24 hours');
 create index if not exists tour_feedback_session on tour_feedback(guest_expires_at);
 create index if not exists tour_feedback_owner on tour_feedback(org_id,updated_at desc,thread_id);
@@ -2454,5 +2457,5 @@ begin
   end if;
 end $$;
 
-insert into schema_meta (id, version) values (1, 57)
+insert into schema_meta (id, version) values (1, 59)
 on conflict (id) do update set version = excluded.version, updated_at = now();

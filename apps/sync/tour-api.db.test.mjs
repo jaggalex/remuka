@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { buildBoardBackup } from "./backup.mjs";
+import { remapTourBackup } from "./backup-tours.mjs";
+import { importTourBackup } from "./backup-tour-import.mjs";
 import { handleIam } from "./iam-api.mjs";
 import { testDatabaseStore } from "./test-db.mjs";
 import { once } from "node:events";
@@ -49,10 +52,10 @@ afterAll(async () => {
 
 function client() {
   let cookie = "";
-  const request = async (method, path, body) => {
+  const request = async (method, path, body, headers = {}) => {
     const response = await fetch(base + path, {
       method, body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json", Cookie: cookie },
+      headers: { "Content-Type": "application/json", Cookie: cookie, ...headers },
     });
     cookie = response.headers.get("set-cookie")?.split(";")[0] ?? cookie;
     return { status: response.status, body: await response.json() };
@@ -335,5 +338,132 @@ suite("human review of a private tour proposal (ADR-348)", () => {
     const result = await task({ action: "accept", taskId, digest: saved.body.proposal.digest, requestId: randomUUID() });
     expect(result.status).toBe(409);
     expect((await list()).body.tours).toEqual([current.body.tour]);
+  });
+});
+
+suite("timed tours and private review state (ADR-350)", () => {
+  it("rolls back a checked revision if the document changes while the command awaits its audit", async () => {
+    const { owner, endpoint, doc, list } = await room();
+    const tour = draft();
+    tour.schema = 2;
+    for (const step of Object.values(tour.byId)) {
+      delete step.seconds;
+      Object.assign(step, { durationMs: 15000, accents: [], captions: [] });
+    }
+    const request = save(tour);
+    const send = () => owner.api("POST", endpoint, request, { "x-remo-tour-schema": "2" });
+    const record = store.recordAudit.bind(store);
+    vi.stubEnv("REMO_TOUR_TIMING", "1");
+    const spy = vi.spyOn(store, "recordAudit").mockImplementationOnce(async (audit) => {
+      await record(audit);
+      const widgets = doc.getMap("widgets");
+      widgets.set("frame", { ...widgets.get("frame"), title: "Concurrent edit" });
+    });
+    try {
+      expect((await send()).status).toBe(409);
+      expect((await list()).body.tours).toEqual([]);
+      expect((await send()).status).toBe(200);
+    } finally {
+      spy.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("blocks stale restore clients under the board lock even if only the destination has timed tours", async () => {
+    const { owner, endpoint, doc, boardId } = await room();
+    const headers = { "x-remo-tour-schema": "2" };
+    const tour = { ...draft(), schema: 2, order: [], byId: {} };
+    const bundle = remapTourBackup(buildBoardBackup({
+      state: Y.encodeStateAsUpdate(doc), boardId, tours: [{ ...draft(), revision: randomUUID() }],
+    }));
+    const finish = vi.fn();
+    const restore = supportsTiming => importTourBackup({
+      store, boardId, orgId: owner.orgId, actorId: owner.userId, doc, bundle, fileIds: new Map(), finish, supportsTiming,
+      getAccess: async () => ({
+        session: { user: { id: owner.userId } }, resolved: { access: { capabilities: ["board.edit"] } },
+      }),
+    });
+    vi.stubEnv("REMO_TOUR_TIMING", "1");
+    try {
+      const { body: saved } = await owner.api("POST", endpoint, save(tour), headers);
+      expect(saved.tour.schema).toBe(2);
+      const before = Y.encodeStateAsUpdate(doc);
+      await expect(restore(false)).rejects.toMatchObject({ code: "TOUR_UPGRADE_REQUIRED" });
+      vi.stubEnv("REMO_TOUR_TIMING", "0");
+      await expect(restore(true)).rejects.toMatchObject({ code: "TOUR_TIMING_DISABLED" });
+      expect(finish).not.toHaveBeenCalled();
+      expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+      expect((await owner.api("GET", endpoint, undefined, headers)).body.tours).toEqual([saved.tour]);
+      vi.stubEnv("REMO_TOUR_TIMING", "1");
+      await restore(true);
+      expect(finish).toHaveBeenCalledTimes(1);
+      expect((await owner.api("GET", endpoint)).body.tours).toEqual(bundle.tours.items);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("guards incompatible writers and confirms only the dependencies actually reviewed", async () => {
+    const { owner, endpoint, send, list, doc } = await room();
+    const widgets = doc.getMap("widgets");
+    const note = { id: "note", type: "sticky_note", x: 30, y: 50, width: 20, height: 30, content: "Before" };
+    widgets.set(note.id, note);
+    const stepId = randomUUID();
+    const cue = {
+      id: randomUUID(), startMs: 0, endMs: 400, effect: "dim", anchor: { kind: "widget", widgetId: "note" },
+    };
+    const step = {
+      stepId, title: "", caption: "", durationMs: 1500, target: { kind: "overview" }, accents: [cue], captions: [],
+    };
+    const tour = { ...draft(), schema: 2, order: [stepId], byId: { [stepId]: step } };
+    const request = save(tour);
+    const api = input => owner.api(input ? "POST" : "GET", endpoint, input, { "x-remo-tour-schema": "2" });
+    vi.stubEnv("REMO_TOUR_TIMING", "0");
+    try {
+      expect((await api(request)).status).toBe(403);
+      vi.stubEnv("REMO_TOUR_TIMING", "1");
+      expect((await send(request)).status).toBe(409);
+      const result = await api(request);
+      expect(result.status, JSON.stringify(result.body)).toBe(200);
+      const first = result.body.tour;
+      expect(await api(request)).toEqual(result);
+      expect((await list()).status).toBe(409);
+      const rebound = structuredClone(first);
+      widgets.set("other", { ...note, id: "other" });
+      rebound.byId[stepId].accents[0].anchor.widgetId = "other";
+      expect((await api(save(rebound))).body).toMatchObject({ cueId: cue.id, error: "TOUR_ACCENT_REPLACED" });
+      const downgrade = save({ ...draft(), tourId: tour.tourId, revision: first.revision });
+      expect((await api(downgrade)).status).toBe(409);
+      expect((await send(downgrade)).status).toBe(409);
+      const second = (await api(save({ ...tour, tourId: randomUUID() }))).body.tour;
+      const issues = async id => (await api()).body.reviews[id];
+      expect(await issues(first.tourId)).toEqual([]);
+      widgets.set(note.id, { ...note, content: "Updated" });
+      const changed = await issues(first.tourId);
+      expect(changed).toMatchObject([{ stepId, accentId: cue.id, status: "changed" }]);
+      const edited = (await api(save({ ...first, title: "Edited caption" }))).body.tour;
+      expect(await issues(first.tourId)).toEqual(changed);
+      const review = ([{ key, digest }]) => ({ ...save(edited), reviewed: [{ key, digest }] });
+      widgets.set(note.id, { ...note, content: "Final" });
+      expect((await api(review(changed))).status).toBe(409);
+      const accepted = await api(review(await issues(first.tourId)));
+      expect(accepted.status).toBe(200);
+      expect(await issues(first.tourId)).toEqual([]);
+      expect(await issues(second.tourId)).toMatchObject([{ status: "changed" }]);
+      widgets.delete(note.id);
+      expect(await issues(first.tourId)).toMatchObject([{ status: "repair" }]);
+      expect((await api(save(accepted.body.tour))).body).toMatchObject({ error: "TOUR_TARGET_MISSING", cueId: cue.id });
+      widgets.set(note.id, { ...note, content: "Final" });
+      expect(await issues(first.tourId)).toEqual([]);
+      vi.stubEnv("REMO_TOUR_TIMING", "0");
+      expect((await api()).body).toMatchObject({ timingEnabled: false, tours: [accepted.body.tour, second] });
+      expect(JSON.stringify((await api()).body)).not.toContain("review_basis");
+      expect((await api(save(accepted.body.tour))).status).toBe(403);
+      const remove = { action: "delete", requestId: randomUUID(), tourId: first.tourId, revision: accepted.body.tour.revision };
+      expect((await send(remove)).status).toBe(409);
+      expect((await api(remove)).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

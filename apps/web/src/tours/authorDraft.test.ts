@@ -1,3 +1,5 @@
+import { changeDuration } from "./authorDraft";
+import { readTour, writeTour } from "./tourWire";
 import { expect, it } from "vitest";
 import { copyTour, dropStep, duplicateStep, freshTour, moveStep, replaceStep, tourDuration } from "./authorDraft";
 
@@ -32,4 +34,41 @@ it("gives a conflict copy fresh route and step IDs even with repeated targets", 
   expect(copy.order.some(id => base.order.includes(id))).toBe(false);
   expect(new Set(copy.order).size).toBe(5);
   expect(tourDuration(copy)).toBe("1:15");
+});
+
+it("resizes whole-step highlights, preserves their captions and rekeys copies", () => {
+  const tour = freshTour("en", [{ kind: "overview" }]);
+  tour.schema = 2;
+  const step = tour.byId[tour.order[0]!]!;
+  const range = { startMs: 0, endMs: 15000 };
+  step.durationMs = 15000;
+  step.accents = [{ ...range, id: "mark", effect: "outline", anchor: { kind: "widget", widgetId: "shop" } }];
+  step.captions = [{ ...range, id: "label", text: "Shop", linkedAccentId: "mark" }];
+  const updated = changeDuration(step, 3.2);
+  for (const partial of [0, 0.1, 121, 3.14]) {
+    expect(changeDuration(changeDuration(step, partial), 3.2)).toEqual(updated);
+  }
+  expect(updated.accents![0]!.endMs).toBe(3200);
+  expect(updated.captions![0]!.endMs).toBe(3200);
+  expect(step.durationMs).toBe(15000);
+  const copy = copyTour(tour, "Team");
+  const item = copy.byId[copy.order[0]!]!;
+  expect(item.accents![0]!.id).not.toBe("mark");
+  expect(item.captions![0]!.linkedAccentId).toBe(item.accents![0]!.id);
+  expect(item.captions![0]!.id).not.toBe("label");
+  const wire = writeTour(copy);
+  expect(wire.byId[item.stepId]).not.toHaveProperty("seconds");
+  expect(readTour(wire)).toEqual(copy);
+  const changed = replaceStep(copy, item.stepId, { kind: "cell", frameId: "f", rowId: "r", columnId: "c" });
+  expect(changed.byId[changed.order[0]!]!.accents![0]!.anchor).toBeNull();
+});
+
+it("keeps unsaved stories ordinary when no timing remains, but never downgrades a saved one", () => {
+  const tour = freshTour("en", [{ kind: "overview" }]);
+  const original = structuredClone(tour);
+  tour.schema = 2;
+  Object.assign(tour.byId[tour.order[0]!]!, { durationMs: 15000, accents: [], captions: [] });
+  expect(writeTour(tour)).toEqual(original);
+  tour.revision = "saved";
+  expect(writeTour(tour).schema).toBe(2);
 });

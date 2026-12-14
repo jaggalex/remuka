@@ -86,6 +86,8 @@ export default defineConfig({
         // the ordinary run, exactly like the billing family itself.
         ...(process.env.E2E_BILLING === "1" ? { REMO_PAY_FAKE: "1" } : {}),
         REMO_METRICS: "off",
+        REMO_TOUR_TIMING: "1",
+        REMO_TOUR_PUBLIC_TIMING: "1",
         // A deterministic plan instead of a provider. `ai-fake.mjs` accepts it only
         // because this process also carries REMO_E2E_RUN_ID and is not production.
         REMO_AI_FAKE: "plan",

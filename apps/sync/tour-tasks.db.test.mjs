@@ -57,6 +57,16 @@ async function setup() {
 }
 
 (store ? describe : describe.skip)("personal tour proposals (ADR-348)", () => {
+  it("rejects timed proposals before legacy tools can flatten their tracks", async () => {
+    const { agent, params, stepId } = await setup();
+    const draft = params.draft;
+    draft.schema = 2;
+    const step = draft.byId[stepId];
+    delete step.seconds;
+    Object.assign(step, { durationMs: 15000, accents: [], captions: [] });
+    await expect(agent("validate_tour_draft", params)).rejects.toMatchObject({ code: "BAD_INPUT" });
+  });
+
   it("saves only the reviewed copy, once, and closes all grants without publishing", async () => {
     const { task, agent, base, params, manager, list, orgId, boardId } = await setup();
     expect(await agent("read_tour")).toMatchObject({ base, audience: "Readers" });

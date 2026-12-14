@@ -8,7 +8,7 @@ import { FeedbackContact } from "./FeedbackContact";
 import { GuestCanvas, GuestPreview, type GuestSnapshot } from "./GuestCanvas";
 import { useFeedback, type FeedbackThread, type Original } from "./useFeedback";
 
-type Guest = { snapshot: GuestSnapshot; stepId: string; secret: string; ask: boolean };
+type Guest = { snapshot: GuestSnapshot; stepId: string; offsetMs?: number; secret: string; ask: boolean };
 interface Props {
   path: string;
   guest?: Guest;
@@ -66,11 +66,15 @@ function ThreadStatus({ thread }: { thread: FeedbackThread }) {
   );
 }
 
+function momentLabel(ms?: number | null) {
+  return ms == null ? "" : Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+}
+
 function Step({ thread }: { thread: FeedbackThread }) {
   const { t } = useI18n();
   return (
     <span className="ta-meta">
-      {[thread.tourTitle, t("pub.step", { number: thread.stepNumber }), thread.stepTitle]
+      {[thread.tourTitle, t("pub.step", { number: thread.stepNumber }), momentLabel(thread.offsetMs), thread.stepTitle]
         .filter(Boolean)
         .join(" · ")}
     </span>
@@ -143,6 +147,7 @@ export function FeedbackPanel({ path, guest, onClose, limited }: Props) {
       {
         action: "ask",
         stepId: guest.stepId,
+        offsetMs: guest.offsetMs,
         text: question.trim(),
         ...(name.trim() ? { name: name.trim() } : {}),
       },
@@ -231,10 +236,11 @@ export function FeedbackPanel({ path, guest, onClose, limited }: Props) {
         {asking && guest && tour ? (
           <>
             <div className="tf-scene">
-              <GuestCanvas snapshot={guest.snapshot} focusId={guest.stepId} />
+              <GuestCanvas snapshot={guest.snapshot} focusId={guest.stepId} offsetMs={guest.offsetMs} />
               <div>
                 <span className="ta-meta">
                   {t("pub.step", { number: tour.order.indexOf(guest.stepId) + 1 })}
+                  {guest.offsetMs != null && " · " + momentLabel(guest.offsetMs)}
                 </span>
                 <h3>{tour.byId[guest.stepId]?.title || tour.title}</h3>
               </div>
@@ -474,6 +480,7 @@ export function FeedbackPanel({ path, guest, onClose, limited }: Props) {
         <GuestPreview
           snapshot={preview.snapshot}
           startId={current.stepId}
+          startOffsetMs={current.offsetMs ?? undefined}
           onClose={() => setPreview(undefined)}
         />
       )}

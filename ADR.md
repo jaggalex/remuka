@@ -13139,3 +13139,91 @@ formatting. Publish a new release to change a previous snapshot.
 
 The fixed deck and tour panels must reserve the installation banner's height
 on desktop and narrow screens. Keep the ordinary installation layout unchanged.
+
+## ADR-350: Time and review a team tour independently of the room and its releases
+
+Keep the route as a command-owned document. Introduce an opt-in second route
+schema with a single millisecond clock per step, explicit caption and accent
+intervals, optional pairing and stable object or relative region anchors.
+Read ordinary schema 1 routes unchanged. Reject incompatible writers and
+gate new authoring. Do not issue timed guest releases or agent proposals yet.
+A missing anchor needs repair, never an automatic substitution by proximity.
+Keep review state outside the route, scoped by room and tour, with no historical
+widget payloads. Compare only relevant dependencies. A review cannot authorize
+publication. Preserve explicit re-identification when replacing a step.
+
+Playback is local, including the visibility of objects, connections and
+overlays. Seeking computes the visible state from absolute active time. Effects
+are presentation, never access control. Remap all identities on team archive
+transfer. Older readers must reject unknown formats, never discard timing.
+
+A room version, a revision of one tour, and an issued public projection have
+different lifetimes and audiences. Do not turn a guest publication into an
+implicit full board backup. Keep a path for multiple independent routes to
+reference the same immutable source in future, without minting a board version
+for each edit. This milestone operates on live team rooms only.
+
+## ADR-351: Let the owner take an explicit board-only backup
+
+A stale tour target can prevent a valid board from being backed up. Keep
+including working tours by default. Allow a deliberate omission in the
+backup dialog, including together with the existing asset omission. Require
+server acknowledgement of that omission before offering the download to
+avoid exporting narrative content accidentally against an older server.
+The resulting backup uses the existing no-tour format, retains the existing
+destination routes on restore and does not carry saved board versions,
+publication keys or guest questions. Never silently drop damaged routes.
+PNG and PDF exports remain static.
+
+## ADR-352: Record an isolated take inside one tour step
+
+Authors need timed highlights without editing intervals. Capture explicit picks and
+normalised regions on a local modal over the room, with the team tour timing gate.
+Start the monotonic clock on the first pick, exclude pauses, and require explicit
+resume after visibility loss or board editing. Use the existing picker, camera,
+preview and schema 2 command. Never stream a presentation, capture media, mutate
+board content or persist a take while recording. Only the explicit board-edit
+detour permits ordinary board edits.
+
+Keep the previous step until acceptance. Detach old caption links and preserve
+times unless the author explicitly clears the track. Resolve overruns before
+acceptance. A single local undo restores the previous draft before saving.
+Keep missing anchors as repair slots. Permission loss ends recording and the
+existing server command checks permissions again. No new database format.
+
+## ADR-353: Edit attention on the step clock with reversible local operations
+
+Keep recording as the quick path. Open an optional editor using the same step,
+schema, player and save command. Each edit is an immutable proposal. Validate
+both lanes and linked partners together before applying it. A drag is one edit
+and never silently overwrites a neighbour. Keep bounded undo and redo separate
+from board history. Only explicit completion returns changes to the tour draft.
+
+Replacing an anchor preserves time and captions but renews the accent identity.
+Offer a preview of affected occurrences in this route only. A replacement frame
+uses the existing step retirement policy. Do not reuse a missing target by
+proximity. Continue enforcing room access, revision and retry checks on save.
+
+## ADR-354: Publish timed tours from the reviewed projection and pin questions to its clock
+
+An accent must never expand disclosure. Project the explicit targets and optional frame members
+first, then resolve timing references exclusively against that set, renewing identities again
+on copy. Reject missing or invisible references. Use the same immutable snapshot for preview,
+guest playback and archived questions. Keep the source digest and revision checks on activation.
+REMO_TOUR_PUBLIC_TIMING=1 enables new timed releases alongside REMO_TOUR_TIMING=1.
+Switching issuance off preserves reading and revocation. Timed copies require timed writes.
+
+Store an optional step-relative integer offset on the feedback thread (schema 59). Resolve the
+step from the frozen release, clamp the player at the final visible millisecond and reject
+invalid offsets server-side. Older threads start at the step boundary. Retention is unchanged.
+
+## ADR-355: Use placement membership for new canvas stickers and retain guest playback position
+
+A deliberately placed sticker must follow the same frame membership rule at creation as
+after a move. Apply this to new interactive placements in ordinary frames only. Existing
+floating items, automated creation and the publication allowlist stay unchanged.
+
+In a one-step timed guest presentation the arrows move between cue starts. Preserve the
+instant when returning from questions or copying a timed release. Carry only a validated
+relative offset to the new room, alongside its new tour and step IDs. Do not store it
+in the copy or forward the guest capability. Archived questions always open paused.

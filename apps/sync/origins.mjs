@@ -19,7 +19,7 @@
  */
 /** The methods and request headers the read API answers CORS preflights for. */
 export const CORS_METHODS = "GET, POST, DELETE, OPTIONS";
-export const CORS_HEADERS = "Content-Type, If-Match, Idempotency-Key, Authorization, X-CSRF-Token";
+export const CORS_HEADERS = "Content-Type, If-Match, Idempotency-Key, Authorization, X-CSRF-Token, X-Remo-Tour-Schema";
 
 /** An origin is scheme, host and port. Anything else in the value is not part of it. */
 export function normalizeOrigin(raw) {
