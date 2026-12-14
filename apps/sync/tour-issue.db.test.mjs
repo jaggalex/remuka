@@ -33,11 +33,11 @@ afterAll(async () => {
 
 function client(origin = () => base) {
   let cookie = "";
-  const request = async (method, path, body) => {
+  const request = async (method, path, body, headers = {}) => {
     const response = await fetch(origin() + path, {
       method,
       body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json", Cookie: cookie },
+      headers: { "Content-Type": "application/json", Cookie: cookie, ...headers },
     });
     const received=response.headers.getSetCookie();
     if(received.length) cookie=received.map(line=>line.split(";")[0]).join("; ");
@@ -113,7 +113,7 @@ async function setup() {
   const source = await room();
   const { owner, path, send } = source;
   const endpoint = path + "/publications";
-  const publish = (input) => owner.api("POST", endpoint, { requestId: randomUUID(), ...input });
+  const publish = (input, headers) => owner.api("POST", endpoint, { requestId: randomUUID(), ...input }, headers);
   const { tourId, revision } = (await send(save(draft()))).body.tour;
   const prepare = { action: "prepare", tourId, revision, allowCopy: true, days: 7 };
   const enable = () => publish({ action: "policy", enabled: true });
@@ -128,6 +128,67 @@ const url = (link, action) => "/publications/" + link.publicationId + "/" + acti
 const open = (link) => guest("POST", url(link, "open"), { key: link.key });
 
 suite("frozen public tours", () => {
+  it("rolls back timed issuance without revoking approved links and renews all copy identities", async () => {
+    const { publish: legacy, enable, owner, path, doc } = await setup();
+    await enable();
+    const headers = { "x-remo-tour-schema": "2" };
+    const publish = input => legacy(input, headers);
+    const tour = draft();
+    const id = tour.order[1];
+    const span = { startMs: 1000, endMs: 1500 };
+    const accent = { ...span, id: randomUUID(), effect: "outline", anchor: tour.byId[id].target };
+    const title = "Short caption";
+    const caption = { ...span, id: randomUUID(), text: title, linkedAccentId: accent.id };
+    const step = { stepId: id, title: "", caption: "", target: accent.anchor, durationMs: 1500,
+      accents: [accent], captions: [caption] };
+    Object.assign(tour, { schema: 2, order: [id], byId: { [id]: step } });
+    try {
+      vi.stubEnv("REMO_TOUR_TIMING", "1");
+      vi.stubEnv("REMO_TOUR_PUBLIC_TIMING", "0");
+      const saved = await owner.api("POST", path + "/tours", save(tour), headers);
+      expect(saved.status).toBe(200);
+      const prepare = { action: "prepare", tourId: tour.tourId, revision: saved.body.tour.revision, allowCopy: true, days: 7 };
+      expect((await publish(prepare)).status).toBe(403);
+      vi.stubEnv("REMO_TOUR_PUBLIC_TIMING", "1");
+      const preview = await publish(prepare);
+      expect(preview.status).toBe(201);
+      expect((await legacy(prepare)).body.error).toBe("TOUR_UPGRADE_REQUIRED");
+      expect((await legacy(approve(preview.body))).body.error).toBe("TOUR_UPGRADE_REQUIRED");
+      const link = (await publish(approve(preview.body))).body;
+      const next = await publish(prepare);
+      vi.stubEnv("REMO_TOUR_PUBLIC_TIMING", "0");
+      expect((await publish(approve(next.body))).status).toBe(403);
+      const frozen = (await open(link)).body.snapshot;
+      expect(frozen).toEqual(preview.body.snapshot);
+      const other = await register();
+      const copy = { key: link.key, orgId: other.orgId, requestId: randomUUID() };
+      vi.stubEnv("REMO_TOUR_TIMING", "0");
+      expect((await other.api("POST", url(link, "copies"), copy)).status).toBe(404);
+      vi.stubEnv("REMO_TOUR_TIMING", "1");
+      const copied = await other.api("POST", url(link, "copies"), copy);
+      expect(copied.status).toBe(201);
+      const result = await other.api("GET", "/boards/" + copied.body.boardId + "/tours", undefined, headers);
+      const route = result.body.tours[0];
+      const clone = route.byId[copied.body.stepId];
+      expect(clone.accents[0]).toMatchObject({ ...span, effect: "outline", anchor: clone.target });
+      expect(clone.captions[0]).toMatchObject({ ...span, text: title, linkedAccentId: clone.accents[0].id });
+      expect(result.body.reviews[route.tourId]).toEqual([]);
+      const original = frozen.tour.byId[frozen.tour.order[0]];
+      for (const old of [frozen.tour.tourId, original.stepId, original.accents[0].id, original.captions[0].id, original.target.widgetId])
+        expect(JSON.stringify(route)).not.toContain(old);
+      vi.stubEnv("REMO_TOUR_PUBLIC_TIMING", "1");
+      doc.getMap("meta").set("title", "Changed");
+      expect((await publish(approve(next.body))).status).toBe(409);
+      expect((await open(link)).status).toBe(200);
+      expect((await publish(approve((await publish(prepare)).body))).status).toBe(201);
+      expect((await open(link)).status).toBe(404);
+      doc.getMap("widgets").set("frame", { ...doc.getMap("widgets").get("frame"), title: "New" });
+      expect((await publish(prepare)).body.error).toBe("TOUR_REVIEW_REQUIRED");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("gates issuance, serves only the approved projection, supports authenticated copies and revokes", async () => {
     const { publish, owner, endpoint, prepare, enable, doc, boardId } = await setup();
     expect(await owner.api("GET", endpoint)).toMatchObject({

@@ -1,3 +1,4 @@
+import { useTourDialog } from "./useTourDialog";
 import { type Camera, worldToScreen, zoomAt } from "@remo/canvas";
 import type { BoardDocument } from "@remo/doc";
 import type { Widget } from "@remo/model";
@@ -9,11 +10,16 @@ import type { Tour } from "../tourTypes";
 import { useCanvasWheel } from "../useCanvasWheel";
 import { tourCamera, tourFrame, type Viewport } from "./geometry";
 import { sample, timeline } from "./timeline";
+import { accentGeometry, hiddenWithEdges } from "./accentGeometry";
+import { TourEffect } from "./TourEffect";
+
+export type PlayerAction = (capture: () => { stepId: string; offsetMs: number; ended: boolean }) => React.ReactNode;
 
 interface PlayerProps {
   board?: BoardDocument;
+  onVisibility?: (hidden: ReadonlySet<string> | null) => void;
   onStep?: (id: string) => void;
-  action?: React.ReactNode;
+  action?: PlayerAction;
   children?: React.ReactNode;
   widgets: Widget[];
   camera: Camera;
@@ -21,7 +27,9 @@ interface PlayerProps {
   viewport: Viewport;
   tour: Tour;
   startId?: string;
+  startOffsetMs?: number;
   startPaused?: boolean;
+  startEnded?: boolean;
   onClose: () => void;
 }
 type Mode = "playing" | "paused" | "exploring" | "ended";
@@ -132,51 +140,61 @@ export function TourPlayer(props: PlayerProps) {
   return <Playback {...props} />;
 }
 
+function timeLabel(ms: number) {
+  const seconds = Math.floor(Math.round(ms) / 1000);
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
 function Playback(props: PlayerProps) {
   const { t } = useI18n();
   const { viewport, camera, widgets, setCamera, startId, onClose } = props;
-  const dialog = useRef<HTMLDialogElement>(null);
-  const controls = useRef<HTMLDivElement>(null);
+  const { dialog, controls, footer } = useTourDialog();
   const progress = useRef<HTMLDivElement>(null);
+  const clock = useRef<HTMLSpanElement>(null);
+  const scrub = useRef<HTMLInputElement>(null);
   // A room refresh cannot replace the revision while someone is watching it.
   const [tour] = useState(props.tour);
   const line = useMemo(() => timeline(tour), [tour]);
-  const [index, setIndex] = useState(() => Math.max(0, tour.order.indexOf(startId ?? "")));
+  const timed = tour.schema === 2;
+  const [initial] = useState(() => {
+    const first = Math.max(0, tour.order.indexOf(startId ?? ""));
+    const { start, end } = line.steps[first]!;
+    return Math.min(end - 1, start + Math.max(0, props.startOffsetMs ?? 0));
+  });
+  const [scene, setScene] = useState(() => sample(line, initial));
+  const { index, cues } = scene;
   const { step, start } = line.steps[index]!;
   useLayoutEffect(() => props.onStep?.(step.stepId), [props.onStep, step.stepId]);
-  const [mode, setMode] = useState<Mode>(() => document.hidden || props.startPaused ? "paused" : "playing");
-  const [footer, setFooter] = useState(0);
-  const position = useRef(start);
+  const [mode, setMode] = useState<Mode>(() => props.startEnded ? "ended" : document.hidden || (props.startPaused ?? props.startOffsetMs != null) ? "paused" : "playing");
+  const position = useRef(initial);
   const runningSince = useRef<number | null>(null);
   const frame = useMemo(() => tourFrame(widgets, step.target), [widgets, step.target]);
-  const cancel = useFlight(props, frame && tourCamera(frame, viewport, footer), mode === "exploring");
-  const last = index === line.steps.length - 1;
-
+  const destination = frame && tourCamera(frame, viewport, footer);
+  const exploring = mode === "exploring";
+  const cancel = useFlight(props, destination, exploring);
+  const flying = !!destination && (camera.x !== destination.x || camera.y !== destination.y ||
+    camera.zoom !== destination.zoom);
+  const accent = exploring ? undefined : cues?.accent;
+  const geometry = useMemo(
+    () => accent && frame ? accentGeometry(accent.anchor, widgets, frame.box) : null,
+    [accent, widgets, frame],
+  );
+  const hiddenIds = cues?.hidden;
+  const hidden = useMemo(() => !timed || exploring || !hiddenIds ? null : hiddenWithEdges(widgets, hiddenIds),
+    [widgets, hiddenIds, exploring, timed]);
+  const { onVisibility } = props;
   useLayoutEffect(() => {
-    const node = dialog.current!;
-    const place = () => {
-      const area = node.closest(".canvas-wrap")?.getBoundingClientRect();
-      if (!area) return;
-      Object.assign(node.style, {
-        left: area.left + "px", top: area.top + "px",
-        width: area.width + "px", height: area.height + "px",
-      });
-    };
-    place();
-    node.showModal();
-    const measure = () => {
-      place();
-      setFooter(node.getBoundingClientRect().bottom - controls.current!.getBoundingClientRect().top);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(controls.current!);
-    observer.observe(node.closest(".canvas-wrap") ?? node);
-    return () => {
-      observer.disconnect();
-      node.close();
-    };
-  }, []);
+    onVisibility?.(hidden);
+    return () => onVisibility?.(null);
+  }, [hidden, onVisibility]);
+  const stops = useMemo(() => {
+    if (!timed || props.board || line.steps.length !== 1) return [];
+    const entries = [...(step.accents ?? []), ...(step.captions ?? [])];
+    return Array.from(new Set([0, ...entries.map(cue => cue.startMs)])).sort((a, b) => a - b);
+  }, [timed, props.board, line, step]);
+  const fragments = stops.length > 1;
+  const navIndex = fragments ? stops.filter(at => at <= scene.offsetMs).length - 1 : index;
+  const last = navIndex === (fragments ? stops : line.steps).length - 1;
 
   const elapsed = useCallback(() => position.current + (runningSince.current === null
     ? 0 : performance.now() - runningSince.current), []);
@@ -186,24 +204,32 @@ function Playback(props: PlayerProps) {
     setMode(next);
   }, [elapsed]);
 
-  const seek = useCallback((to: number, autoplay: boolean) => {
-    const item = line.steps[to];
-    if (!item) return;
-    position.current = item.start;
+  const moveTo = useCallback((time: number, autoplay: boolean) => {
+    position.current = time;
     runningSince.current = autoplay ? performance.now() : null;
-    setIndex(to);
-    setMode(autoplay ? "playing" : "paused");
+    setScene(sample(line, time));
+    setMode(time >= line.total ? "ended" : autoplay ? "playing" : "paused");
   }, [line]);
+  const seek = useCallback((to: number, autoplay: boolean) => {
+    if (fragments) {
+      if (stops[to] !== undefined) moveTo(stops[to]!, autoplay);
+      return;
+    }
+    const item = line.steps[to];
+    if (item) moveTo(item.start, autoplay);
+  }, [line, moveTo, fragments, stops]);
 
+  const broken = accent && !geometry ? accent : undefined;
   const toggle = useCallback(() => {
     if (mode === "ended") seek(0, true);
     else if (mode === "playing") freeze("paused");
+    else if (broken) moveTo(start + broken.endMs, true);
     else if (frame) setMode("playing");
-  }, [frame, freeze, mode, seek]);
+  }, [frame, freeze, mode, seek, moveTo, start, broken]);
 
   const missing = !frame;
   useLayoutEffect(() => {
-    if (missing && mode === "playing") {
+    if ((missing || broken) && mode === "playing") {
       freeze("paused");
       return;
     }
@@ -211,15 +237,21 @@ function Playback(props: PlayerProps) {
     let raf = 0;
     const tick = () => {
       const current = sample(line, elapsed());
+      if (clock.current) {
+        const total = Math.ceil(line.total / 1000) * 1000;
+        const value = timeLabel(current.done || mode === "ended" ? total : current.fraction * line.total) + " / " + timeLabel(total);
+        if (clock.current.textContent !== value) clock.current.textContent = value;
+      }
       if (progress.current) progress.current.style.transform = "scaleX(" + current.fraction + ")";
+      if (scrub.current) scrub.current.value = String(current.fraction * line.total);
+      if (current.index !== scene.index || current.cues !== scene.cues) setScene(current);
       if (mode !== "playing") return;
-      if (current.index !== index) setIndex(current.index);
       if (current.done) freeze("ended");
       else raf = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [line, mode, index, missing, freeze, elapsed]);
+  }, [line, mode, scene, missing, broken, freeze, elapsed]);
 
   useEffect(() => {
     const hide = () => {
@@ -229,12 +261,13 @@ function Playback(props: PlayerProps) {
       // Keep room shortcuts from editing an object behind the transparent player.
       event.stopPropagation();
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (event.target === scrub.current && event.key !== "Escape" && event.key !== " ") return;
       switch (event.key) {
         case "Escape": onClose(); break;
-        case "ArrowLeft": case "PageUp": seek(index - 1, mode === "playing"); break;
-        case "ArrowRight": case "PageDown": seek(index + 1, mode === "playing"); break;
+        case "ArrowLeft": case "PageUp": seek(navIndex - 1, mode === "playing"); break;
+        case "ArrowRight": case "PageDown": seek(navIndex + 1, mode === "playing"); break;
         case "Home": seek(0, mode === "playing"); break;
-        case "End": seek(line.steps.length - 1, mode === "playing"); break;
+        case "End": seek((fragments ? stops : line.steps).length - 1, mode === "playing"); break;
         case " ": if (!event.repeat) toggle(); break;
         default: return;
       }
@@ -246,9 +279,9 @@ function Playback(props: PlayerProps) {
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("keydown", key, true);
     };
-  }, [mode, freeze, index, seek, toggle, onClose, line]);
+  }, [mode, freeze, navIndex, seek, toggle, onClose, line, fragments, stops]);
 
-  const point = step.point ? widgets.find(widget => widget.id === step.point) : null;
+  const point = step.point && !accent && !hidden?.has(step.point) ? widgets.find(widget => widget.id === step.point) : null;
   const screen = { ...viewport, x: 0, y: 0 };
   // Sticky text is centered. Place the cursor near the edge to keep it legible.
   const anchor = point?.type === "sticky_note"
@@ -257,10 +290,12 @@ function Playback(props: PlayerProps) {
   const pointer = anchor && frame ? worldToScreen(camera, screen, anchor) : null;
   const focus = frame?.focus;
   const action = mode === "ended" ? t("tour.player.replay")
+    : broken ? t("tour.player.skipAccent")
     : mode === "playing" ? t("tour.player.pause")
     : mode === "exploring" ? t("tour.player.return") : t("tour.player.resume");
+  const single = timed && line.steps.length === 1;
   const counter = t("tour.player.step", {number: index + 1, total: line.steps.length});
-  const status = missing ? t("tour.player.missing")
+  const status = missing || broken ? t("tour.player.missing")
     : mode === "ended" ? t("tour.player.end") : t(`tour.player.${mode}`);
   return (
     <dialog
@@ -268,6 +303,10 @@ function Playback(props: PlayerProps) {
       ref={dialog}
       aria-label={tour.title}
       data-step-id={step.stepId}
+      data-timed={timed || undefined}
+      data-accent-id={accent?.id}
+      data-caption-id={cues?.caption?.id}
+      data-hidden-count={hidden?.size}
       data-state={missing ? "missing" : mode}
       onCancel={event => { event.preventDefault(); onClose(); }}
     >
@@ -276,6 +315,9 @@ function Playback(props: PlayerProps) {
         cancel();
         if (mode !== "exploring") freeze("exploring");
       }} />
+      {accent && geometry && <TourEffect
+        accent={accent} geometry={geometry} camera={camera} viewport={viewport} flying={flying}
+      />}
       {focus && <div className="rm-tour-focus" aria-hidden="true" style={{
         left: worldToScreen(camera, screen, focus).x,
         top: worldToScreen(camera, screen, focus).y,
@@ -286,25 +328,39 @@ function Playback(props: PlayerProps) {
         left: pointer.x,
         top: pointer.y,
       }}><Icon name="cursor" /></div>}
-      {props.action}
+      {props.action?.(() => {
+        const now = sample(line, elapsed());
+        return { stepId: line.steps[now.index]!.step.stepId, offsetMs: now.offsetMs, ended: now.done || mode === "ended" };
+      })}
       <div ref={controls} className="rm-tour-controls">
-        <div className="rm-tour-copy" aria-live="polite" aria-atomic="true">
+        <div key={step.stepId + (cues?.caption?.id ?? "")} className="rm-tour-copy" aria-live="polite" aria-atomic="true">
           <div className="rm-tour-context">
-            <span>{tour.title}</span>
-            <span>{counter}</span>
+            <span>{single && !step.title ? "" : tour.title}</span>
+            {timed && <span ref={clock} aria-hidden="true" />}
+            {!single && <span>{counter}</span>}
           </div>
-          <strong>{step.title || counter}</strong>
-          {step.caption && <p>{step.caption}</p>}
+          <strong>{step.title || (single ? tour.title : counter)}</strong>
+          {step.captions?.length ? (
+            <div className="rm-tour-captions">
+              <span aria-hidden="true">{step.caption}</span>
+              {step.captions.map(caption => <span key={caption.id} aria-hidden="true">{caption.text}</span>)}
+              <p>{cues?.caption?.text ?? step.caption}</p>
+            </div>
+          ) : step.caption && <p>{step.caption}</p>}
         </div>
-        <div className="rm-tour-track" aria-hidden="true"><div ref={progress} /></div>
+        {timed ? (
+          <input ref={scrub} className="rm-tour-seek" type="range" min={0} max={line.total} step={100}
+            aria-label={t("tour.player.seek")} defaultValue={initial}
+            onChange={e => moveTo(e.currentTarget.valueAsNumber, false)} />
+        ) : <div className="rm-tour-track" aria-hidden="true"><div ref={progress} /></div>}
         <div className="rm-tour-nav">
           <span role="status">{status}</span>
-          <IconButton icon="chevron-left" label={t("tour.player.previous")}
-            disabled={index === 0} onClick={() => seek(index - 1, mode === "playing")} />
+          <IconButton icon="chevron-left" label={t(fragments ? "tour.player.previousCue" : "tour.player.previous")}
+            disabled={navIndex === 0} onClick={() => seek(navIndex - 1, mode === "playing")} />
           <Button variant="primary" onClick={toggle} disabled={missing}
             icon={mode === "playing" ? "pause" : "play"}>{action}</Button>
-          <IconButton icon="chevron-right" label={t("tour.player.next")} disabled={last}
-            onClick={() => seek(index + 1, mode === "playing")} />
+          <IconButton icon="chevron-right" label={t(fragments ? "tour.player.nextCue" : "tour.player.next")} disabled={last}
+            onClick={() => seek(navIndex + 1, mode === "playing")} />
           <IconButton icon="close" label={t("tour.player.close")} onClick={onClose} />
         </div>
       </div>

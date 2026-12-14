@@ -6,10 +6,9 @@
 
 import { backupApi } from "./apiBackup";
 import { authApi } from "./authApi";
-import { ApiError, call } from "./apiCall";
+import { call } from "./apiCall";
 import { roomAgentApi } from "./roomAgentApi";
 import { roomAddressApi } from "./roomAddressApi";
-import { backupFilename } from "./backupFormat";
 import type { Access } from "./boardAccess";
 import type { SessionUser } from "./sessionUser";
 import type { VoteSession } from "./vote/voteTypes";
@@ -390,33 +389,6 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi, ...roomAddressAp
       `/boards/${encodeURIComponent(boardId)}/export-jobs/${encodeURIComponent(jobId)}/complete`,
       { method: "POST", body: { bytes } },
     ),
-  downloadBackup: async (
-    boardId: string,
-    withoutImages = false,
-  ): Promise<{ blob: Blob; filename: string }> => {
-    // `assets=none` is the "backup without images" of §9.9: same bundle, metadata only.
-    const query = withoutImages ? "?assets=none" : "";
-    const response = await fetch(`/api/boards/${encodeURIComponent(boardId)}/backup${query}`, {
-      credentials: "same-origin",
-    });
-    if (!response.ok) {
-      const text = await response.text();
-      let payload: Record<string, unknown> = {};
-      try {
-        payload = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-      } catch {
-        /* a proxy may answer with HTML; the status is still meaningful */
-      }
-      throw new ApiError(
-        response.status,
-        String(payload.error ?? "REQUEST_FAILED"),
-        String(payload.message ?? "request failed"),
-        payload,
-      );
-    }
-    const filename = backupFilename(response.headers.get("content-disposition") ?? "");
-    return { blob: await response.blob(), filename };
-  },
   claim: (boardId: string, token?: string) =>
     call<{ board: { id: string; title: string } }>(
       `/boards/${encodeURIComponent(boardId)}/claim`,

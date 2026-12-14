@@ -108,7 +108,8 @@ export function feedbackInput(input, guest) {
       break;
     case "ask":
       if (!guest || !uuid(input.stepId)) bad();
-      fields.push("name", "stepId", "text");
+      if (input.offsetMs !== undefined && (!Number.isInteger(input.offsetMs) || input.offsetMs < 0 || input.offsetMs >= 120000)) bad();
+      fields.push("name", "stepId", "text", "offsetMs");
       if (input.name !== undefined) input.name = plain(input.name, 80, true);
       input.text = plain(input.text, 4000);
       break;

@@ -66,7 +66,7 @@ async function baseTour(store, orgId, boardId, { baseTourId, baseRevision }) {
     `select body from board_tours where org_id=$1 and board_id=$2
      and tour_id=$3 and revision=$4 for share`, [orgId, boardId, baseTourId, baseRevision],
   );
-  if (!row?.body) throw conflict();
+  if (!row?.body || row.body.schema !== 1) throw conflict();
   return { ...row.body, revision: baseRevision };
 }
 
@@ -146,7 +146,7 @@ export async function assertTaskGrant(store, grantId) {
 }
 
 function validateDraft(task, docs, draft, refs) {
-  if (draft?.tourId !== task.context.tourId || draft.revision !== null ||
+  if (draft?.schema !== 1 || draft.tourId !== task.context.tourId || draft.revision !== null ||
       !Array.isArray(refs) || refs.length > 500) throw invalid();
   validateTourCommand({ action: "save", requestId: task.task_id, tour: draft });
   if (!draft.order.length || Buffer.byteLength(JSON.stringify(draft)) > 250 * 1024) throw invalid();

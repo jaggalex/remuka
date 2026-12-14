@@ -11,7 +11,7 @@ Two different results: an **artifact** for a person (PNG or PDF) and a **backup*
 
 ## How it works
 
-Artifact export selects a scope: selection, frame or the whole room. When a section is shown as a table, the picture contains its grid, headers and fills, and the backup carries the layout and cells. A backup always covers the whole room and carries objects, connectors, text, group names, tags, presentation order and the discussion. Backup import **replaces** the room entirely, including comments.
+Artifact export selects a scope: selection, frame or the whole room. When a section is shown as a table, the picture contains its grid, headers and fills, and the backup carries the layout and cells. A backup always covers the whole room and carries objects, connectors, text, group names, tags, presentation order and the discussion. Backup import **replaces** all room objects. Comments are replaced only if you can manage the room and the file contains a comment list. An empty list then clears all threads.
 
 A PNG/PDF can include the discussion: enable **Include comments**, and a list of open threads appears below the room with numbered pins on the objects.
 
@@ -21,7 +21,7 @@ Input: a room with a frame "Sprint". Action: **Export** → **Frame** → **PDF*
 
 ## What you can configure
 
-Scope (selection, frame, room) and format (PNG, PDF, backup). There are no other parameters — this is deliberate.
+Choose a scope for PNG and PDF. Room backups include saved tours by default. Clear the checkbox to take the room data without tours. Backups exclude version history, guest links and questions. Restoring a file with tours replaces all existing tours. Otherwise they remain, but some targets may be missing. Issued guest links remain active until revoked or expired.
 
 ## Limitations
 

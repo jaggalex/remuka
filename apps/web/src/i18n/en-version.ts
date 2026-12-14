@@ -7,7 +7,7 @@ export const enVersion = {
   "version.save": "Save a version",
   "version.saveTitle": "Save a version",
   "version.saveHint":
-    "Objects, their text, links and images are saved. Comments and access are not part of a version. A version can be opened but not changed.",
+    "Objects, their text, links and images are saved. Versions exclude comments, access, tours and questions. A version can be opened but not changed.",
   "version.name": "Version name",
   "version.emptyTitle": "No versions yet",
   "version.emptyBody": "Save a version before an important step — for example, before a vote.",
@@ -34,7 +34,7 @@ export const enVersion = {
   "version.createFact1": "The room will appear in the “{team}” team, next to the original.",
   "version.createFact2": "Members and their access are copied; you become the owner.",
   "version.createFact3": "The invitation link is not copied — you can issue a new one.",
-  "version.createFact4": "The original room and the version stay unchanged.",
+  "version.createFact4": "The original room and the version stay unchanged. Tours are not copied to the new room.",
   "version.createError": "The room could not be created.",
   "version.createErrorBody": "Check the network and try again. The name is kept.",
   "version.createRetry": "Try again",

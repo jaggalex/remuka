@@ -13,7 +13,7 @@ import {
 import type { BoardDocument } from "./board";
 import { routingFromShape, type ConnectorOptions } from "./connectors";
 import { holdsText, linesOf, seedTextField, setLineFormat, setWidgetDelta } from "./text";
-import { createWidget } from "./widgets";
+import { createWidget, frameContaining } from "./widgets";
 
 /**
  * Notes and shapes: authoring them, sizing them, and the chain a Tab key grows.
@@ -41,8 +41,9 @@ export function createSticky(
   id: string,
   at: { x: number; y: number },
   color: string = "yellow",
+  placed = false,
 ): string {
-  createWidget(board, {
+  const note: Widget = {
     id,
     type: "sticky_note",
     parentId: null,
@@ -51,7 +52,12 @@ export function createSticky(
     width: DEFAULT_STICKY_SIZE.width,
     height: DEFAULT_STICKY_SIZE.height,
     style: { fillColor: color },
-  });
+  };
+  if (placed) {
+    const parent = frameContaining(board.readWidgets(), note);
+    if (parent && !parent.layout && !parent.rotation) note.parentId = parent.id;
+  }
+  createWidget(board, note);
   return id;
 }
 

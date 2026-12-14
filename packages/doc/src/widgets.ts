@@ -243,7 +243,7 @@ const ADOPTABLE = new Set<Widget["type"]>([
 ]);
 
 /** The smallest frame whose box contains the centre of `widget`, if any. */
-function frameContaining(candidates: readonly Widget[], widget: Widget): Widget | null {
+export function frameContaining(candidates: readonly Widget[], widget: Widget): Widget | null {
   // Coordinates are centre-anchored (types.ts): `x`/`y` is the object's centre, so
   // the frame's box is x ± width/2. Reading `x` as a corner put the adoption region
   // half a frame to the right and down of the painted plate (ADR-141).

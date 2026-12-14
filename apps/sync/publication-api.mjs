@@ -121,7 +121,9 @@ export async function handlePublicationRoutes({
       } else {
         const input = await read(request);
         if (!valid(input)) throw new CommandError("BAD_INPUT", "invalid publication command");
-        const result = await withBoardLock(id, () => runPublicationCommand({ ...params, input }));
+        const result = await withBoardLock(id, () => runPublicationCommand({
+          ...params, input, supportsTiming: request.headers?.["x-remo-tour-schema"] === "2",
+        }));
         json(response, ["prepare", "activate"].includes(input.action) ? 201 : 200, result);
       }
     }

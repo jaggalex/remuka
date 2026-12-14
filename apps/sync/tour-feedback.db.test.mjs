@@ -40,7 +40,7 @@ async function fixture() {
     tour: {
       title: "Original",
       order: [stepId],
-      byId: { [stepId]: { title: "Your step", caption: "First caption" } },
+      byId: { [stepId]: { title: "Your step", seconds: 4, caption: "First caption" } },
     },
   };
   await sql.query(
@@ -93,6 +93,17 @@ async function fixture() {
 }
 
 suite("guest questions and closed tour retention", () => {
+  it("pins private questions to valid instants and fingerprints the offset", async () => {
+    const { guest, ask, team } = await fixture();
+    for (const offsetMs of [4000, -1, 1.5]) await expect(guest({ ...ask, offsetMs })).rejects.toBeDefined();
+    for (const offsetMs of [0, 1000, 3999]) {
+      const command = { ...ask, requestId: randomUUID(), offsetMs };
+      const { threadId } = await guest(command);
+      await expect(guest({ ...command, offsetMs: 20 })).rejects.toMatchObject({ status: 409 });
+      expect((await team({ action: "list", threadId })).threads[0].offsetMs).toBe(offsetMs);
+    }
+  });
+
   it("serializes retries and limits, binds every thread to a browser, rolls back failed audits", async () => {
     const { guest, ask, team, sql, boardId, count } = await fixture();
     const command = { ...ask, requestId: randomUUID(), name: "Unverified name" };

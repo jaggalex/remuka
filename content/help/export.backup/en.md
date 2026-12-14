@@ -10,7 +10,10 @@ You get a file that can restore the room, and you can restore a room from such a
 - `kanbans` — columns, swimlanes and card placements.
 - `groupNames`, `tags`, `presentation` — group names, the tag vocabulary and presentation order.
 - `comments` — threads and messages; author names are kept, the account link is not.
-- `assets` — the room's images: `fileId`, hash, type, size, description and the bytes themselves in base64 (format version 3). If the room is over 200 MiB, Remuka offers a backup without images: the same objects, but `assets` without bytes, and the pictures come back as "Image unavailable" placeholders.
+- `assets` — the room's images: `fileId`, hash, type, size, description and the bytes themselves in base64 (from version 3 onward). If the room is over 200 MiB, Remuka offers a backup without images: the same objects, but `assets` without bytes, and the pictures come back as "Image unavailable" placeholders.
+- `tours` (version 4) contains saved tours with steps and captions when **Include saved room tours** is selected. If a target is missing, repair the step or clear the checkbox to download a backup without tours.
+
+The file excludes version history, guest links and questions. Restoring tours from a file replaces all room tours. Without a `tours` section, existing tours remain. Check their targets after restoring. Issued guest links stay active. To revoke one, open **Tours → Guest links**.
 
 It is plain JSON: you can read, verify and keep it without Remuka.
 
@@ -30,7 +33,7 @@ You need the `board.backup` grant; editors, co-owners and owners have it. Every 
 2. Choose a file. Remuka checks the format, version and checksum.
 3. Check the file name and object count, then confirm the replacement.
 
-Import replaces the whole room content, not adds objects, and replaces the discussion: an empty comment list clears the threads. An object lock is restored with the object. The action cannot be undone for everyone, so back up the current room first.
+Import replaces all room objects. Comments are replaced only if you can manage the room and the file contains a comment list. An empty list then clears all threads. An object lock is restored with the object. The action cannot be undone for everyone, so back up the current room first.
 
 ## Check
 

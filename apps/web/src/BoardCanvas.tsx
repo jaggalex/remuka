@@ -206,6 +206,7 @@ interface Props {
 }
 /** What the pointer was over when the context menu was requested. */
 export type { ContextTarget } from "./canvasTargets";
+const EMPTY_SELECTION: readonly string[] = [];
 /** The overlay repaints cursors and drag previews without redrawing document objects. */
 export function BoardCanvas({
   boardTitle,
@@ -417,19 +418,18 @@ export function BoardCanvas({
   } = gestures;
   /* ------------------------------------------------------------- painting -- */
   const visibleSelection = useVisibleSelection(selectedIds);
+  const [hidden, setHidden] = useState<ReadonlySet<string> | null>(null);
+  const painted = useMemo(() => hidden?.size ? widgets.filter(w => !hidden.has(w.id)) : widgets, [hidden, widgets]);
   const { paintStats, cursorView, palette } = useCanvasPainting({
-    boardRef,
-    overlayRef,
-    viewport,
-    camera,
-    settings,
-    grid,
-    widgets,
+    boardRef, overlayRef,
+    viewport, camera,
+    settings, grid,
+    widgets: painted,
     layouts,
     cardTitles,
     groupNames,
     tags,
-    selectedIds: visibleSelection,
+    selectedIds: hidden ? EMPTY_SELECTION : visibleSelection,
     gestures,
     isCardOfKanban,
     presence,
@@ -641,7 +641,7 @@ export function BoardCanvas({
         connectDrag={gestures}
       />
       <PresentationLayer
-        board={board}
+        board={board} onTourVisibility={setHidden}
         widgets={widgets}
         selectedIds={selectedIds} onSelect={onSelect}
         camera={camera} viewport={viewport}

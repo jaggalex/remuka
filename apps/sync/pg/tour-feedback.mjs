@@ -19,7 +19,7 @@ async function list({ sql, orgId, boardId, guestHash, publicationId, input }) {
   // Filter in SQL. Even a valid browser in the same release cannot select
   // another guest's thread by identifier or learn its presence via counts.
   const { rows } = await sql.query(
-    `select f.thread_id as "threadId", f.step_id as "stepId", f.name, f.verified, f.status,
+    `select f.thread_id as "threadId", f.step_id as "stepId", f.offset_ms as "offsetMs", f.name, f.verified, f.status,
             f.reported, f.messages, f.guest_expires_at as "guestExpiresAt", f.publication_id as "publicationId",
             p.snapshot->'tour'->>'title' as "tourTitle",
             p.snapshot->'tour'->'byId'->(f.step_id::text)->>'title' as "stepTitle",
@@ -130,10 +130,15 @@ async function apply(
   };
   const params = { store, sql, orgId, threadId, publicationId, input };
   if (action === "ask") {
-    if (!publication.snapshot.tour.order.includes(input.stepId)) throw unavailable();
+    const { tour } = publication.snapshot;
+    if (!tour.order.includes(input.stepId)) throw unavailable();
+    const step = tour.byId[input.stepId];
+    const duration = tour.schema === 2 ? step.durationMs : step.seconds * 1000;
+    if (input.offsetMs !== undefined && !(Number.isInteger(input.offsetMs) && input.offsetMs >= 0 && input.offsetMs < duration))
+      throw unavailable();
     await sql.query(
-      `insert into tour_feedback (org_id,publication_id,thread_id,guest_hash,step_id,name,messages,guest_expires_at)
-       values ($1,$2,$3,$4,$5,$6,$7,least($8::timestamptz,$9::timestamptz,clock_timestamp()+interval '24 hours'))`,
+      `insert into tour_feedback (org_id,publication_id,thread_id,guest_hash,step_id,name,messages,offset_ms,guest_expires_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$10,least($8::timestamptz,$9::timestamptz,clock_timestamp()+interval '24 hours'))`,
       [
         orgId,
         publicationId,
@@ -144,6 +149,7 @@ async function apply(
         JSON.stringify([message]),
         guestExpiresAt ?? null,
         publication.expires_at,
+        input.offsetMs ?? null,
       ],
     );
     return { threadId };

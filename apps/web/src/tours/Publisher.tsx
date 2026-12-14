@@ -41,6 +41,9 @@ interface Props {
 }
 
 const errors: Record<string, TranslationKey> = {
+  TOUR_PUBLIC_ACCENT: "pub.accent",
+  TOUR_REVIEW_REQUIRED: "pub.reviewStep",
+  TOUR_TIMING_DISABLED: "pub.disabledTiming",
   TOUR_UNSUPPORTED: "pub.unsupported",
   TOUR_TARGET_MISSING: "pub.missing",
   TOUR_EMPTY: "pub.empty",
@@ -108,7 +111,11 @@ export function Publisher({ hasFrames, boardId, canPublish, tours, initialId, on
   const [allowCopy, setAllowCopy] = useState(false);
   const [prepared, setPrepared] = useState<Prepared>();
   const [checked, setChecked] = useState(false);
-  const [view, setView] = useState(false);
+  const [view, setView] = useState<{ startId?: string; startOffsetMs?: number }>();
+  const [seen, setSeen] = useState<string[]>([]);
+  const needsPreview = prepared?.snapshot.tour.order.some(id =>
+    prepared.snapshot.tour.byId[id]!.accents?.some(a => a.anchor?.kind === "region" && !seen.includes(a.id)),
+  );
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Active | "enable" | "disable">();
@@ -181,6 +188,7 @@ export function Publisher({ hasFrames, boardId, canPublish, tours, initialId, on
     if (request.current?.input !== input) request.current = { input, requestId: crypto.randomUUID() };
     const result = await call<T>(path, {
       method: "POST",
+      headers: { "x-remo-tour-schema": "2" },
       body: { ...body, requestId: request.current.requestId },
     });
     request.current = undefined;
@@ -220,12 +228,13 @@ export function Publisher({ hasFrames, boardId, canPublish, tours, initialId, on
         allowCopy,
         allowFeedback,
       });
+      setSeen([]);
       setPrepared(result);
       setChecked(false);
     });
   const activate = () =>
     void run(async () => {
-      if (!prepared || !tour || !settings || !checked) return;
+      if (!prepared || !tour || !settings || !checked || needsPreview) return;
       const result = await command<{ publicationId: string; key: string }>({
         action: "activate",
         publicationId: prepared.publicationId,
@@ -347,6 +356,22 @@ export function Publisher({ hasFrames, boardId, canPublish, tours, initialId, on
                     <span>{t("pub.step", { number: i + 1 })}</span>
                     <div>{step.title}</div>
                     <div>{step.caption}</div>
+                    {[...(step.accents ?? []), ...(step.captions ?? [])]
+                      .sort((a,b) => a.startMs - b.startMs)
+                      .map(cue => {
+                        const anchor = "anchor" in cue ? cue.anchor : null;
+                        const item = anchor?.kind === "widget" ? prepared.snapshot.widgets.find(w => w.id === anchor.widgetId) : null;
+                        return <div key={cue.id}>
+                          <Button size="compact" icon="play" disabled={busy} onClick={() => {
+                            setView({ startId: id, startOffsetMs: cue.startMs });
+                            if (anchor?.kind === "region") setSeen(old => [...old, cue.id]);
+                          }}>
+                            {cue.startMs / 1000}–{cue.endMs / 1000} · {"text" in cue ? t("tm.captions") : t(`ta.fx.${cue.effect}`)}
+                          </Button>
+                          <div>{"text" in cue ? cue.text : item?.title || item?.content || (anchor?.kind === "region" ? t("pub.area") : "")}</div>
+                          {anchor?.kind === "region" && !seen.includes(cue.id) && <p>{t("pub.previewRegion")}</p>}
+                        </div>;
+                      })}
                   </li>
                 );
               })}
@@ -355,7 +380,7 @@ export function Publisher({ hasFrames, boardId, canPublish, tours, initialId, on
               {date(prepared.expiresAt)} · {t(prepared.allowCopy ? "pub.copyAllowed" : "pub.view")}
             </p>
             <p>{t(prepared.allowFeedback ? "tf.enabled" : "tf.disabled")}</p>
-            <Button icon="play" disabled={busy} onClick={() => setView(true)}>
+            <Button icon="play" disabled={busy} onClick={() => setView({})}>
               {t("pub.preview")}
             </Button>
             <p className="pub-warning">{t("pub.warning")}</p>
@@ -410,14 +435,14 @@ export function Publisher({ hasFrames, boardId, canPublish, tours, initialId, on
             icon="link"
             variant="primary"
             loading={busy}
-            disabled={!canPublish || !checked || busy}
+            disabled={!canPublish || !checked || needsPreview || busy}
             onClick={activate}
           >
             {t(active ? "pub.replace" : "pub.activate")}
           </Button>
         </footer>
       )}
-      {view && prepared && <GuestPreview snapshot={prepared.snapshot} onClose={() => setView(false)} />}
+      {view && prepared && <GuestPreview snapshot={prepared.snapshot} {...view} onClose={() => setView(undefined)} />}
       {confirm && (
         <ConfirmDialog
           onCancel={() => setConfirm(undefined)}

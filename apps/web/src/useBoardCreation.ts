@@ -107,7 +107,7 @@ export function useBoardCreation({
       const id = newId("sticky");
       // A note created with no choice gets the design system's yellow, so the first chip
       // in its bar is the colour it actually has. Existing notes keep their hex (ADR-120).
-      createSticky(board, id, at ?? nextSpot(), fill ?? rememberedStickerFill());
+      createSticky(board, id, at ?? nextSpot(), fill ?? rememberedStickerFill(), at !== undefined);
       setSelectedIds([id]);
       return id;
     },

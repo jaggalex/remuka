@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { widgetIdOfTextKey } from "./answer-keys.mjs";
 import { CommandError } from "./command-error.mjs";
 import { validateTourCommand } from "./tour-validation.mjs";
+import { extent, overlaps } from "./tour-review.mjs";
 import { Y } from "./y.mjs";
 
 function refuse(stepId, code = "TOUR_UNSUPPORTED") {
@@ -26,6 +27,7 @@ function front(doc, source, stepId) {
 // This is the only projection used for preview, public playback and copy.
 // Only step targets can opt into direct children. Never clone raw widgets or Yjs histories.
 export function buildTourSnapshot(doc, tour, { includeFrameContents = false, review } = {}) {
+
   validateTourCommand({ action: "save", requestId: tour.tourId, tour });
   const source = doc.getMap("widgets");
   const ids = new Map();
@@ -88,7 +90,7 @@ export function buildTourSnapshot(doc, tour, { includeFrameContents = false, rev
   }
 
   const route = {
-    schema: 1,
+    schema: tour.schema,
     tourId: randomUUID(),
     revision: randomUUID(),
     title: tour.title,
@@ -123,7 +125,7 @@ export function buildTourSnapshot(doc, tour, { includeFrameContents = false, rev
       stepId,
       title,
       caption,
-      seconds,
+      ...(tour.schema === 1 ? { seconds } : {}),
       target: focus,
       ...(point ? { point: include(point, key) } : {}),
     };
@@ -181,11 +183,62 @@ export function buildTourSnapshot(doc, tour, { includeFrameContents = false, rev
         edge.content = label;
       }
       append(edge);
+      ids.set(key, edge.id);
     }
     widgets.sort((a, b) => Number(Boolean(a.parentId)) - Number(Boolean(b.parentId)));
   }
   if (!widgets.length) refuse(undefined, "TOUR_EMPTY");
-  const snapshot = { schema: 1, widgets, tour: route };
+  if (tour.schema === 2) {
+    projectTiming(tour, route, ids, new Map(widgets.map(item => [item.id, item])));
+    validateTourCommand({ action: "save", requestId: route.tourId, tour: route });
+  }
+  const snapshot = { schema: tour.schema, widgets, tour: route };
   if (Buffer.byteLength(JSON.stringify(snapshot)) > maxSize) refuse(undefined, "TOUR_SIZE");
   return snapshot;
+}
+
+// Timing may refer to the completed projection, never add to it.
+function projectTiming(source, route, ids, widgets) {
+  for (const [index, key] of source.order.entries()) {
+    const original = source.byId[key];
+    const step = route.byId[route.order[index]];
+    const target = step.target;
+    const box = target.kind === "widget" ? extent(widgets.get(target.widgetId), widgets)
+      : target.kind === "rect" ? { left: target.x, top: target.y, right: target.x + target.w, bottom: target.y + target.h }
+      : null;
+    const links = new Map();
+    const fail = () => refuse(key, "TOUR_PUBLIC_ACCENT");
+    step.durationMs = original.durationMs;
+    step.accents = original.accents.map(({ id, effect, startMs, endMs, anchor }) => {
+      if (!anchor) fail();
+      let mapped;
+      if (anchor.kind === "widget") {
+        const widgetId = ids.get(anchor.widgetId);
+        const rect = extent(widgets.get(widgetId), widgets);
+        if (!rect || (box && !overlaps(box, rect))) fail();
+        mapped = { kind: "widget", widgetId };
+      } else {
+        if (!box) fail();
+        const { x, y, w, h } = anchor;
+        const dx = box.right - box.left;
+        const dy = box.bottom - box.top;
+        const area = { left: box.left + x * dx, top: box.top + y * dy,
+          right: box.left + (x + w) * dx, bottom: box.top + (y + h) * dy };
+        const visible = [...widgets.values()].some(item => {
+          if (item.id === target.widgetId) return false;
+          const rect = extent(item, widgets);
+          return rect && overlaps(area, rect);
+        });
+        if (!visible) fail();
+        mapped = { kind: "region", x, y, w, h };
+      }
+      const fresh = randomUUID();
+      links.set(id, fresh);
+      return { id: fresh, effect, startMs, endMs, anchor: mapped };
+    });
+    step.captions = original.captions.map(({ text, startMs, endMs, linkedAccentId }) => ({
+      id: randomUUID(), text, startMs, endMs,
+      ...(linkedAccentId ? { linkedAccentId: links.get(linkedAccentId) } : {}),
+    }));
+  }
 }

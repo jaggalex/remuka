@@ -2,7 +2,7 @@ import { withBoardLock } from "./commands-api.mjs";
 import { CommandError } from "./command-error.mjs";
 import { readJsonBodyResult } from "./http-body.mjs";
 import { accessForBoard, json } from "./iam-http.mjs";
-import { listTours, runTourCommand } from "./pg/tours.mjs";
+import { readTeamTours, runTourCommand } from "./pg/tours.mjs";
 import { validateTourCommand } from "./tour-validation.mjs";
 
 async function requireRoom(store, boardId, userId, edit) {
@@ -28,20 +28,21 @@ export async function handleTourRoutes({ method, parts, store, request, response
   const authorize = () => requireRoom(store, boardId, user.id, method === "POST");
   try {
     const orgId = await authorize();
+    const supportsTiming = request.headers?.["x-remo-tour-schema"] === "2";
     if (method === "GET") {
-      json(response, 200, { tours: await listTours(store, orgId, boardId) });
+      json(response, 200, await readTeamTours(store, orgId, boardId, supportsTiming));
       return true;
     }
     const body = await readJsonBodyResult(request, 256 * 1024);
     if (!body.ok) throw new CommandError(body.error, "invalid tour request", body.error === "TOO_LARGE" ? 413 : 422);
     validateTourCommand(body.value);
     const result = await withBoardLock(boardId, () => runTourCommand({
-      store, orgId, boardId, actorId: user.id, sessionId: session.sessionId, input: body.value, authorize,
+      store, orgId, boardId, actorId: user.id, sessionId: session.sessionId, input: body.value, authorize, supportsTiming,
     }));
     json(response, 200, result);
   } catch (error) {
     if (!(error instanceof CommandError)) throw error;
-    json(response, error.status, { error: error.code, message: error.message, stepId: error.stepId });
+    json(response, error.status, { error: error.code, message: error.message, stepId: error.stepId, cueId: error.cueId ?? error.accentId });
   }
   return true;
 }

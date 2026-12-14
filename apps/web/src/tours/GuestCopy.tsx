@@ -11,6 +11,7 @@ interface Props {
   path: string;
   secret: string;
   stepId: string;
+  offsetMs?: number;
   requests: Map<string, string>;
   onBack: () => void;
   onDeny: () => void;
@@ -24,7 +25,7 @@ interface Copy {
 }
 
 /** Keep the return target in the suspended viewer, never in a login redirect. */
-export function GuestCopy({ path, secret, stepId, requests, onBack, onDeny }: Props) {
+export function GuestCopy({ path, secret, stepId, offsetMs, requests, onBack, onDeny }: Props) {
   const { t } = useI18n();
   const [screen, setScreen] = useState<Screen>("loading");
   const [orgs, setOrgs] = useState<OrgSummary[]>([]);
@@ -77,6 +78,7 @@ export function GuestCopy({ path, secret, stepId, requests, onBack, onDeny }: Pr
       });
       if (!mounted.current) return;
       const search = new URLSearchParams({ tour: copy.tourId, step: copy.stepId });
+      if (offsetMs !== undefined) search.set("atMs", String(offsetMs));
       location.assign(roomLink(copy.slug) + "?" + search);
     } catch (failure) {
       if (!mounted.current) return;

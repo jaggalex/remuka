@@ -127,3 +127,38 @@
 .app:has(.rm-tour-player[open]) :is(.tool-rail, .canvas-hud, .canvas-hint, .kanban-bar, .section-answers-bar) {
   visibility: hidden;
 }
+
+/* A caption swap changes neither the camera fit nor the height of the player. */
+.rm-tour-captions { display: grid; min-width: 0; }
+.rm-tour-captions > * { grid-area: 1 / 1; min-width: 0; }
+.rm-tour-captions > span { visibility: hidden; }
+.rm-tour-seek {
+  margin: 0;
+  width: 100%;
+  accent-color: var(--border-focus);
+  cursor: pointer;
+}
+.rm-tour-effect,
+.rm-tour-effect > * {
+  inset: 0;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rm-tour-effect polygon {
+  fill: none;
+  stroke: var(--border-focus);
+  stroke-width: var(--space-1);
+  stroke-linejoin: round;
+}
+.rm-tour-shade { background: var(--bg-overlay); }
+.rm-tour-shade[data-blur="true"] {
+  backdrop-filter: blur(var(--space-1));
+  -webkit-backdrop-filter: blur(var(--space-1));
+}
+/* Modal playback consumes all pointer events. Hide transient handles and room
+   decorations that would otherwise disclose the position of unrevealed objects. */
+.canvas-wrap:has(> .rm-tour-player[data-timed][open]) > :not(.layer.board, .rm-tour-player) {
+  visibility: hidden;
+}
