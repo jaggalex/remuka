@@ -3,7 +3,7 @@
   "$comment": "Composition and order of every object menu (ADR-322 §5, spec/selection-ui-build.md B). Edited by the owner; checked by menus.test.ts. A string is a registry command id, \"@name\" opens a submenu below, {\"icons\": [...]} is one row of icon buttons, {\"pair\": [a, b]} is two commands on one row.",
   "auxiliaryBars": {
     "textEditor": ["text.bold", "text.italic", "text.strike", "text.bullet", "text.checklist", "text.link", "more"],
-    "stickerSheet": ["section.back", "sticky.front", "sticky.back", "more"]
+    "stickerSheet": ["section.back", "sticky.front", "sticky.back", "sticky.visual", "more"]
   },
   "submenus": {
     "order": {
@@ -87,7 +87,7 @@
   "contexts": {
     "sticky_note": {
       "scope": "object",
-      "bar": ["colour", "text.size", "text.bold", "text.checklist", "connect", "sticky.back", "more"],
+      "bar": ["colour", "text.size", "text.bold", "text.checklist", "connect", "sticky.back", "sticky.visual", "more"],
       "menu": [
         {
           "icons": [

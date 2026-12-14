@@ -387,6 +387,7 @@ interface I18nValue {
   /** The installation's own name from `REMO_PRODUCT_NAME`, or `null` for the brand. */
   productName: string | null;
   /** True on a test stand (`REMO_STAGE=1`); `/config` is the only source (ADR-261). */
+  stickerVisuals: boolean;
   stage: boolean;
   /** The planned move from `/config`, or `null` when the installation is not moving. */
   move: MoveInfo | null;
@@ -426,6 +427,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [productName, setProductName] = useState<string | null>(null);
   // A stand announces itself in one public answer, so the banner and `noindex` need no
   // second request. Production never receives the field and stays `false`.
+  const [stickerVisuals, setStickerVisuals] = useState(false);
   const [stage, setStage] = useState(false);
   // The move notice is part of the same public answer, so one request carries both.
   const [move, setMove] = useState<MoveInfo | null>(null);
@@ -447,11 +449,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       compliance?: unknown;
       legal?: unknown;
       docs?: unknown;
+      stickerVisuals?: unknown;
       stage?: unknown;
     }>("/config")
       .then((config) => {
         if (cancelled) return;
         setProductName(config.productName ?? null);
+        setStickerVisuals(config.stickerVisuals === true);
         setStage(config.stage === true);
         setMove(config.move ?? null);
         setCompliance(readCompliance(config.compliance));
@@ -509,6 +513,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       lang,
       setLang,
       productName,
+      stickerVisuals,
       stage,
       move,
       compliance,
@@ -539,7 +544,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         locale: lang === "ru" ? "ru-RU" : "en-US",
       },
     }),
-    [hints, hintsReady, wording, lang, setLang, productName, stage, move, compliance, legal, docsOrigin, refreshLegal],
+    [hints, hintsReady, wording, lang, setLang, productName, stickerVisuals, stage, move, compliance, legal, docsOrigin, refreshLegal],
   );
 
   return (

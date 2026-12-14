@@ -1,0 +1,23 @@
+.visual-picker, .visual-tabs, .visual-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+.visual-tabs { grid-template-columns: 1fr 1fr; }
+.visual-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.visual-grid .rm-btn {
+  height: auto;
+  min-width: 0;
+  width: 100%;
+  padding: var(--space-1);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--canvas-object-paper);
+  cursor: pointer;
+}
+.visual-grid .rm-btn:is(:hover, :focus-visible, [aria-pressed=true]) {
+  background: var(--canvas-object-paper);
+  border-color: var(--border-focus);
+}
+.visual-picker .home-emoji-grid .rm-btn { padding: 0; min-width: 0; font: var(--type-card-title); }
+.visual-sample { display: block; width: 48px; height: auto; background: var(--canvas-object-paper); border-radius: var(--radius-md); }
+.visual-grid .visual-sample { width: 100%; }

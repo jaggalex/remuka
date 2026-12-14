@@ -1,3 +1,4 @@
+import { VisualSample } from "../StickerVisualButton";
 import { Badge, Button, Checkbox, ConfirmDialog, IconButton, Input, Select } from "@remo/ui";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, call } from "../apiCall";
@@ -44,6 +45,7 @@ const errors: Record<string, TranslationKey> = {
   TOUR_PUBLIC_ACCENT: "pub.accent",
   TOUR_REVIEW_REQUIRED: "pub.reviewStep",
   TOUR_TIMING_DISABLED: "pub.disabledTiming",
+  TOUR_VISUAL_UNSUPPORTED: "pub.visualUnsupported",
   TOUR_UNSUPPORTED: "pub.unsupported",
   TOUR_TARGET_MISSING: "pub.missing",
   TOUR_EMPTY: "pub.empty",
@@ -342,6 +344,7 @@ export function Publisher({ hasFrames, boardId, canPublish, tours, initialId, on
                   <span>{t(w.type === "frame" ? "pub.frame" : w.type === "text" ? "pub.text" :
                     w.type === "shape" ? "pub.shape" : w.type === "connector" ? "pub.connector" : "pub.note")}</span>
                   <div>{w.title}</div>
+                  {w.frontVisual && <VisualSample visual={w.frontVisual} />}
                   <div>{w.content || (!w.title && t("pub.emptyText"))}</div>
                 </li>
               ))}

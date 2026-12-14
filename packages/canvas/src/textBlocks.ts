@@ -1,3 +1,4 @@
+import { stickerVisualTop } from "./stickerVisual";
 import type { LineFormat, TextLine, TextMarks, TextRun, Widget } from "@remo/model";
 import { localPointOf, stickyFontCap } from "@remo/model";
 import { measureContext } from "./measure";
@@ -708,6 +709,9 @@ export function textHitAt(
     width: widget.width,
     height: widget.height,
   };
+  const inset = widget.side === "back" ? 0 : stickerVisualTop(widget, cap, family, ctx);
+  box.y += inset;
+  box.height -= inset;
   const measured = layoutWidgetBlocks(ctx, widget, box, cap, family);
   if (!measured) return null;
 

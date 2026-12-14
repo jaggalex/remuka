@@ -138,3 +138,11 @@ it("uses top-left coordinates for a viewport but centered coordinates for a widg
   step.accents[0].anchor = widget("left");
   expect(review().issues).toMatchObject([{ status: "repair" }]);
 });
+
+it("asks to review the accent when the sticker drawing changes", () => {
+  const { review, update, stepId, accentId } = setup();
+  update("left", { type: "sticky_note", frontVisual: { kind: "art", key: "v1/goal" } });
+  const { basis } = review();
+  update("left", { frontVisual: { kind: "emoji", value: "🎯" } });
+  expect(review(basis).issues).toMatchObject([{ stepId, accentId, status: "changed" }]);
+});

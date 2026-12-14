@@ -1,3 +1,4 @@
+import type { FrontVisual } from "@remo/model/front-visual";
 import type { SelectionCommandSurface } from "@remo/metrics";
 import type { LineFormat, ShapeKind, ShapePreset, StickySize, TextLine, TextMarks } from "@remo/model";
 
@@ -54,11 +55,13 @@ export interface StickyBarTarget {
   /** Which side the note draws; the bar's formatting and edit command follow it. */
   side: "front" | "back";
   /** The note has a non-empty back side (ADR-320). */
+  frontVisual?: FrontVisual;
   hasBack: boolean;
 }
 
 export interface StickyBarActions {
   run: (id: string, action: () => void) => void;
+  setVisual: (visual: FrontVisual | null) => void;
   setColor: (name: string, surface?: SelectionCommandSurface) => void;
   /** `null` restores the automatic colour that follows the fill. */
   setInk: (color: string | null, surface?: SelectionCommandSurface) => void;

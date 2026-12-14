@@ -1,3 +1,4 @@
+import { validFrontVisual } from "./frontVisual.mjs";
 /**
  * Reading a widget that came off the wire (ADR-171).
  *
@@ -615,6 +616,7 @@ export function readWidget(raw: unknown, id: string): Widget | null {
     }
   }
 
+  if ("frontVisual" in raw && (raw.type !== "sticky_note" || !validFrontVisual(raw.frontVisual))) repair.drop("frontVisual");
   if ("timer" in raw && !validTimer(raw.timer)) repair.drop("timer");
 
   if (

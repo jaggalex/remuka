@@ -151,3 +151,24 @@ it("maps only projected timed references, including linked captions and internal
   expect(() => buildTourSnapshot(doc, tour)).toThrow();
   doc.destroy();
 });
+
+it("freezes only approved sticker art without requiring timing on a simple route", () => {
+  const { doc, tour, widgets } = room();
+  const note = widgets.get("PRIVATE_NOTE");
+  const original = buildTourSnapshot(doc, tour);
+  const frontVisual = { kind: "art", key: "v1/idea" };
+  widgets.set(note.id, { ...note, frontVisual, style: { stickySize: "S", fontSize: 19, textAlign: "right", notes: "PRIVATE" } });
+  widgets.set("PRIVATE_FRAME", { ...widgets.get("PRIVATE_FRAME"), frontVisual });
+  const result = buildTourSnapshot(doc, tour);
+  expect(original.schema).toBe(1);
+  expect(original.widgets[1].frontVisual).toBeUndefined();
+  expect(result.schema).toBe(2);
+  expect(result.tour.schema).toBe(1);
+  expect(result.widgets[0].frontVisual).toBeUndefined();
+  expect(result.widgets[1].frontVisual).toEqual(frontVisual);
+  expect(result.widgets[1].style).toEqual({ stickySize: "S", fontSize: 19, textAlign: "right" });
+  for (const value of [{ ...frontVisual, key: "v2/missing" }, { ...frontVisual, url: "PRIVATE" }]) {
+    widgets.set(note.id, { ...note, frontVisual: value });
+    expect(() => buildTourSnapshot(doc, tour)).toThrow(expect.objectContaining({ code: "TOUR_VISUAL_UNSUPPORTED" }));
+  }
+});

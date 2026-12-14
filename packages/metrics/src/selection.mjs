@@ -6,7 +6,7 @@ const COMMAND_IDS = new Set([
   "info", "front", "forward", "backward", "back", "lock", "unlockAll", "tidy", "group", "ungroup",
   "frame.cover", "frame.toTable", "frame.toFree", "image.naturalSize", "image.downloadOriginal",
   "properties", "delete", "text.size", "text.align", "text.colour", "text.bold", "text.italic",
-  "text.strike", "text.bullet", "text.checklist", "text.link", "connect", "sticky.back", "sticky.front",
+  "text.strike", "text.bullet", "text.checklist", "text.link", "connect", "sticky.back", "sticky.visual", "sticky.front",
   "shape.border", "shape.borderWidth", "shape.kind", "line.routing", "line.width", "line.dash",
   "line.ends", "image.description", "image.replace", "image.open", "section.back",
   "axis.rename", "axis.insertBefore", "axis.insertAfter", "axis.moveBack", "axis.moveForward",

@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./kanban-sizing": { "types": "./src/kanbanSizing.d.mts", "default": "./src/kanbanSizing.mjs" },
     "./feedback-text": { "types": "./src/feedbackText.d.mts", "default": "./src/feedbackText.mjs" },
+    "./front-visual": { "types": "./src/frontVisual.d.mts", "default": "./src/frontVisual.mjs" },
     "./stacking": { "types": "./src/stacking.d.mts", "default": "./src/stacking.mjs" }
   },
   "dependencies": {

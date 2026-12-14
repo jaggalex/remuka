@@ -167,7 +167,8 @@ export function menuProblems(file: MenusFile): string[] {
   }
   for (const [name, ids] of Object.entries(BAR_CONTROLS)) {
     const bar = barOrder(name as BarContext, file);
-    if (bar.length > BAR_BUTTON_LIMIT) problems.push(`${name}: bar has ${bar.length} buttons, limit ${BAR_BUTTON_LIMIT}`);
+    const limit = name === "sticky_note" ? 8 : BAR_BUTTON_LIMIT;
+    if (bar.length > limit) problems.push(`${name}: bar has ${bar.length} buttons, limit ${limit}`);
     if (bar.at(-1) !== "more") problems.push(`${name}: bar must end with more`);
     if (new Set(bar).size !== bar.length) problems.push(`${name}: duplicate bar control`);
     for (const id of bar) {

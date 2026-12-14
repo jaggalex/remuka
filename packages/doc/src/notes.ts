@@ -1,3 +1,4 @@
+import { validFrontVisual, type FrontVisual } from "@remo/model/front-visual";
 import { insertNewWidget } from "@remo/model/stacking";
 import {
   backTextKey,
@@ -315,4 +316,15 @@ export function clearTextFormatting(
       for (let line = 0; line < count; line += 1) setLineFormat(board, id, line, null, side);
     }
   });
+}
+
+/** Edit just the front decoration, retaining the raw widget and shared texts. */
+export function setStickerVisual(board: BoardDocument, id: string, visual: FrontVisual | null) {
+  const widget = board.widgets.get(id);
+  if (widget?.type !== "sticky_note" || widget.locked || widget.side === "back") return;
+  if (visual !== null && !validFrontVisual(visual)) return;
+  const next = { ...widget };
+  if (visual) next.frontVisual = visual;
+  else delete next.frontVisual;
+  board.transact(() => board.widgets.set(id, next));
 }

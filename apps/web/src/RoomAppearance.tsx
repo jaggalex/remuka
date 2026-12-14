@@ -4,17 +4,8 @@ import { api } from "./api";
 import { setBoardIcon } from "./boardDirectory";
 import { useI18n } from "./i18n";
 
-type Entry = { unicode: string; label: string; tags?: string[]; group?: number; skins?: Entry[] };
+import { dictionary, type Entry } from "./emojiDictionary";
 const batch = 48;
-
-/** Load only the active language, and only while someone is choosing an icon. */
-async function dictionary(lang: string): Promise<Entry[]> {
-  const { default: rows } = lang === "ru"
-    ? await import("emojibase-data/ru/compact.json")
-    : await import("emojibase-data/en/compact.json");
-  return (rows as Entry[]).filter((row) => row.group != null)
-    .flatMap((row) => [row, ...(row.skins ?? [])]);
-}
 
 export function RoomAppearance({ boardId, onClose, onSaved }: {
   boardId: string; onClose: () => void; onSaved: (icon: string) => void;

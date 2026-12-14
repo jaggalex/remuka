@@ -14,6 +14,7 @@ import {
   setNoteTextVAlign,
   setShapeKind,
   setShapeStyle,
+  setStickerVisual,
   setStickySize,
   setTextColor,
   toggleNoteMark,
@@ -62,6 +63,9 @@ export function useStickyActions({
   return useMemo(
     () => ({
       run,
+      setVisual: (value) => run("sticky.visual", () => {
+        if (selectedIds.length === 1) setStickerVisual(board, selectedIds[0]!, value);
+      }),
       setColor: (name, surface) => run("colour", () => setFillColor(board, selectedIds, name), surface),
       setInk: (color, surface) => run("text.colour", () => setTextColor(board, selectedIds, color), surface),
       setStroke: (color, surface) => run("shape.border", () => setShapeStyle(board, selectedIds, { strokeColor: color }), surface),

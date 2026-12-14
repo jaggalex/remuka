@@ -1,3 +1,4 @@
+import { stickerVisualTop } from "@remo/canvas";
 import {
   BACK_TEXT_TOP,
   CARD_RADIUS,
@@ -103,12 +104,14 @@ export function editorTargetFor({
 
   const isCard = widget.type === "card";
   const side = widget.type === "sticky_note" ? (requestedSide ?? "front") : "front";
-  const textTop = side === "back" ? BACK_TEXT_TOP : 0;
-  const textHeight = height - textTop;
   const delta = deltaOf(widget.id, side);
   const runs: TextRun[] = delta
     .filter((op) => op.insert)
     .map((op) => ({ text: op.insert!, ...op.attributes }));
+
+  const textTop = side === "back" ? BACK_TEXT_TOP :
+    stickerVisualTop({ ...widget, runs }, textCapFor(widget, settings.notes.fontCap), settings.text.fontFamily);
+  const textHeight = height - textTop;
 
   // The editor must use exactly the size the painter picked, or the caret sits at a
   // different scale from the letters around it.

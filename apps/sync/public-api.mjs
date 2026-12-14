@@ -41,6 +41,7 @@ export async function handlePublicRoutes({
     }
     // A stand says so; production does not carry the field at all (§5).
     if (stage === true) body.stage = true;
+    if (process.env.REMO_STICKER_VISUALS === "1") body.stickerVisuals = true;
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(JSON.stringify(body));
     return true;

@@ -1,3 +1,4 @@
+import { stickerVisualTop, paintStickerVisual } from "./stickerVisual";
 import {
   hasBackSide,
   ink as inkOn,
@@ -328,8 +329,14 @@ export function paintSticky(
   // Notes and shapes share one text block: same Auto sizing, same alignment,
   // same runs. Two implementations would drift (ADR-033). The back starts below the
   // label row; its own runs and lines come from the shared back text.
+  const textTop = side === "back" ? BACK_TEXT_TOP : stickerVisualTop(widget, textCapFor(widget, paint.fontCap), paint.fontFamily, ctx);
+  if (side === "front" && textTop && widget.frontVisual && textAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha *= textAlpha;
+    paintStickerVisual(ctx, widget.frontVisual, left + widget.width / 2, top + textTop / 2, textTop - 6);
+    ctx.restore();
+  }
   if (!paint.editing && textAlpha > 0) {
-    const textTop = side === "back" ? BACK_TEXT_TOP : 0;
     const textWidget =
       side === "back"
         ? {

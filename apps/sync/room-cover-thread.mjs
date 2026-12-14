@@ -1,7 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { parentPort } from "node:worker_threads";
-import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
+import { createCanvas, loadImage, Path2D, GlobalFonts } from "@napi-rs/canvas";
 import { coverScene } from "./dist/room-cover.mjs";
+
+globalThis.Path2D ??= Path2D;
 
 let scene;
 let view;

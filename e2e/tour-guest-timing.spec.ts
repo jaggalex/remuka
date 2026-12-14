@@ -11,6 +11,10 @@ test("a newly placed note can be revealed, reviewed, questioned and copied at th
   browser,
 }) => {
   const click = (name: string) => button(page, name).first().click();
+  await page.route("**/api/config", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), stickerVisuals: true } });
+  });
   await page.goto("/");
   await click("Войти");
   await page.getByRole("link", { name: "Своя комната — за минуту" }).click();
@@ -35,6 +39,10 @@ test("a newly placed note can be revealed, reviewed, questioned and copied at th
     await page.keyboard.insertText(label);
     await page.mouse.click(1380, 750);
   }
+  await page.mouse.click(450, 420);
+  await click("Иллюстрация");
+  await click("Запуск");
+  await page.mouse.click(1380, 750);
   await click("Колода");
   await click("Экскурсии");
   await click("Из презентации");
@@ -64,6 +72,7 @@ test("a newly placed note can be revealed, reviewed, questioned and copied at th
   for (const label of ["Включить содержимое фреймов из шагов", "Разрешить создать копию", "Разрешить вопросы"])
     await page.getByText(label, { exact: true }).click();
   await click("Проверить состав");
+  await expect(page.locator(".tour-publish .visual-sample")).toHaveCount(1);
   await expect(page.getByText("Передайте квитанцию", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /· Титры$/ }).click();
   const position = (p: Page) => p.getByRole("slider", { name: "Позиция показа" });

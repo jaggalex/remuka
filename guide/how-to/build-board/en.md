@@ -12,6 +12,7 @@ You need to build a working room from scratch: sections, objects and connectors,
 1. Open the room menu → **More → Templates…** and choose **Kanban room**, **Roadmap**, **Story map** or **Roadmap example**. The template adds its own objects and leaves your existing work in place.
 2. If you do not need a template, start with a frame: click **Frame** on the rail and name it after the section it holds. Result: a container; a sticky whose centre lands inside becomes part of the frame.
 3. Add sticky notes with the **Sticky note** button on the tool rail and drag them into frames. Result: the sticky notes join the sections and move with them; a sticky note dragged out lives separately again.
+   If **Illustration** is available, select a sticker with its front showing and click **Illustration**. Choose a drawing or search for an emoji by name. Open **Illustration** again to replace or remove it. When text needs more space, the picture shrinks or hides. Enlarge the sticker or shorten the text to bring it back.
 4. Select a sticky note and drag from its edge to another sticky note. Result: a connector with an anchor at both ends.
 5. Set the connector route on the connector bar: straight, elbow or curved. Result: the diagram stays readable, and lines do not cross unless they must.
 6. Select a frame or a shape and drag a corner. Result: the size changed, the frame's contents stayed as they were, and the shape's text fitted the new rectangle.

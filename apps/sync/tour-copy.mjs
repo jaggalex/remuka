@@ -128,7 +128,9 @@ export async function copyPublication(input) {
     throw new CommandError("BAD_INPUT", "expected organization and request ids");
   }
   const { snapshot } = publication;
-  if (snapshot?.schema !== 1 && !(snapshot?.schema === 2 && process.env.REMO_TOUR_TIMING === "1")) throw unavailable();
+  const simple = snapshot?.tour?.schema === 1 && [1, 2].includes(snapshot.schema);
+  const timed = snapshot?.schema === 2 && snapshot.tour?.schema === 2 && process.env.REMO_TOUR_TIMING === "1";
+  if (!simple && !timed) throw unavailable();
   const index = stepId == null ? 0 : snapshot.tour.order.indexOf(stepId);
   if (!snapshot.tour.order[index]) throw new CommandError("BAD_INPUT", "unknown public step");
   const sql = store.pool;
