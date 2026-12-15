@@ -24,12 +24,27 @@ export function linuxBrowserImage(version = playwrightVersion()) {
 
 const docker = (args, options = {}) => spawnSync("docker", args, { encoding: "utf8", ...options });
 
+/**
+ * `/json` is the server's readiness probe. Playwright 1.65 answered JSON
+ * `{"wsEndpointPath":"/"}`, while 1.66 answers the plain text `Running`. Accept both so
+ * the browser container can be started on either side of the upgrade.
+ */
+export function browserServerReady(body) {
+  const trimmed = body.trim();
+  if (trimmed === "Running") return true;
+  try {
+    return JSON.parse(trimmed).wsEndpointPath === "/";
+  } catch {
+    return false;
+  }
+}
+
 async function waitForServer(port, container, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(2000) });
-      if (response.ok && (await response.json()).wsEndpointPath === "/") return;
+      if (response.ok && browserServerReady(await response.text())) return;
     } catch {
       // The published port may accept a connection before the server listens.
     }

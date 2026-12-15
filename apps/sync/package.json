@@ -9,7 +9,7 @@
     "smoke": "node smoke.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@napi-rs/canvas": "^1.2.1",
     "@remo/agent-plan": "workspace:*",
     "@remo/brand": "workspace:*",
@@ -21,10 +21,10 @@
     "@remo/outbound": "workspace:*",
     "@remo/text": "workspace:*",
     "lib0": "^0.2.102",
-    "nodemailer": "^10.6.3",
+    "nodemailer": "^10.6.6",
     "pg": "^8.13.1",
     "sharp": "^0.35.6",
-    "ws": "^8.23.1",
+    "ws": "^8.23.2",
     "y-protocols": "^1.0.6",
     "y-websocket": "1.5.4",
     "yjs": "^13.6.20"
