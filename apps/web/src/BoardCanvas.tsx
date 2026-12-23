@@ -10,6 +10,7 @@ import {
   kanbanTitleAt,
 } from "@remo/canvas";
 import { cameraStore, useCamera } from "./cameraStore";
+import { useSecondaryClick } from "./useSecondaryClick";
 import type {
   BoardConnection,
   BoardDocument,
@@ -358,6 +359,7 @@ export function BoardCanvas({
   );
 
   const columnMenu = useColumnTitleMenu(onContextMenu);
+  const rightClick = useSecondaryClick();
   const gestures = useGestures({ onColumnTitleClick: columnMenu.schedule,
     // Columns and lanes are carried by their titles (ADR-244); the move is one command.
     onMoveKanbanAxis: (kanbanId, kind, id, index) =>
@@ -584,12 +586,8 @@ export function BoardCanvas({
         onContextMenu={(event) => {
           event.preventDefault();
           const target = resolveContextTarget(event);
-          if (cellMenu.openForTarget(target, event.clientX, event.clientY)) return;
-          onContextMenu(target, {
-            x: event.clientX,
-            y: event.clientY,
-            world: toWorld(event),
-          });
+          const point = { x: event.clientX, y: event.clientY, world: toWorld(event) };
+          rightClick(() => cellMenu.openForTarget(target, point.x, point.y) || onContextMenu(target, point));
         }}
       />
       <CanvasHud
