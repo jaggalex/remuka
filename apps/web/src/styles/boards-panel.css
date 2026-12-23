@@ -10,7 +10,10 @@
   background: var(--bg-panel);
   /* The object's own ink arrives inline as --ink (ADR-273 §2.4); the fallback is paper. */
   color: var(--ink, var(--sticker-ink));
-  font-family: var(--font-sans);
+  /* The canvas typeface and the weight the painter gives this text arrive inline
+     (ADR-038, ADR-358). */
+  font-family: var(--canvas-font, var(--font-sans));
+  font-weight: var(--text-weight, 400);
   resize: none;
   overflow: hidden;
   outline: none;
@@ -28,7 +31,7 @@
 
 .inline-editor b,
 .inline-editor strong {
-  font-weight: 700;
+  font-weight: var(--bold-weight, 700);
 }
 
 /* A line is one div (ADR-252 §5.1): the editor shows the block structure the painter
@@ -40,15 +43,25 @@
 }
 
 .inline-editor > div[data-block="h1"] {
-  font: 600 1.5em/1.25 var(--font-sans);
+  font: 600 1.5em/1.25 var(--canvas-font, var(--font-sans));
+  /* The painter draws a heading at 600 with or without a bold mark. */
+  --bold-weight: 600;
   margin-top: 0.4em;
   margin-bottom: 0.2em;
 }
 
 .inline-editor > div[data-block="h2"] {
-  font: 600 1.25em/1.25 var(--font-sans);
+  font: 600 1.25em/1.25 var(--canvas-font, var(--font-sans));
+  --bold-weight: 600;
   margin-top: 0.4em;
   margin-bottom: 0.2em;
+}
+
+/* Only while the bold command runs: it reads the computed weight to decide whether the
+   words are bold already, and here that must be the mark (`withRegularWeight`). */
+.inline-editor[data-regular-weight],
+.inline-editor[data-regular-weight] > div[data-block] {
+  font-weight: 400;
 }
 
 /* The space above a heading is for a heading that follows a line, not the first one. */
@@ -137,6 +150,9 @@
 
 .inline-editor code {
   font: 0.92em var(--font-mono);
+  /* A bold or italic run stays bold or italic inside code, as painted. */
+  font-weight: inherit;
+  font-style: inherit;
   padding: 0 0.15em;
   border-radius: var(--radius-xs);
   background: var(--bg-hover);

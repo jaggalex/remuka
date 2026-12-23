@@ -163,8 +163,8 @@ export function useBoardCommands(deps: BoardCommandDeps) {
    * editing session, so the growth and the edit are one undo step (ADR-215).
    */
   const onSetText = useCallback(
-    (id: string, delta: TextDeltaOp[], side: StickySide = "front") => {
-      setWidgetDelta(board, id, delta, { side });
+    (id: string, delta: TextDeltaOp[], side: StickySide = "front", base?: TextDeltaOp[]) => {
+      setWidgetDelta(board, id, delta, { side, base });
       // The back has no growth: the box is fixed and its text shrinks or clips.
       if (side !== "front") return;
       // The editor streams a delta on every keystroke; the shared text settles a moment

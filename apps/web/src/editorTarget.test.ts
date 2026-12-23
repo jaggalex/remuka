@@ -14,13 +14,13 @@ import { DEFAULT_SETTINGS } from "./settings";
 const RECT = { width: 1000, height: 800 } as DOMRect;
 const CAMERA = { x: 0, y: 0, zoom: 1 };
 
-function targetFor(widget: Widget) {
+function targetFor(widget: Widget, settings = DEFAULT_SETTINGS) {
   return editorTargetFor({
     editingId: widget.id,
     widgets: [widget],
     layouts: new Map(),
     camera: CAMERA,
-    settings: DEFAULT_SETTINGS,
+    settings,
     deltaOf: () => [],
     widgetById: () => widget,
     rect: RECT,
@@ -63,5 +63,23 @@ describe("card editor defaults", () => {
     expect(targetFor(widget("text"))?.richBlocks).toBe(true);
     // A card is a title: inline marks only, so the line tools are not offered there.
     expect(targetFor(widget("card"))?.richBlocks).toBe(false);
+  });
+});
+
+describe("the editor's type is the painter's (ADR-038)", () => {
+  it.each(["text", "sticky_note", "shape"] as const)("%s is regular at every size", (type) => {
+    for (const fontSize of [undefined, 16, 24, 25, 30, 96]) {
+      expect(targetFor(widget(type, fontSize ? { fontSize } : undefined))?.fontWeight).toBe(400);
+    }
+  });
+
+  it("a card is semibold, as its title is painted", () => {
+    expect(targetFor(widget("card"))?.fontWeight).toBe(600);
+  });
+
+  it("takes the typeface from canvas settings", () => {
+    const family = 'Georgia, "DejaVu Serif", serif';
+    const target = targetFor(widget("text"), { ...DEFAULT_SETTINGS, text: { fontFamily: family } });
+    expect(target?.fontFamily).toBe(family);
   });
 });

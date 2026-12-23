@@ -13255,3 +13255,37 @@ the picture. Centre emoji using their ink bounds where the font supplies them.
 Share the caption inset with the editor and checklist hit tests. This is a
 renderer change for all views including existing guest snapshots. No stored
 positions, snapshot formats, back sides or unillustrated notes change.
+
+## ADR-358: The inline editor writes its own change and draws other people's
+
+**Context (2026-12-23).** The editor stored its whole DOM on every input (ADR-016,
+ADR-252 §5.1). A bold set by somebody else while the editor was open was not drawn, since
+only a different text redrew it, and the next key wrote the old text back over the bold
+(UX-163). A remote letter was drawn, but it sent the caret to the end of the text.
+Separately, the editor was bold for any size above 24 and always used the interface
+typeface, while the canvas paints 400 in the typeface from canvas settings
+(UX-162, UX-164).
+
+**Decision.** Scope: the shared inline editor (text, sticky note, shape, card, connector
+label) and `setWidgetDelta`.
+
+1. The editor remembers the text it last agreed on with the document and sends it as
+   `base`. `setWidgetDelta` applies the change `base` → typed text to what the document
+   holds now. Marks of two people on one word add up; a line format is one value and the
+   last person to set it wins. Without `base` the call replaces the text, as before.
+2. A remote change of text, marks or line formats is drawn into the open editor. The
+   caret and the selection stay on their letters. Drawing waits for an IME composition
+   and for the link window; the change itself is already safe by rule 1.
+3. The editor's weight and typeface are the painter's (ADR-038): 400, 600 for a card
+   title, a connector label and a heading, whatever the size, and the typeface from canvas
+   settings. Bold is a mark: ⌘B adds and removes it by the marks, not by how heavy the
+   surrounding text looks. Where the painter draws 600 with or without the mark, so does
+   the editor.
+
+**Consequences.** The stored format and the network protocol do not change; old clients
+keep their old behaviour until they reload. Undo still takes back only the person's own
+changes. A redraw ends the browser's native undo history inside the open editor, as a
+remote letter did before. Two edits made at the same moment, before either has reached the
+other client, still merge by Yjs rules, and the first mark on a plain text still replaces
+its shared type. Tests: `packages/doc/src/textMerge.test.ts`,
+`apps/web/src/editorTarget.test.ts`, `e2e/text-format-roundtrip.spec.ts`.

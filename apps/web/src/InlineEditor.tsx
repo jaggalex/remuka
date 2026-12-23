@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { TextDeltaOp } from "@remo/model";
-import { htmlFromDelta, linesOf, type LineFormatInput, type NoteDirection } from "@remo/doc";
+import { linesOf, type LineFormatInput, type NoteDirection } from "@remo/doc";
 import { useI18n } from "./i18n";
 import {
   clearFormatting,
-  deltaFromDom,
-  deltaText,
   insertDeltaAtCaret,
   lineFormatFor,
   lineKeyAction,
@@ -16,6 +14,7 @@ import {
   type LineBlock,
 } from "./richText";
 import { decodeFragment } from "./clipboard";
+import { EditorSync } from "./editorSync";
 import { toggleEditorCode } from "./textFormatBar";
 import {
   CLEAR_FORMAT_EVENT,
@@ -39,7 +38,6 @@ import {
   placeCaretAtStart,
   removeLinePrefix,
   splitLine,
-  syncLineAttributes,
 } from "./textLineDom";
 import { linkAtNode } from "./textFormatBar";
 import { DEFAULT_EDITOR_SURFACE, DEFAULT_INK } from "./objectDefaults";
@@ -63,7 +61,10 @@ export interface EditorTarget {
   vAlign: "top" | "middle" | "bottom";
   /** Takes headings, lists and checklists (ADR-252 §2.5); a card does not. */
   richBlocks: boolean;
-  fontWeight?: number;
+  /** The weight the painter gives this text; marks are on top of it. */
+  fontWeight: number;
+  /** The typeface the painter uses: the one chosen in canvas settings. */
+  fontFamily: string;
   /**
    * Background under the text.
    *
@@ -94,6 +95,8 @@ export interface LineFormatChange {
  * straight into the shared document as a delta (the source product writes the title
  * per keystroke — ADR-016), so remote participants see typing
  * as it happens rather than on blur, and the painter draws exactly what is here.
+ * What is written is this person's change, not the whole text: `EditorSync` keeps the
+ * version it was made from and draws other people's changes in (ADR-358).
  *
  * Since ADR-252 §5.1 a line is one `div` with its block format in `data-*`. Text changes
  * commit the whole delta; a format change alone goes through `setLineFormat` for one
@@ -101,6 +104,7 @@ export interface LineFormatChange {
  */
 export function InlineEditor({
   target,
+  deltaOf,
   onChange,
   onLineFormat,
   onCreateConnected,
@@ -108,7 +112,15 @@ export function InlineEditor({
   markdownShortcuts = true,
 }: {
   target: EditorTarget | null;
-  onChange: (id: string, delta: TextDeltaOp[], side?: "front" | "back") => void;
+  /** The document's text now; `target.delta` is the one of the last render. */
+  deltaOf: (id: string, side?: "front" | "back") => TextDeltaOp[];
+  /** Store the text as a change made from `base`. */
+  onChange: (
+    id: string,
+    delta: TextDeltaOp[],
+    side: "front" | "back" | undefined,
+    base: TextDeltaOp[],
+  ) => void;
   /** Apply line formats as one command; the board wraps them in one undo step. */
   onLineFormat?: (id: string, changes: readonly LineFormatChange[]) => void;
   /** Tab / Shift+Tab / Alt+Enter / Alt+Shift+Enter grow a chain of notes. */
@@ -120,6 +132,9 @@ export function InlineEditor({
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement | null>(null);
   const [mountedFor, setMountedFor] = useState<string | null>(null);
+  const sync = useRef<EditorSync | null>(null);
+  const readDelta = useRef(deltaOf);
+  readDelta.current = deltaOf;
   /** ⌘⇧V was pressed: the next `paste` takes the plain text and nothing else. */
   const plainPaste = useRef(false);
   /**
@@ -183,49 +198,43 @@ export function InlineEditor({
     return () => document.removeEventListener("selectionchange", update);
   }, [mountedFor, target?.id]);
 
+  /** Draw what others have changed; the caret and the unsent text stay (ADR-358). */
+  const pull = () => {
+    if (!sync.current?.pull()) return;
+    lastRule.current = null;
+    if (ref.current) dispatchFormatChanged(ref.current);
+  };
+
   useEffect(() => {
     if (!target) {
       setMountedFor(null);
+      sync.current = null;
       return;
     }
     const node = ref.current;
     if (!node) return;
 
-    if (mountedFor !== target.id) {
-      setMountedFor(target.id);
-      node.innerHTML = htmlFromDelta(target.delta);
-      // Roles and `aria-checked` for the lines that have a format; the reader ignores
-      // them, so the DOM still holds nothing the model cannot store (ADR-252 §9).
-      syncLineAttributes(node, target.delta);
+    // The two sides of a note are two texts: turning it over opens the other one.
+    const key = `${target.id}#${target.side ?? "front"}`;
+    if (mountedFor !== key) {
+      setMountedFor(key);
+      const { id, side } = target;
+      sync.current = new EditorSync(node, () => readDelta.current(id, side));
       node.focus();
       placeCaretAtEnd(node);
       lastRule.current = null;
       return;
     }
 
-    // A remote edit while the editor is open: rewrite the DOM only when the text
-    // actually differs, so the local caret is never disturbed by our own keystrokes
-    // coming back through the document. A change of format alone is applied to the
-    // existing divs, which keeps the caret where it was.
-    const domDelta = deltaFromDom(node);
-    if (deltaText(domDelta) !== deltaText(target.delta)) {
-      node.innerHTML = htmlFromDelta(target.delta);
-      syncLineAttributes(node, target.delta);
-      placeCaretAtEnd(node);
-      lastRule.current = null;
-      return;
-    }
-    syncLineAttributes(node, target.delta);
+    pull();
   }, [mountedFor, target]);
 
   if (!target) return null;
 
-  const { rect, fontSize, padding, align, vAlign, richBlocks, fontWeight, fill, ink, radius, rotation } = target;
+  const { rect, fontSize, padding, align, vAlign, richBlocks, fontWeight, fontFamily, fill, ink, radius, rotation } = target;
 
   const commit = () => {
-    const node = ref.current;
-    if (!node) return;
-    onChange(target.id, deltaFromDom(node), target.side);
+    sync.current?.commit((delta, base) => onChange(target.id, delta, target.side, base));
   };
 
   /** The caret's format may have moved: the bar re-reads it instead of guessing. */
@@ -248,12 +257,16 @@ export function InlineEditor({
     // has no terminator yet (ADR-252 §2.2). Formatting it means creating it, and that
     // is a text change the delta carries — `setLineFormat` only formats lines that exist.
     const existing = linesOf(target.delta).length;
-    if (changes.some((change) => change.line >= existing)) {
+    // A line number is only good for the text on the screen: with somebody else's change
+    // still to be drawn the same line may have another number.
+    if (sync.current?.behind || changes.some((change) => change.line >= existing)) {
       commit();
       return;
     }
-    if (onLineFormat) onLineFormat(target.id, changes);
-    else commit();
+    if (onLineFormat) {
+      onLineFormat(target.id, changes);
+      sync.current?.settle();
+    } else commit();
   };
 
   /** The line with the caret and its index; null when the caret sits at the root. */
@@ -467,7 +480,13 @@ export function InlineEditor({
         width: rect.width,
         height: rect.height,
         fontSize,
-        fontWeight,
+        ["--text-weight" as string]: fontWeight,
+        // Through a variable, because headings set the whole `font`; a stack the browser
+        // cannot read would take their size away, so it falls back to the default.
+        ["--canvas-font" as string]: CSS.supports("font-family", fontFamily) ? fontFamily : undefined,
+        // Text that is semibold as a whole is painted the same with and without a bold
+        // mark, so the mark must not make it heavier here either.
+        ...(fontWeight >= 600 ? { ["--bold-weight" as string]: fontWeight } : {}),
         textAlign: align,
         // Matches the painted metrics (line height is 1.25 of the font) so the caret
         // sits where the drawn text is.
@@ -490,6 +509,15 @@ export function InlineEditor({
         commit();
         notifyFormat();
       }}
+      onCompositionStart={() => sync.current?.compositionStart()}
+      onCompositionEnd={() => {
+        sync.current?.compositionEnd();
+        // After the event: an engine may still send the composition's last `input`.
+        window.setTimeout(pull);
+      }}
+      // The link window has closed; whatever waited for it is drawn once its own change
+      // has been sent.
+      onFocus={() => window.setTimeout(pull)}
       onPaste={(event) => {
         // The browser never inserts its own clipboard markup: what arrives here has
         // passed the white list, and the document is the only thing that decides what a
