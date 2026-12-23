@@ -95,6 +95,27 @@ describe("mapTextOffsets", () => {
   });
 });
 
+describe("changes far apart in a long text", () => {
+  const filler = Array.from({ length: 400 }, (_, index) => `слово${index} `).join("");
+  const base = [run(`начало ${filler}середина ${filler}конец`)];
+  const others = [run(`НАЧАЛО! ${filler}середина ${filler}КОНЕЦ!`)];
+
+  it("keeps the person's own deletion and mark between them", () => {
+    const deleted = [run(`начало ${filler}${filler}конец`)];
+    expect(rebaseDelta(base, deleted, others)).toEqual([run(`НАЧАЛО! ${filler}${filler}КОНЕЦ!`)]);
+
+    const marked = [run(`начало ${filler}`), run("середина", "b"), run(` ${filler}конец`)];
+    expect(rebaseDelta(base, marked, others)).toEqual([
+      run(`НАЧАЛО! ${filler}`), run("середина", "b"), run(` ${filler}КОНЕЦ!`),
+    ]);
+  });
+
+  it("keeps the caret on its letter", () => {
+    const offset = `начало ${filler}сере`.length;
+    expect(mapTextOffsets(base, others, [offset])).toEqual([offset + 1]);
+  });
+});
+
 describe("setWidgetDelta with a base", () => {
   const board = () => {
     const document = new BoardDocument();

@@ -55,8 +55,13 @@ export function sameDelta(a: readonly TextDeltaOp[], b: readonly TextDeltaOp[]):
   );
 }
 
-/** Above this many cells the changed middle is treated as replaced, not compared. */
-const MAX_CELLS = 1_000_000;
+/**
+ * Above this many inserted and deleted characters the changed middle counts as replaced.
+ *
+ * The limit is on the size of the change, not on the distance between its parts: two
+ * short edits at the ends of a long text are still two short edits.
+ */
+const MAX_EDITS = 2_000;
 
 /** For every character of `a`, the index of the same character in `b`, or -1. */
 function align(a: readonly MarkedChar[], b: readonly MarkedChar[]): Int32Array {
@@ -80,27 +85,45 @@ function align(a: readonly MarkedChar[], b: readonly MarkedChar[]): Int32Array {
 
   const rows = endA - start;
   const columns = endB - start;
-  if (!rows || !columns || rows * columns > MAX_CELLS) return map;
+  if (!rows || !columns) return map;
 
-  // Longest common subsequence of the middle: somebody else may have changed several
-  // places since the last agreement, and one span over all of them would be a guess.
-  const width = columns + 1;
-  const length = new Uint32Array((rows + 1) * width);
-  for (let i = rows - 1; i >= 0; i -= 1) {
-    for (let j = columns - 1; j >= 0; j -= 1) {
-      length[i * width + j] =
-        a[start + i]!.ch === b[start + j]!.ch
-          ? length[(i + 1) * width + j + 1]! + 1
-          : Math.max(length[(i + 1) * width + j]!, length[i * width + j + 1]!);
+  // Shortest edit script of the middle (Myers, 1986): somebody else may have changed
+  // several places since the last agreement, and one span over all of them would be a
+  // guess. `reach[k]` is the furthest row on diagonal `k = row - column`.
+  const limit = Math.min(rows + columns, MAX_EDITS);
+  const reach = new Int32Array(2 * limit + 3);
+  const middle = limit + 1;
+  const trace: Int32Array[] = [];
+  const fromColumn = (at: Int32Array, center: number, k: number, edits: number): boolean =>
+    k === -edits || (k !== edits && at[center + k - 1]! < at[center + k + 1]!);
+  for (let edits = 0; edits <= limit; edits += 1) {
+    // The diagonals of the previous step, -edits..edits, to walk back over.
+    trace.push(reach.slice(middle - edits - 1, middle + edits + 2));
+    for (let k = -edits; k <= edits; k += 2) {
+      let row = fromColumn(reach, middle, k, edits) ? reach[middle + k + 1]! : reach[middle + k - 1]! + 1;
+      while (row < rows && row - k < columns && a[start + row]!.ch === b[start + row - k]!.ch) row += 1;
+      reach[middle + k] = row;
+      if (row < rows || row - k < columns) continue;
+
+      let i = rows;
+      let j = columns;
+      for (let step = edits; step >= 0; step -= 1) {
+        const at = trace[step]!;
+        const inserted = fromColumn(at, step + 1, i - j, step);
+        const previous = i - j + (inserted ? 1 : -1);
+        const row0 = step ? at[step + 1 + previous]! : 0;
+        const column0 = step ? row0 - previous : 0;
+        const head = step && !inserted ? row0 + 1 : row0;
+        while (i > head) {
+          i -= 1;
+          j -= 1;
+          map[start + i] = start + j;
+        }
+        i = row0;
+        j = column0;
+      }
+      return map;
     }
-  }
-  for (let i = 0, j = 0; i < rows && j < columns; ) {
-    if (a[start + i]!.ch === b[start + j]!.ch) {
-      map[start + i] = start + j;
-      i += 1;
-      j += 1;
-    } else if (length[(i + 1) * width + j]! >= length[i * width + j + 1]!) i += 1;
-    else j += 1;
   }
   return map;
 }
