@@ -1,6 +1,7 @@
 export * from "./board";
 export * from "./snapshot";
 export * from "./html";
+export { mapTextOffsets, rebaseDelta, sameDelta } from "./textMerge";
 export * from "./markdown";
 export * from "./quiz";
 export * from "./timer";

@@ -26,6 +26,7 @@ import {
 import type { BoardDocument } from "./board";
 import { LOCAL_ORIGIN } from "./origins";
 import { growFramesAround } from "./frameGrowth";
+import { charsOf, rebaseDelta, sameChar, type MarkedChar } from "./textMerge";
 
 /**
  * Text: storage, formatting and the commands that change it.
@@ -289,27 +290,6 @@ export interface LineFormatInput {
   checked?: boolean | null;
 }
 
-interface MarkedChar {
-  ch: string;
-  key: string;
-  attributes: TextMarks & LineFormat;
-}
-
-function charsOf(delta: readonly TextDeltaOp[]): MarkedChar[] {
-  const chars: MarkedChar[] = [];
-  for (const op of delta) {
-    // Canonicalising once per operation, not once per character: a long link must not
-    // be URL-parsed for every code point.
-    const marks = canonicalMarks(op.attributes);
-    const line = canonicalLineFormat(op.attributes);
-    for (const ch of op.insert) {
-      const attributes = ch === "\n" ? line : marks;
-      chars.push({ ch, key: marksKey(attributes), attributes });
-    }
-  }
-  return chars;
-}
-
 /** The shared text value as `Y.XmlText`, upgrading a plain one in place. */
 function ensureXmlText(
   board: BoardDocument,
@@ -338,18 +318,24 @@ function ensureXmlText(
  * people typing in the same note merge character-wise instead of overwriting each
  * other. A delta with no marks and no shared rich text is a plain edit and takes the
  * plain path, which keeps the cheap `Y.Text` merge and the existing height growth.
+ *
+ * `base` is the text the caller's change was made from. With it only the caller's own
+ * change is written, so an edit that has reached the document but not yet the caller's
+ * screen — somebody else's bold — is kept (ADR-358).
  */
 export function setWidgetDelta(
   board: BoardDocument,
   id: string,
   delta: readonly TextDeltaOp[],
-  options: { height?: number | null; side?: StickySide } = {},
+  options: { height?: number | null; side?: StickySide; base?: readonly TextDeltaOp[] } = {},
 ): void {
   const widget = board.readWidget(id);
   if (!widget || widget.locked) return;
 
   const key = options.side === "back" ? backTextKey(id) : id;
-  const next = normalizeDelta(delta);
+  const next = options.base
+    ? rebaseDelta(options.base, delta, board.deltaOf(id, key))
+    : normalizeDelta(delta);
   const existing = board.texts.get(key);
 
   if (!isRichDelta(next) && !(existing instanceof Y.XmlText)) {
@@ -495,10 +481,6 @@ export function setLineFormat(
     const text = ensureXmlText(board, id, plain, key);
     text.format(newline, 1, insertionAttributes(next));
   });
-}
-
-function sameChar(a: MarkedChar, b: MarkedChar): boolean {
-  return a.ch === b.ch && a.key === b.key;
 }
 
 /** UTF-16 length of a run of marked characters, the unit `Y.XmlText` indexes in. */
