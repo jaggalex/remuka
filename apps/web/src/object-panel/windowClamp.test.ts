@@ -46,7 +46,7 @@ describe("the panel window clamp", () => {
   it("keeps a window wider than the strip at its width, inside the right edge", () => {
     const narrow: WindowBounds = { left: 900, top: 60, right: 1000, bottom: 700 };
     // The 300 px window cannot fit between the rail and the inspector. ADR-129 pinned it
-    // to the strip's left edge and let it run off the right; ADR-358 covers the rail.
+    // to the strip's left edge and let it run off the right; ADR-359 covers the rail.
     expect(placeWindow(rect(950, 200), narrow).dx).toBe(-250);
   });
 

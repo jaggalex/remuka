@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 export const PAN_SLOP = 4;
 
 /**
- * Tell a right click from a right-button pan (ADR-358).
+ * Tell a right click from a right-button pan (ADR-359).
  *
  * The right button both opens the menu and pans the board. `contextmenu` arrives on the
  * press in macOS and Linux and on the release in Windows, so neither moment alone says

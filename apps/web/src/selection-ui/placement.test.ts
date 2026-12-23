@@ -12,7 +12,7 @@ const size = (height: number) => ({ width: WIDTH, height });
 const covered = (row: ScreenArea, left: number) =>
   Math.max(0, Math.min(row.right, left + WIDTH) - Math.max(row.left, left));
 
-describe("a chain of submenus (ADR-358, UX-058, UX-059)", () => {
+describe("a chain of submenus (ADR-359, UX-058, UX-059)", () => {
   for (const viewport of [
     { width: 1366, height: 768 },
     { width: 1440, height: 900 },

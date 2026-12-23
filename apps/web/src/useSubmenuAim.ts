@@ -5,7 +5,7 @@ import { aimsAt } from "./selection-ui/placement";
 const REST_MS = 300;
 
 /**
- * The hover rule of a menu with submenus (ADR-358).
+ * The hover rule of a menu with submenus (ADR-359).
  *
  * A submenu opens when the pointer enters its row, so a straight line to the submenu's
  * lower rows used to run over the rows below and swap the submenu on the way. While the

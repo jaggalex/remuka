@@ -6,7 +6,7 @@ import { useDismiss } from "./useDismiss";
 
 /**
  * A menu of a button that lives inside something that clips or moves: a scrolling panel, a
- * badge on the board (ADR-358).
+ * badge on the board (ADR-359).
  *
  * It is drawn above the page, under its button or over it when the room below is short,
  * and scrolls inside itself when it is taller than the window. Focus goes to the first row

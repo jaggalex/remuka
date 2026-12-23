@@ -13292,6 +13292,8 @@ its shared type. Tests: `packages/doc/src/textMerge.test.ts`,
 
 ## ADR-358: Popup menus share one placement rule and one dismissal rule (amends ADR-129, ADR-323)
 
+## ADR-359: Popup menus share one placement rule and one dismissal rule (amends ADR-129, ADR-323)
+
 **Status:** proposed (2026-12-23), accepted when the package is merged. UX audit package PKG-02: UX-058, 059, 073, 080, 082, 110, 123, 135, 140, 152, 154.
 
 **Context.** Each popup had its own idea of where it stands and when it goes away. A second

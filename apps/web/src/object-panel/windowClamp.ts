@@ -46,7 +46,7 @@ export const RAIL_GAP = 12;
  *
  * Horizontally the window is pushed right off the rail and left off the inspector; it is
  * never narrowed, because a window narrower than its content is unreadable. One wider than
- * the strip covers the rail rather than leave the screen (ADR-358). Vertically it
+ * the strip covers the rail rather than leave the screen (ADR-359). Vertically it
  * follows the bar: down when there is room, up when there is not, and when neither fits
  * it is pinned to the top of the strip and scrolls inside itself.
  */

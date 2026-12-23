@@ -15,7 +15,7 @@ export interface DismissOptions {
 }
 
 /**
- * The one way a popup surface goes away without a choice (ADR-358): a press past it, Escape
+ * The one way a popup surface goes away without a choice (ADR-359): a press past it, Escape
  * and, for a surface that stands on something that scrolls, a wheel or a pinch.
  *
  * Every listener is on the window and in the capture phase: the canvas cancels its own

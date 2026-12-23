@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { ensureProperties, freshBoard, openBoard, register } from "./helpers";
 import { boardWithNote, centreOf, probe, unreachableRows, type Probe } from "./popup-helpers";
 
-/** Menus of the header, the panels and the section badge (ADR-358, audit package PKG-02). */
+/** Menus of the header, the panels and the section badge (ADR-359, audit package PKG-02). */
 
 test("a header menu closes on a press past it, and the board keeps the keyboard (UX-123)", async ({ page }) => {
   const id = await boardWithNote(page, "header-menus");

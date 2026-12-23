@@ -4,7 +4,7 @@ import { useDismiss } from "../useDismiss";
 const SURFACE = ".topbar .topbar-anchor > :is(.rm-menu, .rm-popover)";
 
 /**
- * What every menu of the header shares (ADR-358): it stays on the screen, scrolls when the
+ * What every menu of the header shares (ADR-359): it stays on the screen, scrolls when the
  * screen is shorter than it is, and closes on a press past it. Its trigger is not «past
  * it»: the trigger toggles.
  */

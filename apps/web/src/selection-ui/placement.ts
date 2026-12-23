@@ -49,7 +49,7 @@ export function placeMenu(
 }
 
 /**
- * Place a submenu so that it covers none of the levels that led to it (ADR-358).
+ * Place a submenu so that it covers none of the levels that led to it (ADR-359).
  *
  * `openers` are the rows that opened each level, the outermost first: their horizontal
  * extent is what has to stay readable. The panel goes beside the row that opened it, on
@@ -90,7 +90,7 @@ export function placeSubmenu(
 const AIM_SLACK = 8;
 
 /**
- * Is the pointer on its way from a row to the submenu that row opened? (ADR-358)
+ * Is the pointer on its way from a row to the submenu that row opened? (ADR-359)
  *
  * The way is the triangle between the last point over the row and the near edge of the
  * panel. A straight line from the row to anything in the panel stays inside it.

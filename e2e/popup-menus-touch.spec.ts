@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { enableLink, openBoard, register } from "./helpers";
 
-/** Popup menus under a finger on phones and tablets (ADR-358, audit package PKG-02). */
+/** Popup menus under a finger on phones and tablets (ADR-359, audit package PKG-02). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
 const PHONES = [

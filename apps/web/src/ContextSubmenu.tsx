@@ -14,7 +14,7 @@ import type { SubmenuAim } from "./useSubmenuAim";
  * returns focus to the opening row, Tab leaves the whole menu.
  *
  * The next level is drawn beside this panel, never inside it: a panel scrolls and is
- * animated, and either of the two clips and re-bases a fixed child (ADR-358).
+ * animated, and either of the two clips and re-bases a fixed child (ADR-359).
  */
 export function ContextSubmenu({
   item,

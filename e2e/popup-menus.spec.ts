@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { boardWithNote, centreOf, probe, unreachableRows } from "./popup-helpers";
 
 /**
- * The object menu and its submenus: one placement and one dismissal rule (ADR-358, audit
+ * The object menu and its submenus: one placement and one dismissal rule (ADR-359, audit
  * package PKG-02).
  *
  * The scenarios ask what a person asks: is every row on the screen and mine to press, does
