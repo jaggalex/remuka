@@ -135,12 +135,17 @@ test("the comments panel keeps its close button inside (UX-137)", async ({ page 
       const fits = await panel.evaluate((element) => {
         const close = element.querySelector("header .comments-head-actions")!.lastElementChild!;
         const [outer, inner] = [element.getBoundingClientRect(), close.getBoundingClientRect()];
+        const title = element.querySelector(".comments-title")!;
         return {
+          title: title.textContent,
+          cut: title.scrollWidth - title.clientWidth,
           overflow: element.scrollWidth - element.clientWidth,
           inside: inner.right <= outer.left + element.clientWidth && inner.width >= 28,
         };
       });
-      expect(fits, `${lang} at ${width}`).toEqual({ overflow: 0, inside: true });
+      expect(fits, `${lang} at ${width}`).toEqual({
+        title: lang === "ru" ? "Комментарии" : "Comments", cut: 0, overflow: 0, inside: true,
+      });
       await panel.locator("header .comments-head-actions > :last-child").click();
       await expect(panel).toHaveCount(0);
     }

@@ -39,8 +39,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-  /* The longest pair of labels (RU) needs the room up to the close button's own air. */
-  padding: 0 var(--space-2) 0 var(--space-4);
+  /* The RU title and button fill the row: the close button brings its own air (UX-137). */
+  padding: 0 var(--space-1) 0 var(--space-4);
 }
 
 .comments-title {
@@ -55,8 +55,12 @@
 
 .comments-head-actions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-1);
+}
+
+.comments-head-actions > .rm-btn:first-child {
+  padding-inline: var(--space-2);
 }
 
 .comments-tabs {
