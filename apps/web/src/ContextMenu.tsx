@@ -221,6 +221,8 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   useEffect(() => {
     if (!state) return;
     return () => {
+      // A row still waiting for the pointer belongs to the menu that is closing.
+      aim.cancel();
       // A row may have opened something that takes focus itself (the column title
       // editor, a dialog). Only an ordinary close gives focus back to the canvas.
       const active = document.activeElement;
@@ -232,7 +234,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
       if (insideMenu) opener.current?.focus?.();
       opener.current = null;
     };
-  }, [state]);
+  }, [state, aim]);
 
   useDismiss({
     open: state !== null,

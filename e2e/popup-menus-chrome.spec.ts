@@ -85,6 +85,13 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     await expect(list).toHaveCount(0);
     await expect(more).toBeFocused();
     expect((await probe(page)).selectedIds).toHaveLength(1);
+    // Tab leaves from the button, not from the end of the page where the menu is drawn.
+    await more.click();
+    await expect(list.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(list).toHaveCount(0);
+    await expect(page.locator("aside.inspector :focus")).toHaveCount(1);
+    await expect(more).not.toBeFocused();
     await more.click();
     await list.getByRole("menuitem", { name: "Clear selection", exact: true }).click();
     await expect.poll(async () => (await probe(page)).selectedIds).toEqual([]);

@@ -58,7 +58,18 @@ export function AnchoredMenu({ anchor, align, onClose, ...menu }: ComponentProps
   });
 
   return createPortal(
-    <div ref={host} className="anchored-menu" style={at ?? { left: 0, top: 0, visibility: "hidden" }}>
+    <div
+      ref={host}
+      className="anchored-menu"
+      style={at ?? { left: 0, top: 0, visibility: "hidden" }}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        // The menu stands at the end of the page, away from its button. Tab leaves from the
+        // button, so it goes on to what follows it there.
+        anchor.focus();
+        onClose();
+      }}
+    >
       <Menu {...menu} onClose={onClose} />
     </div>,
     document.body,

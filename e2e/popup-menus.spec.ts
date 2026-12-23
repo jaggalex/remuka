@@ -102,6 +102,27 @@ test("a submenu stays while the pointer travels to it diagonally (UX-080)", asyn
   await expect(menu(page, "Текст")).toHaveCount(0);
 });
 
+test("a row left waiting in a closed menu does not act in the next one (UX-080)", async ({ page }) => {
+  const id = await boardWithNote(page, "waiting");
+  await bringTo(page, id, 500, 300);
+  const at = await centreOf(page, id);
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  const start = (await row(page, "Стикер", "Текст").boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await expect(menu(page, "Текст")).toBeVisible();
+  await page.mouse.move(start.x + start.width / 2 + 2, start.y + start.height / 2);
+  // One step towards the submenu, stopping on a row below.
+  const other = (await row(page, "Стикер", "Порядок").boundingBox())!;
+  await page.mouse.move(other.x + other.width - 12, other.y + other.height / 2);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".context-menu")).toHaveCount(0);
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  await expect(menu(page, "Стикер")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.locator(".context-menu")).toHaveCount(1);
+});
+
 test("scrolling or zooming the board closes the object menu (UX-082)", async ({ page }) => {
   const id = await boardWithNote(page, "wheel");
   const at = await centreOf(page, id);
