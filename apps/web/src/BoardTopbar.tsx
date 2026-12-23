@@ -29,6 +29,7 @@ import { PeopleMenu } from "./topbar/PeopleMenu";
 import { SaveLine } from "./topbar/SaveLine";
 import { menuItemsFrom, roomMenuRows } from "./topbar/registryItems";
 import { useMenuFocus } from "./useMenuFocus";
+import { useHeaderMenu } from "./topbar/useHeaderMenu";
 import { SessionsDialog } from "./SessionsDialog";
 import { REACTIONS } from "./reactions";
 import { requestPresentStart } from "./deck/presentStart";
@@ -194,6 +195,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
   const agentVisible = Boolean(roomAgent || canAssignAgent || hasRoomAgentHistory);
 
   const close = () => setMenu(null);
+  useHeaderMenu(menu !== null, close);
 
   const commitTitle = (value: string) => {
     if (titleCancelled.current) {
