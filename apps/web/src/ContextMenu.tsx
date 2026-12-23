@@ -238,7 +238,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     open: state !== null,
     inside: (target) => Boolean(ref.current?.contains(target) || gridRef.current?.contains(target)),
     onClose,
-    onBoardMove: true,
+    onWheel: true,
   });
 
   const closeGrid = useCallback(() => {

@@ -223,15 +223,7 @@
 }
 
 .selection-more {
-  position: relative;
   display: inline-flex;
-}
-
-.selection-more > .rm-menu {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  right: 0;
-  z-index: var(--z-popover);
 }
 
 .palette {

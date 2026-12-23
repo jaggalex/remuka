@@ -6,17 +6,17 @@ export interface DismissOptions {
   inside: (target: Element) => boolean;
   onClose: () => void;
   /**
-   * The surface stands at a point of the board, so it closes when the board scrolls or
-   * zooms under it. A menu that hangs under a fixed button does not ask for this.
+   * The surface stands at a point of something that scrolls — the board, a panel — so it
+   * closes when that scrolls or zooms under it. A menu of the fixed header leaves this out.
    */
-  onBoardMove?: boolean;
+  onWheel?: boolean;
   /** Close on Escape wherever focus is; a surface that owns its Escape leaves this out. */
   escape?: boolean;
 }
 
 /**
  * The one way a popup surface goes away without a choice (ADR-358): a press past it, Escape
- * and, for a surface at a board point, a scroll or a pinch.
+ * and, for a surface that stands on something that scrolls, a wheel or a pinch.
  *
  * Every listener is on the window and in the capture phase: the canvas cancels its own
  * pointer events and several bars stop theirs, and neither may keep a menu open.
@@ -24,7 +24,7 @@ export interface DismissOptions {
 export function useDismiss(options: DismissOptions): void {
   const latest = useRef(options);
   latest.current = options;
-  const { open, onBoardMove, escape } = options;
+  const { open, onWheel, escape } = options;
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +41,7 @@ export function useDismiss(options: DismissOptions): void {
       latest.current.onClose();
     };
     window.addEventListener("pointerdown", outside, true);
-    if (onBoardMove) {
+    if (onWheel) {
       window.addEventListener("wheel", outside, { capture: true, passive: true });
       // Safari reports a trackpad pinch as a gesture, not as a wheel.
       window.addEventListener("gesturestart", outside, true);
@@ -53,5 +53,5 @@ export function useDismiss(options: DismissOptions): void {
       window.removeEventListener("gesturestart", outside, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [open, onBoardMove, escape]);
+  }, [open, onWheel, escape]);
 }

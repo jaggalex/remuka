@@ -3,7 +3,8 @@ import { patchWidget, type BoardDocument } from "@remo/doc";
 import { FRAME_LABEL, type Camera, type CanvasPalette } from "@remo/canvas";
 import { ink as inkOn, rotatedBounds, rotationOf } from "@remo/model";
 import type { Widget } from "@remo/model";
-import { Icon, Menu, type MenuItem } from "@remo/ui";
+import { Icon, type MenuItem } from "@remo/ui";
+import { AnchoredMenu } from "./AnchoredMenu";
 import { useI18n } from "./i18n";
 import { setSectionView } from "./sectionView";
 import { closeFrameLabelEdit, useFrameLabelEdit } from "./frameLabelEditStore";
@@ -51,7 +52,7 @@ export function SectionTitleLayer({
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState<{ id: string; draft: string } | null>(null);
-  const [menu, setMenu] = useState<{ frame: Widget; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const labelRequest = useFrameLabelEdit();
 
@@ -108,6 +109,7 @@ export function SectionTitleLayer({
   };
 
   const frames = widgets.filter((widget) => widget.type === "frame");
+  const menuFrame = menu && frames.find((frame) => frame.id === menu.id);
 
   return (
     <>
@@ -214,14 +216,13 @@ export function SectionTitleLayer({
                   style={{ height: VIEW_BADGE_HEIGHT, transform: `translateY(${-badgeOverlap}px)` }}
                   disabled={readOnly || Boolean(frame.locked)}
                   aria-haspopup="menu"
-                  aria-expanded={menu?.frame.id === frame.id}
+                  aria-expanded={menu?.id === frame.id}
                   aria-label={`${t("section.view.label")}: ${t("section.view.table")}`}
                   title={frame.locked ? t("section.view.locked") : undefined}
                   onClick={(event) => {
                     event.stopPropagation();
                     onSelect([frame.id]);
-                    const box = event.currentTarget.getBoundingClientRect();
-                    setMenu({ frame, x: box.left, y: box.bottom + 4 });
+                    setMenu(menu?.id === frame.id ? null : { id: frame.id, anchor: event.currentTarget });
                   }}
                 >
                   <Icon name="table" size={14} />
@@ -232,14 +233,13 @@ export function SectionTitleLayer({
           );
         })}
       </div>
-      {menu && (
-        <div className="section-view-menu" style={{ left: menu.x, top: menu.y }}>
-          <Menu
-            label={t("section.view.label")}
-            items={menuItems(menu.frame)}
-            onClose={() => setMenu(null)}
-          />
-        </div>
+      {menu && menuFrame && (
+        <AnchoredMenu
+          anchor={menu.anchor}
+          label={t("section.view.label")}
+          items={menuItems(menuFrame)}
+          onClose={() => setMenu(null)}
+        />
       )}
     </>
   );
