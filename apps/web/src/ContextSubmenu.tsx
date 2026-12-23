@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Icon, IconButton } from "@remo/ui";
 import { InlinePalette, MenuStepControl, type MenuItem } from "./ContextMenu";
 import { useI18n } from "./i18n";
-import { placeMenu } from "./selection-ui/placement";
+import { placeSubmenu } from "./selection-ui/placement";
+import type { SubmenuAim } from "./useSubmenuAim";
 
 /**
  * A submenu of command rows beside the row that opened it (ADR-322 §3, T322 C).
@@ -11,16 +12,25 @@ import { placeMenu } from "./selection-ui/placement";
  * checked against. Value choices render as radio rows. Up and down move, right or Enter
  * opens, left or Escape goes back one level and
  * returns focus to the opening row, Tab leaves the whole menu.
+ *
+ * The next level is drawn beside this panel, never inside it: a panel scrolls and is
+ * animated, and either of the two clips and re-bases a fixed child (ADR-358).
  */
 export function ContextSubmenu({
   item,
   anchor,
+  openers = [],
+  aim,
   onDone,
   onBack,
 }: {
   item: MenuItem;
   /** The row that opened this level; the panel sits beside it and returns focus to it. */
   anchor: HTMLElement;
+  /** The rows that opened the levels above, the outermost first; none of them is covered. */
+  openers?: readonly HTMLElement[];
+  /** The hover rule shared by every level of this menu. */
+  aim: SubmenuAim;
   /** A row ran, or Tab was pressed: the whole menu closes. */
   onDone: () => void;
   /** Left or Escape: this level closes and focus returns to `anchor`. */
@@ -31,18 +41,28 @@ export function ContextSubmenu({
   const [placement, setPlacement] = useState<{ left: number; top: number } | null>(null);
   const [open, setOpen] = useState<{ item: MenuItem; anchor: HTMLElement } | null>(null);
   const rows = item.submenu?.groups ?? [];
+  /** The menu itself is level 1. */
+  const level = openers.length + 2;
+  const levels = rows.flat().some((row) => row.submenu) ? 2 : 1;
 
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    setPlacement(placeMenu(
-      anchor.getBoundingClientRect(),
+    setPlacement(placeSubmenu(
+      [...openers, anchor].map((element) => element.getBoundingClientRect()),
       node.getBoundingClientRect(),
       { width: window.innerWidth, height: window.innerHeight },
-      "horizontal",
       4,
+      levels,
     ));
-  }, [anchor]);
+    // The openers are the ancestors of `anchor`: they cannot change while it stays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor, levels]);
+
+  useLayoutEffect(() => {
+    aim.panel(level, ref.current);
+    return () => aim.panel(level, null);
+  }, [aim, level]);
 
   // Focus moves in once, when the panel lands; coming back from a deeper level leaves it
   // on the row that opened that level (`back` below).
@@ -108,6 +128,7 @@ export function ContextSubmenu({
 
   let index = -1;
   return (
+    <>
     <div
       ref={ref}
       className="context-menu context-menu-sub"
@@ -120,6 +141,8 @@ export function ContextSubmenu({
       aria-label={item.label}
       data-has-child={open ? "" : undefined}
       onKeyDown={onKey}
+      onPointerMove={(event) => aim.move(event, level)}
+      onPointerLeave={aim.cancel}
     >
       <div className="context-menu-subheading">
         <IconButton className="context-menu-back" variant="ghost" size="compact"
@@ -149,8 +172,9 @@ export function ContextSubmenu({
                 aria-expanded={row.submenu ? open?.item === row : undefined}
                 onPointerEnter={(event) => {
                   if (window.matchMedia("(max-width: 600px), (hover: none)").matches) return;
-                  if (row.submenu && !row.disabled) setOpen({ item: row, anchor: event.currentTarget });
-                  else if (open) setOpen(null);
+                  const element = event.currentTarget;
+                  aim.enter(event, () =>
+                    setOpen(row.submenu && !row.disabled ? { item: row, anchor: element } : null));
                 }}
                 onClick={(event) => enter(row, event.currentTarget)}
               >
@@ -172,9 +196,11 @@ export function ContextSubmenu({
           })}
         </div>
       ))}
-      {open && (
-        <ContextSubmenu item={open.item} anchor={open.anchor} onDone={onDone} onBack={() => setOpen(null)} />
-      )}
     </div>
+    {open && (
+      <ContextSubmenu key={open.item.label} item={open.item} anchor={open.anchor} openers={[...openers, anchor]}
+        aim={aim} onDone={onDone} onBack={() => setOpen(null)} />
+    )}
+    </>
   );
 }

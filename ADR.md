@@ -13289,3 +13289,40 @@ remote letter did before. Two edits made at the same moment, before either has r
 other client, still merge by Yjs rules, and the first mark on a plain text still replaces
 its shared type. Tests: `packages/doc/src/textMerge.test.ts`,
 `apps/web/src/editorTarget.test.ts`, `e2e/text-format-roundtrip.spec.ts`.
+
+## ADR-358: Popup menus share one placement rule and one dismissal rule (amends ADR-129, ADR-323)
+
+**Status:** proposed (2026-12-23), accepted when the package is merged. UX audit package PKG-02: UX-058, 059, 073, 080, 082, 110, 123, 135, 140, 152, 154.
+
+**Context.** Each popup had its own idea of where it stands and when it goes away. A second
+submenu was drawn inside the first, which scrolls and is animated, so it was clipped and
+measured from the wrong origin; once outside, it would have covered the menu it came from.
+Header menus and the section view menu ignored a press past them. An object menu stayed
+behind when the board scrolled. The right button opened a menu at the end of every pan.
+
+**Decision.**
+1. **Placement is arithmetic.** `selection-ui/placement.ts` places menus and submenus,
+   `object-panel/windowClamp.ts` keeps an absolutely placed window on the screen. Both are
+   pure and tested without a browser.
+2. **A submenu covers no level that led to it.** It is a sibling of its parent in the DOM.
+   It opens on the side where the levels still to come fit, right first. When only the far
+   side of the chain has room it goes there. A window too narrow for three levels keeps the
+   opener's own level clear; at 600 px and below one level replaces another, as before.
+3. **The way to a submenu is protected.** While the pointer moves inside the triangle between
+   the opener and the near edge of its submenu, the rows it crosses do nothing. A pointer
+   that turns away or rests for 300 ms chooses the row under it.
+4. **One dismissal.** `useDismiss` closes a surface on a press past it, on Escape when the
+   surface does not own that key, and on a wheel or pinch past it when the surface stands
+   at a point of the board. A menu under a fixed header button does not follow the board.
+5. **A menu opened inside a scrolling panel is drawn above the page** (`AnchoredMenu`), under
+   its button or over it, and scrolls when it is taller than the window.
+6. **A window wider than the strip between the rail and the edge may cover the rail** instead
+   of leaving the screen. ADR-129 pinned it to the rail.
+7. **The right button is a menu only without travel.** The menu opens at the release of a
+   right press that moved 4 px or less. The keyboard's menu key, Control-click and a long
+   touch are not a right press and open at once.
+
+**Consequences.** On macOS and Linux the object menu appears on release, not on press, as it
+always did on Windows. `usePopover` keeps its interface and uses the shared dismissal. A new
+popup takes `placeMenu`, `placeSubmenu` or the clamp and `useDismiss`; it does not write
+listeners of its own.

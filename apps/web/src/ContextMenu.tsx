@@ -3,6 +3,8 @@ import { Icon, IconButton, type IconName } from "@remo/ui";
 import { ContextSubmenu } from "./ContextSubmenu";
 import { useI18n } from "./i18n";
 import { areaAt, placeMenu } from "./selection-ui/placement";
+import { useDismiss } from "./useDismiss";
+import { useSubmenuAim } from "./useSubmenuAim";
 
 /** One swatch of a colour grid. */
 export interface MenuGridChoice {
@@ -182,6 +184,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
   const [placement, setPlacement] = useState<{ left: number; top: number } | null>(null);
   const [openGrid, setOpenGrid] = useState<number | null>(null);
   const [gridPlacement, setGridPlacement] = useState<{ left: number; top: number } | null>(null);
+  const aim = useSubmenuAim();
 
   useLayoutEffect(() => {
     if (!state) {
@@ -231,16 +234,12 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     };
   }, [state]);
 
-  useEffect(() => {
-    if (!state) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (ref.current?.contains(target) || gridRef.current?.contains(target)) return;
-      onClose();
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    return () => window.removeEventListener("pointerdown", onPointerDown, true);
-  }, [onClose, state]);
+  useDismiss({
+    open: state !== null,
+    inside: (target) => Boolean(ref.current?.contains(target) || gridRef.current?.contains(target)),
+    onClose,
+    onBoardMove: true,
+  });
 
   const closeGrid = useCallback(() => {
     const at = openGrid;
@@ -415,11 +414,11 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         aria-keyshortcuts={item.keyShortcuts}
         aria-haspopup={item.grid || item.submenu ? "menu" : undefined}
         aria-expanded={item.grid || item.submenu ? openGrid === index : undefined}
-        onPointerEnter={() => {
+        onPointerEnter={(event) => {
           // A submenu opens on hover, as desktop menus do; a colour grid waits for a click.
           if (window.matchMedia("(max-width: 600px), (hover: none)").matches) return;
-          if (item.submenu && !item.disabled) openGridAt(index);
-          else if (openGrid != null && flat[openGrid]?.submenu) setOpenGrid(null);
+          if (item.submenu && !item.disabled) aim.enter(event, () => openGridAt(index));
+          else if (openGrid != null && flat[openGrid]?.submenu) aim.enter(event, () => setOpenGrid(null));
         }}
         onClick={() => run(item, index)}
       >
@@ -460,6 +459,8 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         aria-label={state.title}
         data-has-child={gridItem ? "" : undefined}
         onKeyDown={onMenuKey}
+        onPointerMove={(event) => aim.move(event, 1)}
+        onPointerLeave={aim.cancel}
       >
         <div className="context-menu-title" role="presentation">
           {state.title}
@@ -484,7 +485,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
       {gridItem?.submenu && submenuAnchor && (
         // A wrapper the outside-click check can ask "is it mine?" (display: contents).
         <div ref={gridRef} className="context-menu-sub-host">
-          <ContextSubmenu key={openGrid} item={gridItem} anchor={submenuAnchor} onDone={onClose} onBack={closeGrid} />
+          <ContextSubmenu key={openGrid} item={gridItem} anchor={submenuAnchor} aim={aim} onDone={onClose} onBack={closeGrid} />
         </div>
       )}
       {gridItem?.grid && (
