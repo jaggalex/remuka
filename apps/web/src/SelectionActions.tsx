@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import type { Widget } from "@remo/model";
-import { IconButton, Menu, Tooltip, type IconName, type MenuItem } from "@remo/ui";
+import { IconButton, Tooltip, type IconName, type MenuItem } from "@remo/ui";
 import { commandById, runCommand,
   runCommandAction, type CommandContext } from "./commands";
 import { useI18n, type TranslationKey } from "./i18n";
-import { useMenuFocus } from "./useMenuFocus";
+import { AnchoredMenu } from "./AnchoredMenu";
 
 /** The clipboard part of the row: a command id and its icon, in reading order. */
 const CLIPBOARD: ReadonlyArray<readonly [string, IconName]> = [
@@ -50,18 +50,8 @@ export function SelectionActions({
   writeBlocked: boolean;
 }) {
   const { t } = useI18n();
-  const [moreOpen, setMoreOpen] = useState(false);
-  const anchor = useMenuFocus(moreOpen ? "more" : null, "more");
-  const box = useRef<HTMLSpanElement | null>(null);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onDown = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setMoreOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [moreOpen]);
+  /** The «⋯» button while its menu is open. */
+  const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
 
   const commandButton = ([id, icon]: readonly [string, IconName], extra?: { selected?: boolean }) => {
     const command = commandById(id);
@@ -146,40 +136,31 @@ export function SelectionActions({
         {commandButton(["forward", "layer-up"])}
         {lock && commandButton([lock.id, selectionLocked ? "lock" : "unlock"], { selected: selectionLocked })}
         <span className="selection-push">{commandButton(["delete", "trash"])}</span>
-        <span
-          className="selection-more"
-          onKeyDown={(event) => {
-            // Escape closes this menu only: on the board it would also clear the selection,
-            // and the panel the person was working in would vanish with it.
-            if (event.key === "Escape" && moreOpen) event.stopPropagation();
-          }}
-          ref={(element) => {
-            anchor.current = element;
-            box.current = element;
-          }}
-        >
+        <span className="selection-more">
           <Tooltip label={t("inspector.moreActions")}>
             <IconButton
               icon="more"
               size="compact"
               label={t("inspector.moreActions")}
               aria-haspopup="menu"
-              aria-expanded={moreOpen}
-              onClick={() => setMoreOpen(!moreOpen)}
+              aria-expanded={moreAnchor !== null}
+              onClick={(event) => setMoreAnchor(moreAnchor ? null : event.currentTarget)}
             />
           </Tooltip>
-          {moreOpen && (
-            <Menu
+          {moreAnchor && (
+            <AnchoredMenu
+              anchor={moreAnchor}
+              align="end"
               label={t("inspector.moreActions")}
               width={220}
-              onClose={() => setMoreOpen(false)}
+              onClose={() => setMoreAnchor(null)}
               items={more.map((item) =>
                 "onSelect" in item && item.onSelect
                   ? {
                       ...item,
                       onSelect: () => {
                         item.onSelect?.();
-                        setMoreOpen(false);
+                        setMoreAnchor(null);
                       },
                     }
                   : item,

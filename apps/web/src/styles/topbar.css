@@ -290,6 +290,8 @@
   top: calc(100% + var(--space-2));
   right: 0;
   z-index: var(--z-popover);
+  /* `useHeaderMenu` caps the height; the end of the list must not scroll the page. */
+  overscroll-behavior: contain;
 }
 
 .topbar-anchor-start > .rm-menu,

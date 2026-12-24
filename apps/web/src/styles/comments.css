@@ -38,11 +38,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
+  gap: var(--space-1);
+  /* The RU title and button fill the row: the close button brings its own air (UX-137). */
+  padding: 0 var(--space-1) 0 var(--space-4);
 }
 
 .comments-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0;
   font: var(--type-title);
   color: var(--text-primary);
@@ -50,8 +55,12 @@
 
 .comments-head-actions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-1);
+}
+
+.comments-head-actions > .rm-btn:first-child {
+  padding-inline: var(--space-2);
 }
 
 .comments-tabs {

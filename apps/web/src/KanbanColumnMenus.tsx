@@ -5,6 +5,7 @@ import { Button } from "@remo/ui";
 import type { Gestures } from "./gestureTypes";
 import type { ContextTarget } from "./canvasTargets";
 import { useI18n } from "./i18n";
+import { useSecondaryClick } from "./useSecondaryClick";
 
 type Point = { x: number; y: number };
 type OpenMenu = (target: ContextTarget, point: Point & { world: Point }) => void;
@@ -33,6 +34,7 @@ export function KanbanColumnMenus({ layouts, viewport, camera, open, openColumn,
 }) {
   const { t } = useI18n();
   const press = useRef<Point | null>(null);
+  const rightClick = useSecondaryClick();
   return Array.from(layouts, ([kanbanId, layout]) => layout.columns.map((column, index) => {
     const widget = resolve(kanbanId);
     if (!widget) return null;
@@ -60,7 +62,9 @@ export function KanbanColumnMenus({ layouts, viewport, camera, open, openColumn,
       onPointerMove={gestures.onPointerMove} onPointerUp={gestures.onPointerUp}
       onPointerCancel={event => { cancel(); press.current = null; gestures.onPointerCancel(event); }}
       onDoubleClick={event => { cancel(); gestures.onDoubleClick(event); }}
-      onContextMenu={event => { event.preventDefault(); cancel(); open(target, {x: event.clientX, y: event.clientY, world}); }}
+      onContextMenu={event => { event.preventDefault(); cancel();
+        const point = { x: event.clientX, y: event.clientY, world };
+        rightClick(() => open(target, point)); }}
       onClick={event => {
         // Editable pointer clicks are deferred by the canvas gesture to distinguish
         // rename and drag. Native keyboard activation and read-only taps open directly.

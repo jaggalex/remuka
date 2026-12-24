@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeWindow, type WindowBounds, type WindowRect } from "./windowClamp";
+import { headerMenuBounds, placeWindow, type WindowBounds, type WindowRect } from "./windowClamp";
 
 /**
  * Every window of a bar lands in the same strip (ADR-129).
@@ -43,9 +43,37 @@ describe("the panel window clamp", () => {
     expect(tall.maxHeight).toBe(640);
   });
 
-  it("keeps a window narrower than the strip at its width", () => {
+  it("keeps a window wider than the strip at its width, inside the right edge", () => {
     const narrow: WindowBounds = { left: 900, top: 60, right: 1000, bottom: 700 };
-    // The 300 px window cannot fit; it starts at the left edge of the strip, uncut.
-    expect(placeWindow(rect(950, 200), narrow).dx).toBe(-50);
+    // The 300 px window cannot fit between the rail and the inspector. ADR-129 pinned it
+    // to the strip's left edge and let it run off the right; ADR-359 covers the rail.
+    expect(placeWindow(rect(950, 200), narrow).dx).toBe(-250);
+  });
+
+  it("moves a window wider than the strip over the rail, not off the screen (UX-140)", () => {
+    // 390 px phone: the strip is 60…382 and the colour window is 354 px wide.
+    const phone: WindowBounds = { left: 60, top: 60, right: 382, bottom: 836 };
+    expect(placeWindow(rect(72, 118, 354), phone).dx).toBe(28 - 72);
+    // 360 px: exactly the window between two edges.
+    expect(placeWindow(rect(72, 118, 344), { ...phone, right: 352 }).dx).toBe(8 - 72);
+  });
+
+  it("starts at the screen's edge when even the screen is narrower", () => {
+    const narrow: WindowBounds = { left: 60, top: 60, right: 200, bottom: 700 };
+    expect(placeWindow(rect(72, 200), narrow).dx).toBe(8 - 72);
+  });
+});
+
+describe("a header menu (UX-135, UX-154)", () => {
+  it("comes back from the left edge", () => {
+    const menu = rect(-22, 56, 288, 300);
+    expect(placeWindow(menu, headerMenuBounds({ width: 360, height: 640 }, menu)))
+      .toEqual({ dx: 30, dy: 0, maxHeight: null });
+  });
+
+  it("scrolls below its trigger instead of covering the header", () => {
+    const menu = rect(496, 56, 340, 510);
+    expect(placeWindow(menu, headerMenuBounds({ width: 844, height: 390 }, menu)))
+      .toEqual({ dx: 0, dy: 0, maxHeight: 326 });
   });
 });

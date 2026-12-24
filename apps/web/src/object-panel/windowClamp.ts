@@ -45,17 +45,19 @@ export const RAIL_GAP = 12;
  * Move a window into the strip.
  *
  * Horizontally the window is pushed right off the rail and left off the inspector; it is
- * never widened, because a window narrower than its content is unreadable. Vertically it
+ * never narrowed, because a window narrower than its content is unreadable. One wider than
+ * the strip covers the rail rather than leave the screen (ADR-359). Vertically it
  * follows the bar: down when there is room, up when there is not, and when neither fits
  * it is pinned to the top of the strip and scrolls inside itself.
  */
 export function placeWindow(rect: WindowRect, bounds: WindowBounds): WindowPlacement {
-  const width = Math.min(rect.width, Math.max(0, bounds.right - bounds.left));
+  const wide = rect.width > bounds.right - bounds.left;
+  const left = wide ? Math.max(WINDOW_EDGE, bounds.right - rect.width) : bounds.left;
   const available = Math.max(0, bounds.bottom - bounds.top);
   const height = Math.min(rect.height, available);
 
   return {
-    dx: Math.round(clampPosition(rect.left, width, bounds.left, bounds.right) - rect.left),
+    dx: Math.round(clampPosition(rect.left, rect.width, left, bounds.right) - rect.left),
     dy: Math.round(clampPosition(rect.top, height, bounds.top, bounds.bottom) - rect.top),
     maxHeight: rect.height > available ? Math.round(available) : null,
   };
@@ -97,33 +99,45 @@ export function panelWindowBounds(viewport: { width: number; height: number }): 
   };
 }
 
+/** The room a header menu has: the whole window below the line it hangs from. */
+export function headerMenuBounds(
+  viewport: { width: number; height: number },
+  rect: WindowRect,
+): WindowBounds {
+  return {
+    left: WINDOW_EDGE,
+    top: rect.top,
+    right: viewport.width - WINDOW_EDGE,
+    bottom: viewport.height - WINDOW_EDGE,
+  };
+}
+
 /**
- * Keep one window inside the strip.
+ * Keep one window inside its bounds.
  *
- * Attach the returned host to a `display: contents` wrapper around the design-system
- * `Popover` or `Menu`: the wrapper keeps the window where CSS put it, and this hook moves
- * the window itself with `translate` (never `transform`, which the centred alignment
- * popover already uses) and caps its height. Applied after every render and on resize or
- * content change, because a window grows when a label appears in it.
+ * CSS places the window; this hook moves it with `translate` (never `transform`, which the
+ * centred alignment popover already uses) and caps its height. Applied after every render
+ * and on resize or content change, because a window grows when a label appears in it.
  */
-export function useWindowClamp(ref: RefObject<HTMLElement | null>) {
+export function useSurfaceClamp(
+  find: () => HTMLElement | null,
+  boundsOf: (viewport: { width: number; height: number }, rect: WindowRect) => WindowBounds,
+) {
   useLayoutEffect(() => {
-    const host = ref.current;
-    if (!host) return;
-    const windowOf = () => (host.firstElementChild as HTMLElement | null) ?? host;
+    const element = find();
+    if (!element) return;
 
     const apply = () => {
-      const element = windowOf();
-      if (!element) return;
       // Measure the window as CSS placed it, not as a previous pass moved it.
+      const scrolled = element.scrollTop;
       element.style.translate = "";
       element.style.maxHeight = "";
       element.style.overflowY = "";
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const placement = placeWindow(
-        { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
-        panelWindowBounds({ width: window.innerWidth, height: window.innerHeight }),
+        rect,
+        boundsOf({ width: window.innerWidth, height: window.innerHeight }, rect),
       );
       if (placement.dx || placement.dy) {
         element.style.translate = `${placement.dx}px ${placement.dy}px`;
@@ -132,15 +146,28 @@ export function useWindowClamp(ref: RefObject<HTMLElement | null>) {
         element.style.maxHeight = `${placement.maxHeight}px`;
         element.style.overflowY = "auto";
       }
+      // Without its cap the window is not scrolled, so the measurement lost the place.
+      element.scrollTop = scrolled;
     };
 
     apply();
     const observer = new ResizeObserver(apply);
-    observer.observe(windowOf());
+    observer.observe(element);
     window.addEventListener("resize", apply);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", apply);
     };
   });
+}
+
+/**
+ * The clamp of a bar's window: attach the returned host to a `display: contents` wrapper
+ * around the design-system `Popover` or `Menu` (ADR-129).
+ */
+export function useWindowClamp(ref: RefObject<HTMLElement | null>) {
+  useSurfaceClamp(
+    () => (ref.current?.firstElementChild as HTMLElement | null | undefined) ?? ref.current,
+    panelWindowBounds,
+  );
 }

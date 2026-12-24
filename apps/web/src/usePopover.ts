@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDismiss } from "./useDismiss";
 
 /**
  * A popover that closes the way people expect.
@@ -19,26 +20,12 @@ export function usePopover<T = boolean>(resetKey?: unknown) {
     setOpen(null);
   }, [resetKey]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(null);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      // Capture and stop: Escape belongs to the open surface. Without this the board's own
-      // listener also ran and dropped the selection the popover was editing (a colour
-      // window closed, and the object it belonged to was no longer selected).
-      event.stopPropagation();
-      setOpen(null);
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [open]);
+  useDismiss({
+    open: Boolean(open),
+    inside: (target) => !ref.current || ref.current.contains(target),
+    onClose: () => setOpen(null),
+    escape: true,
+  });
 
   return { open, setOpen, ref };
 }
