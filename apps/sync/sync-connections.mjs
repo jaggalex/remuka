@@ -7,6 +7,8 @@
  * place is deliberate: the client reconnects, gets a fresh handshake and therefore the
  * right mode. A socket that kept its old mode would be the bug this file prevents.
  */
+import { isLinkOnly } from "./iam.mjs";
+
 /** How long a revoked socket may take to answer the close frame before it is cut. */
 const REVOKE_GRACE_MS = 1_000;
 
@@ -103,7 +105,10 @@ export function createConnections({ store, accessForBoard, log = console, sweepM
             capabilities.every((capability) => record.capabilities.includes(capability));
           // A trashed board keeps the same role but loses every write capability, so a
           // role-only check would leave an open editor socket alive (ADR-073).
-          if (!allowed || role !== record.role || !sameCapabilities) {
+          // An invited viewer and a link guest can hold the same role and capabilities, but
+          // only one of them may see the people in the room (ADR-362).
+          const sameAudience = isLinkOnly(resolved?.access) === Boolean(record.linkOnly);
+          if (!allowed || role !== record.role || !sameCapabilities || !sameAudience) {
             revokeSocket(record.socket, 4403, "access changed");
           }
         } catch (error) {

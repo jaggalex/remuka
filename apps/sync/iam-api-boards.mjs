@@ -1,7 +1,7 @@
 /**
  * Board routes: access, claim, sharing, the link, the password, trash, restore, copy.
  */
-import { hashPassword, hashToken, newToken, normalizeEmail, verifyPassword } from "./iam.mjs";
+import { hashPassword, hashToken, isLinkOnly, newToken, normalizeEmail, verifyPassword } from "./iam.mjs";
 import { clearFailures, reserveAttempt } from "./attempts.mjs";
 import {
   featureLimit,
@@ -296,11 +296,12 @@ export async function handleBoardRoutes(ctx) {
     }
 
     // People a card can be assigned to. A signed-in reader may see names, not emails;
-    // a link visitor has no identity to assign and gets the normal 401 (ADR-106).
+    // a link visitor has no identity to assign and gets the normal 401 (ADR-106). An account
+    // that only the link lets in is the same guest and learns no names (ADR-362).
     if (parts[2] === "people" && method === "GET") {
       const me2 = requireUser();
       if (!me2) return true;
-      if (!access.allowed) {
+      if (!access.allowed || isLinkOnly(access)) {
         return fail(response, 404, "RESOURCE_NOT_AVAILABLE", "not found"), true;
       }
       json(response, 200, { people: await store.listBoardPeople(boardId) });

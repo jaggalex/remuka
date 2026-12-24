@@ -1,5 +1,5 @@
 import type { TranslationKey } from "./i18n";
-import { REACTIONS } from "./reactions";
+import { REACTIONS, reactionCommandId } from "./reactions";
 import type { ChromeAbility, ChromeCommand, ChromeContext } from "./commands";
 import { openCommandSearch } from "./commandSearchStore";
 import { recordChromeUse } from "./chromeUse";
@@ -336,7 +336,7 @@ const REGISTERED_CHROME_COMMANDS: readonly ChromeCommand[] = [
   },
   ...REACTIONS.map<ChromeCommand>((reaction) => {
     const word = reaction.key.replace("reactions.", "");
-    const id = `run.reaction.${word}`;
+    const id = reactionCommandId(reaction);
     return {
       id,
       title: reaction.key,

@@ -31,7 +31,7 @@ import { menuItemsFrom, roomMenuRows } from "./topbar/registryItems";
 import { useMenuFocus } from "./useMenuFocus";
 import { useHeaderMenu } from "./topbar/useHeaderMenu";
 import { SessionsDialog } from "./SessionsDialog";
-import { REACTIONS } from "./reactions";
+import { REACTIONS, reactionCommandId, reactionOf } from "./reactions";
 import { requestPresentStart } from "./deck/presentStart";
 
 const inviteCommand = CHROME_COMMANDS.find(command => command.id === "invite.open")!;
@@ -310,13 +310,12 @@ export function BoardTopbar(props: BoardTopbarProps) {
       else copyShareLink();
     },
   };
-  reactionCommands().forEach((command, index) => {
-    actions[command.id] = () => {
+  for (const reaction of REACTIONS) {
+    actions[reactionCommandId(reaction)] = () => {
       close();
-      const reaction = REACTIONS[index];
-      if (reaction) onReact(reaction.emoji);
+      onReact(reaction.emoji);
     };
-  });
+  }
 
   const ctx: ChromeContext = {
     can: {
@@ -597,8 +596,8 @@ export function BoardTopbar(props: BoardTopbarProps) {
                 items={runItems}
               >
                 <div className="menu-reactions" role="group" aria-label={t("reactions.title")}>
-                  {reactionCommands().map((command: ChromeCommand, index) => {
-                    const reaction = REACTIONS[index];
+                  {reactionCommands().map((command: ChromeCommand) => {
+                    const reaction = reactionOf(command.id);
                     if (!reaction) return null;
                     return (
                       <button

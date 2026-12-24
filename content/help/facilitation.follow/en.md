@@ -26,8 +26,11 @@ If you pan or zoom yourself, following pauses: the pill says "Following paused" 
 
 "Bring everyone to me" is an invitation, not a jump: each person gets "Follow / Stay". If the group agreed in advance, an editor can turn on "Follow automatically", and the invitation moves viewports without a prompt.
 
+## Link guests
+
+A guest who has nothing but the link sees no participants and cannot bring everyone to them or stop followers. They do get the invitation, and it names the person who sent it. After Follow, the guest's view moves with that person's view until either of them stops it. Someone invited to the room stays a participant even if they opened it by the link.
+
 ## Limits
 
 - Following is not saved: closing the tab ends it, and it never appears in a backup or an export.
-- A public-link visitor sees no participants and cannot follow.
 - The counter is public; hiding the fact of following from the followed person is not allowed.

@@ -59,6 +59,7 @@ export const enWork = {
   "facilitation.tab.show": "Show",
   "follow.title": "Followers",
   "follow.body": "Follow someone to see the same part of the canvas at the same zoom. Closing the room ends following.",
+  "follow.guest": "When someone in the room brings everyone to their view, you will see an invitation. Choose Follow, and your view will move with theirs.",
   "follow.close": "Close",
   "follow.counter": "{n} followers",
   "follow.follow": "Follow {name}",

@@ -22,6 +22,7 @@ import {
   type CommandContext,
   type CommandIntent,
 } from "./commands";
+import { reactionOf } from "./reactions";
 
 /**
  * The command list is the single answer to "what can be done with this selection"
@@ -651,5 +652,28 @@ describe("edit text is a registry command (T8)", () => {
       ),
     );
     expect(menuIds).toContain("editText");
+  });
+});
+
+describe("reactions are found by id, not by position (UX-069)", () => {
+  it("pairs every reaction command with its own emoji and nothing else", () => {
+    expect(reactionCommands().map((command) => [command.id, reactionOf(command.id)?.emoji])).toEqual([
+      ["run.reaction.like", "👍"],
+      ["run.reaction.love", "❤️"],
+      ["run.reaction.fire", "🔥"],
+      ["run.reaction.wow", "😮"],
+      ["run.reaction.cheer", "🎉"],
+      ["run.reaction.clap", "👏"],
+    ]);
+  });
+
+  it("keeps a command without a menu row out of the reactions, wherever it stands", () => {
+    const hidden = CHROME_COMMANDS.filter((command) => command.inMenu === false);
+    // `home.open` is one today; the next one must not shift the emoji either.
+    expect(hidden.map((command) => command.id)).toContain("home.open");
+    expect(reactionOf("home.open")).toBeUndefined();
+    expect(reactionCommands().map((command) => command.id)).not.toContain("home.open");
+    expect(commandGroup(CHROME_COMMANDS.find((command) => command.id === "home.open")!)).toBe("main");
+    for (const command of reactionCommands()) expect(command.title).toBe(reactionOf(command.id)!.key);
   });
 });

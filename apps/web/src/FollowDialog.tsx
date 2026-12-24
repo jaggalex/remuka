@@ -14,6 +14,7 @@ import { useI18n } from "./i18n";
  */
 export function FollowDialog({
   open,
+  guest,
   followers,
   peers,
   allowBringEveryone,
@@ -23,6 +24,8 @@ export function FollowDialog({
   onToggleAuto,
 }: {
   open: boolean;
+  /** In by the public link alone: waits for an invitation, cannot send one (ADR-362). */
+  guest: boolean;
   /** Names of the people currently mirroring this person. */
   followers: string[];
   /** How many other people are in the room; a request needs somebody to ask. */
@@ -35,6 +38,17 @@ export function FollowDialog({
 }) {
   const { t, count } = useI18n();
   if (!open) return null;
+  if (guest) {
+    return (
+      <FacilitationBody
+        title={t("facilitation.follow.row")}
+        description={t("follow.guest")}
+        help={<HelpLink topicId="facilitation.follow" />}
+      >
+        {null}
+      </FacilitationBody>
+    );
+  }
 
   return (
     <FacilitationBody

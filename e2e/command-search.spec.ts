@@ -150,3 +150,29 @@ test("the agent line opens a task with the words and runs nothing", async ({ pag
   await expect(agent.getByLabel("What should it create?")).toHaveValue("plan a sprint");
   expect(await objectCount(page)).toBe(before);
 });
+
+test("«All rooms» opens the home and every reaction sends its own emoji (UX-069)", async ({ page }) => {
+  await freshBoard(page, "command-search-reactions");
+  const run = async (words: string, id: string) => {
+    await page.keyboard.press("Control+k");
+    await field(page).fill(words);
+    await expect(dialog(page).locator(".command-search-row").first()).toContainText(id);
+    await field(page).press("Enter");
+    await expect(dialog(page)).toHaveCount(0);
+  };
+  const burst = page.locator(".reaction-burst").last();
+  for (const [name, emoji] of [["Like", "👍"], ["Love", "❤️"], ["Applause", "👏"]] as const) {
+    await run(name, name);
+    await expect(burst).toHaveText(emoji);
+  }
+
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.locator(".menu-reaction")).toHaveText(["👍", "❤️", "🔥", "😮", "🎉", "👏"]);
+  expect(await page.locator(".menu-reaction").evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.command)))
+    .toEqual(["like", "love", "fire", "wow", "cheer", "clap"].map((word) => `run.reaction.${word}`));
+  await page.keyboard.press("Escape");
+
+  await run("All rooms", "All rooms");
+  await expect(page).toHaveURL(/\/\?org=|\/$|\?org=/);
+  await expect(page.locator(".canvas-wrap")).toHaveCount(0);
+});

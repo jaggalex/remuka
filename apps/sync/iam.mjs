@@ -105,6 +105,15 @@ export function capabilitiesFor(role, { canShare = true } = {}) {
 /* ----------------------------------------------------------------- access -- */
 
 /**
+ * The public link is the only thing that lets this person in: a guest, not a participant
+ * (ADR-069, ADR-362). An invited person has "link" among the sources too while the link is
+ * on, so `sources.includes("link")` is the wrong question.
+ */
+export function isLinkOnly(access) {
+  return access?.sources?.length === 1 && access.sources[0] === "link";
+}
+
+/**
  * Effective access to one board.
  *
  * Inputs are facts, not queries:
@@ -199,8 +208,7 @@ export function effective({ board, viewer, grants = [], policy = {}, link = null
   // restriction is about *how* the person got in: a signed-in viewer who also holds a
   // grant keeps `board.export`, otherwise opening a link-shared board would silently
   // take export away from every legitimate viewer.
-  const linkOnly = sources.length === 1 && sources[0] === "link";
-  if (linkOnly) {
+  if (isLinkOnly({ sources })) {
     capabilities = capabilities.filter(
       (capability) => capability !== "board.export" && capability !== "board.backup",
     );

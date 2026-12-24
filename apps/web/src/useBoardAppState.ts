@@ -141,7 +141,7 @@ export function useBoardAppState() {
     status,
     synced,
     saveState,
-    visiblePresence,
+    presence, visiblePresence,
     authorised,
   } = useBoardSession({ board, identity, accountId: me?.id ?? null, accountHandle: me?.handle ?? null, access, refreshAccess,
     setNotice: showNotice, setAuthOpen, t });
@@ -238,7 +238,7 @@ export function useBoardAppState() {
     stopFollowers,
     bringEveryone,
   } = useFollowAttention({
-    presence: visiblePresence,
+    presence, guest: linkOnly,
     identity,
     connection,
     allowBringEveryone,

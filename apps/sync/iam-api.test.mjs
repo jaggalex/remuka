@@ -525,6 +525,22 @@ suite("IAM API", () => {
 
     const anonymous = await client()("GET", `/boards/${board.body.board.id}/people`);
     expect(anonymous.status).toBe(401);
+
+    // An account that only the public link lets in is a guest: it learns no names (ADR-362).
+    const visitor = client();
+    await visitor("POST", "/auth/register", {
+      email: email("people-visitor"),
+      password,
+      name: "Link Visitor",
+    });
+    await owner("PUT", `/boards/${board.body.board.id}/link`, { enabled: true });
+    const opened = await visitor("GET", `/boards/${board.body.board.id}/access`);
+    expect(opened.body.access.sources).toEqual(["link"]);
+    const hidden = await visitor("GET", `/boards/${board.body.board.id}/people`);
+    expect(hidden.status).toBe(404);
+    expect(JSON.stringify(hidden.body)).not.toContain("Owner");
+    // The invited person keeps the list while the link is on.
+    expect((await second("GET", `/boards/${board.body.board.id}/people`)).body.people).toHaveLength(2);
   });
 
   it("lets a commenter write, a viewer read, and reopens a resolved thread", async () => {

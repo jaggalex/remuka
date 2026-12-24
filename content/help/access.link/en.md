@@ -22,6 +22,7 @@ On their first visit in this browser, guests enter the password if you set one, 
 ## Check the result
 
 - An enabled link lets guests view the board and vote while a vote is open.
+- Guests do not see who else is in the room. When a participant brings everyone to them, guests get the invitation and can follow that view.
 - A disabled link shows neither the title nor the owner — only a message that access is unavailable.
 - Turning it on again activates **the same URL**. The interface warns before it is turned on: everyone who saved the link earlier regains read access.
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type SetStateAction } from "r
 import { api, ApiError, type Access, type OrgSummary, type SessionUser } from "./api";
 import { currentRoom, setResolvedRoom } from "./identity";
 import { publishAccess } from "./accessSnapshot";
+import { isLinkOnly } from "./boardAccess";
 
 /**
  * Who is signed in, and what this viewer may do with this board.
@@ -174,7 +175,7 @@ export function useBoardAccess(room: string | null = currentRoom()) {
   const canImport = Boolean(access?.capabilities.includes("board.manage"));
   // AI is for an account that may edit. A public link is view-only: it has no account
   // behind the decision for an agent to act on behalf of (ADR-066, AG-12).
-  const linkOnly = access?.sources?.length === 1 && access.sources[0] === "link";
+  const linkOnly = isLinkOnly(access);
   const canAskAgents = Boolean(
     me && boardOrgId && access?.allowed && !linkOnly && access.capabilities.includes("board.edit"),
   );

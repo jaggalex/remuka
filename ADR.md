@@ -13432,3 +13432,50 @@ Leaving the page right after stopping an upload whose bytes were already out can
 picture in the room. Restoring a deleted comment would need a new server command with its
 own rights and audit; that is a separate decision. Tests: `packages/doc/src/serverStep.test.ts`,
 `apps/web/src/imageSteps.test.ts`, `e2e/undo.spec.ts`.
+
+## ADR-362: A link guest gets the invitation and the host's view, never the people (amends ADR-069, ADR-076, ADR-151)
+
+**Status:** proposed (2026-12-24), accepted when the package is merged. UX audit package PKG-06: UX-069, 118, 130, 161, 166.
+
+**Context.** ADR-069 says that a link visitor sees no member names, avatars or presence. The
+client kept that promise by drawing nothing, while y-websocket sent every awareness state to
+every socket: a guest's browser received the names, handles, account ids, cursors and views of
+the whole room. The client also asked the wrong question, `sources.includes("link")`. While the
+link is on, "link" is among the sources of invited people as well, so turning it on took the
+people, following and reactions away from everybody. And «Bring everyone to me» has to reach
+guests: the invitation lives in the same awareness that they must not see.
+
+**Decision.**
+1. **A guest is a person whom only the link lets in:** `sources` is exactly `["link"]`, signed in
+   or not. `isLinkOnly` answers it, once in the web client and once in the sync service. An
+   invited person who opened the same address stays a participant.
+2. **The guest's socket is filtered on the server** (`apps/sync/guest-awareness.mjs`). A guest
+   receives a member's state only when that member has called everyone, and only this much:
+   the name the invitation is signed with, the session key and the invitation for 30 seconds;
+   the view (camera) only while the guest follows that session; the stop signal instead of the
+   view once the host has stopped everyone. No handle, account id, colour, cursor, reaction or
+   presentation, and nothing at all about other members and other guests.
+3. **What a guest sends is filtered as well.** One entry per connection, never under a client id
+   that a member has used in this room; the fields of a viewer (name, colour, cursor, view, whom
+   they follow, reaction). `invite`, `stopFollowersAt` and `presenting` are dropped and counted in
+   `remo_ws_readonly_write_attempt`. The account and the handle come from the session, and the
+   session key gets the prefix `link:`, so a guest cannot stand in for the person others follow.
+4. **An invitation is remembered per open room, not per connection,** so that a guest keeps
+   following when the host reloads or the guest's own connection drops, and an answer given after
+   the 30 seconds still works. A stop ends it. Nothing is stored.
+   The same guest gets no list of people over HTTP: `/boards/:id/people` answered every
+   signed-in reader, a guest of the link included, and refuses the guest now (amends ADR-106).
+5. **Changing sides closes the socket.** An invited viewer whose invitation is withdrawn while the
+   link stays on keeps the role and the capabilities; the connection is refreshed all the same,
+   because the audience has changed.
+6. **The interface of a guest** has the «Follow» tab with one sentence about what will happen, and
+   no buttons to call or stop people. «Follow automatically» applies to guests as to everybody.
+7. **A command is found by its id.** Reactions were paired with commands by position among the
+   commands without a menu row; `home.open` joined them, and every emoji moved by one.
+
+**Consequences.** Members' sockets are unchanged. Members still see guests and may follow them. A
+guest does not get other people's reactions or the «Watch» offer of a presentation, as before; a
+following guest is taken along by the presenter's view. The state is per process, like awareness
+itself. A new awareness field stays invisible to guests until it is added to the filter on
+purpose. Tests: `apps/sync/guest-awareness.test.mjs`, `apps/web/src/boardAccess.test.ts`,
+`apps/web/src/commands.test.ts`, `e2e/guest-follow.spec.ts`, `e2e/command-search.spec.ts`.
