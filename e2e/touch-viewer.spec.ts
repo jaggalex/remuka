@@ -46,6 +46,10 @@ for (const screen of SCREENS) {
     await page.getByRole("button", { name: "Открыть", exact: true }).tap();
     const picture = page.locator(".image-lightbox-picture");
     await expect(picture).toBeVisible();
+    if (page.context().browser()!.browserType().name() === "webkit") {
+      // The blurred scrim is repainted without a graphics card here, a second for every frame.
+      await page.addStyleTag({ content: ".rm-lightbox-scrim { backdrop-filter: none !important; }" });
+    }
 
     const box = async () => (await picture.boundingBox())!;
     await expect.poll(async () => (await box()).width).toBeLessThan(1200);

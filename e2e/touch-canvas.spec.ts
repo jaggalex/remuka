@@ -218,6 +218,12 @@ for (const screen of [TABLET, PHONE]) {
     expect(shape.width * camera.zoom).toBeCloseTo(80, 0);
     expect((await board(page)).camera).toEqual(camera);
 
+    // On a phone the zoom bar comes back when the selection is gone, so clear it first:
+    // otherwise the second tap may land on a button that was not there for the first.
+    const clear = await bareCanvas(page, 40, 40);
+    await page.touchscreen.tap(clear.x, clear.y);
+    await expect.poll(async () => (await board(page)).selectedIds).toEqual([]);
+    await page.waitForTimeout(600);
     const bare = await bareCanvas(page, 40, 40);
     await page.touchscreen.tap(bare.x, bare.y);
     await page.touchscreen.tap(bare.x, bare.y);
