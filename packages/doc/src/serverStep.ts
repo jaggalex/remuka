@@ -108,12 +108,8 @@ export function passServerWrite(board: BoardDocument, write: ServerWrite): void 
 
 /** Undoing this step would change something: at least one of its objects is as it left them. */
 export function hasEffect(board: BoardDocument, step: UndoStep): boolean {
-  for (const [client, ranges] of step.insertions.clients) {
-    for (const { clock, len } of ranges) {
-      for (let at = clock; at < clock + len; at += 1) {
-        if (!Y.getItem(board.doc.store, Y.createID(client, at)).deleted) return true;
-      }
-    }
+  for (const item of board.widgets._map.values()) {
+    if (!item.deleted && Y.isDeleted(step.insertions, item.id)) return true;
   }
   return false;
 }
