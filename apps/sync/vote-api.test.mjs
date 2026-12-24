@@ -447,6 +447,37 @@ suite("vote API", () => {
     expect(JSON.stringify(published.body.results)).not.toMatch(/Bob|user:|visitor:/);
   });
 
+  it("shows a guest of the link the counts of an open session, never the names (ADR-363)", async () => {
+    const { owner, orgId, boardId } = await setup("guest-names");
+    const { person: bob } = await addViewer(owner, orgId, boardId, "guest-names-bob", "Bob");
+    await owner("PUT", `/boards/${boardId}/link`, { enabled: true });
+    const started = await startSession(owner, boardId, { anonymous: false });
+    const id = started.body.session.id;
+    await bob("POST", `/vote-sessions/${id}/votes`, { objectId: "n1" });
+    await owner("POST", `/vote-sessions/${id}/end`);
+
+    const visitor = client();
+    // An account the room was never shared with is the same guest.
+    const signedIn = client();
+    await signedIn("POST", "/auth/register", { email: email("guest-names-in"), password, name: "Carl" });
+    for (const guest of [visitor, signedIn]) {
+      const one = await guest("GET", `/vote-sessions/${id}`);
+      expect(one.status).toBe(200);
+      expect(one.body.session.votes).toEqual([{ object_id: "n1", votes: 1 }]);
+      expect(one.body.session.voters).toBe(1);
+      expect(one.body.session.breakdown).toBeUndefined();
+      // The panel reads the list, so the list must keep the same promise.
+      const list = await guest("GET", `/boards/${boardId}/vote-sessions`);
+      expect(list.status).toBe(200);
+      expect(list.body.sessions).toHaveLength(1);
+      expect(JSON.stringify([one.body, list.body])).not.toContain("Bob");
+    }
+
+    // The link is on for everybody, and an invited viewer still sees who voted.
+    const member = await bob("GET", `/vote-sessions/${id}`);
+    expect(member.body.session.breakdown.summary).toEqual([{ name: "Bob", total: 1, objects: 1 }]);
+  });
+
   it("keeps an ended anonymous session a pure aggregate", async () => {
     const { owner, orgId, boardId } = await setup("anon");
     const { person } = await addViewer(owner, orgId, boardId, "anon-viewer", "Ann");

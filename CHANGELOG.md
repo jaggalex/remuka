@@ -8,6 +8,9 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**A link guest sees vote results without names (ADR-363).** After an open vote a guest of the
+public link gets the votes per object and the number of voters; participants still see who voted.
+
 **A link guest follows the host and sees nobody else (PKG-06, ADR-362).** «Bring everyone to me»
 reaches guests of the public link: they can follow the host's view, but cannot call or stop
 anyone. The server no longer sends a guest the names, accounts, cursors and views of the people in

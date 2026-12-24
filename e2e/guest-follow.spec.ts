@@ -319,3 +319,40 @@ test("turning the link off closes the room to a following guest", async ({ brows
     await room.close();
   }
 });
+
+test("a guest reads the results of an open vote without the names (ADR-363)", async ({ browser, baseURL }) => {
+  const room = await openRoom(browser, baseURL!, PC);
+  try {
+    const { page: guest } = await room.guest("Гость");
+    const objectId = await room.owner.evaluate(() =>
+      (window as unknown as { __remo: { widgets: { id: string }[] } }).__remo.widgets[0]!.id);
+    const started = await room.owner.request.post(`/api/boards/${room.boardId}/vote-sessions`, {
+      data: { objectIds: [objectId], votesPerSubject: 1, minutes: 10, anonymous: false },
+    });
+    expect(started.status()).toBe(201);
+    const { session } = (await started.json()) as { session: { id: string } };
+    for (const voter of [room.editor, guest]) {
+      const cast = await voter.request.post(`/api/vote-sessions/${session.id}/votes`, { data: { objectId } });
+      expect(cast.ok(), await cast.text()).toBeTruthy();
+    }
+    // The guest was in the room when the vote ended: the news arrives as it does for everybody.
+    await expect(guest.locator(".vote-board-bar")).toBeVisible();
+    await room.owner.request.post(`/api/vote-sessions/${session.id}/end`);
+
+    const results = async (page: Page) => {
+      await expect(page.locator(".vote-board-bar")).toContainText("завершено", { ignoreCase: true });
+      await page.locator(".vote-board-bar").click();
+      const panel = page.locator(".vote-results");
+      await expect(panel).toContainText("Повестка");
+      return panel;
+    };
+    const seen = await results(guest);
+    await expect(seen.locator(".vote-count").first()).toHaveText("2");
+    await expect(seen.locator(".vote-row-toggle, .vote-summary")).toHaveCount(0);
+    await expect(seen).not.toContainText("Егор");
+    // An invited person still sees who voted while the link is on.
+    await expect((await results(room.editor)).locator(".vote-summary")).toContainText("Егор");
+  } finally {
+    await room.close();
+  }
+});
