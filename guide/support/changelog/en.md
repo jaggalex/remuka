@@ -18,6 +18,7 @@ written as `.remuka-backup.json`. An installation's own name is set with
 - **Object actions.** `⋯` and a right click open the same menu. Open **Properties…** from that menu, with `Alt+Enter`, or from `⌘K`.
 - **Canvas.** The rotation handle is by the lower-right corner. The bar hides while you drag, resize or rotate.
 - **Tables and kanbans.** Type a column or row size from its header menu. Hover over a kanban cell to add a card after the last one.
+- **Undo.** `⌘Z` now undoes uploading and replacing a picture too. Delete windows say what `⌘Z` brings back and what is final. **Replace room…** asks for a template first.
 
 ## Version 0.9.0
 
