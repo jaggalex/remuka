@@ -13491,7 +13491,8 @@ the room, which ADR-069 and ADR-362 keep from guests everywhere else.
 **Decision.** The server leaves `breakdown` out of every vote response to a person whom only the
 link lets in (`isLinkOnly`, signed in or not). The guest gets the same aggregate as in an anonymous
 session: votes per object and the number of voters. The interface already treats a missing
-`breakdown` as "no names in this response", so it needs no branch for guests. An invited person
+`breakdown` as "no names in this response", so it needs no branch for guests; it asks again when
+the account or the kind of access of an open tab changes, so names come and go with it. An invited person
 sees the names as before, also while the link is on.
 
 **Consequences.** ADR-126 stands for everybody else. The name of the person who leads the vote

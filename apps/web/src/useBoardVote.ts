@@ -11,14 +11,16 @@ import { useVoteSessions } from "./useVoteSessions";
  */
 export function useBoardVote({
   boardId,
+  viewer,
   connection,
   t,
 }: {
   boardId: string;
+  viewer: string;
   connection: BoardConnection | null;
   t: (key: "facilitation.vote.failed") => string;
 }) {
-  const vote = useVoteSessions({ boardId, connection, t });
+  const vote = useVoteSessions({ boardId, viewer, connection, t });
 
   const cast = useCallback(
     (objectId: string) => {

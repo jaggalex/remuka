@@ -17,14 +17,14 @@ export interface FollowState {
   targetLabel: string | null;
   /** A local pan or zoom paused the mirror; the pill offers Resume. */
   paused: boolean;
-  /** The target's clock when this follow began: a stop up to then was meant for others. */
-  since?: number;
+  /** The target's stop signal when this follow began: it was meant for others. */
+  stopSeen?: number;
 }
 
 export const NO_FOLLOW: FollowState = { target: null, targetLabel: null, paused: false };
 
 export type FollowEvent =
-  | { type: "follow"; target: string; label: string; since?: number }
+  | { type: "follow"; target: string; label: string; stopSeen?: number }
   | { type: "unfollow" }
   | { type: "localMove" }
   | { type: "resume" }
@@ -34,7 +34,7 @@ export type FollowEvent =
 export function followReducer(state: FollowState, event: FollowEvent): FollowState {
   switch (event.type) {
     case "follow":
-      return { target: event.target, targetLabel: event.label, paused: false, since: event.since };
+      return { target: event.target, targetLabel: event.label, paused: false, stopSeen: event.stopSeen };
     case "unfollow":
     case "stoppedByTarget":
     case "targetLeft":
@@ -52,11 +52,17 @@ export function followReducer(state: FollowState, event: FollowEvent): FollowSta
  * The followed person has stopped this follow.
  *
  * The signal stays in their presence for as long as the tab is open, so somebody who starts
- * later meets an old one. It counts only when it is newer than the invitation accepted, or
- * than the signal already there when the follow was started by hand.
+ * later meets an old one. Any other value than the one seen at the start is a new stop: the
+ * times are not ordered here, because the followed person's clock may be set back.
  */
 export function stoppedByTarget(peer: Presence | undefined, follow: FollowState): boolean {
-  return (peer?.stopFollowersAt ?? 0) > (follow.since ?? 0);
+  const stop = peer?.stopFollowersAt ?? 0;
+  return stop !== 0 && stop !== (follow.stopSeen ?? 0);
+}
+
+/** The host has let everyone go since this invitation, so there is nothing left to accept. */
+export function inviteOver(peer: Presence | undefined, invite: { at: number }): boolean {
+  return (peer?.stopFollowersAt ?? 0) > invite.at;
 }
 
 /** How many people currently mirror this session, as everyone can see (ADR-076). */
@@ -88,7 +94,7 @@ export function pendingInvite(
   now = Date.now(),
 ): { from: string; name?: string; at: number } | null {
   for (const peer of presence) {
-    if (peer.self || !peer.invite) continue;
+    if (peer.self || !peer.invite || inviteOver(peer, peer.invite)) continue;
     if (peer.invite.at > seenAt && now - peer.invite.at < 30_000) return peer.invite;
   }
   return null;

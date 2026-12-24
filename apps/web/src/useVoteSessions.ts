@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardConnection } from "@remo/doc";
-import { api, type VoteSession } from "./api";
+import { api, ApiError, type VoteSession } from "./api";
 
 /**
  * One voting session per board, read by both the board and the panel (ADR-115).
@@ -29,10 +29,13 @@ export interface VoteController {
 
 export function useVoteSessions({
   boardId,
+  viewer,
   connection,
   t,
 }: {
   boardId: string;
+  /** Changes with the account and the kind of access: names depend on both (ADR-363). */
+  viewer: string;
   connection: BoardConnection | null;
   t: (key: "facilitation.vote.failed") => string;
 }): VoteController {
@@ -47,21 +50,28 @@ export function useVoteSessions({
   );
   const running = active?.state === "open";
 
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    // An answer given to the previous viewer must not arrive over the current one's.
+    const request = ++latest.current;
     try {
       const result = await api.boardVoteSessions(boardId);
+      if (request !== latest.current) return;
       setSessions(result.sessions);
       const first = result.sessions[0];
       if (first) setOffset(new Date(first.serverNow).getTime() - Date.now());
       setError(null);
     } catch (failure) {
+      if (request !== latest.current) return;
+      // A refusal means the room is closed to this person; a broken network does not.
+      if (failure instanceof ApiError && [401, 403, 404].includes(failure.status)) setSessions([]);
       setError(failure instanceof Error ? failure.message : t("facilitation.vote.failed"));
     }
   }, [boardId, t]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, viewer]);
 
   // A vote is not a document change, so the room gets a nudge instead (ADR-115).
   useEffect(() => {

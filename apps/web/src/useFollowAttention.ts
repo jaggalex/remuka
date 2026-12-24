@@ -7,6 +7,7 @@ import {
   autoFollow,
   followerCount,
   followReducer,
+  inviteOver,
   NO_FOLLOW,
   pendingInvite,
   remoteCamera,
@@ -118,13 +119,28 @@ export function useFollowAttention({
     return () => window.clearTimeout(timer);
   }, [follow.target, follow.targetLabel, targetPeer, t]);
 
+  const startFollow = useCallback(
+    (target: string, label: string) => {
+      const stopSeen = presence.find((peer) => peer.sessionKey === target)?.stopFollowersAt ?? 0;
+      dispatchFollow({ type: "follow", target, label, stopSeen });
+    },
+    [presence],
+  );
+
+  // An unanswered card goes when its author stops everyone: accepting it would lead nowhere.
+  const inviter = presence.find((peer) => peer.sessionKey === followInvite?.from);
+  const withdrawn = Boolean(followInvite && inviteOver(inviter, followInvite));
+  useEffect(() => {
+    if (withdrawn) setFollowInvite(null);
+  }, [withdrawn]);
+
   const invite = pendingInvite(presence, seenInvite.current);
   useEffect(() => {
     if (!invite) return;
     seenInvite.current = invite.at;
     const label = invite.name ?? invite.from;
     if (autoFollow(allowBringEveryone)) {
-      dispatchFollow({ type: "follow", target: invite.from, label, since: invite.at });
+      startFollow(invite.from, label);
       setNotice(t("follow.autoFollowed", { name: label }));
     } else {
       setFollowInvite(invite);
@@ -140,14 +156,10 @@ export function useFollowAttention({
 
   const toggleFollow = useCallback(
     (target: string, label: string) => {
-      const since = presence.find((peer) => peer.sessionKey === target)?.stopFollowersAt ?? 0;
-      dispatchFollow(
-        follow.target === target
-          ? { type: "unfollow" }
-          : { type: "follow", target, label, since },
-      );
+      if (follow.target === target) dispatchFollow({ type: "unfollow" });
+      else startFollow(target, label);
     },
-    [follow.target, presence],
+    [follow.target, startFollow],
   );
 
   // The server refuses both from a guest as well; hiding the buttons is not a control.
@@ -169,6 +181,7 @@ export function useFollowAttention({
   return {
     follow,
     dispatchFollow,
+    startFollow,
     followInvite,
     setFollowInvite,
     myFollowers,

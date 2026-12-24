@@ -69,19 +69,27 @@ describe("follow state (ADR-076, ADR-151)", () => {
     ).toEqual(NO_FOLLOW);
   });
 
-  it("ignores a stop that was sent before this follow began", () => {
-    const from = (since: number) =>
-      followReducer(NO_FOLLOW, { type: "follow", target: "a", label: "Alex", since });
+  it("ignores the stop that was there when this follow began, and obeys any other", () => {
+    const from = (stopSeen: number) =>
+      followReducer(NO_FOLLOW, { type: "follow", target: "a", label: "Alex", stopSeen });
     const host = (stopFollowersAt: number | null) => peer("Alex", { sessionKey: "a", stopFollowersAt });
     expect(stoppedByTarget(host(100), from(100))).toBe(false);
-    expect(stoppedByTarget(host(100), from(150))).toBe(false);
-    // An invitation answered after the host has already let everyone go.
-    expect(stoppedByTarget(host(200), from(150))).toBe(true);
+    expect(stoppedByTarget(host(200), from(100))).toBe(true);
+    // The host's clock was set back between two stops.
+    expect(stoppedByTarget(host(50), from(100))).toBe(true);
     expect(stoppedByTarget(host(1), from(0))).toBe(true);
-    expect(stoppedByTarget(host(null), from(0))).toBe(false);
+    expect(stoppedByTarget(host(null), from(100))).toBe(false);
     expect(stoppedByTarget(undefined, from(0))).toBe(false);
-    // A pause does not forget when the follow began.
-    expect(followReducer(from(150), { type: "localMove" }).since).toBe(150);
+    // A pause does not forget what was seen.
+    expect(followReducer(from(150), { type: "localMove" }).stopSeen).toBe(150);
+  });
+
+  it("does not offer an invitation that a later stop has ended", () => {
+    const host = (stopFollowersAt: number | null) =>
+      [peer("Alex", { sessionKey: "a", stopFollowersAt, invite: { from: "a", name: "Alex", at: 1_000 } })];
+    expect(pendingInvite(host(1_500), 0, 2_000)).toBeNull();
+    expect(pendingInvite(host(500), 0, 2_000)?.from).toBe("a");
+    expect(pendingInvite(host(null), 0, 2_000)?.from).toBe("a");
   });
 
   it("mirrors the camera of the exact session, even when two share a name", () => {
