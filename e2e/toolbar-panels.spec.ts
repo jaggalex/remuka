@@ -404,11 +404,12 @@ for (const theme of ["light", "dark"] as const) {
     expect(afterPan.y + afterPan.height).toBeLessThanOrEqual((await dialog.boundingBox())!.y);
     const actions = shapeBar.getByRole("button");
     await expect(actions).toHaveCount(7);
-    await expect(shapeBar.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
-    await expect(shapeBar.locator("button:enabled")).toHaveCount(6);
+    // Connect works from one object too (ADR-367), so every action is live and in reach.
+    await expect(shapeBar.getByRole("button", { name: "Connect", exact: true })).toBeEnabled();
+    await expect(shapeBar.locator("button:enabled")).toHaveCount(7);
     for (const action of await actions.all()) {
       await expect(action).toBeInViewport({ ratio: 1 });
-      if (await action.isEnabled()) await action.click({ trial: true, timeout: 3000 });
+      await action.click({ trial: true, timeout: 3000 });
     }
     await first.click();
     await expect(palette).toBeHidden();
