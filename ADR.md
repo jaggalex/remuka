@@ -13479,3 +13479,21 @@ following guest is taken along by the presenter's view. The state is per process
 itself. A new awareness field stays invisible to guests until it is added to the filter on
 purpose. Tests: `apps/sync/guest-awareness.test.mjs`, `apps/web/src/boardAccess.test.ts`,
 `apps/web/src/commands.test.ts`, `e2e/guest-follow.spec.ts`, `e2e/command-search.spec.ts`.
+
+## ADR-363: A link guest sees the results of an open vote without names (amends ADR-126)
+
+**Status:** proposed (2026-12-24), accepted when the change is merged. UX audit: UX-167.
+
+**Context.** ADR-126 shows who voted to anyone who can open the results panel. A guest of the
+public link can open it, so a finished open vote gave a guest the account names of the people in
+the room, which ADR-069 and ADR-362 keep from guests everywhere else.
+
+**Decision.** The server leaves `breakdown` out of every vote response to a person whom only the
+link lets in (`isLinkOnly`, signed in or not). The guest gets the same aggregate as in an anonymous
+session: votes per object and the number of voters. The interface already treats a missing
+`breakdown` as "no names in this response", so it needs no branch for guests; it asks again when
+the account or the kind of access of an open tab changes, so names come and go with it. An invited person
+sees the names as before, also while the link is on.
+
+**Consequences.** ADR-126 stands for everybody else. The name of the person who leads the vote
+stays visible to guests, like the name on an invitation. Tests: `apps/sync/vote-api.test.mjs`.

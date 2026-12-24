@@ -157,7 +157,7 @@ export function useBoardAppState() {
   });
   /** One voting session, shared by the panel and the chips on the board (ADR-115). */
   const { vote, cast, withdraw } = useBoardVote({
-    boardId: currentRoom(),
+    boardId: currentRoom(), viewer: `${me?.id}/${linkOnly}/${denied}`,
     connection,
     t,
   });
@@ -228,7 +228,7 @@ export function useBoardAppState() {
 
   const {
     follow,
-    dispatchFollow,
+    dispatchFollow, startFollow,
     followInvite,
     setFollowInvite,
     myFollowers,
@@ -698,7 +698,7 @@ export function useBoardAppState() {
     editingSide,
     setEditingId,
     follow,
-    dispatchFollow,
+    dispatchFollow, startFollow,
     followInvite,
     setFollowInvite,
     myFollowers,

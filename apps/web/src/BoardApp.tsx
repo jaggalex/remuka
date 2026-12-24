@@ -126,7 +126,7 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
     editingSide,
     setEditingId,
     follow,
-    dispatchFollow,
+    dispatchFollow, startFollow,
     followInvite,
     setFollowInvite,
     myFollowers,
@@ -649,8 +649,7 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
           dispatchFollow={dispatchFollow}
           followInvite={followInvite}
           onAcceptFollow={(invite) => {
-            dispatchFollow({ type: "follow", target: invite.from,
-              label: invite.name ?? invite.from });
+            startFollow(invite.from, invite.name ?? invite.from);
             setFollowInvite(null);
           }}
           onDismissFollow={() => setFollowInvite(null)}

@@ -8,12 +8,14 @@
  *
  * ADR-126 amends the aggregate rule for one case only: when an open session has ended,
  * the results also carry who voted, as account names. An anonymous session never does,
- * a running session never does, and no response carries a subject id either way.
+ * a running session never does, and no response carries a subject id either way. A guest
+ * whom only the public link lets in gets the aggregate in every mode (ADR-363).
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { BRAND } from "@remo/brand";
 import { readJsonBody } from "./http-body.mjs";
 import { appendSetCookie } from "./http-boundary.mjs";
+import { isLinkOnly } from "./iam.mjs";
 
 const VISITOR_COOKIE = "remo_visitor";
 const MAX_OBJECTS = 500;
@@ -166,7 +168,8 @@ export async function handleVotes({
     // pressure an individual voter — and only when the session was not anonymous.
     // An expired-by-clock session is ended, so it qualifies too (ADR-126).
     const ended = session.state === "ended" || expired(session);
-    const shown = ended && session.anonymous === false;
+    // A guest of the link does not see the people of the room, voters included (ADR-363).
+    const shown = ended && session.anonymous === false && !isLinkOnly(context.resolved.access);
     const [{ objects, voters }, used, mine, breakdown] = await Promise.all([
       store.voteTally(session.id),
       subject ? store.voteWeightFor(session.id, subject) : Promise.resolve(0),

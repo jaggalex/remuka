@@ -114,9 +114,9 @@ _Tree facts, checked by `pnpm state:check`; run facts are printed by the command
 
 | Fact | Value |
 |---|---|
-| ADR | 361, latest ADR-362 |
+| ADR | 362, latest ADR-363 |
 | Schema version | 59 |
-| Browser scenarios | 627 in 118 files |
+| Browser scenarios | 629 in 118 files |
 | Help topics | 49 (RU + EN) |
 | Portal pages | 87 |
 | Baselines | 86 product + 12 DS |

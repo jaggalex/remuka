@@ -25,6 +25,8 @@ interface Room {
   editor: Page;
   boardId: string;
   slug: string;
+  newcomer: (name: string, role: "editor" | "viewer") =>
+    Promise<{ page: Page; admit: () => Promise<void>; dismiss: () => Promise<void> }>;
   /** Another visitor of the link; `wire` collects every socket frame they receive. */
   guest: (name: string | null) => Promise<{ page: Page; wire: () => string }>;
   close: () => Promise<void>;
@@ -45,27 +47,39 @@ async function openRoom(browser: Browser, baseURL: string, screen: Screen): Prom
   await seedNote(owner, account.boardId, { x: -700, y: -700 }, undefined, "Повестка");
   await seedNote(owner, account.boardId, { x: 700, y: 700 }, undefined, "Итоги");
 
-  const editor = await person();
-  const email = `e2e-editor-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-  const registered = await editor.request.post("/api/auth/register", { data: { email, password: PASSWORD, name: "Егор" } });
-  expect(registered.ok(), await registered.text()).toBeTruthy();
-  const { user } = (await registered.json()) as { user: { id: string } };
-  const invited = await owner.request.post(`/api/orgs/${account.orgId}/invitations`, { data: { email } });
-  const { url } = (await invited.json()) as { url: string };
-  const accepted = await editor.request.post("/api/invitations/accept", {
-    data: { token: new URL(url).searchParams.get("invite") },
-  });
-  expect(accepted.ok(), await accepted.text()).toBeTruthy();
-  const granted = await owner.request.post(`/api/boards/${account.boardId}/grants`, {
-    data: { subjectType: "user", subjectId: user.id, role: "editor" },
-  });
-  expect(granted.ok(), await granted.text()).toBeTruthy();
+  /** An account of its own, and the step that turns it into a participant of the room. */
+  const newcomer = async (name: string, role: "editor" | "viewer") => {
+    const page = await person();
+    const email = `e2e-${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    const registered = await page.request.post("/api/auth/register", { data: { email, password: PASSWORD, name } });
+    expect(registered.ok(), await registered.text()).toBeTruthy();
+    const { user } = (await registered.json()) as { user: { id: string } };
+    const admit = async () => {
+      const invited = await owner.request.post(`/api/orgs/${account.orgId}/invitations`, { data: { email } });
+      const { url } = (await invited.json()) as { url: string };
+      const accepted = await page.request.post("/api/invitations/accept", {
+        data: { token: new URL(url).searchParams.get("invite") },
+      });
+      expect(accepted.ok(), await accepted.text()).toBeTruthy();
+      const granted = await owner.request.post(`/api/boards/${account.boardId}/grants`, {
+        data: { subjectType: "user", subjectId: user.id, role },
+      });
+      expect(granted.ok(), await granted.text()).toBeTruthy();
+    };
+    const dismiss = async () => {
+      const removed = await owner.request.delete(`/api/boards/${account.boardId}/grants/user/${user.id}`);
+      expect(removed.ok(), await removed.text()).toBeTruthy();
+    };
+    return { page, admit, dismiss };
+  };
+  const { page: editor, admit } = await newcomer("Егор", "editor");
+  await admit();
   await enableLink(owner, account.boardId);
 
   await openAs(owner, account.slug);
   await openAs(editor, account.slug);
   return {
-    owner, editor, boardId: account.boardId, slug: account.slug,
+    owner, editor, boardId: account.boardId, slug: account.slug, newcomer,
     guest: async (name) => {
       const page = await person();
       const frames: Buffer[] = [];
@@ -285,6 +299,55 @@ test("a guest keeps a host who reloads, is told when they leave, and follows the
   }
 });
 
+test("an old stop does not end a follow that starts after it (UX-168)", async ({ browser, baseURL }) => {
+  const room = await openRoom(browser, baseURL!, PC);
+  try {
+    const { owner, editor } = room;
+    const { page: guest } = await room.guest("Глеб");
+    const accept = (page: Page) => invitation(page).getByRole("button", { name: "Следовать" }).click();
+
+    // The guest follows and is let go; the editor has only seen the invitation.
+    await callEveryone(owner);
+    await accept(guest);
+    await expect(pill(guest)).toBeVisible();
+    await invitation(editor).getByRole("button", { name: "Остаться" }).click();
+    await stopEveryone(owner);
+    await expect(pill(guest)).toHaveCount(0);
+
+    // By hand: the first attempt works, and a new stop still ends it.
+    await editor.getByRole("button", { name: "В комнате: 3" }).click();
+    await editor.getByRole("button", { name: "Следовать за Ольга" }).click();
+    await zoomIn(owner);
+    await samePlace(editor, owner);
+    await expect(pill(editor)).toContainText("Вы следуете за Ольга");
+    await stopEveryone(owner);
+    await expect(pill(editor)).toHaveCount(0);
+
+    // By a new invitation, in a tab that has never followed anybody.
+    await openAs(editor, room.slug);
+    await callEveryone(owner);
+    await accept(editor);
+    await zoomIn(owner);
+    await samePlace(editor, owner);
+    await expect(pill(editor)).toContainText("Вы следуете за Ольга");
+
+    // The host lets everyone go: an unanswered card leaves a participant, and a guest who
+    // answers it is told that it is over.
+    const late = await editor.context().newPage();
+    await openAs(late, room.slug);
+    await expect(invitation(late)).toBeVisible();
+    await expect(invitation(guest)).toBeVisible();
+    await stopEveryone(owner);
+    await expect(pill(editor)).toHaveCount(0);
+    await expect(invitation(late)).toHaveCount(0);
+    await accept(guest);
+    await expect(guest.locator(".canvas-notice")).toHaveText("Ольга: следование остановлено.");
+    await expect(pill(guest)).toHaveCount(0);
+  } finally {
+    await room.close();
+  }
+});
+
 test("a following guest is taken along by a show, and still sees no people", async ({ browser, baseURL }) => {
   const room = await openRoom(browser, baseURL!, PC);
   try {
@@ -315,6 +378,54 @@ test("turning the link off closes the room to a following guest", async ({ brows
     expect(off.ok()).toBeTruthy();
     await expect(guest.getByRole("heading", { name: "Ссылка неактивна" })).toBeVisible();
     await expect(pill(guest)).toHaveCount(0);
+  } finally {
+    await room.close();
+  }
+});
+
+test("a guest reads the results of an open vote without the names (ADR-363)", async ({ browser, baseURL }) => {
+  const room = await openRoom(browser, baseURL!, PC);
+  try {
+    const { page: guest } = await room.guest("Гость");
+    const objectId = await room.owner.evaluate(() =>
+      (window as unknown as { __remo: { widgets: { id: string }[] } }).__remo.widgets[0]!.id);
+    const started = await room.owner.request.post(`/api/boards/${room.boardId}/vote-sessions`, {
+      data: { objectIds: [objectId], votesPerSubject: 1, minutes: 10, anonymous: false },
+    });
+    expect(started.status()).toBe(201);
+    const { session } = (await started.json()) as { session: { id: string } };
+    for (const voter of [room.editor, guest]) {
+      const cast = await voter.request.post(`/api/vote-sessions/${session.id}/votes`, { data: { objectId } });
+      expect(cast.ok(), await cast.text()).toBeTruthy();
+    }
+    // The guest was in the room when the vote ended: the news arrives as it does for everybody.
+    await expect(guest.locator(".vote-board-bar")).toBeVisible();
+    await room.owner.request.post(`/api/vote-sessions/${session.id}/end`);
+
+    const results = async (page: Page) => {
+      await expect(page.locator(".vote-board-bar")).toContainText("завершено", { ignoreCase: true });
+      await page.locator(".vote-board-bar").click();
+      const panel = page.locator(".vote-results");
+      await expect(panel).toContainText("Повестка");
+      return panel;
+    };
+    const seen = await results(guest);
+    await expect(seen.locator(".vote-count").first()).toHaveText("2");
+    await expect(seen.locator(".vote-row-toggle, .vote-summary")).toHaveCount(0);
+    await expect(seen).not.toContainText("Егор");
+    // An invited person still sees who voted while the link is on.
+    await expect((await results(room.editor)).locator(".vote-summary")).toContainText("Егор");
+
+    // The names follow the access of an open tab, in both directions.
+    const { page: vera, admit, dismiss } = await room.newcomer("Вера", "viewer");
+    await openAs(vera, room.slug);
+    const open = await results(vera);
+    await expect(open).not.toContainText("Егор");
+    await admit();
+    await expect(open.locator(".vote-summary")).toContainText("Егор");
+    await dismiss();
+    await expect(open.locator(".vote-count").first()).toHaveText("2");
+    await expect(open).not.toContainText("Егор");
   } finally {
     await room.close();
   }

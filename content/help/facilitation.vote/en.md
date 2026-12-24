@@ -34,7 +34,7 @@ Participants spread a limited number of votes across the chosen objects right in
 - Voting closes by time automatically; **End now…** closes it earlier and asks for confirmation first.
 - After it closes the voting buttons disappear, each object keeps its number marked "total", and the server refuses new votes.
 - The Results tab names the leader, lists the places with bars for each share and states ties in words ("Places 2–3 shared by …").
-- In an open session the results name people: an object's row opens with a button and shows who gave it votes, and the "Summary" block shows how much each person spent and across how many objects. Guests via the link are counted, not named.
+- In an open session the results name people: an object's row opens with a button and shows who gave it votes, and the "Summary" block shows how much each person spent and across how many objects. Guests via the link are counted, not named. A guest sees only the numbers in the results, without names.
 - The "What participants will see" block shows the card that will appear in the room. **Publish in the room** writes it as a separate text object: a title, places and votes (up to 10), and the number of participants. It is ordinary text without formatting: lines like "1. … — N", with no bold or headings.
 - Previous sessions stay under Previous sessions on the Results tab. An unpublished session can be published from there.
 
