@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { freshBoard, startPresentation } from "./helpers";
 import { boardWithNote } from "./popup-helpers";
 import { board, worldAt } from "./touch-helpers";
 
@@ -92,4 +93,15 @@ test("a Safari trackpad pinch zooms the board around the pointer (UX-165)", asyn
   await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
   await expect.poll(async () => (await board(page)).camera.zoom).toBeGreaterThan(camera.zoom);
+});
+
+test("a Safari trackpad pinch over a slide leaves the board under the show alone (UX-165)", async ({ page }) => {
+  await freshBoard(page, "camera-show");
+  await startPresentation(page);
+  await expect(page.locator(".deck-stage.is-presenter")).toBeVisible();
+  const { camera } = await board(page);
+  expect(await safariPinch(page, { x: 700, y: 400 }, [1.5, 2])).toBe(true);
+  // The camera is painted a frame later: a pinch the board did take would show by then.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect((await board(page)).camera).toEqual(camera);
 });

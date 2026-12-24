@@ -39,6 +39,7 @@ import {
 } from "../exportRender";
 import { useI18n } from "../i18n";
 import { boardImageCache } from "../imageCache";
+import { SAFARI_GESTURES } from "../safariPinch";
 import { DEFAULT_SETTINGS } from "../settings";
 import { DeckPresenterBar } from "./DeckPresenterBar";
 import { SLIDE_TYPE_NAMES, slideDisplayName } from "./deckState";
@@ -490,17 +491,21 @@ export function DeckStage({
     widgets,
   ]);
 
-  // The wheel is native and non-passive: a trackpad pan must neither move the board
+  // The wheel is native and non-passive: a trackpad pan or pinch must neither move the board
   // under the stage nor zoom the page, and React's passive wheel listener cannot say so.
+  // Safari reports the pinch with its own events (ADR-360).
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const onWheel = (event: WheelEvent) => {
+    const refuse = (event: Event) => {
       event.preventDefault();
       event.stopPropagation();
     };
-    stage.addEventListener("wheel", onWheel, { passive: false });
-    return () => stage.removeEventListener("wheel", onWheel);
+    const types = ["wheel", ...SAFARI_GESTURES];
+    for (const type of types) stage.addEventListener(type, refuse, { passive: false });
+    return () => {
+      for (const type of types) stage.removeEventListener(type, refuse);
+    };
   }, []);
 
   // Focus stays on the stage: Tab must not walk into the board controls that are

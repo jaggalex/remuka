@@ -229,6 +229,13 @@
   visibility: hidden;
 }
 
+/* The touch words take several lines on a phone, and a pill that tall cuts their corners. */
+@media (pointer: coarse) {
+  .canvas-hint {
+    border-radius: var(--radius-xl);
+  }
+}
+
 /* Beside the rail, not under it: the rail is a panel over the canvas now (§10.2, Р3). */
 /*
  * The size limit beside the pointer (ADR-211).
