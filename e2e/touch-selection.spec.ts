@@ -20,7 +20,7 @@ interface Probe {
   camera: Point & { zoom: number };
   layouts: {
     id: string; columns: { id: string; left: number; width: number }[]; lanes: { top: number; height: number }[];
-    placements: { cardId: string; x: number; y: number }[];
+    placements: { cardId: string; x: number; y: number; width: number; height: number }[];
   }[];
   widgets: { id: string; type: string; layout: { rows: unknown[]; columns: unknown[] } | null }[];
 }
@@ -76,9 +76,12 @@ for (const screen of SCREENS) {
       expect(await rows(menu(page))).toEqual(list);
       await page.keyboard.press("Escape");
 
+      // Between the cards of a cell and round them, where neither a card nor its «+» stands.
       const cells = kanban.columns.flatMap((column) => kanban.lanes.flatMap((lane) =>
-        [0.97, 0.9, 0.5].map((share) => ({ x: column.left + column.width / 2, y: lane.top + lane.height * share }))
-          .filter((point) => kanban.placements.every((entry) => Math.abs(entry.y - point.y) > 60 || Math.abs(entry.x - point.x) > column.width / 2))));
+        [0.97, 0.9, 0.75, 0.6, 0.5, 0.25].flatMap((down) => [0.5, 0.96, 0.04].map((across) => (
+          { x: column.left + column.width * across, y: lane.top + lane.height * down })))
+          .filter((point) => kanban.placements.every((entry) =>
+            Math.abs(entry.y - point.y) > entry.height / 2 + 4 || Math.abs(entry.x - point.x) > entry.width / 2 + 4))));
       const cell = await uncovered(page, cells);
       await hold(page, cell);
       await expect(row(page, "kanban.card.add")).toBeVisible();

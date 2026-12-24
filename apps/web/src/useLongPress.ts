@@ -15,7 +15,7 @@ const NOT_THE_BOARD =
  * event itself, and the thing under the finger answers the way it answers the right button:
  * there is one menu and one handler. When something did answer, the touch belongs to the
  * menu: its target gets `pointercancel`, a late `contextmenu` of the system is dropped, and
- * lifting the finger is not a click.
+ * lifting the finger is neither a press, which would take the focus from the menu, nor a click.
  */
 export function useLongPress(surfaceRef: RefObject<HTMLElement | null>): void {
   useEffect(() => {
@@ -68,7 +68,7 @@ export function useLongPress(surfaceRef: RefObject<HTMLElement | null>): void {
       event.preventDefault();
       event.stopPropagation();
     };
-    const click = (event: MouseEvent) => {
+    const lifted = (event: MouseEvent) => {
       // A click without a pointer comes from the keyboard or from assistive technology.
       if (!answered || event.detail === 0) return;
       event.preventDefault();
@@ -80,7 +80,8 @@ export function useLongPress(surfaceRef: RefObject<HTMLElement | null>): void {
     window.addEventListener("pointerup", drop, true);
     window.addEventListener("pointercancel", drop, true);
     window.addEventListener("contextmenu", systemMenu, true);
-    window.addEventListener("click", click, true);
+    window.addEventListener("mousedown", lifted, true);
+    window.addEventListener("click", lifted, true);
     return () => {
       drop();
       window.removeEventListener("pointerdown", down, true);
@@ -88,7 +89,8 @@ export function useLongPress(surfaceRef: RefObject<HTMLElement | null>): void {
       window.removeEventListener("pointerup", drop, true);
       window.removeEventListener("pointercancel", drop, true);
       window.removeEventListener("contextmenu", systemMenu, true);
-      window.removeEventListener("click", click, true);
+      window.removeEventListener("mousedown", lifted, true);
+      window.removeEventListener("click", lifted, true);
     };
   }, [surfaceRef]);
 }

@@ -13513,7 +13513,8 @@ the arrange bar vanished for objects inside a section and for one selected group
 1. **A long touch is `contextmenu`.** After 500 ms without 8 px of travel `useLongPress` sends that
    event to the thing under the finger or the pen, so the handler of the right button answers.
    There is no menu for touch. When something answered, the target gets `pointercancel`, a late
-   system `contextmenu` is dropped and lifting the finger is not a click.
+   system `contextmenu` is dropped and lifting the finger is neither a press, which would take the
+   focus from the menu, nor a click.
 2. **A selection without a bar of its own gets `⋯`** where the main pointer is a finger
    (`MoreBar`, `auxiliaryBars.touchEntry` in `menus.json`), with «Select several» and, for a
    two-sided sticker, «Flip just for me» — the peek of ADR-325, also a row of the sticker's menu.
@@ -13546,7 +13547,8 @@ the arrange bar vanished for objects inside a section and for one selected group
 **Consequences.** ADR-360 stands except for a chosen cell (§3). A command may now say `visible` for
 the very selection; `applies` still answers for the kind of object and is what `menus.json` is
 checked against. Tests: `multiSelect.test.ts`, `boardMenu.test.ts`, `floatingTargets.test.ts`,
-`arrange.test.ts`, `e2e/touch-menus.spec.ts`, `e2e/object-menu-entries.spec.ts`. The test WebKit
+`arrange.test.ts`, `e2e/touch-menus.spec.ts`, `e2e/touch-selection.spec.ts`,
+`e2e/touch-kinds.spec.ts`, `e2e/object-menu-entries.spec.ts`. The test WebKit
 gets touches made by a script; a real iPad and iPhone are checked by hand.
 
 ## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)
