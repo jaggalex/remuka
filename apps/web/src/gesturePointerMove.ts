@@ -11,6 +11,7 @@ import {
   tableDropSelection,
 } from "./canvasGeometry";
 import type { GestureEnv } from "./gestureEnv";
+import { panBy } from "./touchPoints";
 import { bendStep, curveStep, flipStep, moveStep } from "./gestureSteps";
 import { drawnShapeBox, isShapeDrag } from "./shapeDraw";
 import { angleAt, rotationFrame, rotationHandleAt, resizedTurnedBox } from "./rotationGeometry";
@@ -35,7 +36,7 @@ import {
    * matrix, not chosen by dragging a widget.
    */
 export function pointerMove(env: GestureEnv, event: React.PointerEvent<HTMLElement>) {
-  const { alignmentTargets, anchorNear, anchorPressRef, applyPreview, camera, cardPreviewRef, connectDraftRef, connectPendingRef, dragDeltaRef, dragRef, isCardOfKanban, layouts, marqueeRef, onCamera, publishCursor, selectedIds, setConnectDraft, setCursor, setDragPreview, setGuides, setHoverAnchor, setHoverCell, setHoverId, setMarquee, setResizeLimit, setRotationDraft, setRotationHover, setShapeDraft, setTableHover, setTableRefused, settings, toWorld, widgetById, widgets } = env;
+  const { alignmentTargets, anchorNear, anchorPressRef, applyPreview, camera, cameraNow, cardPreviewRef, connectDraftRef, connectPendingRef, dragDeltaRef, dragRef, isCardOfKanban, layouts, marqueeRef, onCamera, publishCursor, selectedIds, setConnectDraft, setCursor, setDragPreview, setGuides, setHoverAnchor, setHoverCell, setHoverId, setMarquee, setResizeLimit, setRotationDraft, setRotationHover, setShapeDraft, setTableHover, setTableRefused, settings, toWorld, widgetById, widgets } = env;
   const drag = dragRef.current;
   setCursor({ x: event.clientX, y: event.clientY });
   const world = toWorld(event);
@@ -136,8 +137,8 @@ export function pointerMove(env: GestureEnv, event: React.PointerEvent<HTMLEleme
   }
 
   if (drag.mode === "pan") {
-    const dx = (event.clientX - drag.startScreen.x) / camera.zoom;    const dy = (event.clientY - drag.startScreen.y) / camera.zoom;
-    onCamera({ ...camera, x: drag.startCamera.x - dx, y: drag.startCamera.y - dy });
+    onCamera(panBy(cameraNow(), event.clientX - drag.last.x, event.clientY - drag.last.y));
+    drag.last = { x: event.clientX, y: event.clientY };
     return;
   }
 

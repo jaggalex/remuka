@@ -26,10 +26,24 @@ import {
 } from "./tableCellSelection";
 import { measureText } from "./KanbanTitleEditor";
 
-export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLElement>) {
+/**
+ * `finger` says how a finger that landed earlier turned out (ADR-360): it lifted where it
+ * was, or it moved. The moved one pans where the mouse would draw a marquee or drag nothing.
+ */
+export function pointerDown(
+  env: GestureEnv,
+  event: React.PointerEvent<HTMLElement>,
+  finger?: "tap" | "drag",
+) {
   const { anchorPressRef, beginWidgetDrag, camera, cardPreviewRef, connectDraftRef, connectPendingRef, connectorLabelAt, dragRef, isCardOfKanban, layouts, marqueeRef, onConnect, onSelect, onToggleCheck, readOnly, selectedIds, setConnectDraft, setConnectPending, setDragPreview, setMarquee, setRotationHover, setTableHover, setTableRefused, settings, creationTool, toWorld, widgetById, widgets, worldToScreenPoint } = env;
   const world = toWorld(event);
   setRotationHover(false);
+  const fingerPans = finger === "drag" && !event.shiftKey;
+
+  function startPan() {
+    dragRef.current = { mode: "pan", last: { x: event.clientX, y: event.clientY } };
+    capture(event);
+  }
 
   function hitAtPoint() {
     const labelFrame = frameLabelAt(widgets, world, {
@@ -137,15 +151,7 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
   setTableRefused(false);
   const panRequested = event.button === 1 || event.button === 2 || event.altKey;
 
-  if (panRequested) {
-    dragRef.current = {
-      mode: "pan",
-      startScreen: { x: event.clientX, y: event.clientY },
-      startCamera: camera,
-    };
-    capture(event);
-    return;
-  }
+  if (panRequested) return startPan();
 
   // A click on a table cell selects the cell once its section is selected (click-click,
   // ADR-204). An object inside the cell keeps its own selection; a click outside clears
@@ -159,6 +165,7 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
       const under = pick(widgets, world, isCardOfKanban);
       const empty = !under || under.id === hit.frame.id;
       if (empty) {
+        if (fingerPans) return startPan();
         event.preventDefault();
         const anchor =
           event.shiftKey && current?.frameId === hit.frame.id
@@ -175,7 +182,7 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
         return;
       }
     }
-    if (current && (!hit?.cell || !frameSelected)) clearTableCellSelection();
+    if (current && !fingerPans && (!hit?.cell || !frameSelected)) clearTableCellSelection();
   }
 
   // A pending click-connect: the next click either lands on a target or cancels.
@@ -370,7 +377,7 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
   // A checkbox in block text is a control of the object, not a part of its body: a plain
   // click toggles it instead of starting a drag (ADR-252 §8). Everywhere else on the
   // object the ordinary behaviour stays.
-  if (!readOnly && event.button === 0 && hit && !event.metaKey && !event.ctrlKey) {
+  if (!readOnly && finger !== "drag" && event.button === 0 && hit && !event.metaKey && !event.ctrlKey) {
     const text = textHitAt(hit, world, {
       family: settings.text.fontFamily,
       cap: textCapFor(hit, settings.notes.fontCap),
@@ -387,6 +394,8 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
   // notes, cards and text). Without this a connector could be created but never
   // selected — and so never deleted.
 
+
+  if (fingerPans && (readOnly || !target || target.type === "connector")) return startPan();
 
   if (target?.type === "connector") {
     onSelect([target.id]);
@@ -449,6 +458,7 @@ export function pointerDown(env: GestureEnv, event: React.PointerEvent<HTMLEleme
       return;
     }
 
+    if (fingerPans) return startPan();
     if (!event.shiftKey) onSelect([]);
     dragRef.current = { mode: "marquee", start: world, additive: event.shiftKey, hostId: hit.id };
     marqueeRef.current = { x: world.x, y: world.y, width: 0, height: 0 };

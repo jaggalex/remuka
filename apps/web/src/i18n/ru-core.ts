@@ -451,6 +451,8 @@ export const ruCore = {
   "inspector.newColumnWidth": "ширина новой колонки {width}",
   "inspector.addColumn": "+ колонка",
   "inspector.addSwimlane": "+ дорожка",
+  "canvas.hintTouch": "Двойной тап — правка · щипок — масштаб · холст сдвигается пальцем",
+  "canvas.hintTouchBenefit": "Хотите поправить текст на холсте? Коснитесь его дважды.",
   "canvas.fitHint": "Вписать в экран всё или только выделение",
   "canvas.gridLines": "Сетка",
   "canvas.gridDots": "Точки",

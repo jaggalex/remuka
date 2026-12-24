@@ -1,8 +1,6 @@
 import type { GestureEnv } from "./gestureEnv";
 import { useGestureEnv } from "./gestureEnv";
-import { pointerDown } from "./gesturePointerDown";
-import { pointerMove } from "./gesturePointerMove";
-import { pointerCancel, pointerUp } from "./gesturePointerUp";
+import { useTouchPress } from "./touchPress";
 import { doubleClick } from "./gestureDoubleClick";
 import type { GestureDeps, Gestures } from "./gestureTypes";
 import { useQuietWhileGesturing } from "./quietChrome";
@@ -18,6 +16,7 @@ export type { GestureDeps, Gestures, ConnectDraft } from "./gestureTypes";
  */
 export function useGestures(deps: GestureDeps): Gestures {
   const env: GestureEnv = useGestureEnv(deps);
+  const pointer = useTouchPress(env);
   // One publisher for quiet chrome (ADR-266 §7): the gesture states, not the callers.
   useQuietWhileGesturing(
     env.dragIds.length > 0 ||
@@ -53,10 +52,7 @@ export function useGestures(deps: GestureDeps): Gestures {
       env.setHoverId(null);
       env.setHoverAnchor(null);
     },
-    onPointerDown: (event) => pointerDown(env, event),
-    onPointerMove: (event) => pointerMove(env, event),
-    onPointerUp: () => pointerUp(env),
-    onPointerCancel: event => pointerCancel(env, event),
+    ...pointer,
     onDoubleClick: (event) => doubleClick(env, event),
     startConnect: (fromId, side, client) => {
       // The press already travelled past the click threshold on the "+", so this is a

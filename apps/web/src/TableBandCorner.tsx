@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { setTableHeaderSize, type BoardDocument } from "@remo/doc";
 import type { Camera, TableGrid } from "@remo/canvas";
 import type { Widget } from "@remo/model";
+import { useCoarsePointer } from "./useCoarsePointer";
 import { useI18n } from "./i18n";
 
 /** Screen-pixel hit strip on each side of a band boundary. */
@@ -49,17 +50,8 @@ export function TableBandCorner({
   const { t } = useI18n();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hover, setHover] = useState<Kind | null>(null);
-  const [coarse, setCoarse] = useState(false);
+  const coarse = useCoarsePointer();
   const dragRef = useRef<Drag | null>(null);
-
-  useEffect(() => {
-    const query = window.matchMedia?.("(pointer: coarse)");
-    if (!query) return;
-    const update = () => setCoarse(query.matches);
-    update();
-    query.addEventListener?.("change", update);
-    return () => query.removeEventListener?.("change", update);
-  }, []);
 
   const toScreen = (x: number, y: number) => ({
     left: (x - camera.x) * camera.zoom + viewport.width / 2,

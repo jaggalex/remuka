@@ -114,13 +114,13 @@ _Tree facts, checked by `pnpm state:check`; run facts are printed by the command
 
 | Fact | Value |
 |---|---|
-| ADR | 359, latest ADR-361 |
+| ADR | 360, latest ADR-361 |
 | Schema version | 59 |
-| Browser scenarios | 551 in 114 files |
+| Browser scenarios | 606 in 117 files |
 | Help topics | 49 (RU + EN) |
 | Portal pages | 87 |
 | Baselines | 86 product + 12 DS |
-| Largest file | `apps/web/src/BillingPanel.tsx` — 800 lines |
+| Largest file | `apps/web/src/i18n/en-core.ts` — 801 lines |
 <!-- generated:state:end -->
 
 A run owns its ports, its database and its report directories (ADR-130), so two runs can

@@ -100,4 +100,12 @@ describe("rotating copy (ADR-268)", () => {
     expect(hintVariant("canvas.doubleClickEdit", 1).intent).toBe("benefit");
     expect(hintVariant("canvas.doubleClickEdit", 2).key).toBe("canvas.hint");
   });
+
+  it("speaks of taps under a finger, also when the operator switched variants off (ADR-360)", () => {
+    const keys = (disabled: string[]) =>
+      [0, 1, 2].map((visit) => hintVariant("canvas.doubleClickEdit", visit, { touch: true }, disabled).key);
+    expect(keys([])).toEqual(["canvas.hintTouch", "canvas.hintTouchBenefit", "canvas.hintTouch"]);
+    expect(keys(["action"])).toEqual(Array(3).fill("canvas.hintTouchBenefit"));
+    expect(keys(["action", "benefit"])).toEqual(Array(3).fill("canvas.hintTouch"));
+  });
 });

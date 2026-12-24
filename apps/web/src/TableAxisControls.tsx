@@ -63,6 +63,11 @@ export function TableAxisControls({
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
+  const cancelResize = () => {
+    dragRef.current = null;
+    setDrag(null);
+  };
+
   const toScreen = (x: number, y: number) => ({
     left: (x - camera.x) * camera.zoom + viewport.width / 2,
     top: (y - camera.y) * camera.zoom + viewport.height / 2,
@@ -162,6 +167,7 @@ export function TableAxisControls({
                     dragRef.current = { ...current, size };
                     setDrag(dragRef.current);
                   }}
+                  onCancel={cancelResize}
                   onEnd={() => {
                     const current = dragRef.current;
                     dragRef.current = null;
@@ -216,6 +222,7 @@ export function TableAxisControls({
                     dragRef.current = { ...current, size };
                     setDrag(dragRef.current);
                   }}
+                  onCancel={cancelResize}
                   onEnd={() => {
                     const current = dragRef.current;
                     dragRef.current = null;
@@ -372,6 +379,7 @@ function ResizeHandle({
   onStart,
   onMove,
   onEnd,
+  onCancel,
   onStep,
   onAuto,
 }: {
@@ -387,6 +395,8 @@ function ResizeHandle({
   onStart: (at: number) => void;
   onMove: (at: number) => void;
   onEnd: () => void;
+  /** The system or a second finger took the pointer away: nothing is stored. */
+  onCancel: () => void;
   onStep: (delta: number) => void;
   onAuto: () => void;
 }) {
@@ -425,7 +435,7 @@ function ResizeHandle({
         event.currentTarget.releasePointerCapture(event.pointerId);
         onEnd();
       }}
-      onPointerCancel={() => onEnd()}
+      onPointerCancel={onCancel}
       onDoubleClick={(event) => {
         event.stopPropagation();
         onAuto();

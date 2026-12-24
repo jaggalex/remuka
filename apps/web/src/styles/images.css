@@ -230,10 +230,12 @@
 
 /* ------------------------------------------------------------------ viewer --- */
 
+/* Neither a column nor a row may follow the picture: an enlarged one would stretch the
+   window, and the zoom would run away from the fingers. */
 .rm-lightbox-scrim:has(.image-lightbox-stage),
 .rm-lightbox-body:has(.image-lightbox-stage),
 .image-lightbox-stage {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 .image-lightbox-stage {

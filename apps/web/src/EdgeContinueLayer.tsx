@@ -82,7 +82,7 @@ export function EdgeContinueLayer({
    * The "+" is also the port (ADR-201): a drag from it hands over to the canvas line
    * gesture, which then receives the forwarded moves and the release.
    */
-  connectDrag?: Pick<Gestures, "startConnect" | "onPointerMove" | "onPointerUp">;
+  connectDrag?: Pick<Gestures, "startConnect" | "onPointerMove" | "onPointerUp" | "onPointerCancel">;
 }) {
   const { t } = useI18n();
   const [active, setActive] = useState<{ direction: NoteDirection; armed: boolean } | null>(null);
@@ -91,6 +91,8 @@ export function EdgeContinueLayer({
   /** A mouse press on a "+": where it began, and whether it became a line drag. */
   const press = useRef<{ direction: NoteDirection; x: number; y: number; dragging: boolean } | null>(null);
   const suppressClick = useRef(false);
+  /** A finger on a "+": it acts when lifted, so a pinch that starts here creates nothing. */
+  const touched = useRef(false);
 
   const eligible =
     Boolean(source) &&
@@ -239,13 +241,7 @@ export function EdgeContinueLayer({
                 }
                 return;
               }
-              if (armed.current && isActive) {
-                armed.current = false;
-                execute(target.direction);
-              } else {
-                armed.current = true;
-                show(target.direction, true);
-              }
+              touched.current = true;
               event.preventDefault();
             }}
             onPointerMove={(event) => {
@@ -266,6 +262,17 @@ export function EdgeContinueLayer({
               connectDrag.onPointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
             }}
             onPointerUp={() => {
+              if (touched.current) {
+                touched.current = false;
+                if (armed.current && isActive) {
+                  armed.current = false;
+                  execute(target.direction);
+                } else {
+                  armed.current = true;
+                  show(target.direction, true);
+                }
+                return;
+              }
               const current = press.current;
               press.current = null;
               if (current?.dragging && connectDrag) {
@@ -273,13 +280,15 @@ export function EdgeContinueLayer({
                 connectDrag.onPointerUp();
               }
             }}
-            onPointerCancel={() => {
+            onPointerCancel={(event) => {
+              if (touched.current) hide();
+              touched.current = false;
               const current = press.current;
               press.current = null;
-              if (current?.dragging && connectDrag) connectDrag.onPointerUp();
+              if (current?.dragging && connectDrag) connectDrag.onPointerCancel(event);
             }}
             onClick={() => {
-              // Touch is handled on pointerdown: the first tap arms, the second acts.
+              // Touch is handled on the release: the first tap arms, the second acts.
               if (pointer.current === "touch") return;
               if (suppressClick.current) {
                 suppressClick.current = false;

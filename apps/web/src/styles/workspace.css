@@ -24,6 +24,22 @@
   touch-action: none;
 }
 
+/*
+ * Two fingers belong to the board, not to the page (ADR-360). The root keeps one-finger
+ * scrolling and refuses the page zoom, the canvas area answers every touch itself, and a
+ * scrolling panel over it gets its scrolling back by the rules of `touch-action`. While the
+ * page is already enlarged two fingers are the browser's: they are the way back.
+ */
+:root[data-room-touch="board"] {
+  touch-action: pan-x pan-y;
+}
+:root[data-room-touch="board"] .canvas-wrap {
+  touch-action: none;
+}
+:root[data-room-touch="page"] .canvas-wrap canvas.layer {
+  touch-action: pinch-zoom;
+}
+
 /* The expensive board layer is painted only when it changes; the overlay with
    cursors and the marquee sits on top and repaints on its own. */
 .canvas-wrap canvas.overlay {
@@ -207,6 +223,10 @@
   background: var(--bg-panel);
   box-shadow: var(--shadow-bar);
   pointer-events: none;
+}
+
+.canvas-hint[data-aside] {
+  visibility: hidden;
 }
 
 /* Beside the rail, not under it: the rail is a panel over the canvas now (§10.2, Р3). */

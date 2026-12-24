@@ -24,6 +24,8 @@ export interface GestureDeps {
   /** World point to client coordinates, for the 14-pixel anchor and handle targets. */
   worldToScreenPoint: (point: { x: number; y: number }) => { x: number; y: number };
   onCamera: (camera: Camera) => void;
+  /** The camera at this moment: a wheel may have moved it since the last render. */
+  cameraNow: () => Camera;
   onSelect: (ids: string[]) => void;
   onMoveMany: (positions: WidgetPosition[]) => void;
   /** Commit a resize gesture: one object or a block, one transaction, one undo. */
@@ -146,6 +148,8 @@ export interface Gestures {
   onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerUp: () => void;
   onPointerCancel: (event: React.PointerEvent<HTMLElement>) => void;
+  /** A long touch opened a menu: the finger that rests there is no longer a press. */
+  dropTouch: () => void;
   onDoubleClick: (event: React.MouseEvent<HTMLElement>) => void;
   /**
    * Begin a line from a side of an object, as a press on its port would (ADR-201: the

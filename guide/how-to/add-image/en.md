@@ -17,7 +17,7 @@ You need a screenshot, a photo or a diagram on the board, and you want to work w
 2. Wait for the upload to finish. Result: an image object at the drop point or in the centre of the screen; it is selected, and its object bar has **Replace**, **Description**, **Open** and **More**.
 3. Resize it by a corner if needed: the proportions are kept.
 4. Click **Description** and write what the picture shows. Result: screen readers read it, the lightbox shows it, and the export carries it.
-5. Double-click to open the lightbox: the wheel zooms, dragging moves the picture, a double click fits it and `Esc` closes it.
+5. Double-click to open the lightbox: the wheel zooms, dragging moves the picture, a double click fits it and `Esc` closes it. On a tablet or a phone, pinch to zoom, drag with a finger to move and double-tap to fit.
 
 Only the author sees the upload: for everyone else the object appears once it has finished. Nobody sees a half-uploaded object or deletes it by accident.
 

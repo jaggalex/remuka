@@ -452,6 +452,8 @@ export const enCore = {
   "inspector.newColumnWidth": "new column width {width}",
   "inspector.addColumn": "+ column",
   "inspector.addSwimlane": "+ swimlane",
+  "canvas.hintTouch": "Double-tap to edit · pinch to zoom · drag the canvas with a finger",
+  "canvas.hintTouchBenefit": "Need to change some text on the canvas? Double-tap it to edit.",
   "canvas.fitHint": "Fit everything, or just the selection, into view",
   "canvas.gridLines": "Grid",
   "canvas.gridDots": "Dots",
