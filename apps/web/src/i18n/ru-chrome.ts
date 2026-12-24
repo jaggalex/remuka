@@ -40,4 +40,6 @@ export const ruChrome = {
   "account.motion": "Спокойные анимации",
   "account.helpShortcuts": "Помощь и горячие клавиши",
   "hints.reset": "Показать подсказки снова",
+  "canvas.hintTouch": "Двойной тап — правка · щипок — масштаб · холст сдвигается пальцем",
+  "canvas.hintTouchBenefit": "Хотите поправить текст на холсте? Коснитесь его дважды.",
 };

@@ -120,7 +120,7 @@ _Tree facts, checked by `pnpm state:check`; run facts are printed by the command
 | Help topics | 49 (RU + EN) |
 | Portal pages | 87 |
 | Baselines | 86 product + 12 DS |
-| Largest file | `apps/web/src/i18n/en-core.ts` — 801 lines |
+| Largest file | `apps/web/src/BillingPanel.tsx` — 800 lines |
 <!-- generated:state:end -->
 
 A run owns its ports, its database and its report directories (ADR-130), so two runs can

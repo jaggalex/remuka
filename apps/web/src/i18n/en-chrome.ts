@@ -40,4 +40,6 @@ export const enChrome = {
   "account.motion": "Calm animations",
   "account.helpShortcuts": "Help and keyboard shortcuts",
   "hints.reset": "Show the hints again",
+  "canvas.hintTouch": "Double-tap to edit · pinch to zoom · drag the canvas with a finger",
+  "canvas.hintTouchBenefit": "Need to change some text on the canvas? Double-tap it to edit.",
 };
