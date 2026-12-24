@@ -17,9 +17,9 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    # The serial browser suite alone took 38 minutes on a hosted runner.
+    # The serial browser suite alone takes 40 to 52 minutes on a hosted runner.
     # Leave time for the Linux visual checks, guide audit and production build.
-    timeout-minutes: 60
+    timeout-minutes: 90
     services:
       postgres:
         image: postgres:16-alpine
