@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { screenToWorld, type Camera } from "@remo/canvas";
+import type { BoardDocument } from "@remo/doc";
 import type { Widget } from "@remo/model";
 import { Button, Icon, IconButton, ProgressRing } from "@remo/ui";
 import { useI18n } from "./i18n";
@@ -33,6 +34,7 @@ import { requestBillingTab } from "./billingNav";
  */
 
 interface Props {
+  board: BoardDocument;
   boardRef: React.RefObject<HTMLCanvasElement | null>;
   camera: Camera;
   viewport: { width: number; height: number };
@@ -55,6 +57,7 @@ function boxStyle(upload: IntakeUpload, camera: Camera, viewport: { width: numbe
 }
 
 export function ImageIntake({
+  board,
   boardRef,
   camera,
   viewport,
@@ -107,7 +110,7 @@ export function ImageIntake({
 
   const start = useCallback(
     (files: File[], at: { x: number; y: number }, centred = false) => {
-      void startImageUploads(files, at, { centred }).then((result) => {
+      void startImageUploads(board, files, at, { centred }).then((result) => {
         if (!result.rejected.length) return;
         // "2 of 3 files can be added: PDF is not supported" (§9.2). The good ones are
         // already uploading; the sentence is about the ones that are not.
@@ -121,7 +124,7 @@ export function ImageIntake({
         );
       });
     },
-    [onNotice, t],
+    [board, onNotice, t],
   );
 
   /** The rail and `I` open the system picker (the canvas is where the camera is). */

@@ -493,7 +493,8 @@ export function createFilesApi({
     });
 
     upload("ok", parsed.file.buffer.length);
-    return json(response, 201, { file: fileView(row) });
+    // The object's id lets the uploader's tab tell its own picture from a peer's (ADR-361).
+    return json(response, 201, { file: fileView(row), objectId: outcome.result?.id ?? null });
   }
 
   async function handleVariant(request, response, fileId, variantName, url) {

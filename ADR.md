@@ -13326,3 +13326,60 @@ behind when the board scrolled. The right button opened a menu at the end of eve
 always did on Windows. `usePopover` keeps its interface and uses the shared dismissal. A new
 popup takes `placeMenu`, `placeSubmenu` or the clamp and `useDismiss`; it does not write
 listeners of its own.
+
+## ADR-361: One rule for ⌘Z — a window promises only what undo does (amends ADR-019, ADR-077, ADR-105, ADR-249)
+
+**Status:** proposed (2026-12-24), accepted when the package is merged. UX audit package PKG-08: UX-012, 096, 112, 120.
+
+**Context.** Undo followed four different rules. The delete window said «cannot be undone»
+while ⌘Z brought the objects back. Uploading and replacing a picture are server commands
+(ADR-249), so ⌘Z did not see them. Deleting a comment is not undoable, and ⌘Z after it
+silently took back an unrelated canvas edit behind the panel. «Replace room…» destroyed
+everything with a template that nobody had chosen: the last one added, or the kanban.
+
+**Decision.**
+1. **A confirmation says what ⌘Z will do.** Deleting objects and connectors names ⌘Z.
+   Deleting a comment, replacing the room and importing a backup say that they are final.
+2. **A picture is an ordinary step of its author's history, and making it one writes
+   nothing.** When the server's write for this person's upload arrives, the client adds a
+   step to the Yjs undo stack that names the item the server inserted and the item it
+   replaced (`adoptServerWrite`). The document does not change, so other people see one
+   change and their edits have nothing to conflict with. ⌘Z then follows the rules of any
+   object: an edit another person made to the picture stands. `packages/doc/src/serverStep.ts`
+   is the only file that relies on Yjs internals, and its test names the Yjs version.
+   No step is made when somebody has already changed or removed the picture, or when it is
+   replaced with the file it already had. The upload answers with one more field,
+   `objectId`; the command, its permission check and its audit do not change.
+3. **One gesture is one step, however many files it carries.** While files are on their way
+   ⌘Z stops them and removes what has landed; an edit made after the drop is undone first.
+   A request whose bytes are already out is left to finish and its picture is taken away on
+   arrival, unless somebody has already changed it. The × of a placeholder follows the same
+   rule. If a written picture does not show up within 15 seconds, ⌘Z stops answering for it.
+4. **Deleting a comment stays final (ADR-105), but ⌘Z answers for it.** The deletion takes
+   one place in the order of steps. ⌘Z there changes nothing and says why; the next press is
+   the canvas again. The place appears with the click and leaves if the server refuses.
+5. **`outsideHistory` is the one list of steps beside the document:** pin moves, uploads on
+   their way, deleted comments. An entry is current while the document step it was made after
+   is still the latest one.
+6. **The room is replaced only by a template the person named.** The command, in the menu and
+   in the search, opens the template list; the window repeats the name, says that it is final
+   and points at the backup when the person can take one. Nothing is remembered between
+   replacements. Replacing stays outside undo (ADR-019).
+7. **A `?template=` address waits for the first connection attempt.** «Disconnected» counts
+   as «no server» only after a connection was attempted; the page used to start in that state
+   and add the template to a room that had not loaded yet. The address still adds the template
+   when that first attempt fails: the tab then treats the room as empty, and if it is not,
+   the template joins its content once the connection is back. Nothing is removed.
+
+**Consequences.** An uploaded picture stays one document update. An upgrade of Yjs fails
+`serverStep.test.ts` until its undo internals are read again. Stopping a replacement whose
+bytes were already out writes the previous file back, like any ⌘Z; an edit of the same
+picture made elsewhere at that very moment competes with it, as two simultaneous edits of
+one object always do. If another person deletes a replaced picture, its author's ⌘Z of the
+replacement brings the previous one back, as it does for an edited note. A person whose
+picture was removed by undo keeps the file until the daily collector takes it, 30 days
+later, so redo finds it; the storage quota is freed then, the room's picture count at once.
+Leaving the page right after stopping an upload whose bytes were already out can leave the
+picture in the room. Restoring a deleted comment would need a new server command with its
+own rights and audit; that is a separate decision. Tests: `packages/doc/src/serverStep.test.ts`,
+`apps/web/src/imageSteps.test.ts`, `e2e/undo.spec.ts`.

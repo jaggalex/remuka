@@ -29,6 +29,8 @@ export interface UploadedFile {
   height: number;
   dominantColor?: string;
   variants?: Record<string, { w: number; h: number; bytes?: number }>;
+  /** The object the upload created or changed; only an upload answers with it. */
+  objectId?: string;
 }
 
 /** Why an upload failed, in the words §9.3 gives each cause. */
@@ -127,7 +129,8 @@ export function uploadImage({
           payload = {};
         }
         if (request.status === 201 && payload.file) {
-          resolve(payload.file as UploadedFile);
+          const objectId = typeof payload.objectId === "string" ? payload.objectId : undefined;
+          resolve({ ...(payload.file as UploadedFile), objectId });
           return;
         }
         if (request.status === 402) {

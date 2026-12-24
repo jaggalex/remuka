@@ -462,6 +462,8 @@ suite("files API (ADR-249)", () => {
     });
     expect(second.status).toBe(201);
     expect(second.body.file.id).not.toBe(first.body.file.id);
+    // The answers name the object: the uploader's tab claims it as a step of ⌘Z (ADR-361).
+    expect([first.body.objectId, second.body.objectId]).toEqual([before.id, before.id]);
 
     await project(boardId);
     const after = await images(boardId);

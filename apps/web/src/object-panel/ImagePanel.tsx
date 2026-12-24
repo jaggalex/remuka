@@ -4,7 +4,8 @@ import type { BoardDocument } from "@remo/doc";
 import { setImageAlt } from "@remo/doc";
 import { Button, IconButton } from "@remo/ui";
 import { useI18n } from "../i18n";
-import { IMAGE_ACCEPT, ImageUploadError, uploadImage } from "../apiFiles";
+import { IMAGE_ACCEPT, ImageUploadError } from "../apiFiles";
+import { imageGesture } from "../imageSteps";
 import { currentRoom } from "../identity";
 import { openImageViewer } from "../imageViewer";
 import { BarControl, ObjectBar } from "./ObjectBar";
@@ -70,12 +71,14 @@ export function ImagePanel({
   /**
    * Replace is one upload (§5.3): the server stores the bytes and dispatches
    * `board.image.replace` for this object, so there is no second object to adopt and
-   * nothing to delete afterwards. The document delivers the new file like any other edit.
+   * nothing to delete afterwards. The document delivers the new file, and the gesture makes
+   * it one step of ⌘Z (ADR-361).
    */
   const replace = async (file: File) => {
     setBusy(true);
+    const gesture = imageGesture(board);
     try {
-      await uploadImage({
+      await gesture.upload({
         boardId: currentRoom(),
         file,
         at: { x: target.x, y: target.y },
@@ -83,6 +86,8 @@ export function ImagePanel({
       });
     } catch (failure) {
       const reason = failure instanceof ImageUploadError ? failure.reason : "unknown";
+      // ⌘Z stopped it: the person knows, and nothing went wrong.
+      if (reason === "cancelled") return;
       onNotice(
         reason === "too_large"
           ? t("image.error.tooLarge")
@@ -93,6 +98,7 @@ export function ImagePanel({
               : t("image.error.unknown"),
       );
     } finally {
+      gesture.close();
       setBusy(false);
     }
   };

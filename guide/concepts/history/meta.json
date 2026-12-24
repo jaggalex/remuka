@@ -20,8 +20,8 @@
   "updated": "2026-10-28",
   "translations": {
     "en": {
-      "sourceHash": "sha256:4790f51f79e1db29b3f43e15fd3ab9078f9e6d6ccef2f1f8a6ab40b3714a9bcc",
-      "targetHash": "sha256:f4527efe4ecf97570f380b7715870b2cb3b3b9764fda75cce43f957b42bbfb5d"
+      "sourceHash": "sha256:b387eba1ef7d0f087dabe05cc96edfa19b6b1a4cd47c42abe7edf1f0915e3c77",
+      "targetHash": "sha256:b50185625cea38ef614b35894c562e827e0e0f29b5dd756f1787956eb9536885"
     }
   }
 }

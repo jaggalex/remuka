@@ -33,7 +33,7 @@ There are no **Shadow** items when the selection holds a sticky note or a card: 
 
 ## Limits
 
-- To replace the room with a template, click the room name, then choose **More → Replace room…**.
+- To replace the room with a template, click the room name, then choose **More → Replace room…** and pick a template. Everything in the room disappears for everyone and this cannot be undone: if you still need it, save a backup first.
 - One panel at a time: opening comments or the agent closes this one; `Esc` closes the open one.
 - On an object bar, `⋯` opens the same menu as a right click. Choose **Properties…** to open the panel.
 - The card filter shows only with nothing selected: after **Select cards** the found cards are selected, and the panel shows them.

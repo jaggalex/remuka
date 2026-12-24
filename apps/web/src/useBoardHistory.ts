@@ -1,5 +1,5 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { hasPinHistory, pinHistoryVersion, replayPin, subscribePinHistory } from "./commentHistory";
+import { hasOutsideStep, outsideHistoryVersion, replayOutside, subscribeOutsideHistory } from "./outsideHistory";
 import type { BoardDocument } from "@remo/doc";
 
 /**
@@ -9,15 +9,15 @@ import type { BoardDocument } from "@remo/doc";
  * button is outside the canvas that observes the document.
  */
 export function useBoardHistory(board: BoardDocument) {
-  useSyncExternalStore(useCallback(fn => subscribePinHistory(board, fn), [board]), () => pinHistoryVersion(board));
+  useSyncExternalStore(useCallback(fn => subscribeOutsideHistory(board, fn), [board]), () => outsideHistoryVersion(board));
   const [, forceRender] = useState(0);
   const undo = useCallback(() => {
-    if (!replayPin(board, false)) board.undoOnce();
+    if (!replayOutside(board, false)) board.undoOnce();
     forceRender((n) => n + 1);
   }, [board]);
   const redo = useCallback(() => {
-    if (!replayPin(board, true)) board.redoOnce();
+    if (!replayOutside(board, true)) board.redoOnce();
     forceRender((n) => n + 1);
   }, [board]);
-  return { undo, redo, forceRender, pinUndo: hasPinHistory(board, false), pinRedo: hasPinHistory(board, true) };
+  return { undo, redo, forceRender, outsideUndo: hasOutsideStep(board, false), outsideRedo: hasOutsideStep(board, true) };
 }

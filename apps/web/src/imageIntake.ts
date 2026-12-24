@@ -1,5 +1,7 @@
 import { currentRoom } from "./identity";
-import { ImageUploadError, uploadImage, type UploadFailure } from "./apiFiles";
+import type { BoardDocument } from "@remo/doc";
+import { ImageUploadError, type UploadFailure } from "./apiFiles";
+import { imageGesture, type ImageGesture } from "./imageSteps";
 
 /**
  * Pictures arriving on the board: picker, drop, paste and the upload placeholders.
@@ -176,6 +178,8 @@ export type IntakeStatus = "preparing" | "uploading" | "done" | "error";
 
 export interface IntakeUpload {
   id: string;
+  /** The room the picture goes to; a retry is a new step of the same history. */
+  board: BoardDocument;
   file: File;
   name: string;
   /** The object's size in board units, and its centre: what the placeholder draws. */
@@ -264,12 +268,12 @@ async function measure(file: File): Promise<{ width: number; height: number }> {
   }
 }
 
-async function run(item: IntakeUpload): Promise<void> {
+async function run(item: IntakeUpload, gesture: ImageGesture): Promise<void> {
   const controller = new AbortController();
   aborters.set(item.id, controller);
   patch(item.id, { status: "uploading", progress: 0, reason: undefined });
   try {
-    const stored = await uploadImage({
+    const stored = await gesture.upload({
       boardId: currentRoom(),
       file: item.file,
       at: { x: item.x, y: item.y },
@@ -290,11 +294,16 @@ async function run(item: IntakeUpload): Promise<void> {
 }
 
 /** Upload a batch one at a time: the queue is the server's bottleneck, not the browser's. */
-async function pump(queue: IntakeUpload[]): Promise<void> {
+async function pump(board: BoardDocument, queue: IntakeUpload[]): Promise<void> {
+  // One drop is one step of ⌘Z (ADR-361), so its placeholders leave together too.
+  const gesture = imageGesture(board, () => {
+    for (const item of queue) remove(item.id);
+  });
   for (const item of queue) {
     if (!uploads.some((candidate) => candidate.id === item.id)) continue;
-    await run(item);
+    await run(item, gesture);
   }
+  gesture.close();
 }
 
 /**
@@ -304,6 +313,7 @@ async function pump(queue: IntakeUpload[]): Promise<void> {
  * ones it can upload and returns how many it refused.
  */
 export async function startImageUploads(
+  board: BoardDocument,
   files: readonly File[],
   anchor: { x: number; y: number },
   { centred = false }: { centred?: boolean } = {},
@@ -337,6 +347,7 @@ export async function startImageUploads(
     const centre = centres[index] ?? { x: origin.x, y: origin.y };
     return {
       id: `${Date.now().toString(36)}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+      board,
       file: entry.file,
       name: entry.file.name || "image",
       width: entry.box.width,
@@ -351,7 +362,7 @@ export async function startImageUploads(
   });
   uploads = [...uploads, ...batch];
   emit();
-  void pump(batch);
+  void pump(board, batch);
   return { started: batch.length, rejected };
 }
 
@@ -362,7 +373,7 @@ export function cancelImageUpload(id: string): void {
 export function retryImageUpload(id: string): void {
   const item = uploads.find((candidate) => candidate.id === id);
   if (!item || item.status !== "error") return;
-  void run(item);
+  void pump(item.board, [item]);
 }
 
 export function dismissImageUpload(id: string): void {

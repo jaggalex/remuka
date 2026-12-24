@@ -9,7 +9,7 @@ A discussion is anchored to an object or a point on the room. A thread survives 
 3. Enter the text and send it.
 4. Open a thread to read replies; the **Reply… @ to mention** field answers in it.
 5. **Resolve** (the green button) closes the thread and moves it to the resolved tab; a reply opens it again.
-6. The author may delete their own comment; a room manager may delete any.
+6. The author may delete their own comment; a room manager may delete any. A deleted comment cannot be brought back, not even with `⌘Z`; the replies in the thread stay.
 
 The thread author and a room manager can drag the pin. Drop it on an object to keep it attached when the object moves, rotates or changes size. Drop it on the empty canvas to leave it at that point. Press **Ctrl+Z** or **⌘Z** to undo.
 

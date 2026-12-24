@@ -31,7 +31,8 @@ The viewer shows the name given to the image on the board. For an unnamed image,
 - After the upload the image stands where you dropped it, or in the centre of the screen when you used the button.
 - A second participant sees the picture after the upload completes.
 - Resizing by a corner keeps the proportions.
-- `⌘Z` / `Ctrl+Z` after a delete brings the object back with its picture.
+- `⌘Z` / `Ctrl+Z` after an upload removes the picture, after a replacement brings back the previous file and size, and after a delete brings back the object with its picture. Several files added at once are one step.
+- `⌘Z` / `Ctrl+Z` during an upload stops it.
 - A PNG export contains the picture, not a placeholder.
 
 ## If it did not work

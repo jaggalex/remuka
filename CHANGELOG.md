@@ -8,6 +8,15 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**⌘Z does what the windows say (PKG-08, ADR-361).** Uploading and replacing a picture are
+ordinary undo steps; several files added at once are one, and ⌘Z during an upload stops it.
+The delete window no longer calls an undoable deletion final. Deleting a comment says that it is
+final, and ⌘Z right after it answers with a notice instead of taking back a canvas edit.
+«Replace room…» opens the template list and names the chosen template in the confirmation.
+A `?template=` address waits for the first connection attempt, so it no longer adds its
+template to a room that is still loading. Another person's edit of a picture is kept, however
+soon after the upload it is made.
+
 **Shift+F10 opens the selection's menu; every menu comes from `menus.json` (T322 C3–C4).**
 With objects selected, Shift+F10 or the Menu key opens their menu under the bar's `⋯` (in the
 middle of the canvas when there is no bar); a selected table cell, a field and the text editor keep

@@ -1,4 +1,4 @@
-import { replayPin } from "./commentHistory";
+import { replayOutside } from "./outsideHistory";
 import { useEffect, useRef } from "react";
 import type { BoardDocument } from "@remo/doc";
 import { rigidWaypoints, type Widget } from "@remo/model";
@@ -208,7 +208,7 @@ useEffect(() => {
       }
     }
 
-    if (mod && key === "z" && replayPin(board, event.shiftKey)) {
+    if (mod && key === "z" && replayOutside(board, event.shiftKey)) {
       event.preventDefault();
       return;
     }

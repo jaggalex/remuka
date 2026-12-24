@@ -34,6 +34,7 @@ The viewer shows the name given to the image on the board. For an unnamed image,
 - The canvas shows the picture, not a grey placeholder.
 - A second participant sees the same image in the same place.
 - Resizing by a corner does not distort the proportions.
+- `⌘Z` / `Ctrl+Z` removes an uploaded picture and brings back the previous file after a replacement. During an upload it stops it.
 - A PNG export contains the picture.
 
 ## Common problems

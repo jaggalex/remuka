@@ -1,5 +1,6 @@
 export * from "./board";
 export * from "./snapshot";
+export * from "./serverStep";
 export * from "./html";
 export { mapTextOffsets, rebaseDelta, sameDelta } from "./textMerge";
 export * from "./markdown";
