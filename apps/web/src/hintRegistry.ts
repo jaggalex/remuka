@@ -3,6 +3,8 @@ import type { TranslationKey } from "./i18n";
 interface HintContext {
   canInvite?: boolean;
   hasPeers?: boolean;
+  /** The main pointer is a finger: the words name taps, not clicks (ADR-360). */
+  touch?: boolean;
 }
 
 interface HintVariant {
@@ -25,8 +27,10 @@ export const HINT_REGISTRY = [
   {
     id: "canvas.doubleClickEdit",
     variants: [
-      { intent: "action", key: "canvas.hint" },
-      { intent: "benefit", key: "canvas.hintBenefit" },
+      { intent: "action", key: "canvas.hint", when: ({ touch }) => !touch },
+      { intent: "benefit", key: "canvas.hintBenefit", when: ({ touch }) => !touch },
+      { intent: "action", key: "canvas.hintTouch", when: ({ touch }) => Boolean(touch) },
+      { intent: "benefit", key: "canvas.hintTouchBenefit", when: ({ touch }) => Boolean(touch) },
     ],
     doneAfter: 3,
     maxSessions: 5,
@@ -62,9 +66,10 @@ export function hintDefinition(id: HintId): HintDefinition {
   return HINT_REGISTRY.find((hint) => hint.id === id)!;
 }
 
-/** Visits are zero-based. Each slot keeps an unconditional default. */
+/** Visits are zero-based. Each slot keeps a default for every context. */
 export function hintVariant(id: HintId, visit: number, context: HintContext = {}, disabled: string[] = []): HintVariant {
   const { variants } = hintDefinition(id);
-  const eligible = variants.filter((variant) => !disabled.includes(variant.intent) && (!variant.when || variant.when(context)));
-  return eligible[visit % eligible.length] ?? variants[0];
+  const suitable = variants.filter((variant) => !variant.when || variant.when(context));
+  const eligible = suitable.filter((variant) => !disabled.includes(variant.intent));
+  return eligible[visit % eligible.length] ?? suitable[0] ?? variants[0];
 }

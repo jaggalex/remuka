@@ -3,6 +3,7 @@ import { fitToBounds, unionBox, visibleWorldRect, zoomAt, type Camera } from "@r
 import { rotatedBounds, type Rect, type Widget } from "@remo/model";
 import { fitTidyPreview } from "./proposalStore";
 import { boardObjectBounds } from "./boardObjectBounds";
+import { cameraStore } from "./cameraStore";
 import type { BoardSettings } from "./settings";
 
 export type FitObjects = (ids: readonly string[]) => boolean;
@@ -106,6 +107,8 @@ export function useBoardCameraFit({
   };
 
   const fittedFor = useRef<string | null>(null);
+  /** The camera the last automatic fit left, while nobody has moved it (ADR-360). */
+  const automatic = useRef<Camera | null>(null);
   const emptyAfterSync = useRef<string | null>(null);
 
   useEffect(() => {
@@ -117,7 +120,11 @@ export function useBoardCameraFit({
     // Opening or resizing an inspector changes the canvas, not the user's chosen camera.
     const key = `${fitKey}@${window.innerWidth}x${window.innerHeight}`;
     if (fittedFor.current === key) return;
+    const turned = fittedFor.current?.startsWith(`${fitKey}@`);
     fittedFor.current = key;
+    // A turned device or a resized window keeps the view a person chose: the camera names
+    // the centre of the canvas, so the same place stays in the middle at the same zoom.
+    if (turned && cameraStore.get() !== automatic.current) return;
     // A room that opened empty keeps its view when its first content is already in
     // sight — the first note appears where the person is looking, at the current zoom
     // (ADR-197) — or is a server draft. Content larger than the view is fitted once.
@@ -128,6 +135,7 @@ export function useBoardCameraFit({
       return;
     }
     fitContents(false);
+    automatic.current = cameraStore.get();
   }, [fitContents, fitKey, synced, viewport.height, viewport.width, widgets]);
 
   const fit = () => {

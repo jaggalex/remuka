@@ -42,4 +42,5 @@ export const enImage = {
   "image.lightbox.download": "Download",
   "image.lightbox.caption": "Description: {text}",
   "image.lightbox.hint": "Scroll to zoom, drag to move",
+  "image.lightbox.hintTouch": "Pinch to zoom, drag to move, double-tap to fit",
 };

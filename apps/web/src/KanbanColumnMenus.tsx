@@ -62,7 +62,7 @@ export function KanbanColumnMenus({ layouts, viewport, camera, open, openColumn,
       onPointerMove={gestures.onPointerMove} onPointerUp={gestures.onPointerUp}
       onPointerCancel={event => { cancel(); press.current = null; gestures.onPointerCancel(event); }}
       onDoubleClick={event => { cancel(); gestures.onDoubleClick(event); }}
-      onContextMenu={event => { event.preventDefault(); cancel();
+      onContextMenu={event => { event.preventDefault(); cancel(); gestures.dropTouch();
         const point = { x: event.clientX, y: event.clientY, world };
         rightClick(() => open(target, point)); }}
       onClick={event => {

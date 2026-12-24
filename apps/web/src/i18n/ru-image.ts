@@ -41,4 +41,5 @@ export const ruImage = {
   "image.lightbox.download": "Скачать",
   "image.lightbox.caption": "Описание: {text}",
   "image.lightbox.hint": "Колесо — масштаб, перетаскивание — сдвиг",
+  "image.lightbox.hintTouch": "Щипок — масштаб, палец — сдвиг, двойной тап — вписать",
 };

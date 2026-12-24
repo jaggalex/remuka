@@ -1,0 +1,71 @@
+import { useRef } from "react";
+import type { GestureEnv } from "./gestureEnv";
+import { pointerDown } from "./gesturePointerDown";
+import { pointerMove } from "./gesturePointerMove";
+import { pointerCancel, pointerUp } from "./gesturePointerUp";
+import type { Gestures } from "./gestureTypes";
+
+/** How far a finger may shift and still be a tap, in screen pixels. */
+export const TOUCH_SLOP = 8;
+
+type Press = React.PointerEvent<HTMLElement>;
+
+/**
+ * The gesture machine behind a finger (ADR-360).
+ *
+ * A mouse press acts at once. A finger that has just landed may be a tap, a drag or the
+ * first half of a pinch, and a press already selects, ticks a checkbox or starts an object.
+ * So the press waits here until the finger moves or lifts; a second finger or a long touch
+ * drops it, and nothing has happened yet.
+ */
+export function createTouchPress(machine: {
+  down: typeof pointerDown;
+  move: typeof pointerMove;
+  up: typeof pointerUp;
+  cancel: typeof pointerCancel;
+}) {
+  let waiting: Press | null = null;
+  /** The selection before a finger lifted an object, for the pinch that takes it back. */
+  let selection: readonly string[] | null = null;
+
+  return (env: GestureEnv): Pick<Gestures, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "dropTouch"> => ({
+    onPointerDown: (event) => {
+      waiting = event.pointerType === "touch" ? event : null;
+      selection = null;
+      if (!waiting) machine.down(env, event);
+    },
+    onPointerMove: (event) => {
+      if (waiting) {
+        const press = waiting;
+        if (event.pointerId !== press.pointerId) return;
+        if (Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) <= TOUCH_SLOP) return;
+        waiting = null;
+        selection = env.selectedIds;
+        machine.down(env, press, "drag");
+      }
+      machine.move(env, event);
+    },
+    onPointerUp: () => {
+      const press = waiting;
+      waiting = null;
+      selection = null;
+      if (press) machine.down(env, press, "tap");
+      machine.up(env);
+    },
+    onPointerCancel: (event) => {
+      waiting = null;
+      if (selection) env.onSelect([...selection]);
+      selection = null;
+      machine.cancel(env, event);
+    },
+    dropTouch: () => {
+      waiting = null;
+    },
+  });
+}
+
+export function useTouchPress(env: GestureEnv) {
+  const press = useRef<ReturnType<typeof createTouchPress>>(undefined);
+  press.current ??= createTouchPress({ down: pointerDown, move: pointerMove, up: pointerUp, cancel: pointerCancel });
+  return press.current(env);
+}

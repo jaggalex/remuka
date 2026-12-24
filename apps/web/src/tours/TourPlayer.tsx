@@ -1,13 +1,15 @@
 import { useTourDialog } from "./useTourDialog";
-import { type Camera, worldToScreen, zoomAt } from "@remo/canvas";
+import { type Camera, worldToScreen } from "@remo/canvas";
 import type { BoardDocument } from "@remo/doc";
-import type { Widget } from "@remo/model";
+import type { Vec2, Widget } from "@remo/model";
 import { Button, Icon, IconButton } from "@remo/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { cameraStore } from "../cameraStore";
 import type { Tour } from "../tourTypes";
 import { useCanvasWheel } from "../useCanvasWheel";
+import { SAFARI_GESTURES } from "../safariPinch";
+import { cameraStep, touchSpan } from "../touchPoints";
 import { tourCamera, tourFrame, type Viewport } from "./geometry";
 import { sample, timeline } from "./timeline";
 import { accentGeometry, hiddenWithEdges } from "./accentGeometry";
@@ -71,33 +73,30 @@ function useFlight({ board, camera, setCamera }: PlayerProps, destination: Camer
   return cancel;
 }
 
-type TouchPoint = { x: number; y: number };
-function gesture(points: Map<number, TouchPoint>) {
-  const [first, second] = points.values();
-  if (!first) return null;
-  if (!second) return { ...first, span: 0 };
-  return {
-    x: (first.x + second.x) / 2,
-    y: (first.y + second.y) / 2,
-    span: Math.hypot(first.x - second.x, first.y - second.y),
-  };
-}
-
 /** Only camera gestures reach the board. Dragging an object here must never move it. */
 function ExploreSurface({ camera, setCamera, explore }: Pick<PlayerProps, "camera" | "setCamera"> & {
   explore: () => void;
 }) {
   const surface = useRef<HTMLCanvasElement>(null);
-  const points = useRef(new Map<number, TouchPoint>()).current;
+  const points = useRef(new Map<number, Vec2>()).current;
   const current = useRef(camera);
   current.current = camera;
+  const leave = useRef(explore);
+  leave.current = explore;
   useCanvasWheel(surface, camera, setCamera);
   useEffect(() => {
     // The room also watches pinch gestures on document. Consume this gesture once.
     const canvas = surface.current!;
-    const stop = (event: WheelEvent) => event.stopPropagation();
+    const stop = (event: Event) => event.stopPropagation();
     canvas.addEventListener("wheel", stop);
-    return () => canvas.removeEventListener("wheel", stop);
+    for (const type of SAFARI_GESTURES) canvas.addEventListener(type, stop);
+    const pinched = () => leave.current();
+    canvas.addEventListener("gesturestart", pinched);
+    return () => {
+      canvas.removeEventListener("wheel", stop);
+      for (const type of SAFARI_GESTURES) canvas.removeEventListener(type, stop);
+      canvas.removeEventListener("gesturestart", pinched);
+    };
   }, []);
   return (
     <canvas
@@ -112,20 +111,13 @@ function ExploreSurface({ camera, setCamera, explore }: Pick<PlayerProps, "camer
       }}
       onPointerMove={event => {
         if (!points.has(event.pointerId)) return;
-        const before = gesture(points)!;
+        const before = touchSpan(points.values())!;
         points.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        const after = gesture(points)!;
+        const after = touchSpan(points.values())!;
         if (before.x === after.x && before.y === after.y && before.span === after.span) return;
         explore();
         const rect = event.currentTarget.getBoundingClientRect();
-        const next = before.span && after.span
-          ? zoomAt(current.current, rect, {x: before.x - rect.left, y: before.y - rect.top}, after.span / before.span)
-          : current.current;
-        current.current = {
-          ...next,
-          x: next.x + (before.x - after.x) / next.zoom,
-          y: next.y + (before.y - after.y) / next.zoom,
-        };
+        current.current = cameraStep(current.current, rect, before, after);
         setCamera(current.current);
       }}
       onLostPointerCapture={event => points.delete(event.pointerId)}

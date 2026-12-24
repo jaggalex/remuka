@@ -45,7 +45,7 @@ import { placedWidget, type ContinuePreview } from "./canvasGeometry";
 import { useGestures } from "./useGestures";
 import type { CreationTool } from "./gestureTypes";
 import { ShapeDraftOverlay } from "./ShapeDraftOverlay";
-import { useCanvasWheel } from "./useCanvasWheel";
+import { useCameraGestures } from "./useCameraGestures";
 import { useCanvasPainting } from "./useCanvasPainting";
 import { useBoardCameraFit, type FitObjects } from "./useBoardCameraFit";
 import { useCanvasProbe } from "./useCanvasProbe";
@@ -365,7 +365,7 @@ export function BoardCanvas({
     onMoveKanbanAxis: (kanbanId, kind, id, index) =>
       kind === "column" ? moveColumn(board, kanbanId, id, index) : moveSwimlane(board, kanbanId, id, index),
     camera,
-    onCamera: setCamera,
+    onCamera: setCamera, cameraNow: cameraStore.get,
     viewport,
     settings,
     widgets,
@@ -522,7 +522,7 @@ export function BoardCanvas({
     if (!inside) setCamera({ ...camera, x: widget.x, y: widget.y });
   }, [camera, editingId, layouts, setCamera, viewport, widgets]);
 
-  useCanvasWheel(overlayRef, camera, setCamera);
+  useCameraGestures(wrapRef, overlayRef, camera);
   const { fit, zoomBy } = useBoardCameraFit({
     camera,
     setCamera,
@@ -584,7 +584,7 @@ export function BoardCanvas({
         }}
         onDoubleClick={event => { columnMenu.cancel(); onDoubleClick(event); }}
         onContextMenu={(event) => {
-          event.preventDefault();
+          event.preventDefault(); gestures.dropTouch();
           const target = resolveContextTarget(event);
           const point = { x: event.clientX, y: event.clientY, world: toWorld(event) };
           rightClick(() => cellMenu.openForTarget(target, point.x, point.y) || onContextMenu(target, point));
@@ -597,7 +597,8 @@ export function BoardCanvas({
         onZoom={zoomBy}
       />
       {/* An empty room shows its start, not tips about objects it does not have. */}
-      <CanvasHint suggestSeries={suggestSeries} allowed={hintAllowed && widgets.length > 0} />
+      <CanvasHint suggestSeries={suggestSeries} allowed={hintAllowed && widgets.length > 0}
+        selected={visibleSelection.map(widgetById)} camera={camera} viewport={viewport} />
       {resizeLimit && cursor && (
         <div
           className={`canvas-limit${cursor.x > viewport.width - 220 ? " canvas-limit--flip" : ""}`}

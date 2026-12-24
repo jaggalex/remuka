@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Widget } from "@remo/model";
 import { Button, Lightbox, Spinner } from "@remo/ui";
 import { useI18n } from "./i18n";
@@ -7,6 +7,8 @@ import { attachmentFilename } from "./backupFormat";
 import { currentRoom } from "./identity";
 import { useBoardCapability } from "./accessSnapshot";
 import { closeImageViewer, useImageViewer } from "./imageViewer";
+import { useCoarsePointer } from "./useCoarsePointer";
+import { usePictureView } from "./usePictureView";
 
 /**
  * The full-window view of one picture (`spec/images.md` §9.7).
@@ -22,13 +24,10 @@ export function ImageLightbox({ widgets }: { widgets: Widget[] }) {
   const openId = useImageViewer();
   const widget = openId ? widgets.find((candidate) => candidate.id === openId) : undefined;
   const canExport = useBoardCapability("board.export");
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const coarse = useCoarsePointer();
+  const { stageRef, view, setView, handlers } = usePictureView(Boolean(openId));
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const bodyRef = useRef<HTMLDivElement | null>(null);
-  /** A drag is one gesture across many renders, so its start lives in a ref. */
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
 
   const image = widget?.type === "image" ? widget : undefined;
   const fileId = image?.fileId;
@@ -60,11 +59,10 @@ export function ImageLightbox({ widgets }: { widgets: Widget[] }) {
   // A different picture starts fitted, not at whatever the previous one was zoomed to.
   useEffect(() => {
     if (!openId) return;
-    setScale(1);
-    setOffset({ x: 0, y: 0 });
+    setView({ scale: 1, x: 0, y: 0 });
     setLoaded(false);
     setFailed(false);
-  }, [openId, fileId]);
+  }, [openId, fileId, setView]);
 
   // The object may disappear while the viewer is open (deleted elsewhere or by undo).
   useEffect(() => {
@@ -84,22 +82,16 @@ export function ImageLightbox({ widgets }: { widgets: Widget[] }) {
   }
 
   const fitScale = () => {
-    const box = bodyRef.current?.getBoundingClientRect();
+    const box = stageRef.current?.getBoundingClientRect();
     if (!box || !naturalWidth || !naturalHeight) return 1;
     return Math.min(box.width / naturalWidth, box.height / naturalHeight, 1);
   };
 
   const toggleFit = () => {
     const fit = fitScale();
-    if (scale !== fit) {
-      setScale(fit);
-      setOffset({ x: 0, y: 0 });
-      return;
-    }
-    // 100 %: one picture pixel per screen pixel. A small picture zooms in, a large one
-    // overflows and is panned by dragging.
-    setScale(1);
-    setOffset({ x: 0, y: 0 });
+    // Not fitted — fit it. Fitted — 100 %: one picture pixel per screen pixel. A small
+    // picture zooms in, a large one overflows and is panned by dragging.
+    setView({ scale: view.scale === fit ? 1 : fit, x: 0, y: 0 });
   };
 
   const filename = original && original.url === metadataUrl ? original.name : null;
@@ -112,7 +104,7 @@ export function ImageLightbox({ widgets }: { widgets: Widget[] }) {
           : undefined
       }
       caption={image.alt ? t("image.lightbox.caption", { text: image.alt }) : undefined}
-      hint={failed ? undefined : t("image.lightbox.hint")}
+      hint={failed ? undefined : t(coarse ? "image.lightbox.hintTouch" : "image.lightbox.hint")}
       onClose={closeImageViewer}
       actions={
         canExport && fileId ? (
@@ -128,32 +120,10 @@ export function ImageLightbox({ widgets }: { widgets: Widget[] }) {
       }
     >
       <div
-        ref={bodyRef}
+        ref={stageRef}
         className="image-lightbox-stage"
         onDoubleClick={toggleFit}
-        onWheel={(event) => {
-          setScale((current) =>
-            Math.min(8, Math.max(0.05, current * Math.exp(-event.deltaY * 0.002))),
-          );
-        }}
-        onPointerDown={(event) => {
-          drag.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y };
-          event.currentTarget.setPointerCapture?.(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          const start = drag.current;
-          if (!start) return;
-          setOffset({
-            x: start.ox + (event.clientX - start.x),
-            y: start.oy + (event.clientY - start.y),
-          });
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
-        }}
+        {...handlers}
       >
         {!loaded && !failed && (
           <span className="image-lightbox-loading">
@@ -169,15 +139,15 @@ export function ImageLightbox({ widgets }: { widgets: Widget[] }) {
             alt={image.alt || t("image.noDescription")}
             draggable={false}
             style={{
-              width: naturalWidth ? naturalWidth * scale : undefined,
-              height: naturalHeight ? naturalHeight * scale : undefined,
-              transform: `translate(${offset.x}px, ${offset.y}px)`,
+              width: naturalWidth ? naturalWidth * view.scale : undefined,
+              height: naturalHeight ? naturalHeight * view.scale : undefined,
+              transform: `translate(${view.x}px, ${view.y}px)`,
             }}
             onLoad={() => {
               setLoaded(true);
               // Open fitted: a 6000 px photo at 100 % would start cropped in every
               // direction, which reads as a bug rather than as a zoom level.
-              setScale(fitScale());
+              setView((now) => ({ ...now, scale: fitScale() }));
             }}
             onError={() => setFailed(true)}
           />

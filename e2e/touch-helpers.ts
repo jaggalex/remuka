@@ -1,0 +1,154 @@
+import type { Page } from "@playwright/test";
+
+export interface Point {
+  x: number;
+  y: number;
+}
+/** One finger: where it lands and where it lifts. */
+export interface Finger {
+  from: Point;
+  to: Point;
+}
+interface Probe {
+  camera: Point & { zoom: number };
+  widgets: { id: string; type: string; x: number; y: number; width: number; height: number }[];
+  selectedIds: string[];
+  probe: (x: number, y: number) => { widget: string | null };
+}
+
+export const board = (page: Page) =>
+  page.evaluate(() => {
+    const { camera, selectedIds, widgets } = (window as unknown as { __remo: Probe }).__remo;
+    return {
+      camera: { ...camera },
+      selectedIds: [...selectedIds],
+      widgets: widgets.map(({ id, type, x, y, width, height }) => ({ id, type, x, y, width, height })),
+      pageScale: window.visualViewport!.scale,
+    };
+  });
+
+/** The world point under a point of the screen. */
+export const worldAt = (page: Page, point: Point) =>
+  page.evaluate(({ x, y }) => {
+    const { camera } = (window as unknown as { __remo: Probe }).__remo;
+    const rect = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+    return {
+      x: camera.x + (x - rect.left - rect.width / 2) / camera.zoom,
+      y: camera.y + (y - rect.top - rect.height / 2) / camera.zoom,
+    };
+  }, point);
+
+/** Where an object's centre is on the screen. */
+export const screenOf = (page: Page, id: string): Promise<Point> =>
+  page.evaluate((wanted) => {
+    const { camera, widgets } = (window as unknown as { __remo: Probe }).__remo;
+    const widget = widgets.find((entry) => entry.id === wanted)!;
+    const rect = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+    return {
+      x: rect.left + rect.width / 2 + (widget.x - camera.x) * camera.zoom,
+      y: rect.top + rect.height / 2 + (widget.y - camera.y) * camera.zoom,
+    };
+  }, id);
+
+/** The centre of a `width`×`height` patch of bare canvas: no object, no panel over it. */
+export async function bareCanvas(page: Page, width = 160, height = 60): Promise<Point> {
+  const point = await page.evaluate(([w, h]) => {
+    const overlay = document.querySelector(".layer.overlay")!;
+    const { probe } = (window as unknown as { __remo: Probe }).__remo;
+    const free = (x: number, y: number) =>
+      document.elementFromPoint(x, y) === overlay && probe(x, y).widget === null;
+    for (let y = innerHeight - 20 - h! / 2; y > h! / 2; y -= 10) {
+      for (let x = innerWidth - 10 - w! / 2; x > w! / 2; x -= 10) {
+        const patch = [-0.5, -0.25, 0, 0.25, 0.5].flatMap((i) =>
+          [-0.5, 0, 0.5].map((j) => free(x + i * w!, y + j * h!)));
+        if (patch.every(Boolean)) return { x, y };
+      }
+    }
+    return null;
+  }, [width, height]);
+  if (!point) throw new Error("no bare canvas");
+  return point;
+}
+
+const STEPS = 10;
+const along = (finger: Finger, step: number): Point => ({
+  x: finger.from.x + ((finger.to.x - finger.from.x) * step) / STEPS,
+  y: finger.from.y + ((finger.to.y - finger.from.y) * step) / STEPS,
+});
+
+/**
+ * Touch the screen with one or two fingers.
+ *
+ * Chromium gets real touches through the protocol, so the browser's own page zoom and
+ * scrolling take part. WebKit has no such channel: there the pointer events are made by
+ * the page, together with the `gesture*` events iOS sends beside them, and the browser's
+ * own reaction is not tested. `lead` moves the first finger before the second lands.
+ */
+export async function touch(page: Page, fingers: Finger[], lead?: Point): Promise<void> {
+  const chromium = page.context().browser()!.browserType().name() === "chromium";
+  const first = lead ? { ...fingers[0]!, from: lead } : fingers[0]!;
+  const start = fingers[0]!.from;
+  const moving = [first, ...fingers.slice(1)];
+  if (!chromium) {
+    await page.evaluate(async ({ start, lead, moving, steps }) => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const targets = new Map<number, Element>();
+      const send = (type: string, id: number, at: Point) => {
+        if (type === "pointerdown") targets.set(id, document.elementFromPoint(at.x, at.y)!);
+        targets.get(id)!.dispatchEvent(new PointerEvent(type, {
+          pointerId: 100 + id, pointerType: "touch", isPrimary: id === 0, bubbles: true, cancelable: true,
+          composed: true, clientX: at.x, clientY: at.y, button: type === "pointermove" ? -1 : 0,
+          buttons: type === "pointerup" ? 0 : 1,
+        }));
+      };
+      const gesture = (type: string, scale: number, at: Point) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperties(event, { scale: { value: scale }, clientX: { value: at.x }, clientY: { value: at.y } });
+        targets.get(0)!.dispatchEvent(event);
+      };
+      const at = (finger: { from: Point; to: Point }, step: number) => ({
+        x: finger.from.x + ((finger.to.x - finger.from.x) * step) / steps,
+        y: finger.from.y + ((finger.to.y - finger.from.y) * step) / steps,
+      });
+      const span = (step: number) => Math.hypot(
+        at(moving[0]!, step).x - at(moving[1]!, step).x, at(moving[0]!, step).y - at(moving[1]!, step).y);
+      send("pointerdown", 0, start);
+      if (lead) for (let step = 1; step <= steps; step += 1) {
+        send("pointermove", 0, at({ from: start, to: lead }, step));
+        await frame();
+      }
+      if (moving[1]) {
+        send("pointerdown", 1, moving[1].from);
+        gesture("gesturestart", 1, moving[1].from);
+      }
+      for (let step = 1; step <= steps; step += 1) {
+        moving.forEach((finger, id) => send("pointermove", id, at(finger, step)));
+        if (moving[1]) gesture("gesturechange", span(step) / span(0), moving[1].from);
+        await frame();
+      }
+      moving.forEach((finger, id) => send("pointerup", id, finger.to));
+      if (moving[1]) gesture("gestureend", span(steps) / span(0), moving[1].from);
+    }, { start, lead, moving, steps: STEPS });
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", points: Point[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((point, id) => ({ ...point, id })) });
+  await send("touchStart", [start]);
+  if (lead) for (let step = 1; step <= STEPS; step += 1) {
+    await send("touchMove", [along({ from: start, to: lead }, step)]);
+  }
+  if (fingers[1]) await send("touchStart", moving.map((finger) => finger.from));
+  for (let step = 1; step <= STEPS; step += 1) {
+    await send("touchMove", moving.map((finger) => along(finger, step)));
+    await page.waitForTimeout(8);
+  }
+  await send("touchEnd", []);
+  await cdp.detach();
+}
+
+/** Two fingers moving apart (or together) on a horizontal line through `centre`. */
+export const pinch = (centre: Point, from: number, to: number): Finger[] => [
+  { from: { x: centre.x - from / 2, y: centre.y }, to: { x: centre.x - to / 2, y: centre.y } },
+  { from: { x: centre.x + from / 2, y: centre.y }, to: { x: centre.x + to / 2, y: centre.y } },
+];

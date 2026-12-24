@@ -22,8 +22,8 @@
   "updated": "2026-11-22",
   "translations": {
     "en": {
-      "sourceHash": "sha256:d94ad83edef7646d9d75fcec381ecc8a7fb5ac4dc12de9e65d6921133f8a27c2",
-      "targetHash": "sha256:01c79c758353ff2a82481473347c2ca664fbd53e4cfb3d96f4805dc3cdd9279b"
+      "sourceHash": "sha256:7f79909ce0776ee0abebc964715d6b8e4244c275f1f8184b79d02759efc609f9",
+      "targetHash": "sha256:b23eebe9e7e44dabfea84effcea5275fc7465f7658bde1439f09bda4f3956bd6"
     }
   }
 }

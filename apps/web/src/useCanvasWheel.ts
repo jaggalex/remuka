@@ -1,5 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { zoomAt, type Camera } from "@remo/canvas";
+import { pageEnlarged } from "./pageZoom";
+import { SAFARI_GESTURES as GESTURES, trackSafariPinch } from "./safariPinch";
 
 /**
  * Wheel and pinch are handled by a native listener, not by React's `onWheel`.
@@ -11,8 +13,8 @@ import { zoomAt, type Camera } from "@remo/canvas";
  * `passive: false` listener can claim the gesture.
  *
  *  - two-finger scroll pans the board (a plain wheel), as in the source product;
- *  - a pinch (reported as `ctrlKey` + wheel) or ⌘/Ctrl + scroll zooms around the
- *    pointer.
+ *  - a pinch (reported as `ctrlKey` + wheel, in Safari as `gesture*` events) or ⌘/Ctrl +
+ *    scroll zooms around the pointer. Fingers on the glass are `useTouchPinch`.
  */
 export function useCanvasWheel(
   overlayRef: RefObject<HTMLCanvasElement | null>,
@@ -30,8 +32,31 @@ export function useCanvasWheel(
     const canvas = overlayRef.current;
     if (!canvas) return;
 
+    const zoomAround = (at: { clientX: number; clientY: number }, factor: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const next = zoomAt(
+        cameraRef.current,
+        { x: 0, y: 0, width: rect.width, height: rect.height },
+        { x: at.clientX - rect.left, y: at.clientY - rect.top },
+        factor,
+      );
+      cameraRef.current = next;
+      setCamera(next);
+    };
+
+    const isOverCanvas = (at: { clientX: number; clientY: number }) => {
+      const rect = canvas.getBoundingClientRect();
+      return at.clientX >= rect.left && at.clientX <= rect.right &&
+        at.clientY >= rect.top && at.clientY <= rect.bottom;
+    };
+
+    const pinch = trackSafariPinch((event, factor) => {
+      if (isOverCanvas(event)) zoomAround(event, factor);
+    });
+
     const onWheelNative = (event: WheelEvent) => {
       event.preventDefault();
+      if (event.ctrlKey && pinch.active()) return;
       const rect = canvas.getBoundingClientRect();
       const current = cameraRef.current;
       // Firefox reports line-based deltas; normalise everything to pixels.
@@ -54,20 +79,19 @@ export function useCanvasWheel(
 
       // A pinch arrives as many small deltas, Ctrl+wheel as one large one. Clamping
       // the factor keeps both usable without a visible jump.
-      const factor = Math.min(1.25, Math.max(0.8, Math.exp(-dy * 0.005)));
-      const next = zoomAt(
-        current,
-        { x: 0, y: 0, width: rect.width, height: rect.height },
-        { x: event.clientX - rect.left, y: event.clientY - rect.top },
-        factor,
-      );
-      cameraRef.current = next;
-      setCamera(next);
+      zoomAround(event, Math.min(1.25, Math.max(0.8, Math.exp(-dy * 0.005))));
     };
 
-    // Safari also reports a trackpad pinch as gesture events; cancelling them stops
-    // the page from zooming even when no wheel reaches us.
-    const blockGesture = (event: Event) => event.preventDefault();
+    // Refusing the event keeps the page still wherever the pinch is; over the canvas area
+    // it zooms the board. An enlarged page keeps its pinch, which is the way back.
+    const onGesture = (event: Event) => {
+      if (pageEnlarged()) return;
+      event.preventDefault();
+      pinch.handle(event);
+    };
+    const onGestureElsewhere = (event: Event) => {
+      if (event.target !== canvas) onGesture(event);
+    };
 
     // A pinch that starts over something lying on the canvas (a vote counter, a pin, a
     // bar, the zoom panel) or over the header never reaches the canvas, and the browser
@@ -81,25 +105,24 @@ export function useCanvasWheel(
         return;
       }
       if (!event.ctrlKey || event.target === canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const over =
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom;
-      if (over) onWheelNative(event);
+      if (isOverCanvas(event)) onWheelNative(event);
       else event.preventDefault();
     };
 
     canvas.addEventListener("wheel", onWheelNative, { passive: false });
     document.addEventListener("wheel", onPinchElsewhere, { passive: false });
-    document.addEventListener("gesturestart", blockGesture);
-    document.addEventListener("gesturechange", blockGesture);
+    for (const type of GESTURES) {
+      canvas.addEventListener(type, onGesture);
+      document.addEventListener(type, onGestureElsewhere);
+    }
     return () => {
       canvas.removeEventListener("wheel", onWheelNative);
       document.removeEventListener("wheel", onPinchElsewhere);
-      document.removeEventListener("gesturestart", blockGesture);
-      document.removeEventListener("gesturechange", blockGesture);
+      for (const type of GESTURES) {
+        canvas.removeEventListener(type, onGesture);
+        document.removeEventListener(type, onGestureElsewhere);
+      }
+      pinch.dispose();
     };
     // Both are stable (a ref and the store setter), so the listeners register once.
   }, [overlayRef, setCamera]);

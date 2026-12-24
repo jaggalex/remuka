@@ -2,7 +2,7 @@ import { ANCHOR_GAP, anchorsOf, placementOfCard } from "./canvasGeometry";
 import type { ResizeCorner } from "./canvasGeometry";
 import type { ConnectDraft, GestureDeps } from "./gestureTypes";
 import { connectorPath, isVisible, labelPoint, paintOrder, unionBox, visibleWorldRect } from "@remo/canvas";
-import type { AlignmentGuide, Camera, ConnectorHandle, ConnectorPath, SnapTarget } from "@remo/canvas";
+import type { AlignmentGuide, ConnectorHandle, ConnectorPath, SnapTarget } from "@remo/canvas";
 import type { WidgetPosition } from "@remo/doc";
 import { canConnect, rotatedBounds } from "@remo/model";
 import type { ConnectorSide, Rect, ShapeKind, Vec2, Widget } from "@remo/model";
@@ -12,7 +12,8 @@ const EMPTY_PREVIEW: ReadonlyMap<string, Partial<Widget>> = new Map();
 
 type DragState =
   | { mode: "place"; start: Vec2 }
-  | { mode: "pan"; startScreen: { x: number; y: number }; startCamera: Camera }
+  /** The last pointer position: a pan adds up movements, so a wheel in the middle stays. */
+  | { mode: "pan"; last: { x: number; y: number } }
   | {
       mode: "widget";
       origins: WidgetPosition[];
@@ -142,7 +143,7 @@ export function useGestureEnv(deps: GestureDeps) {
     toWorld,
     boardRef,
     worldToScreenPoint,
-    onCamera,
+    onCamera, cameraNow,
     onSelect,
     onMoveMany,
     onResizeMany,
@@ -518,7 +519,7 @@ export function useGestureEnv(deps: GestureDeps) {
     toWorld,
     boardRef,
     worldToScreenPoint,
-    onCamera,
+    onCamera, cameraNow,
     onSelect,
     onMoveMany,
     onResizeMany,

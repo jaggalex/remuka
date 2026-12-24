@@ -13327,6 +13327,55 @@ always did on Windows. `usePopover` keeps its interface and uses the shared dism
 popup takes `placeMenu`, `placeSubmenu` or the clamp and `useDismiss`; it does not write
 listeners of its own.
 
+## ADR-360: Two fingers belong to the camera, one finger to the thing under it (amends ADR-020)
+
+**Status:** proposed (2026-12-24), accepted when the package is merged. UX audit package PKG-01: UX-063, 064, 065, 066, 111, 127, 128, 156, 157, 165.
+
+**Context.** The board moved by a wheel, a middle or right button, or Alt. A finger has none
+of them: on bare canvas it drew a marquee, two fingers dragged the object under the first
+one, and over a panel they enlarged the whole page. Safari reports a trackpad pinch with its
+own events, which were refused and not read. A pan counted from the camera at the press, so
+a wheel turned during it was undone by the next move. Turning the device fitted the room
+again and lost the chosen view.
+
+**Decision.**
+1. **One finger acts on what it touched.** An object, a handle, a label or an armed tool work
+   as with the mouse. Where there is nothing to drag — bare canvas, the inside of a kanban, a
+   selected table's empty cell, a line, any object for a reader — the finger moves the board.
+   A move keeps the selection, a tap on bare canvas clears it. The marquee stays with the
+   mouse, the pen, and Shift with a finger.
+2. **A finger is not a press until it moves 8 px or lifts.** Only then does the gesture
+   machine see it. Two fingers that land together therefore select nothing, tick nothing and
+   create nothing.
+3. **The second finger makes the touch a camera gesture.** `useTouchPinch` sends the first
+   finger's target a `pointercancel`, the event the system uses to claim a touch, and keeps
+   both fingers from the content until they are lifted. Every handler already drops its draft
+   on that event, so nothing reaches the document or the undo history. A handler that commits
+   on `pointercancel` is a defect.
+4. **The arithmetic is one:** `touchPoints.ts` serves the board, the picture viewer and the
+   tour player. The point between the fingers stays between them.
+5. **A pen or a mouse outranks touch.** Fingers that touch the board meanwhile do nothing.
+6. **In a room two fingers do not enlarge the page.** `touch-action: pan-x pan-y` on the root
+   and `none` on the canvas area; scrolling panels keep one-finger scrolling. The viewport tag
+   is unchanged: browser zoom, system magnifier, text size and the keyboard work as before.
+   A page that is already enlarged is returned with the same two fingers. Other pages keep
+   the browser's pinch.
+7. **Safari's `gesture*` events zoom the board where a `ctrlKey` wheel does.** They are read only
+   when the last pointer was not a finger, and a `ctrlKey` wheel during such a gesture is
+   ignored, so no pinch counts twice.
+8. **A pan adds up movements** instead of returning to the camera at the press.
+9. **The automatic fit belongs to nobody.** A new window size fits the room again only while
+   the camera is still where the last automatic fit left it.
+10. **Plates name the gesture of the device.** A coarse pointer gets touch words, and there the
+    canvas plate steps aside when it would cover the selected object or its handles.
+
+**Consequences.** There is no marquee for a bare finger; several objects are selected with a
+mouse, a pen or Shift. A frame is an object, so one finger inside it still carries the frame
+and two fingers move the view. Touch wording of the canvas plate is interface text and is not
+in the operator's hint catalogue. Tests: `touchPoints.test.ts`, `touchPress.test.ts`,
+`e2e/touch-canvas.spec.ts`, `e2e/touch-viewer.spec.ts`, `e2e/camera-pointer.spec.ts`. Real
+Safari on iPad, iPhone and Mac is checked by hand: the test WebKit gets events made by a script.
+
 ## ADR-361: One rule for ⌘Z — a window promises only what undo does (amends ADR-019, ADR-077, ADR-105, ADR-249)
 
 **Status:** proposed (2026-12-24), accepted when the package is merged. UX audit package PKG-08: UX-012, 096, 112, 120.
