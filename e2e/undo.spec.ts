@@ -351,6 +351,23 @@ for (const kind of ["upload", "replacement", "stopped upload"] as const) {
   }
 }
 
+test("a peer sees an upload and a replacement appear once each", async ({ page, browser }) => {
+  const account = await freshBoard(page, "undo-once", { template: "empty" });
+  const second = await secondEditor(page, browser, account);
+  await watchFiles(second);
+  await choose(page, imageTool(page), [["one.png", await makePng(page, 320, 200)]]);
+  await expect.poll(() => images(page), { timeout: 20_000 }).toHaveLength(1);
+  await expect(page.locator(".image-slot")).toHaveCount(0);
+  const first = (await images(page))[0]!.fileId;
+  await page.mouse.click(...(await centreOf(page, "image")));
+  const bar = page.getByRole("toolbar", { name: "Image", exact: true });
+  await choose(page, bar.getByRole("button", { name: "Replace" }), [["two.png", await makePng(page, 320, 210)]]);
+  await expect.poll(async () => (await images(page))[0]?.fileId, { timeout: 20_000 }).not.toBe(first);
+  await page.waitForTimeout(1500);
+  expect(await shownFiles(second)).toEqual([null, first, (await images(page))[0]!.fileId]);
+  await second.context().close();
+});
+
 test("replacing a picture with the same file leaves no empty step", async ({ page }) => {
   await freshBoard(page, "undo-same-file", { template: "empty" });
   await typeSticky(page, "Before");
