@@ -596,6 +596,24 @@ export function clearFormatting(): void {
   }
 }
 
+/**
+ * Run a command with the text's own weight set aside.
+ *
+ * `execCommand("bold")` asks the browser whether the selection looks bold, and a heading,
+ * a card title or a connector label does without any mark: the command would thin the
+ * words instead of marking them. At a regular weight only the marks decide. The weight is
+ * set by the stylesheet, not on the lines: an inline weight is something the browser
+ * would split and keep. It goes back before the browser paints.
+ */
+function withRegularWeight(root: HTMLElement | null, command: () => void): void {
+  root?.setAttribute("data-regular-weight", "");
+  try {
+    command();
+  } finally {
+    root?.removeAttribute("data-regular-weight");
+  }
+}
+
 /** Apply a mark to the current selection, the way the toolbar buttons do. */
 export function toggleMark(mark: keyof TextMarks): void {
   const command =
@@ -607,7 +625,13 @@ export function toggleMark(mark: keyof TextMarks): void {
           ? "underline"
           : "strikeThrough";
   try {
-    document.execCommand(command);
+    if (mark === "bold") {
+      const node = window.getSelection()?.anchorNode ?? null;
+      const element = node instanceof Element ? node : (node?.parentElement ?? null);
+      withRegularWeight(element?.closest<HTMLElement>(".inline-editor") ?? null, () =>
+        document.execCommand(command),
+      );
+    } else document.execCommand(command);
   } catch {
     // An engine without execCommand simply has no toolbar formatting; typing and
     // the document are unaffected.

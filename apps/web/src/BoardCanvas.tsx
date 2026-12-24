@@ -132,7 +132,7 @@ interface Props {
   textOf: (id: string, side?: "front" | "back") => string;
   /** Formatted text of a widget, for the editor's initial content. */
   deltaOf: (id: string, side?: "front" | "back") => TextDeltaOp[];
-  onSetText: (id: string, delta: TextDeltaOp[], side?: "front" | "back") => void;
+  onSetText: (id: string, delta: TextDeltaOp[], side?: "front" | "back", base?: TextDeltaOp[]) => void;
   /** Note properties shown in the floating bar, and what each control does. */
   stickyActions: StickyBarActions;
   /** Marks common to the whole note, or null when they differ. */
@@ -743,7 +743,7 @@ export function BoardCanvas({
       <EditorSideTag target={presenting ? null : editorTarget} resolve={widgetById} answersVisible={answersVisible} zoom={camera.zoom} />
       <InlineEditor
         target={presenting ? null : editorTarget}
-        onChange={onSetText}
+        deltaOf={deltaOf} onChange={onSetText}
         // A format shortcut is one command: every affected line in a single
         // transaction, so one press is one undo step (ADR-252 §5.3).
         onLineFormat={(id, changes) => {

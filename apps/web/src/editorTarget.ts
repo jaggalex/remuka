@@ -179,7 +179,10 @@ export function editorTargetFor({
     vAlign: isCard ? ("top" as const) : (widget.style?.textVAlign ?? ("middle" as const)),
     // A card is a title and a connector label is a single line: inline marks only.
     richBlocks: kindOf(widget.type).richBlocks,
-    fontWeight: widget.style?.fontSize && widget.style.fontSize > 24 ? 700 : 400,
+    // The painter's weight, whatever the size: a card's title is semibold, everything
+    // else is regular and bold only where a character carries the mark.
+    fontWeight: isCard ? 600 : 400,
+    fontFamily: settings.text.fontFamily,
     // The caption inset can cross the drawing. Keep the border around the
     // whole sheet and let the canvas show through the editor.
     fill: visual ? "transparent" : fill,

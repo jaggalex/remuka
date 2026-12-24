@@ -48,6 +48,7 @@ export function connectorEditorTarget(
     // A label is one line (ADR-041): no headings or lists inside it.
     richBlocks: false,
     fontWeight: 600,
+    fontFamily,
     fill: SHAPE_PAPER,
     ink: connector.style?.textColor ?? DEFAULT_INK,
     radius: 8,
