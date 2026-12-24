@@ -17,6 +17,8 @@ import { bendStep, curveStep, flipStep, moveStep } from "./gestureSteps";
 import { drawnShapeBox, isShapeDrag } from "./shapeDraw";
 import { angleAt, rotationFrame, rotationHandleAt, resizedTurnedBox } from "./rotationGeometry";
 import type { ConnectDraft } from "./gestureTypes";
+import { tableCellAtPoint } from "./tableCellPoint";
+import { setTableCellSelection } from "./tableCellSelection";
 import { axisDropSlot, cellAt, cellGuides, closestOnPath, connectorPath, minScale, pick, rectFrom, scaleBoxes, snapResize, type ResizeEdges } from "@remo/canvas";
 import {
   isRotatable,
@@ -376,6 +378,14 @@ export function pointerMove(env: GestureEnv, event: React.PointerEvent<HTMLEleme
     dragRef.current = { mode: "marquee", start: drag.start, additive: drag.additive };
     marqueeRef.current = rectFrom(drag.start, world);
     setMarquee(marqueeRef.current);
+    return;
+  }
+
+  if (drag.mode === "cellRange") {
+    const over = tableCellAtPoint(world, widgets);
+    if (over?.cell && over.frame.id === drag.before.frameId) {
+      setTableCellSelection({ ...drag.before, focus: over.cell });
+    }
     return;
   }
 

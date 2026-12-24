@@ -118,7 +118,7 @@ export function executePartCommand<Result>(
 }
 
 function partTarget(scope: string, selectionCount: number): Target {
-  const objectType = scope.startsWith("table.") ? "table" : scope === "kanban.card" ? "card" : "kanban";
+  const objectType = scope.startsWith("table.") ? "table" : "kanban";
   return { scope, objectType, selectionCount };
 }
 

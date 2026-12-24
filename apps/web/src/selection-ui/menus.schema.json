@@ -11,10 +11,12 @@
     "auxiliaryBars": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["textEditor", "stickerSheet"],
+      "required": ["textEditor", "stickerSheet", "stickerControls", "touchEntry"],
       "properties": {
         "textEditor": { "$ref": "#/$defs/bar" },
-        "stickerSheet": { "$ref": "#/$defs/bar" }
+        "stickerSheet": { "$ref": "#/$defs/bar" },
+        "stickerControls": { "$ref": "#/$defs/bar" },
+        "touchEntry": { "$ref": "#/$defs/bar" }
       }
     },
     "submenus": {
@@ -38,7 +40,7 @@
         "required": ["scope", "menu"],
         "properties": {
           "scope": {
-            "enum": ["object", "canvas", "table.column", "table.row", "table.cell", "kanban.column", "kanban.lane", "kanban.card", "kanban.cell", "kanban.body"]
+            "enum": ["object", "canvas", "table.column", "table.row", "table.cell", "kanban.column", "kanban.lane", "kanban.cell"]
           },
           "bar": { "$ref": "#/$defs/bar" },
           "menu": {

@@ -17,12 +17,10 @@ import { expandGroups, type Vec2, type Widget } from "@remo/model";
  * keeps that selection, so the menu acts on what the person already chose.
  */
 export type ContextTarget =
-  | { kind: "card"; kanbanId: string; cardId: string }
   | { kind: "column"; kanbanId: string; columnId: string; index: number }
   | { kind: "swimlane"; kanbanId: string; swimlaneId: string; index: number }
   /** An empty place in one cell of a kanban: the menu that adds a card there (ADR-324 §4). */
   | { kind: "cell"; kanbanId: string; columnId: string; swimlaneId: string }
-  | { kind: "kanban"; kanbanId: string }
   | { kind: "selection"; ids: string[] };
 
 export interface ContextTargetArgs {
@@ -67,9 +65,16 @@ export function contextTargetAt(args: ContextTargetArgs): ContextTarget {
 
   for (const [kanbanId, layout] of layouts) {
     if (!kanbanContains(layout, world)) continue;
+    /** A place that belongs to no column, lane or cell is the kanban itself (ADR-364 §5). */
+    const kanban = topmost ?? widgets.find((widget) => widget.id === kanbanId);
+    const whole: ContextTarget = { kind: "selection", ids: kanban ? selectionFor(args, kanban) : [kanbanId] };
 
     const placement = placementAt(layout, world);
-    if (placement) return { kind: "card", kanbanId, cardId: placement.cardId };
+    if (placement) {
+      // A card is an object: one menu, whichever way it is opened (ADR-364 §5).
+      const card = widgets.find((widget) => widget.id === placement.cardId);
+      return { kind: "selection", ids: card ? selectionFor(args, card) : [placement.cardId] };
+    }
 
     const columnIndex = layout.columns.findIndex(
       (column) => world.x >= column.left && world.x <= column.left + column.width,
@@ -81,7 +86,7 @@ export function contextTargetAt(args: ContextTargetArgs): ContextTarget {
     if (world.y <= layout.top + layout.headerHeight) {
       const column = columnIndex >= 0 ? layout.columns[columnIndex] : undefined;
       if (column) return { kind: "column", kanbanId, columnId: column.id, index: columnIndex };
-      return { kind: "kanban", kanbanId };
+      return whole;
     }
 
     const lane = laneIndex >= 0 ? layout.lanes[laneIndex] : undefined;
@@ -104,7 +109,7 @@ export function contextTargetAt(args: ContextTargetArgs): ContextTarget {
       return { kind: "cell", kanbanId, columnId: cellColumn.id, swimlaneId: lane.id };
     }
 
-    return { kind: "kanban", kanbanId };
+    return whole;
   }
 
   const hit = pick(widgets, world, isCardOfKanban);

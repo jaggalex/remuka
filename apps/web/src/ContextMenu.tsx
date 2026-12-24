@@ -203,16 +203,29 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     opener.current = state.returnFocus ?? (document.activeElement as HTMLElement | null);
     setOpenGrid(null);
     setGridPlacement(null);
-    const node = ref.current;
-    if (!node) return;
-    const anchor = state.anchor === null ? undefined : (state.anchor ?? state.returnFocus)?.getBoundingClientRect();
-    setPlacement(placeMenu(
-      anchor ?? areaAt(state.x, state.y, 0, 0),
-      node.getBoundingClientRect(),
-      { width: window.innerWidth, height: window.innerHeight },
-      "vertical",
-      anchor ? 6 : 0,
-    ));
+    const place = () => {
+      const node = ref.current;
+      if (!node) return;
+      const button = state.anchor === null ? undefined : state.anchor ?? state.returnFocus;
+      // A turned screen may have replaced the button the menu hangs on.
+      const anchor = button?.isConnected ? button.getBoundingClientRect() : undefined;
+      setPlacement(placeMenu(
+        anchor ?? areaAt(state.x, state.y, 0, 0),
+        node.getBoundingClientRect(),
+        { width: window.innerWidth, height: window.innerHeight },
+        "vertical",
+        anchor ? 6 : 0,
+      ));
+    };
+    place();
+    const turned = () => {
+      // An open submenu stands beside a row that is about to move.
+      setOpenGrid(null);
+      setGridPlacement(null);
+      place();
+    };
+    window.addEventListener("resize", turned);
+    return () => window.removeEventListener("resize", turned);
   }, [state]);
 
   // The menu takes focus when it opens; without it a keyboard user reaches nothing.
@@ -246,6 +259,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     inside: (target) => Boolean(ref.current?.contains(target) || gridRef.current?.contains(target)),
     onClose,
     onWheel: true,
+    tapOnlyCloses: true,
   });
 
   const closeGrid = useCallback(() => {

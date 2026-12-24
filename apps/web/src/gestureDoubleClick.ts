@@ -7,6 +7,7 @@ import { measureText } from "./KanbanTitleEditor";
 import { openFrameLabelEdit } from "./frameLabelEditStore";
 import { openImageViewer } from "./imageViewer";
 import { markHintDone } from "./hints";
+import { multiSelecting } from "./multiSelect";
 
 /**
    * Double-click edits what is under the cursor.
@@ -18,6 +19,8 @@ import { markHintDone } from "./hints";
    */
 export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement>) {
   const { camera, settings, widgets, layouts, selectedIds, isCardOfKanban, toWorld, worldToScreenPoint, onSelect, onAddCard, onDeleteWaypoint, onEdit, onLockedEdit, readOnly, widgetById } = env;
+  // Two quick taps are two choices here (ADR-364 §4).
+  if (multiSelecting()) return;
   const world = toWorld(event);
   const hit = pick(widgets, world, isCardOfKanban);
   const labelFrame = hit

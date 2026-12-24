@@ -17,6 +17,7 @@ import {
 } from "./ColourWindows";
 import { colorName, isTransparent } from "./colorWindowData";
 import { PanelWindow } from "./PanelWindow";
+import { PeekButton } from "./PeekButton";
 import type { StickyBarActions, StickyBarTarget } from "./stickyTypes";
 import { DEFAULT_INK } from "../objectDefaults";
 import { SHAPE_KIND_LABEL, ShapeCorners, ShapeKindGrid, shapeSelection } from "./ShapeKindPicker";
@@ -37,14 +38,17 @@ export function StickyPanel({
   target,
   actions,
   editing,
+  sheet = false,
 }: {
   target: StickyBarTarget | null;
   actions: StickyBarActions;
   /** While the note is open for typing, marks apply to the selection, not the note. */
   editing: boolean;
-  formatSelection: (mark: keyof TextMarks) => void;
+  /** One row inside the narrow screen's sheet, which names the two sides itself (ADR-364 §8). */
+  sheet?: boolean;
+  formatSelection?: (mark: keyof TextMarks) => void;
   /** While typing, "Clear formatting" strips the selection instead of the note. */
-  clearSelection: () => void;
+  clearSelection?: () => void;
 }) {
   const { t } = useI18n();
   const { open, setOpen, ref } = usePopover<PopoverName>(target?.id);
@@ -78,11 +82,11 @@ export function StickyPanel({
   const marks = target.marks ?? {};
 
   const inkPreview = text && !target.ink ? undefined : target.ink;
-  const barClass = shape ? "shape-selection-bar" : note && !editing ? "note-selection-bar" : undefined;
+  const barClass = sheet ? "sticker-sheet-controls" : shape ? "shape-selection-bar" : note && !editing ? "note-selection-bar" : undefined;
 
   return (
     <ObjectBar
-      bar={shape ? "shape" : text ? "text" : "sticky_note"}
+      bar={sheet ? "stickerControls" : shape ? "shape" : text ? "text" : "sticky_note"}
       ref={ref}
       placement={target.placement}
       label={t("sticky.properties")}
@@ -367,6 +371,10 @@ export function StickyPanel({
             />
           </Tooltip>
         </span>
+      </BarControl>
+
+      <BarControl id="sticky.peek">
+        {note && target.hasBack && <PeekButton id={target.id} onPeek={actions.peek} />}
       </BarControl>
 
       <BarControl id="sticky.back">

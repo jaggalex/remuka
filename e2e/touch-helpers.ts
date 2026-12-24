@@ -152,3 +152,48 @@ export const pinch = (centre: Point, from: number, to: number): Finger[] => [
   { from: { x: centre.x - from / 2, y: centre.y }, to: { x: centre.x - to / 2, y: centre.y } },
   { from: { x: centre.x + from / 2, y: centre.y }, to: { x: centre.x + to / 2, y: centre.y } },
 ];
+
+/**
+ * One finger that lands, stays for `ms` and lifts where it was. In WebKit the events are made
+ * by the page, as in `touch`; Chromium sends its own `contextmenu` for a real long touch.
+ */
+export async function hold(page: Page, at: Point, ms = 900): Promise<void> {
+  if (page.context().browser()!.browserType().name() === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...at, id: 0 }] });
+    await page.waitForTimeout(ms);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+    return;
+  }
+  await page.evaluate(async ({ at, ms }) => {
+    const target = document.elementFromPoint(at.x, at.y)!;
+    const send = (type: string) => target.dispatchEvent(new PointerEvent(type, {
+      pointerId: 100, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, composed: true,
+      clientX: at.x, clientY: at.y, button: 0, buttons: type === "pointerup" ? 0 : 1,
+    }));
+    send("pointerdown");
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    send("pointerup");
+  }, { at, ms });
+}
+
+/** Rows of the open menus that a finger cannot reach, scrolling the menu included. */
+export async function rowsOutOfReach(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const bad: string[] = [];
+    for (const menu of document.querySelectorAll<HTMLElement>(".context-menu, .rm-menu")) {
+      const outer = menu.getBoundingClientRect();
+      if (outer.left < 0 || outer.top < 0 || outer.right > innerWidth || outer.bottom > innerHeight) bad.push("the menu is off the screen");
+      const scrolled = menu.scrollTop;
+      for (const row of menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')) {
+        row.scrollIntoView({ block: "nearest" });
+        const box = row.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        if (!hit || !row.contains(hit)) bad.push(row.textContent || row.getAttribute("aria-label") || "?");
+      }
+      menu.scrollTop = scrolled;
+    }
+    return bad;
+  });
+}

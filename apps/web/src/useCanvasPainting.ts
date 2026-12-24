@@ -60,6 +60,7 @@ export function useCanvasPainting({
   presenting,
   deck,
   continuePreview,
+  anchorsOf,
   t,
 }: {
   boardRef: React.RefObject<HTMLCanvasElement | null>;
@@ -90,6 +91,8 @@ export function useCanvasPainting({
   deck?: DeckPaint;
   /** The edge "+" preview; the overlay paints it until the click (ADR-195). */
   continuePreview: ContinuePreview | null;
+  /** The object whose connector points stay in sight: a finger cannot hover (ADR-364 §9). */
+  anchorsOf: string | null;
   t: (key: TranslationKey) => string;
 }) {
   const {
@@ -351,7 +354,7 @@ export function useCanvasPainting({
       selectedIds,
       preview,
       editingId,
-      hoverId,
+      hoverId: hoverId ?? anchorsOf,
       hoverAnchor,
       hoverCell,
       connectDraft,
@@ -383,6 +386,7 @@ export function useCanvasPainting({
     hoverAnchor,
     hoverCell,
     focusedWaypoint,
+    anchorsOf,
     hoverId,
     layouts,
     marquee,
@@ -569,6 +573,7 @@ export function useCanvasPainting({
     marquee,
     dragPreview,
     hoverCell,
+    anchorsOf,
     hoverId,
     guides,
     connectDraft,

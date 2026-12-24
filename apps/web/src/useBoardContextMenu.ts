@@ -1,5 +1,5 @@
 import { recordPartTarget } from "./selection-ui/commandExecution";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import type { BoardDocument } from "@remo/doc";
 import type { KanbanState } from "@remo/model";
@@ -7,6 +7,20 @@ import { buildBoardMenu, type AxisDeleteConfirmation } from "./boardMenu";
 import type { ContextTarget } from "./BoardCanvas";
 import type { MenuState } from "./ContextMenu";
 import type { TranslationKey } from "./i18n";
+
+/** Everything the menu was opened on is still in the room. */
+function stillThere(
+  target: ContextTarget,
+  widgets: readonly { id: string }[],
+  kanbanStates: Record<string, KanbanState>,
+): boolean {
+  if (target.kind === "selection") return target.ids.every((id) => widgets.some((widget) => widget.id === id));
+  const state = kanbanStates[target.kanbanId];
+  if (!state) return false;
+  const column = target.kind === "swimlane" || state.columns.some((entry) => entry.id === target.columnId);
+  const lane = target.kind === "column" || state.swimlanes.some((entry) => entry.id === target.swimlaneId);
+  return column && lane;
+}
 
 /**
  * The canvas context menu: where it opened, and what it shows there.
@@ -46,8 +60,11 @@ export function useBoardContextMenu({
   onNotice?: (text: string) => void;
 }) {
   const [menu, setMenu] = useState<(MenuState & { column?: Extract<ContextTarget, {kind: "column"}> }) | null>(null);
+  /** What the open menu is about: it closes when another person removes that (ADR-364 §6). */
+  const [subject, setSubject] = useState<ContextTarget | null>(null);
   const [axisDelete, setAxisDelete] = useState<AxisDeleteConfirmation | null>(null);
 
+  const reopen = useRef<typeof openMenu>(undefined);
   const openMenu = useCallback(
     (
       target: ContextTarget,
@@ -66,6 +83,9 @@ export function useBoardContextMenu({
         duplicateIds,
         pasteSelection,
         addCard,
+        // The row closes its menu when it has run; the next one opens after that.
+        openWhole: (kanbanId) => void window.setTimeout(
+          () => reopen.current?.({ kind: "selection", ids: [kanbanId] }, point, returnFocus)),
         confirmAxisDelete: setAxisDelete,
         t,
         count,
@@ -73,8 +93,7 @@ export function useBoardContextMenu({
       });
       if (result.menu) {
         const scope = {
-          column: "kanban.column", swimlane: "kanban.lane", card: "kanban.card",
-          cell: "kanban.cell", kanban: "kanban.body",
+          column: "kanban.column", swimlane: "kanban.lane", cell: "kanban.cell",
         } as Partial<Record<ContextTarget["kind"], string>>;
         const part = scope[target.kind];
         if (part) recordPartTarget(board, part);
@@ -82,6 +101,7 @@ export function useBoardContextMenu({
       if (result.select) setSelectedIds(result.select);
       if (result.point) menuPoint.current = result.point;
       const opened = result.menu && returnFocus ? { ...result.menu, returnFocus } : result.menu;
+      setSubject(target);
       setMenu(opened && target.kind === "column" ? { ...opened, column: target } : opened);
     },
     [
@@ -99,6 +119,13 @@ export function useBoardContextMenu({
       onNotice,
     ],
   );
+
+  reopen.current = openMenu;
+
+  const gone = menu !== null && subject !== null && !stillThere(subject, commandContext.widgets, kanbanStates);
+  useEffect(() => {
+    if (gone) setMenu(null);
+  }, [gone]);
 
   return { menu, openMenu, closeMenu: () => setMenu(null), axisDelete, cancelAxisDelete: () => setAxisDelete(null) };
 }

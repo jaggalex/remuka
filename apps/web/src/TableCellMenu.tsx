@@ -1,5 +1,5 @@
 import { executePartCommand, recordPartTarget } from "./selection-ui/commandExecution";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import { mergeCells, splitCell } from "@remo/doc";
 import { layoutTable, tableCellAt, type Camera } from "@remo/canvas";
@@ -102,12 +102,22 @@ export function TableCellMenu({
     const range = table?.kind === "table" ? tableCellRangeIds(table, selection.anchor, selection.focus) : [];
     if (range.length) recordPartTarget(board, "table.cell", range.length);
   }, [board, selection, point]);
+  const now = useRef({ widgets, onNotice });
+  now.current = { widgets, onNotice };
+  // The menu is what it was when it opened: another person's edit neither redraws it nor
+  // moves the focus. It closes when there is no such cell to act on (ADR-364 §6).
+  const table = widgets.find((widget) => widget.id === selection.frameId);
+  const usable = table?.layout?.kind === "table" && !table.locked
+    && tableCellRangeIds(table.layout, selection.anchor, selection.focus).length > 0;
+  useEffect(() => {
+    if (!usable) onClose();
+  }, [usable, onClose]);
   const state = useMemo<MenuState | null>(() => {
-    const frame = widgets.find((widget) => widget.id === selection.frameId);
+    const frame = now.current.widgets.find((widget) => widget.id === selection.frameId);
     const layout = frame?.layout?.kind === "table" ? frame.layout : null;
-    if (!frame || !layout || frame.locked) return null;
+    if (!usable || !frame || !layout) return null;
 
-    const grid = layoutTable(frame, widgets);
+    const grid = layoutTable(frame, now.current.widgets);
     const range = tableCellRangeIds(layout, selection.anchor, selection.focus);
     const anchorCell = grid
       ? tableCellAt(grid, selection.anchor.rowId, selection.anchor.columnId)
@@ -128,7 +138,9 @@ export function TableCellMenu({
           if (operation.kind === "insert" || operation.kind === "duplicate") {
             const row = operation.axis === "row";
             const axisId = row ? selection.anchor.rowId : selection.anchor.columnId;
-            const n = (row ? layout.rows.length : layout.columns.length) + 1;
+            const live = board.readWidget(frame.id)?.layout;
+            const axes = live?.kind === "table" ? live : layout;
+            const n = (row ? axes.rows.length : axes.columns.length) + 1;
             const title = t(row ? "section.axis.placeholderRow" : "section.axis.placeholderColumn", { n });
             if (operation.kind === "insert") {
               insertAxisNear(board, frame.id, operation.axis, axisId, operation.side, title);
@@ -140,13 +152,13 @@ export function TableCellMenu({
           } else {
             const result = mergeCells(board, frame.id, range);
             if (result.ok) clearTableCellSelection();
-            else onNotice?.(mergeFailureText(t, result.reason));
+            else now.current.onNotice?.(mergeFailureText(t, result.reason));
           }
         }, "menu", range.length),
       };
     }, t);
     return { ...point, title: t("section.cell.range"), groups };
-  }, [board, onNotice, point, selection, t, widgets]);
+  }, [board, point, selection, t, usable]);
 
   return <ContextMenu state={state} onClose={onClose} />;
 }

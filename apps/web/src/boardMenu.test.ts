@@ -182,18 +182,16 @@ describe("the canvas menu", () => {
     const targets = [
       ["column", { kind: "column", kanbanId: "kanban1", columnId: "col0", index: 0 }],
       ["swimlane", { kind: "swimlane", kanbanId: "kanban1", swimlaneId: "lane0", index: 0 }],
-      ["card", { kind: "card", kanbanId: "kanban1", cardId: "card1" }],
     ] as const;
     const labels: Record<string, string> = {
       column: "section.axis.deleteColumn",
       swimlane: "menu.deleteSwimlane…",
-      card: "menu.deleteCard",
     };
     for (const [name, target] of targets) {
       const menu = menuFor(target, board);
       for (const row of menu.groups.flat()) expect(registryCommand(row.commandId!), row.label).toBeDefined();
       for (const row of menuFor(target, board, {writeBlocked: true}).groups.flat()) {
-        expect(Boolean(row.disabled), row.commandId).toBe(row.commandId !== "kanban.card.copy");
+        expect(row.disabled, row.commandId).toBe(true);
       }
       const last = menu.groups[menu.groups.length - 1]!;
       expect(last[last.length - 1]!.label, name).toBe(labels[name]);
@@ -237,17 +235,45 @@ describe("the canvas menu", () => {
     });
     const menu = result.menu!;
     expect(menu.title).toBe("menu.cell");
-    expect(idsOf(menu.groups)).toEqual([["kanban.card.add"], ["kanban.column.add", "kanban.lane.add"]]);
+    expect(idsOf(menu.groups)).toEqual([["kanban.card.add"], ["kanban.column.add", "kanban.lane.add", "kanban.menu"]]);
     menu.groups[0]![0]!.action!();
     expect(added).toEqual([["kanban1", "col1", "lane0"]]);
     for (const row of menu.groups.flat()) expect(registryCommand(row.commandId!), row.label).toBeDefined();
   });
 
-  it("gives the whole kanban's rows registry ids, and greys them out read-only", () => {
+  it("adds a column and a lane from the object menu of a whole kanban (ADR-364 §5)", () => {
     const board = boardWith([widget("kanban1", "kanban")]);
-    const menu = menuFor({ kind: "kanban", kanbanId: "kanban1" }, board, { writeBlocked: true });
-    expect(idsOf(menu.groups)).toEqual([["kanban.column.add", "kanban.lane.add"]]);
-    expect(menu.groups.flat().every((row) => row.disabled)).toBe(true);
+    const whole = { kind: "selection", ids: ["kanban1"] } as const;
+    const ids = deepIds(menuFor({ ...whole, ids: ["kanban1"] }, board, { ids: ["kanban1"] }).groups);
+    expect(ids).toEqual(expect.arrayContaining(["kanban.column.add", "kanban.lane.add", "copy", "lock", "delete"]));
+    const refused = menuFor({ ...whole, ids: ["kanban1"] }, board, { ids: ["kanban1"], writeBlocked: true });
+    expect(refused.groups.flat().map((row) => row.commandId)).not.toContain("kanban.lane.add");
+  });
+
+  it("gives a card its colour with «as the column», and leaves it alone in a locked kanban", () => {
+    const card = widget("card1", "card", { parentId: "kanban1", style: {} });
+    const open = menuFor({ kind: "selection", ids: ["card1"] }, boardWith([widget("kanban1", "kanban"), card]), { ids: ["card1"] });
+    const colour = open.groups.flat().find((row) => row.commandId === "kanban.card.color")!;
+    expect(colour.grid?.choices).toHaveLength(14);
+    expect(colour.grid?.reset?.active).toBe(true);
+
+    const locked = boardWith([{ ...widget("kanban1", "kanban"), locked: true }, card]);
+    const menu = menuFor({ kind: "selection", ids: ["card1"] }, locked, { ids: ["card1"] });
+    const usable = menu.groups.flat().filter((row) => !row.disabled && !row.iconRow).map((row) => row.commandId);
+    expect(usable).not.toContain("delete");
+    expect(usable).not.toContain("kanban.card.color");
+    expect(usable).toContain("properties");
+  });
+
+  it("offers the other side of a sticker only when it has one, to a reader too", () => {
+    const plain = boardWith([widget("n1", "sticky_note")]);
+    const both = boardWith([widget("n1", "sticky_note", { backContent: "Answer" })]);
+    const target = { kind: "selection" as const, ids: ["n1"] };
+    const row = (board: typeof plain) => menuFor(target, board, { ids: ["n1"], writeBlocked: true })
+      .groups.flat().find((entry) => entry.commandId === "sticky.peek");
+    expect(row(plain)).toBeUndefined();
+    expect(row(both)).toBeDefined();
+    expect(row(both)?.disabled).toBeFalsy();
   });
 
   it("offers the palette grid on a note, a shape and a line", () => {

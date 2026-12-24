@@ -10,8 +10,29 @@ export interface DismissOptions {
    * closes when that scrolls or zooms under it. A menu of the fixed header leaves this out.
    */
   onWheel?: boolean;
+  /**
+   * A tap past the surface only closes it: on the board it does nothing else (ADR-364 §6).
+   * A mouse press goes on, as it does on a desktop.
+   */
+  tapOnlyCloses?: boolean;
   /** Close on Escape wherever focus is; a surface that owns its Escape leaves this out. */
   escape?: boolean;
+}
+
+/** Neither this press nor the click it ends with reaches the board; two fingers still do. */
+function keepFromBoard(event: PointerEvent): void {
+  event.stopPropagation();
+  const stop = (click: Event) => {
+    click.preventDefault();
+    click.stopPropagation();
+  };
+  const over = () => {
+    window.removeEventListener("click", stop, true);
+    window.removeEventListener("pointerdown", over, true);
+  };
+  // The listeners of this very press have been collected already; the next press ends it.
+  window.setTimeout(() => window.addEventListener("pointerdown", over, true));
+  window.addEventListener("click", stop, true);
 }
 
 /**
@@ -31,6 +52,8 @@ export function useDismiss(options: DismissOptions): void {
     const outside = (event: Event) => {
       const target = event.target;
       if (target instanceof Element && latest.current.inside(target)) return;
+      if (latest.current.tapOnlyCloses && event instanceof PointerEvent && event.pointerType === "touch"
+        && target instanceof Element && target.closest(".canvas-wrap")) keepFromBoard(event);
       latest.current.onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {

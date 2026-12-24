@@ -117,3 +117,23 @@ describe("a right-click inside a kanban (ADR-321 §1, ADR-324 §4)", () => {
     expect(at({ x: 40, y: 200 })).toMatchObject({ kind: "swimlane", swimlaneId: "lane0" });
   });
 });
+
+describe("a right-click on a kanban (ADR-364 §5)", () => {
+  const kanban = note("k", 0, 0, { type: "kanban", width: 400, height: 300 });
+  const card = note("card", 0, 0, { type: "card", parentId: "k" });
+  const layout = {
+    left: -200, top: -150, width: 400, height: 300, headerHeight: 40, laneStrip: 100, padding: 0,
+    columns: [], lanes: [], placements: [{ cardId: "card", x: 50, y: 40, width: 160, height: 60 }],
+  } as unknown as KanbanLayout;
+  const at = (point: { x: number; y: number }, selectedIds: string[] = []) => contextTargetAt({
+    ...args([kanban, card, note("n", 900, 0)], selectedIds, point),
+    layouts: new Map([["k", layout]]),
+    isCardOfKanban: (widget) => widget.type === "card",
+  });
+
+  it("is a click on an object: the card, or the kanban where nothing smaller stands", () => {
+    expect(at({ x: 50, y: 40 })).toEqual({ kind: "selection", ids: ["card"] });
+    expect(at({ x: 50, y: 40 }, ["card", "n"])).toEqual({ kind: "selection", ids: ["card", "n"] });
+    expect(at({ x: -150, y: -130 })).toEqual({ kind: "selection", ids: ["k"] });
+  });
+});

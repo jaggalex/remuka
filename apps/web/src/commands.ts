@@ -232,6 +232,12 @@ export interface Command {
   /** Where the command belongs in a menu at all; absent means "any selected objects". */
   applies?: (subject: MenuSubject) => boolean;
   /**
+   * Whether the row is there for this very selection (ADR-364): a one-sided sticker has no
+   * other side to look at. `applies` answers for the kind of object, and `menus.json` is
+   * checked against that.
+   */
+  visible?: (ctx: CommandContext) => boolean;
+  /**
    * What running it means (ADR-322 §1): an action (the default), or a choice of one of
    * several values — a value command has a `grid` instead of a `run`, and the search
    * offers each value as its own row.

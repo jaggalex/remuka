@@ -120,6 +120,11 @@ describe("the command list", () => {
       "text.size",
       "text.align",
       "text.colour",
+      "sticky.peek",
+      "select.many",
+      "kanban.card.color",
+      "kanban.column.add",
+      "kanban.lane.add",
     ]);
   });
 

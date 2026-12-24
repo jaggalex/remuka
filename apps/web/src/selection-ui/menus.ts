@@ -27,9 +27,7 @@ export type MenuScope =
   | "canvas"
   | AxisTarget
   | "table.cell"
-  | "kanban.card"
-  | "kanban.cell"
-  | "kanban.body";
+  | "kanban.cell";
 
 export interface MenuContextSpec {
   scope: MenuScope;
@@ -43,20 +41,23 @@ export interface SubmenuSpec {
   items: MenuEntry[];
 }
 
+/** Bars that belong to a mode or a screen rather than to a kind of object. */
+type AuxiliaryBar = "textEditor" | "stickerSheet" | "stickerControls" | "touchEntry";
+
 export interface MenusFile {
   submenus: Record<string, SubmenuSpec>;
   contexts: Record<string, MenuContextSpec>;
-  auxiliaryBars: Pick<Record<BarContext, BarControlId[]>, "textEditor" | "stickerSheet">;
+  auxiliaryBars: Pick<Record<BarContext, BarControlId[]>, AuxiliaryBar>;
 }
 
 export const MENUS = raw as unknown as MenusFile;
 
 export function barOrder(context: BarContext, file: MenusFile = MENUS): readonly BarControlId[] {
-  if (context === "textEditor" || context === "stickerSheet") return file.auxiliaryBars[context];
+  if (context in file.auxiliaryBars) return file.auxiliaryBars[context as AuxiliaryBar];
   return file.contexts[context]?.bar ?? [];
 }
 
-/** Rows above the fold (ADR-322 §3): an object's menu, and a part's (axis, cell, card). */
+/** Rows above the fold (ADR-322 §3): an object's menu, and a part's (axis, cell). */
 export const OBJECT_ROW_LIMIT = 12;
 export const PART_ROW_LIMIT = 8;
 /** Submenus may hold a submenu once more, never deeper (owner, answer 3). */
@@ -67,9 +68,7 @@ const SEARCH_ID = "search.open";
 
 /** The kanban targets a part's menu may show: a cell also offers the whole kanban's rows. */
 export const KANBAN_TARGETS: Partial<Record<MenuScope, readonly string[]>> = {
-  "kanban.card": ["card"],
   "kanban.cell": ["cell", "kanban"],
-  "kanban.body": ["kanban"],
 };
 
 /** Whether `id` belongs in a menu of this scope. */
@@ -148,8 +147,7 @@ function depthOf(file: MenusFile, entries: MenuEntry[], seen: Set<string>): numb
 function isDanger(id: string): boolean {
   return (
     COMMANDS.find((command) => command.id === id)?.danger === true ||
-    AXIS_COMMANDS.find((command) => command.id === id)?.group === "danger" ||
-    KANBAN_COMMANDS.find((command) => command.id === id)?.group === "danger"
+    AXIS_COMMANDS.find((command) => command.id === id)?.group === "danger"
   );
 }
 
@@ -225,7 +223,7 @@ export function menuProblems(file: MenusFile): string[] {
 export type PartRow = string | [string, string];
 
 /**
- * A part's menu — an axis, a kanban card, cell or body — as ids per group, in the file's
+ * A part's menu — an axis or a kanban cell — as ids per group, in the file's
  * order (T322 C4). Parts have no icon rows and no submenus (`menuProblems` refuses them),
  * so the surfaces that draw them only bind each id to its write.
  */

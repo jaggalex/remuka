@@ -9,7 +9,7 @@ import {
 import { sideFacing } from "./connectModeStore";
 import type { GestureEnv } from "./gestureEnv";
 import type { ConnectDraft } from "./gestureTypes";
-import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, layerKey, layoutTable, localBoxOf, pick, pickConnector, placementAt, resolvedEndSide, tableHitAt, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
+import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, layerKey, localBoxOf, pick, pickConnector, placementAt, resolvedEndSide, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
 import {
   canConnect,
   expandGroups,
@@ -25,6 +25,8 @@ import {
   setTableCellSelection,
   tableCellSelection,
 } from "./tableCellSelection";
+import { inCellRange, tableCellAtPoint } from "./tableCellPoint";
+import { multiSelecting, objectIdsAt, toggled } from "./multiSelect";
 import { measureText } from "./KanbanTitleEditor";
 
 /**
@@ -57,6 +59,20 @@ export function pointerDown(
     });
     const target = connector && (!hit || layerKey(connector) > layerKey(hit)) ? connector : hit;
     return { hit, target };
+  }
+
+  // Choosing several objects: a tap adds or removes one, a drag carries the chosen ones and
+  // anywhere else moves the board (ADR-364 §4).
+  if (finger && multiSelecting()) {
+    if (finger === "tap") {
+      onSelect(toggled(selectedIds, objectIdsAt(env, event)));
+      return;
+    }
+    const { target } = hitAtPoint();
+    if (readOnly || !target || !selectedIds.includes(target.id)) return startPan();
+    beginWidgetDrag(selectedIds, world);
+    capture(event);
+    return;
   }
 
   // The armed shape tool owns the canvas: a press starts a draw, and the release
@@ -166,7 +182,14 @@ export function pointerDown(
       const under = pick(widgets, world, isCardOfKanban);
       const empty = !under || under.id === hit.frame.id;
       if (empty) {
-        if (fingerPans) return startPan();
+        if (fingerPans) {
+          // The finger that lands on a chosen cell stretches the range; on any other cell it
+          // moves the board, as it does everywhere (ADR-364 §3, amends ADR-360).
+          if (!current || !inCellRange(hit.frame, current, hit.cell)) return startPan();
+          dragRef.current = { mode: "cellRange", before: current };
+          capture(event);
+          return;
+        }
         event.preventDefault();
         const anchor =
           event.shiftKey && current?.frameId === hit.frame.id
@@ -489,25 +512,4 @@ export function pointerDown(
   marqueeRef.current = { x: world.x, y: world.y, width: 0, height: 0 };
   setMarquee(marqueeRef.current);
   capture(event);
-}
-
-
-/** The table cell under a world point, or null when the point is not over a table. */
-function tableCellAtPoint(
-  world: { x: number; y: number },
-  widgets: Parameters<typeof pick>[0],
-): { frame: (typeof widgets)[number]; cell: { rowId: string; columnId: string } | null } | null {
-  for (const frame of [...widgets].reverse()) {
-    if (frame.type !== "frame" || frame.layout?.kind !== "table") continue;
-    if (frame.layout.active === false) continue;
-    const grid = layoutTable(frame, widgets);
-    if (!grid) continue;
-    const hit = tableHitAt(grid, world);
-    if (!hit) continue;
-    if (hit.kind === "cell") {
-      return { frame, cell: { rowId: hit.rowId, columnId: hit.columnId } };
-    }
-    return { frame, cell: null };
-  }
-  return null;
 }

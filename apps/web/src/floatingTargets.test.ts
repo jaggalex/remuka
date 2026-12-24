@@ -210,7 +210,7 @@ describe("the arrange bar", () => {
     ]);
   });
 
-  it("needs two units: one object or one group is not arrangeable", () => {
+  it("needs two units: one object has no bar, and one group has it without Align", () => {
     const single = [note("a", 0, 0)];
     expect(
       arrangeBarTarget({ selectedIds: ["a"], frame, resolve: resolveWith(single) }),
@@ -223,7 +223,24 @@ describe("the arrange bar", () => {
         frame,
         resolve: resolveWith(grouped),
       }),
-    ).toBeNull();
+    ).toMatchObject({ units: 1, canArrange: false });
+  });
+
+  it("sees the objects chosen inside a section, and one thing when the section is chosen too", () => {
+    const section = note("f", 0, 0, { type: "frame", width: 700, height: 500 });
+    const inside = [note("a", -100, 0, { parentId: "f" }), note("b", 100, 0, { parentId: "f" })];
+    const all = [section, ...inside, note("c", 500, 0)];
+    const bar = (ids: string[]) => arrangeBarTarget({ selectedIds: ids, frame, resolve: resolveWith(all) });
+    expect(bar(["a", "b"])).toMatchObject({ units: 2, canArrange: true });
+    expect(bar(["f", "a", "b"])).toBeNull();
+    expect(bar(["f", "a", "c"])).toMatchObject({ units: 2 });
+  });
+
+  it("keeps the bar for objects a table cell places, without Align", () => {
+    const cell = { rowId: "r", columnId: "c" };
+    const inCells = [note("a", -100, 0, { parentId: "f", cell }), note("b", 100, 0, { parentId: "f", cell })];
+    expect(arrangeBarTarget({ selectedIds: ["a", "b"], frame, resolve: resolveWith(inCells) }))
+      .toMatchObject({ units: 0, canArrange: false, objects: 2 });
   });
 
   it("counts a group as one unit next to a loose note", () => {

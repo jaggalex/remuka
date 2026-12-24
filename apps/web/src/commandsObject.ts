@@ -37,6 +37,7 @@ import { isEditable } from "./editable";
 import type { TranslationKey } from "./i18n";
 import { openSectionLayout } from "./sectionLayoutStore";
 import { setSectionView } from "./sectionView";
+import { SELECTION_COMMANDS } from "./commandsSelection";
 import { TEXT_STYLE_COMMANDS } from "./commandsTextStyle";
 
 /**
@@ -697,5 +698,6 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   ...TEXT_STYLE_COMMANDS,
+  ...SELECTION_COMMANDS,
 ];
 

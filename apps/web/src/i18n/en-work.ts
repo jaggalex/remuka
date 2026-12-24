@@ -465,5 +465,9 @@ export const enWork = {
   "comments.tabResolved": "Resolved · {count}",
   "comments.about": "on “{anchor}”",
   "comments.replyHint": "Reply… @ to mention",
+  "select.many": "Select several",
+  "select.manyBar": "Selecting several objects",
+  "select.done": "Done",
+  "menu.wholeKanban": "Whole kanban…",
 };
 

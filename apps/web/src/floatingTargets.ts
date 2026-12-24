@@ -15,6 +15,7 @@ import {
   type Camera,
 } from "@remo/canvas";
 import {
+  carriedBySelection,
   inkFor,
   hasBackSide,
   isRotatable,
@@ -37,6 +38,7 @@ import type { NoteDirection } from "@remo/doc";
 import { GATHERABLE_TYPES } from "@remo/doc";
 import type { BoardSettings } from "./settings";
 import type { ImageBarTarget } from "./object-panel/ImagePanel";
+import type { MoreBarTarget } from "./object-panel/MoreBar";
 import { BAR_GAP, BAR_ROOM, COMPACT_BAR_ROOM, HANDLE_GAP, barTop } from "./canvasGeometry";
 import { frameCorners, rotationFrame, rotationHandle, ROTATE_HIT_RADIUS } from "./rotationGeometry";
 import { DEFAULT_FILL } from "./objectDefaults";
@@ -363,14 +365,22 @@ export function arrangeBarTarget(args: {
   if (selected.length < 2) return null;
 
   const units = new Set<string>();
+  const ids = new Set(selectedIds);
+  /** What the bar is about, an object in a table cell included: the cell places it. */
+  const things = new Set<string>();
   for (const widget of selected) {
     if (widget.type === "card" || widget.type === "connector") continue;
-    if (widget.parentId) continue;
-    units.add(widget.groupId ?? widget.id);
+    // Only what its own chosen section carries is not a thing of its own (ADR-364 §7).
+    if (carriedBySelection(widget, ids, resolve)) continue;
+    const unit = widget.groupId ?? widget.id;
+    things.add(unit);
+    if (!widget.cell) units.add(unit);
   }
   const allConnectors = selected.every((widget) => widget.type === "connector");
-  // A group alone has nothing to arrange; a pair of lines has a shared colour.
-  if (units.size < 2 && !allConnectors) return null;
+  // One group has nothing to arrange, but Ungroup is on this bar; a pair of lines has a
+  // shared colour.
+  const wholeGroup = selected.every((widget) => widget.groupId && widget.groupId === selected[0]!.groupId);
+  if (things.size < 2 && !wholeGroup && !allConnectors) return null;
 
   const boxes = selected.map((widget) => rotatedBounds(widget));
   const box = unionBox(boxes);
@@ -525,6 +535,60 @@ export function connectorBarTarget(args: {
     textColor: widget.style?.textColor,
     ink: inkFor(palette.paper, widget.style?.textColor).color,
   };
+}
+
+/** `⋯`, «Select several» and a sticker's other side, 44 px each on a finger's screen. */
+const MORE_BAR_WIDTH = 156;
+
+/** The bar of a selection that has none of its own: beside the whole selection (ADR-364 §2). */
+export function moreBarTarget(args: {
+  selectedIds: readonly string[];
+  frame: Frame;
+  settings: BoardSettings;
+  resolve: (id: string) => Widget | undefined;
+  /** Bars and strips that already stand over the board. */
+  taken?: readonly ScreenArea[];
+}): MoreBarTarget | null {
+  const { selectedIds, frame, settings, resolve } = args;
+  const selected = selectedIds.map(resolve).filter((widget): widget is Widget => Boolean(widget));
+  const sole = selected.length === 1 ? selected[0]! : undefined;
+  const boxes = selected.flatMap((widget) => {
+    if (widget.type !== "connector") return [rotatedBounds(widget)];
+    const path = connectorPath(widget, resolve, {
+      max: settings.connectors.stubMax,
+      ratio: settings.connectors.stubRatio,
+    });
+    return path ? [boundsOfPoints(pathPolyline(path))] : [];
+  });
+  const box = unionBox(boxes);
+  if (!box) return null;
+  const { camera, viewport } = frame;
+  const top = (box.y - camera.y) * camera.zoom + viewport.height / 2;
+  const left = compactBarLeft(
+    (box.x + box.width / 2 - camera.x) * camera.zoom + viewport.width / 2, viewport.width, MORE_BAR_WIDTH,
+  );
+  const points = sole?.type === "card" ? 16 : 0;
+  const areas = selected.length === 1
+    ? selectionControlAreas(selected[0]!, frame, false)
+    : selectionHandleTargets(selected, frame).map(({ centre, radius }) => squareAround(centre, radius));
+  return {
+    id: selectedIds.join(" "),
+    peek: Boolean(sole && sole.type === "sticky_note" && hasBackSide(sole)),
+    placement: {
+      left,
+      // A card has no handles to clear, but its connector points stand on its edges.
+      top: clearBarTop({ top: top - points, height: box.height * camera.zoom + 2 * points }, [...areas, ...(args.taken ?? [])],
+        viewport, { left, width: MORE_BAR_WIDTH }, OBJECT_BAR_HEIGHT, COMPACT_BAR_ROOM),
+    },
+  };
+}
+
+function boundsOfPoints(points: readonly { x: number; y: number }[]) {
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
 /** Image toolbar width in images.css, clamped to the available canvas on narrow screens. */

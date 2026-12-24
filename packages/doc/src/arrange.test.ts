@@ -106,6 +106,28 @@ describe("aligning a selection", () => {
     expect(board.widgets.get("inside")!.x).toBe(550);
   });
 
+  it("lines up objects chosen inside a section, and leaves a table cell's objects alone", () => {
+    const frame = { ...note("f", 0, 0, 800, 600), type: "frame" as const };
+    const board = boardWith(
+      frame,
+      note("a", -100, 0, 100, 100, { parentId: "f" }),
+      note("b", 100, 40, 100, 100, { parentId: "f" }),
+    );
+    alignWidgets(board, ["a", "b"], "top");
+    expect(board.widgets.get("b")!.y).toBe(0);
+    expect(board.widgets.get("b")!.parentId).toBe("f");
+
+    const cell = { rowId: "r", columnId: "c" };
+    const table = boardWith(
+      frame,
+      note("a", -100, 0, 100, 100, { parentId: "f" }),
+      note("b", 100, 40, 100, 100, { parentId: "f" }),
+    );
+    for (const id of ["a", "b"]) table.widgets.set(id, { ...table.widgets.get(id)!, cell });
+    alignWidgets(table, ["a", "b"], "top");
+    expect(table.widgets.get("b")!.y).toBe(40);
+  });
+
   it("does nothing with a single object or with connectors only", () => {
     const board = boardWith(note("a", 100, 0), note("b", 300, 0));
     const before = board.widgets.get("a")!.x;

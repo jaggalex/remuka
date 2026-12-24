@@ -34,4 +34,5 @@ export const enFlip = {
   "quiz.previous": "Previous card",
   "quiz.answerShown": "Answer shown",
   "quiz.empty": "No two-sided sticky notes in this section — nothing to quiz",
+  "sticky.peek": "Flip just for me",
 };
