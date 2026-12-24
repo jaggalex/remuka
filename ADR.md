@@ -13463,6 +13463,8 @@ guests: the invitation lives in the same awareness that they must not see.
 4. **An invitation is remembered per open room, not per connection,** so that a guest keeps
    following when the host reloads or the guest's own connection drops, and an answer given after
    the 30 seconds still works. A stop ends it. Nothing is stored.
+   The same guest gets no list of people over HTTP: `/boards/:id/people` answered every
+   signed-in reader, a guest of the link included, and refuses the guest now (amends ADR-106).
 5. **Changing sides closes the socket.** An invited viewer whose invitation is withdrawn while the
    link stays on keeps the role and the capabilities; the connection is refreshed all the same,
    because the audience has changed.
