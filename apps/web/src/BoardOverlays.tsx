@@ -267,8 +267,8 @@ export function CanvasChrome({
 }: {
   follow: FollowState;
   dispatchFollow: (event: FollowEvent) => void;
-  followInvite: { from: string; name?: string } | null;
-  onAcceptFollow: (invite: { from: string; name?: string }) => void;
+  followInvite: { from: string; name?: string; at: number } | null;
+  onAcceptFollow: (invite: { from: string; name?: string; at: number }) => void;
   onDismissFollow: () => void;
   notice: BoardNotice | null;
   pendingDelete: string[] | null;

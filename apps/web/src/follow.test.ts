@@ -7,6 +7,7 @@ import {
   NO_FOLLOW,
   pendingInvite,
   remoteCamera,
+  stoppedByTarget,
 } from "./follow";
 
 const peer = (name: string, over: Partial<Presence> = {}): Presence => ({
@@ -66,6 +67,21 @@ describe("follow state (ADR-076, ADR-151)", () => {
         { type: "targetLeft" },
       ),
     ).toEqual(NO_FOLLOW);
+  });
+
+  it("ignores a stop that was sent before this follow began", () => {
+    const from = (since: number) =>
+      followReducer(NO_FOLLOW, { type: "follow", target: "a", label: "Alex", since });
+    const host = (stopFollowersAt: number | null) => peer("Alex", { sessionKey: "a", stopFollowersAt });
+    expect(stoppedByTarget(host(100), from(100))).toBe(false);
+    expect(stoppedByTarget(host(100), from(150))).toBe(false);
+    // An invitation answered after the host has already let everyone go.
+    expect(stoppedByTarget(host(200), from(150))).toBe(true);
+    expect(stoppedByTarget(host(1), from(0))).toBe(true);
+    expect(stoppedByTarget(host(null), from(0))).toBe(false);
+    expect(stoppedByTarget(undefined, from(0))).toBe(false);
+    // A pause does not forget when the follow began.
+    expect(followReducer(from(150), { type: "localMove" }).since).toBe(150);
   });
 
   it("mirrors the camera of the exact session, even when two share a name", () => {

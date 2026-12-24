@@ -10,6 +10,7 @@ import {
   NO_FOLLOW,
   pendingInvite,
   remoteCamera,
+  stoppedByTarget,
 } from "./follow";
 
 /**
@@ -46,7 +47,6 @@ export function useFollowAttention({
     name?: string;
     at: number;
   } | null>(null);
-  const seenStop = useRef(0);
   const seenInvite = useRef(0);
   const appliedCamera = useRef("");
   const followTarget = useRef(follow.target);
@@ -102,14 +102,10 @@ export function useFollowAttention({
 
   // The followed person can stop the people following them.
   useEffect(() => {
-    const stopAt = targetPeer?.stopFollowersAt ?? 0;
-    if (!stopAt || stopAt === seenStop.current) return;
-    seenStop.current = stopAt;
-    if (follow.target) {
-      dispatchFollow({ type: "stoppedByTarget" });
-      setNotice(t("follow.stoppedByThem", { name: follow.targetLabel ?? follow.target }));
-    }
-  }, [targetPeer?.stopFollowersAt, follow.target, follow.targetLabel, t]);
+    if (!follow.target || !stoppedByTarget(targetPeer, follow)) return;
+    dispatchFollow({ type: "stoppedByTarget" });
+    setNotice(t("follow.stoppedByThem", { name: follow.targetLabel ?? follow.target }));
+  }, [targetPeer?.stopFollowersAt, follow, t]);
 
   // A follow cannot outlive the person it mirrors: their awareness entry is gone.
   useEffect(() => {
@@ -128,7 +124,7 @@ export function useFollowAttention({
     seenInvite.current = invite.at;
     const label = invite.name ?? invite.from;
     if (autoFollow(allowBringEveryone)) {
-      dispatchFollow({ type: "follow", target: invite.from, label });
+      dispatchFollow({ type: "follow", target: invite.from, label, since: invite.at });
       setNotice(t("follow.autoFollowed", { name: label }));
     } else {
       setFollowInvite(invite);
@@ -144,13 +140,14 @@ export function useFollowAttention({
 
   const toggleFollow = useCallback(
     (target: string, label: string) => {
+      const since = presence.find((peer) => peer.sessionKey === target)?.stopFollowersAt ?? 0;
       dispatchFollow(
         follow.target === target
           ? { type: "unfollow" }
-          : { type: "follow", target, label },
+          : { type: "follow", target, label, since },
       );
     },
-    [follow.target],
+    [follow.target, presence],
   );
 
   // The server refuses both from a guest as well; hiding the buttons is not a control.

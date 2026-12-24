@@ -285,6 +285,50 @@ test("a guest keeps a host who reloads, is told when they leave, and follows the
   }
 });
 
+test("an old stop does not end a follow that starts after it (UX-168)", async ({ browser, baseURL }) => {
+  const room = await openRoom(browser, baseURL!, PC);
+  try {
+    const { owner, editor } = room;
+    const { page: guest } = await room.guest("Глеб");
+    const accept = (page: Page) => invitation(page).getByRole("button", { name: "Следовать" }).click();
+
+    // The guest follows and is let go; the editor has only seen the invitation.
+    await callEveryone(owner);
+    await accept(guest);
+    await expect(pill(guest)).toBeVisible();
+    await invitation(editor).getByRole("button", { name: "Остаться" }).click();
+    await stopEveryone(owner);
+    await expect(pill(guest)).toHaveCount(0);
+
+    // By hand: the first attempt works, and a new stop still ends it.
+    await editor.getByRole("button", { name: "В комнате: 3" }).click();
+    await editor.getByRole("button", { name: "Следовать за Ольга" }).click();
+    await zoomIn(owner);
+    await samePlace(editor, owner);
+    await expect(pill(editor)).toContainText("Вы следуете за Ольга");
+    await stopEveryone(owner);
+    await expect(pill(editor)).toHaveCount(0);
+
+    // By a new invitation, in a tab that has never followed anybody.
+    await openAs(editor, room.slug);
+    await callEveryone(owner);
+    await accept(editor);
+    await zoomIn(owner);
+    await samePlace(editor, owner);
+    await expect(pill(editor)).toContainText("Вы следуете за Ольга");
+
+    // An invitation answered after the host has let everyone go is over.
+    await expect(invitation(guest)).toBeVisible();
+    await stopEveryone(owner);
+    await expect(pill(editor)).toHaveCount(0);
+    await accept(guest);
+    await expect(guest.locator(".canvas-notice")).toHaveText("Ольга: следование остановлено.");
+    await expect(pill(guest)).toHaveCount(0);
+  } finally {
+    await room.close();
+  }
+});
+
 test("a following guest is taken along by a show, and still sees no people", async ({ browser, baseURL }) => {
   const room = await openRoom(browser, baseURL!, PC);
   try {
