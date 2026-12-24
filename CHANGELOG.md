@@ -13,7 +13,9 @@ ordinary undo steps; several files added at once are one, and ⌘Z during an upl
 The delete window no longer calls an undoable deletion final. Deleting a comment says that it is
 final, and ⌘Z right after it answers with a notice instead of taking back a canvas edit.
 «Replace room…» opens the template list and names the chosen template in the confirmation.
-A `?template=` address no longer adds its template to a room that already has content.
+A `?template=` address waits for the first connection attempt, so it no longer adds its
+template to a room that is still loading. Another person's edit of a picture is kept, however
+soon after the upload it is made.
 
 **Shift+F10 opens the selection's menu; every menu comes from `menus.json` (T322 C3–C4).**
 With objects selected, Shift+F10 or the Menu key opens their menu under the bar's `⋯` (in the

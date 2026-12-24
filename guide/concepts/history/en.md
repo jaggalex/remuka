@@ -13,7 +13,7 @@ They are easy to confuse, so what matters is exactly what each one promises.
 
 The undo history is a stack of edits of the current tab. It is not shared: two people can undo their changes independently. After a reload the stack starts again, so undo is a tool for "right now", not a way to roll back a day.
 
-Deleting an object together with the connectors that led to it is one edit: undo returns both the object and the connectors. Uploading and replacing a picture are ordinary steps too: undo removes the picture or brings back the previous file.
+Deleting an object together with the connectors that led to it is one edit: undo returns both the object and the connectors. Uploading and replacing a picture are ordinary steps too: undo removes the picture or brings back the previous file. If another person has already moved or locked the picture, their edit stays.
 
 Undo does not bring back two things: a deleted comment, and the content of a room replaced with a template. The confirmation says so before the action.
 

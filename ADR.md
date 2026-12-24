@@ -13340,16 +13340,21 @@ everything with a template that nobody had chosen: the last one added, or the ka
 **Decision.**
 1. **A confirmation says what ⌘Z will do.** Deleting objects and connectors names ⌘Z.
    Deleting a comment, replacing the room and importing a backup say that they are final.
-2. **A picture is an ordinary step of its author's history.** When the server's write for
-   this person's upload arrives, the client puts the object back to what it was outside the
-   history and sets it again as a local edit (`adoptServerWrite`). Undo, redo and other
-   people's later edits then follow the rules of any other object. The server command, its
-   permission check, its audit and the protocol do not change. A picture that somebody else
-   has already changed is not adopted.
+2. **A picture is an ordinary step of its author's history, and making it one writes
+   nothing.** When the server's write for this person's upload arrives, the client adds a
+   step to the Yjs undo stack that names the item the server inserted and the item it
+   replaced (`adoptServerWrite`). The document does not change, so other people see one
+   change and their edits have nothing to conflict with. ⌘Z then follows the rules of any
+   object: an edit another person made to the picture stands. `packages/doc/src/serverStep.ts`
+   is the only file that relies on Yjs internals, and its test names the Yjs version.
+   No step is made when somebody has already changed or removed the picture, or when it is
+   replaced with the file it already had. The upload answers with one more field,
+   `objectId`; the command, its permission check and its audit do not change.
 3. **One gesture is one step, however many files it carries.** While files are on their way
    ⌘Z stops them and removes what has landed; an edit made after the drop is undone first.
    A request whose bytes are already out is left to finish and its picture is taken away on
-   arrival. The × of a placeholder follows the same rule.
+   arrival, unless somebody has already changed it. The × of a placeholder follows the same
+   rule. If a written picture does not show up within 15 seconds, ⌘Z stops answering for it.
 4. **Deleting a comment stays final (ADR-105), but ⌘Z answers for it.** The deletion takes
    one place in the order of steps. ⌘Z there changes nothing and says why; the next press is
    the canvas again. The place appears with the click and leaves if the server refuses.
@@ -13360,11 +13365,18 @@ everything with a template that nobody had chosen: the last one added, or the ka
    in the search, opens the template list; the window repeats the name, says that it is final
    and points at the backup when the person can take one. Nothing is remembered between
    replacements. Replacing stays outside undo (ADR-019).
-7. **A `?template=` address fills only an empty room.** «Disconnected» counts as «no server»
-   only after a connection was attempted; the page used to start in that state and add the
-   template to a room that had not loaded yet.
+7. **A `?template=` address waits for the first connection attempt.** «Disconnected» counts
+   as «no server» only after a connection was attempted; the page used to start in that state
+   and add the template to a room that had not loaded yet. The address still adds the template
+   when that first attempt fails: the tab then treats the room as empty, and if it is not,
+   the template joins its content once the connection is back. Nothing is removed.
 
-**Consequences.** An uploaded picture produces two more document updates. A person whose
+**Consequences.** An uploaded picture stays one document update. An upgrade of Yjs fails
+`serverStep.test.ts` until its undo internals are read again. Stopping a replacement whose
+bytes were already out writes the previous file back, like any ⌘Z; an edit of the same
+picture made elsewhere at that very moment competes with it, as two simultaneous edits of
+one object always do. If another person deletes a replaced picture, its author's ⌘Z of the
+replacement brings the previous one back, as it does for an edited note. A person whose
 picture was removed by undo keeps the file until the daily collector takes it, 30 days
 later, so redo finds it; the storage quota is freed then, the room's picture count at once.
 Leaving the page right after stopping an upload whose bytes were already out can leave the

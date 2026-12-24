@@ -179,7 +179,7 @@ interface ImageProps {
 
 | Метод и путь | Что делает |
 |---|---|
-| `POST /boards/:boardId/files` | `multipart/form-data`, поле `file`; необязательное поле `replace` — id объекта, чей файл заменяется: тогда вместо создания объекта выполняется команда `board.image.replace`. Право: `board.edit`. Ответ `201 { file: { id, width, height, dominantColor, variants } }` |
+| `POST /boards/:boardId/files` | `multipart/form-data`, поле `file`; необязательное поле `replace` — id объекта, чей файл заменяется: тогда вместо создания объекта выполняется команда `board.image.replace`. Право: `board.edit`. Ответ `201 { file: { id, width, height, dominantColor, variants }, objectId }`, где `objectId` — созданный или изменённый объект |
 | `GET /files/:fileId/:variant` | `variant` ∈ `w256`, `w1024`, `w2048`. Право: просмотр комнаты, к которой относится объект (см. §4.3). Отдаёт WebP |
 | `GET /files/:fileId/original` | скачивание оригинала как вложения. Право: `board.export` |
 | `POST /boards/:boardId/files/:fileId/copy` | копия файла в организацию этой комнаты: вставка из комнаты другой организации и копия комнаты между организациями. Нужен доступ к обеим |

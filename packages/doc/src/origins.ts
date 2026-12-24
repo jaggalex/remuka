@@ -8,5 +8,5 @@
 export const LOCAL_ORIGIN = "local-ui";
 /** Bulk import is not a user gesture, so it stays out of the undo stack. */
 export const IMPORT_ORIGIN = "import";
-/** Setting the ground for a server write that becomes this person's step (ADR-361). */
+/** Taking back a server write that this person cancelled; not a step of its own (ADR-361). */
 export const SERVER_STEP_ORIGIN = "server-step";

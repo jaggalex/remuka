@@ -238,6 +238,138 @@ test("uploading and replacing a picture are ordinary steps of undo, for both peo
   await second.context().close();
 });
 
+/** Hold everything this page's room socket carries, both ways, by `delay.ms`. */
+async function slowSocket(page: Page) {
+  const delay = { ms: 0 };
+  await page.routeWebSocket((url) => !url.search.includes("token=") && url.pathname !== "/", (socket) => {
+    const server = socket.connectToServer();
+    const later = (send: (message: string | Buffer) => void) => {
+      let queue = Promise.resolve();
+      return (message: string | Buffer) => {
+        const due = Date.now() + delay.ms;
+        queue = queue.then(() => new Promise<void>((done) => { setTimeout(done, Math.max(0, due - Date.now())); }))
+          .then(() => send(message)).catch(() => {});
+      };
+    };
+    socket.onMessage(later((message) => server.send(message)));
+    server.onMessage(later((message) => socket.send(message)));
+  });
+  await page.reload();
+  await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+  return delay;
+}
+
+/** Every file the only picture of the room has shown, in order; null while there is none. */
+const watchFiles = (page: Page) => page.evaluate(() => {
+  const seen: Array<string | null> = [];
+  Object.assign(window, { __files: seen });
+  const { port1, port2 } = new MessageChannel();
+  const look = () => {
+    const file = (window as unknown as Probe).__remo.widgets.find((widget) => widget.type === "image")?.fileId ?? null;
+    if (seen.length === 0 || seen.at(-1) !== file) seen.push(file);
+    port2.postMessage(0);
+  };
+  port1.onmessage = look;
+  look();
+});
+const shownFiles = (page: Page) => page.evaluate(() => (window as unknown as { __files: Array<string | null> }).__files);
+
+const peerEdits = {
+  move: async (page: Page) => {
+    const [x, y] = await centreOf(page, "image");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 90, y + 60, { steps: 3 });
+    await page.mouse.up();
+  },
+  delete: async (page: Page) => {
+    await page.mouse.click(...(await centreOf(page, "image")));
+    await page.keyboard.press("Delete");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  },
+  lock: async (page: Page) => {
+    await page.mouse.click(...(await centreOf(page, "image")));
+    await page.keyboard.press("ControlOrMeta+Shift+l");
+  },
+};
+/** Has the edit held on this page? */
+const peerEditHeld = {
+  move: async (page: Page) => (await widgets(page)).find((widget) => widget.type === "image")?.x !== 0,
+  delete: async (page: Page) => (await images(page)).length === 0,
+  lock: async (page: Page) => {
+    await clickEmpty(page);
+    await page.mouse.click(...(await centreOf(page, "image")), { button: "right" });
+    const unlock = page.getByRole("menuitem", { name: /^Unlock/ });
+    const held = await unlock.waitFor({ timeout: 3000 }).then(() => true, () => false);
+    await page.keyboard.press("Escape");
+    return held;
+  },
+};
+
+for (const kind of ["upload", "replacement", "stopped upload"] as const) {
+  for (const act of ["move", "delete", "lock"] as const) {
+    test(`a peer sees one ${kind} once, and their ${act} right after it holds`, async ({ page, browser }) => {
+      const account = await freshBoard(page, `undo-race-${act}`, { template: "empty" });
+      const delay = await slowSocket(page);
+      const second = await secondEditor(page, browser, account);
+      if (kind === "replacement") {
+        await choose(page, imageTool(page), [["one.png", await makePng(page, 320, 200)]]);
+        await expect.poll(() => images(second), { timeout: 20_000 }).toHaveLength(1);
+        await expect.poll(() => images(page)).toHaveLength(1);
+        await expect(page.locator(".image-slot")).toHaveCount(0);
+      }
+      const before = (await images(second))[0]?.fileId ?? null;
+      await watchFiles(second);
+      // The owner of the upload hears of its object, and is heard, more than half a second late.
+      delay.ms = 600;
+      if (kind === "replacement") {
+        await page.mouse.click(...(await centreOf(page, "image")));
+        const bar = page.getByRole("toolbar", { name: "Image", exact: true });
+        await choose(page, bar.getByRole("button", { name: "Replace" }), [["two.png", await makePng(page, 320, 210)]]);
+      } else if (kind === "upload") {
+        await choose(page, imageTool(page), [["one.png", await makePng(page, 320, 200)]]);
+      } else {
+        // Small to send and long to process: the bytes are out when ⌘Z is pressed.
+        await choose(page, imageTool(page), [["slow.png", await makePng(page, 6000, 4000)]]);
+        await expect(page.locator(".image-slot")).toHaveCount(1);
+        await page.keyboard.press("ControlOrMeta+z");
+        await expect(page.locator(".image-slot")).toHaveCount(0);
+      }
+      await second.waitForFunction((before) => {
+        const file = (window as unknown as Probe).__remo.widgets.find((widget) => widget.type === "image")?.fileId;
+        return file && file !== before;
+      }, before, { timeout: 20_000, polling: 20 });
+      const after = (await images(second))[0]!.fileId;
+      await peerEdits[act](second);
+
+      await page.waitForTimeout(3000);
+      expect(await shownFiles(second)).toEqual(act === "delete" ? [before, after, null] : [before, after]);
+      expect(await peerEditHeld[act](second)).toBe(true);
+      expect(await peerEditHeld[act](page)).toBe(true);
+      await second.context().close();
+    });
+  }
+}
+
+test("replacing a picture with the same file leaves no empty step", async ({ page }) => {
+  await freshBoard(page, "undo-same-file", { template: "empty" });
+  await typeSticky(page, "Before");
+  await clickEmpty(page);
+  const same = await makePng(page, 320, 200);
+  await choose(page, imageTool(page), [["one.png", same]]);
+  await expect.poll(() => images(page), { timeout: 20_000 }).toHaveLength(1);
+  await expect(page.locator(".image-slot")).toHaveCount(0);
+  await page.mouse.click(...(await centreOf(page, "image")));
+  const answered = page.waitForResponse((response) => /\/api\/boards\/[^/]+\/files$/.test(response.url()));
+  const bar = page.getByRole("toolbar", { name: "Image", exact: true });
+  await choose(page, bar.getByRole("button", { name: "Replace" }), [["one.png", same]]);
+  expect((await answered).status()).toBe(201);
+  await clickEmpty(page);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => images(page)).toEqual([]);
+  expect(await texts(page)).toEqual(["Before"]);
+});
+
 test("one drop of several files is one step", async ({ page }) => {
   await freshBoard(page, "undo-batch", { template: "empty" });
   await typeSticky(page, "Before");

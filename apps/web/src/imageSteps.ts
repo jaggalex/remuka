@@ -1,5 +1,6 @@
-import { adoptServerWrite, dropServerWrite, type BoardDocument } from "@remo/doc";
-import type { Widget } from "@remo/model";
+import {
+  adoptServerWrite, changesNothing, dropServerWrite, hasArrived, hasEffect, passServerWrite, readServerWrite, type BoardDocument, type ServerWrite,
+} from "@remo/doc";
 import { canEditNow } from "./accessSnapshot";
 import { ImageUploadError, uploadImage, type UploadedFile, type UploadOptions } from "./apiFiles";
 import { recordOnce } from "./outsideHistory";
@@ -20,6 +21,9 @@ export interface ImageGesture {
   close(): void;
 }
 
+/** How long ⌘Z answers for a picture the server has written and this tab has not seen. */
+const ARRIVAL_MS = 15_000;
+
 export function imageGesture(board: BoardDocument, onUndo?: () => void): ImageGesture {
   let cancelled = false;
   let closed = false;
@@ -27,14 +31,16 @@ export function imageGesture(board: BoardDocument, onUndo?: () => void): ImageGe
   /** One entry per file on its way; calling it says "not wanted any more". */
   const stops = new Set<() => void>();
 
-  const step = recordOnce(board, () => {
+  const outside = recordOnce(board, () => {
     cancelled = true;
     for (const stop of [...stops]) stop();
     onUndo?.();
-    if (landed && canEditNow() && board.undo.undoStack.at(-1) === landed) board.undoOnce();
+    // Pictures that others have all changed since are not taken back, and the press must
+    // not fall through to an older edit: it has already stopped the rest of the gesture.
+    if (landed && canEditNow() && board.undo.undoStack.at(-1) === landed && hasEffect(board, landed)) board.undoOnce();
   });
   const settle = () => {
-    if (closed && stops.size === 0) step.drop();
+    if (closed && stops.size === 0) outside.drop();
   };
 
   return {
@@ -70,16 +76,24 @@ export function imageGesture(board: BoardDocument, onUndo?: () => void): ImageGe
           },
         }).then((file) => {
           options.signal?.removeEventListener("abort", stop);
-          arrival.whenHere(file.id, ({ id, before, written }) => {
-            // Somebody has already changed the picture: it is theirs as well now, and a
-            // step that removes it would take their edit with it.
-            if (board.widgets.get(id) === written && canEditNow()) {
-              if (unwanted) dropServerWrite(board, id, before);
+          // The object follows the answer within a round trip. Without it — the write lost to
+          // a simultaneous edit, or the tab is offline — ⌘Z must not stay taken for nothing.
+          const late = setTimeout(release, ARRIVAL_MS);
+          arrival.whenHere(file, (write) => {
+            // No write to claim: somebody has already changed or removed the picture. A step
+            // would take their edit back, or do nothing.
+            if (write && canEditNow()) {
+              if (changesNothing(write)) passServerWrite(board, write);
+              else if (unwanted) dropServerWrite(board, write);
               else {
-                landed = adoptServerWrite(board, id, before, landed);
-                step.advance();
+                const step = adoptServerWrite(board, write, landed);
+                if (step) {
+                  landed = step;
+                  outside.advance();
+                }
               }
             }
+            clearTimeout(late);
             arrival.stop();
             release();
           });
@@ -98,49 +112,55 @@ export function imageGesture(board: BoardDocument, onUndo?: () => void): ImageGe
   };
 }
 
-interface Arrival {
-  id: string;
-  /** What stood under this id before the server wrote, or null for a new picture. */
-  before: Widget | null;
-  written: Widget;
-}
-
 /**
- * Notice the server's own write for this upload, by the place and the file it carries.
+ * Notice the server's own write for this upload.
  *
- * It may come before or after the HTTP answer that names the file, so everything that fits
- * the place is kept from the start and the answer picks one.
+ * It may come before or after the HTTP answer that names the object, so every picture that
+ * arrives is kept from the start and the answer picks one. The wait also ends, with null,
+ * when the room shows that the write is here but there is nothing to claim: the object came
+ * already changed or removed, or its file is the one it had.
  */
-function watchArrival(board: BoardDocument, { at, replaceWidgetId }: UploadOptions) {
-  const seen = new Map<string, Arrival>();
-  let waiting: { fileId: string; run: (arrival: Arrival) => void } | null = null;
-  type MapEvent = { changes: { keys: Map<string, { action: string; oldValue: unknown }> } };
-  const observe = (event: MapEvent) => {
-    event.changes.keys.forEach((change, id) => {
-      const written = board.widgets.get(id);
-      if (written?.type !== "image" || !written.fileId) return;
-      if (replaceWidgetId) {
-        const before = change.oldValue as Widget | undefined;
-        if (id !== replaceWidgetId || !before || before.fileId === written.fileId) return;
-        seen.set(written.fileId, { id, before, written });
-      } else if (change.action === "add" && written.x === at.x && written.y === at.y) {
-        seen.set(written.fileId, { id, before: null, written });
-      }
-    });
-    const arrival = waiting && seen.get(waiting.fileId);
-    if (!waiting || !arrival) return;
-    const { run } = waiting;
+function watchArrival(board: BoardDocument, { replaceWidgetId }: UploadOptions) {
+  const seen: ServerWrite[] = [];
+  const fileOf = (id: string) => board.widgets.get(id)?.fileId ?? null;
+  const fileBefore = replaceWidgetId ? fileOf(replaceWidgetId) : null;
+  let waiting: { file: UploadedFile; run: (write: ServerWrite | null) => void } | null = null;
+
+  /** The write, null when there will be none, undefined while it is still on its way. */
+  const outcome = (file: UploadedFile): ServerWrite | null | undefined => {
+    const id = replaceWidgetId ?? file.objectId;
+    if (!id) return null;
+    const mine = seen.filter((entry) => entry.id === id && entry.value.fileId === file.id);
+    if (file.id === fileBefore) {
+      // The same file again. Only a write that changed nothing is surely the server's.
+      return mine.find(changesNothing) ?? (mine.length > 0 ? null : undefined);
+    }
+    const write = mine.find((entry) => entry.before?.fileId !== file.id);
+    if (write) return write;
+    if (replaceWidgetId) return fileOf(id) !== fileBefore ? null : undefined;
+    return hasArrived(board, id) ? null : undefined;
+  };
+  const observe: Parameters<typeof board.widgets.observe>[0] = (event) => {
+    for (const id of event.keysChanged) {
+      if (id === null || (replaceWidgetId && id !== replaceWidgetId)) continue;
+      const write = readServerWrite(board, event, id);
+      if (write?.value.type === "image" && Boolean(write.before) === Boolean(replaceWidgetId)) seen.push(write);
+    }
+    if (!waiting) return;
+    const { file, run } = waiting;
+    const write = outcome(file);
+    if (write === undefined) return;
     waiting = null;
     // A write from inside an observer would join the server's transaction.
-    queueMicrotask(() => run(arrival));
+    queueMicrotask(() => run(write));
   };
-  board.widgets.observe(observe as never);
+  board.widgets.observe(observe);
   return {
-    whenHere(fileId: string, run: (arrival: Arrival) => void) {
-      const arrival = seen.get(fileId);
-      if (arrival) run(arrival);
-      else waiting = { fileId, run };
+    whenHere(file: UploadedFile, run: (write: ServerWrite | null) => void) {
+      const write = outcome(file);
+      if (write === undefined) waiting = { file, run };
+      else run(write);
     },
-    stop: () => board.widgets.unobserve(observe as never),
+    stop: () => board.widgets.unobserve(observe),
   };
 }

@@ -3,10 +3,11 @@ import { BoardDocument, createSticky } from "@remo/doc";
 import type { Widget } from "@remo/model";
 import type { UploadOptions } from "./apiFiles";
 import { hasOutsideStep, recordOnce, replayOutside } from "./outsideHistory";
+import { remote } from "../../../packages/doc/src/__fixtures__/remote";
 
 /** Uploads and other steps beside the document, under one ⌘Z (ADR-361). */
 
-type Call = UploadOptions & { answer: (fileId: string) => void; fail: () => void };
+type Call = UploadOptions & { answer: (fileId: string, objectId?: string) => void; fail: () => void };
 const calls: Call[] = [];
 vi.mock("./accessSnapshot", () => ({ canEditNow: () => true }));
 vi.mock("./apiFiles", () => {
@@ -19,7 +20,7 @@ vi.mock("./apiFiles", () => {
       options.signal?.addEventListener("abort", () => reject(new ImageUploadError("cancelled")));
       calls.push({
         ...options,
-        answer: (id) => resolve({ id }),
+        answer: (id, objectId = options.replaceWidgetId ?? "pic") => resolve({ id, objectId }),
         fail: () => reject(new ImageUploadError("busy")),
       });
     }),
@@ -30,10 +31,10 @@ const { imageGesture } = await import("./imageSteps");
 const file = new File([new Uint8Array([1])], "a.png", { type: "image/png" });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const undo = (board: BoardDocument) => { if (!replayOutside(board, false)) board.undoOnce(); };
+const image = (id: string, fileId: string, x: number) =>
+  ({ id, type: "image", x, y: 0, width: 10, height: 10, fileId }) as Widget;
 const land = (board: BoardDocument, id: string, fileId: string, x: number) =>
-  board.doc.transact(() => {
-    board.widgets.set(id, { id, type: "image", x, y: 0, width: 10, height: 10, fileId } as Widget);
-  }, "server");
+  remote(board, (widgets) => widgets.set(id, image(id, fileId, x)));
 const ids = (board: BoardDocument) => board.snapshot().widgets.map((widget) => widget.id).sort();
 const at = (x: number) => ({ boardId: "r", file, at: { x, y: 0 } });
 
@@ -120,7 +121,7 @@ describe("imageGesture", () => {
     const gesture = imageGesture(board);
     const first = gesture.upload(at(5));
     land(board, "one", "f1", 5);
-    calls[0]!.answer("f1");
+    calls[0]!.answer("f1", "one");
     await first;
     const second = gesture.upload(at(50));
     undo(board);
@@ -158,7 +159,7 @@ describe("imageGesture", () => {
     land(board, "theirs", "f1", 700);
     land(board, "mine", "f1", 5);
     land(board, "mine", "f1", 30);
-    calls[0]!.answer("f1");
+    calls[0]!.answer("f1", "mine");
     await upload;
     expect(board.canUndo).toBe(false);
     expect(ids(board)).toEqual(["mine", "theirs"]);
@@ -178,6 +179,112 @@ describe("imageGesture", () => {
     board.redoOnce();
     expect(board.readWidget("pic")?.fileId).toBe("f2");
   });
+});
+
+describe("a picture that leaves nothing to claim", () => {
+  /** ⌘Z goes straight to the edit made before: no press is spent on nothing. */
+  const expectNoStep = async (board: BoardDocument, note: string) => {
+    await tick();
+    expect(hasOutsideStep(board, false)).toBe(false);
+    expect(ids(board)).toContain(note);
+    undo(board);
+    expect(ids(board)).not.toContain(note);
+  };
+  const start = (replaceWidgetId?: string) => {
+    const board = new BoardDocument();
+    if (replaceWidgetId) land(board, replaceWidgetId, "f1", 5);
+    const note = createSticky(board, "n", { x: 0, y: 0 });
+    const gesture = imageGesture(board);
+    const upload = gesture.upload({ ...at(5), replaceWidgetId });
+    gesture.close();
+    return { board, note, upload };
+  };
+
+  it("was replaced with the file it already had, and its own steps still work", async () => {
+    const board = new BoardDocument();
+    createSticky(board, "n", { x: 0, y: 0 });
+    const gesture = imageGesture(board);
+    const upload = gesture.upload(at(5));
+    gesture.close();
+    land(board, "pic", "f1", 5);
+    calls[0]!.answer("f1");
+    await upload;
+    const again = imageGesture(board);
+    const replacement = again.upload({ ...at(5), replaceWidgetId: "pic" });
+    again.close();
+    calls[1]!.answer("f1");
+    await replacement;
+    land(board, "pic", "f1", 5);
+    await tick();
+    undo(board);
+    expect(board.readWidget("pic")).toBeNull();
+    expect(ids(board)).toHaveLength(1);
+    board.redoOnce();
+    expect(board.readWidget("pic")?.fileId).toBe("f1");
+  });
+
+  it("was replaced with the file it already had, after another edit", async () => {
+    for (const objectFirst of [true, false]) {
+      calls.length = 0;
+      const { board, note, upload } = start("pic");
+      if (objectFirst) land(board, "pic", "f1", 5);
+      calls[0]!.answer("f1");
+      await upload;
+      if (!objectFirst) land(board, "pic", "f1", 5);
+      await expectNoStep(board, note);
+    }
+  });
+
+  for (const change of ["moved", "removed"] as const) {
+    for (const kind of ["created", "replaced"] as const) {
+      it(`was ${kind} and arrived already ${change} by somebody`, async () => {
+        for (const objectFirst of [true, false]) {
+          calls.length = 0;
+          const { board, note, upload } = start(kind === "replaced" ? "pic" : undefined);
+          const arrive = () => remote(board, (widgets) => {
+            widgets.set("pic", image("pic", "f2", 5));
+            if (change === "moved") widgets.set("pic", image("pic", "f2", 80));
+            else widgets.delete("pic");
+          });
+          if (objectFirst) arrive();
+          calls[0]!.answer("f2");
+          await upload;
+          if (!objectFirst) arrive();
+          await expectNoStep(board, note);
+          expect(board.readWidget("pic")?.x).toBe(change === "moved" ? 80 : undefined);
+        }
+      });
+    }
+  }
+
+  it("never showed up: ⌘Z is given back after a while", async () => {
+    vi.useFakeTimers();
+    try {
+      const { board, upload } = start();
+      calls[0]!.answer("f1");
+      await upload;
+      expect(hasOutsideStep(board, false)).toBe(true);
+      vi.advanceTimersByTime(15_000);
+      expect(hasOutsideStep(board, false)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it("does not reach past a drop whose landed picture somebody has moved", async () => {
+  const board = new BoardDocument();
+  const note = createSticky(board, "n", { x: 0, y: 0 });
+  const gesture = imageGesture(board);
+  const first = gesture.upload(at(5));
+  land(board, "one", "f1", 5);
+  calls[0]!.answer("f1", "one");
+  await first;
+  const second = gesture.upload(at(50));
+  remote(board, (widgets) => widgets.set("one", image("one", "f1", 70)));
+  undo(board);
+  await expect(second).rejects.toMatchObject({ reason: "cancelled" });
+  expect(ids(board)).toEqual([note, "one"].sort());
 });
 
 describe("recordOnce", () => {

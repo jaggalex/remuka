@@ -289,18 +289,14 @@ export class BoardDocument {
    *
    * Each call closes the previous undo step unless `merge` is set, so two commands
    * issued back to back never collapse into a single undo — only typing does, via
-   * `setWidgetText`, which passes `merge: true`. `join` continues one named step however
-   * much time has passed, as long as it is still the latest (ADR-361).
+   * `setWidgetText`, which passes `merge: true`.
    */
-  transact(fn: () => void, origin: string = LOCAL_ORIGIN, options: { merge?: boolean; textId?: string; join?: Y.UndoManager["undoStack"][number] } = {}): void {
-    const joins = Boolean(options.join) && this.undo.undoStack.at(-1) === options.join;
-    if (!options.merge && !joins) this.undo.stopCapturing();
+  transact(fn: () => void, origin: string = LOCAL_ORIGIN, options: { merge?: boolean; textId?: string } = {}): void {
+    if (!options.merge) this.undo.stopCapturing();
     const initial = this.initialText;
     const keepPlacement = initial && options.textId === initial.id && this.undo.undoStack.at(-1) === initial.step;
     const typingTimeout = this.undo.captureTimeout;
-    // A stopped capture is a zero mark; joining a named step has to start it again.
-    if (joins) this.undo.lastChange = Date.now();
-    if (keepPlacement || joins) this.undo.captureTimeout = Infinity;
+    if (keepPlacement) this.undo.captureTimeout = Infinity;
     try {
       this.doc.transact((transaction) => {
         this.depth += 1;

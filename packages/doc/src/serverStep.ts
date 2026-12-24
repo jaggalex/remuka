@@ -1,49 +1,137 @@
 import type { Widget } from "@remo/model";
+import * as Y from "yjs";
 import type { BoardDocument } from "./board";
 import { LOCAL_ORIGIN, SERVER_STEP_ORIGIN } from "./origins";
 
-type UndoStep = BoardDocument["undo"]["undoStack"][number];
-
 /**
- * A write the server made for this person, turned into their own undo step (ADR-361).
+ * A write the server made for this person, as their own undo step (ADR-361).
  *
  * A picture is created and replaced by a server command (ADR-249), so its change arrives
- * like a peer's and the undo stack does not see it. The object is put back to what it was
- * (`before`, or absent) outside the history and set again as a local edit. From then on it
- * is an ordinary step: undo, redo and other people's later edits follow the rules of any
- * other object, and there is no second history to keep in order.
+ * like a peer's and Yjs leaves it out of the undo stack. The step is added to the stack
+ * by hand: it names the item the server inserted and the item that one took the place of.
+ * Nothing is written to the document, so a peer sees one change, and an edit they made
+ * meanwhile has nothing to conflict with.
  *
- * Both writes happen in one task, so no frame is painted between them here. `join` names
- * the step this write continues — the earlier pictures of one drop — and is used only while
- * that step is still the latest. Returns the step, or undefined when the object is gone.
+ * This is the only file that knows how Yjs keeps a map entry (`_map`, `left`, `keep`,
+ * `redone`) and a stack item. `serverStep.test.ts` names the Yjs version these were read in.
  */
-export function adoptServerWrite(
-  board: BoardDocument,
-  id: string,
-  before: Widget | null,
-  join?: UndoStep,
-): UndoStep | undefined {
-  const written = board.widgets.get(id);
-  if (!written) return undefined;
-  dropServerWrite(board, id, before);
-  board.transact(() => board.widgets.set(id, written), LOCAL_ORIGIN, { join });
-  // Letters typed right after must not become part of the picture's step.
-  board.stopCapturing();
-  return board.undo.undoStack.at(-1);
+export type UndoStep = BoardDocument["undo"]["undoStack"][number];
+
+/** One write seen on arrival. Undo needs the item, not only its value. */
+export interface ServerWrite {
+  id: string;
+  value: Widget;
+  /** What stood under this id before, or null for a new object. */
+  before: Widget | null;
+  item: Y.Item;
+  replaced: Y.Item | null;
 }
 
-/** Take the server's write back without a step: the person cancelled before it arrived. */
-export function dropServerWrite(board: BoardDocument, id: string, before: Widget | null): void {
-  const written = board.widgets._map.get(id);
-  if (!written || written.deleted) return;
-  const replaced = written.left;
+const itemOf = (board: BoardDocument, id: string) => board.widgets._map.get(id);
+
+function rangeOf(item: Y.Item | null) {
+  const range = Y.createDeleteSet();
+  if (item) range.clients.set(item.id.client, [{ clock: item.id.clock, len: item.length }]);
+  return range;
+}
+
+/**
+ * Read the write that `event` brought for `id`. Call it from a `widgets` observer: right
+ * after the observers Yjs drops the content of the replaced item, and undo would have
+ * nothing to bring back, so that item is marked as kept here.
+ *
+ * Null when the event is this person's own, when nothing new stands there, and when the
+ * write came together with somebody's later change: the object is theirs as well then.
+ */
+export function readServerWrite(board: BoardDocument, event: Y.YMapEvent<Widget>, id: string): ServerWrite | null {
+  const { transaction } = event;
+  const item = itemOf(board, id);
+  const isNew = (entry: Y.Item) => entry.id.clock >= (transaction.beforeState.get(entry.id.client) ?? 0);
+  if (transaction.local || !item || item.deleted || !isNew(item)) return null;
+  const left = item.left;
+  if (left && isNew(left)) return null;
+  const value = board.widgets.get(id)!;
+  const change = event.changes.keys.get(id);
+  if (change?.action === "add") return { id, value, before: null, item, replaced: null };
+  if (change?.action !== "update" || !left) return null;
+  left.keep = true;
+  return { id, value, before: change.oldValue as Widget, item, replaced: left };
+}
+
+/** The object is or was in this room: a key that has been set stays known after a removal. */
+export const hasArrived = (board: BoardDocument, id: string) => itemOf(board, id) !== undefined;
+
+/** Nobody has changed the object since the server wrote it. */
+export const isUntouched = (board: BoardDocument, write: ServerWrite) =>
+  itemOf(board, write.id) === write.item && !write.item.deleted;
+
+/**
+ * Make the write this person's latest step, or a part of `join` — the earlier pictures of
+ * one drop — while that step is still the latest. Undefined when the object has changed.
+ */
+export function adoptServerWrite(board: BoardDocument, write: ServerWrite, join?: UndoStep): UndoStep | undefined {
+  if (!isUntouched(board, write)) return undefined;
+  const { undo } = board;
+  // A new step ends what could be redone, as any edit does.
+  undo.clear(false, true);
+  const insertions = rangeOf(write.item);
+  const deletions = rangeOf(write.replaced);
+  let step = undo.undoStack.at(-1);
+  const joins = Boolean(join) && step === join;
+  if (step && joins) {
+    step.insertions = Y.mergeDeleteSets([step.insertions, insertions]);
+    step.deletions = Y.mergeDeleteSets([step.deletions, deletions]);
+  } else {
+    step = { insertions, deletions, meta: new Map() };
+    undo.undoStack.push(step);
+  }
+  // Letters typed right after must not become part of the picture's step.
+  board.stopCapturing();
+  undo.emit(joins ? "stack-item-updated" : "stack-item-added", [
+    { stackItem: step, type: "undo", origin: LOCAL_ORIGIN, changedParentTypes: new Map() }, undo,
+  ]);
+  return step;
+}
+
+/** The server wrote the same record again: a picture replaced with the file it already had. */
+export const changesNothing = ({ value, before }: ServerWrite) => before !== null
+  && [...new Set([...Object.keys(value), ...Object.keys(before)])].every((key) =>
+    JSON.stringify(value[key as keyof Widget]) === JSON.stringify(before[key as keyof Widget]));
+
+/**
+ * Let the write stand for the item it replaced, the way Yjs links an item it redoes.
+ * Without the link the person's earlier steps on the object would find nothing to undo.
+ */
+export function passServerWrite(board: BoardDocument, write: ServerWrite): void {
+  if (write.replaced && isUntouched(board, write)) write.replaced.redone = write.item.id;
+}
+
+/** Undoing this step would change something: at least one of its objects is as it left them. */
+export function hasEffect(board: BoardDocument, step: UndoStep): boolean {
+  for (const [client, ranges] of step.insertions.clients) {
+    for (const { clock, len } of ranges) {
+      for (let at = clock; at < clock + len; at += 1) {
+        if (!Y.getItem(board.doc.store, Y.createID(client, at)).deleted) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Take the write back without a step: the person cancelled before it arrived.
+ *
+ * A new object is removed by deleting the server's own item, so an edit a peer makes at
+ * the same moment outlives the removal. A changed object is left alone.
+ */
+export function dropServerWrite(board: BoardDocument, write: ServerWrite): void {
+  if (!isUntouched(board, write)) return;
+  const { id, before, replaced } = write;
   board.transact(() => {
     if (before) board.widgets.set(id, before);
     else board.widgets.delete(id);
   }, SERVER_STEP_ORIGIN, { merge: true });
-  // The restored value stands for the one the server replaced. Yjs keeps that link itself
-  // when it redoes an item; without it the person's earlier steps on this object — the
-  // upload, a move — would find nothing to undo and fall through to an unrelated one.
-  const restored = board.widgets._map.get(id);
-  if (before && replaced && restored) replaced.redone = restored.id;
+  // The restored value stands for the one the server replaced, as in `passServerWrite`.
+  const restored = itemOf(board, id);
+  if (replaced && restored) replaced.redone = restored.id;
 }
