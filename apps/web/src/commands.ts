@@ -10,6 +10,7 @@ import {
 import type { IconName } from "@remo/ui";
 import type { TranslationKey } from "./i18n";
 import { CHROME_COMMANDS } from "./commandsChrome";
+import { reactionOf } from "./reactions";
 import { KANBAN_COMMANDS, type KanbanCommand } from "./commandsKanban";
 import { AXIS_COMMANDS, type AxisCommand } from "./commandsAxis";
 import { colorName } from "./object-panel/colorWindowData";
@@ -207,7 +208,7 @@ export interface ChromeCommand {
   hideWhenUnavailable?: boolean;
   /** Only in the account menu below 900 px, where the header hides the control. */
   narrowOnly?: boolean;
-  /** Reactions are a row of faces, not menu rows, but still commands. */
+  /** No row in a menu: a face of the reaction row, or a command only the search finds. */
   inMenu?: false;
   available: (ctx: ChromeContext) => true | { reason: TranslationKey };
   run: (ctx: ChromeContext) => void;
@@ -413,7 +414,7 @@ const GROUP_ORDER: Record<CommandIntent, readonly string[]> = {
 
 /** The group a command belongs to; reactions keep their own row. */
 export function commandGroup(command: ChromeCommand): string {
-  if (command.inMenu === false) return "reactions";
+  if (reactionOf(command.id)) return "reactions";
   return CHROME_GROUP[command.id] ?? "main";
 }
 
@@ -458,7 +459,7 @@ export function menuCommands(
 
 /** The reaction row is commands too, so the menu and the search stay one list. */
 export function reactionCommands(): ChromeCommand[] {
-  return CHROME_COMMANDS.filter((command) => command.inMenu === false);
+  return CHROME_COMMANDS.filter((command) => reactionOf(command.id));
 }
 
 /** One registry entry by id, object or chrome. */

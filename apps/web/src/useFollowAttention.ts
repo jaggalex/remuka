@@ -21,6 +21,7 @@ import {
  */
 export function useFollowAttention({
   presence,
+  guest,
   identity,
   connection,
   allowBringEveryone,
@@ -28,7 +29,10 @@ export function useFollowAttention({
   setFollowOpen,
   t,
 }: {
+  /** For a guest this holds only themselves and the host of an invitation (ADR-362). */
   presence: Presence[];
+  /** In by the public link alone: may follow a host, never be one. */
+  guest: boolean;
   identity: Identity;
   connection: BoardConnection | null;
   allowBringEveryone: boolean;
@@ -149,19 +153,21 @@ export function useFollowAttention({
     [follow.target],
   );
 
+  // The server refuses both from a guest as well; hiding the buttons is not a control.
   const stopFollowers = useCallback(() => {
+    if (guest) return;
     connection?.awareness?.setLocalStateField("stopFollowersAt", Date.now());
-  }, [connection]);
+  }, [connection, guest]);
 
   const bringEveryone = useCallback(() => {
-    if (!selfKey) return;
+    if (guest || !selfKey) return;
     connection?.awareness?.setLocalStateField("invite", {
       from: selfKey,
       name: identity.name,
       at: Date.now(),
     });
     setFollowOpen(false);
-  }, [connection, identity.name, selfKey]);
+  }, [connection, guest, identity.name, selfKey]);
 
   return {
     follow,

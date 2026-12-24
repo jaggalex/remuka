@@ -10,6 +10,7 @@ import {
   type SaveState,
 } from "@remo/doc";
 import type { Access } from "./api";
+import { isLinkOnly } from "./boardAccess";
 import { currentRoom, syncUrl, type Identity } from "./identity";
 import type { BoardNotice } from "./useNotice";
 import { followMoved } from "./moved";
@@ -74,11 +75,11 @@ export function useBoardSession({
   });
   const presence = usePresence(connection?.awareness ?? null, session.key);
 
-  // A link visitor sees no member names, avatars or presence (ADR-069). The awareness
-  // object still exists for cursors and sync; only the presentation is emptied, so a
-  // public link never becomes a people directory.
-  const linkVisitor = Boolean(access?.sources.includes("link"));
-  const visiblePresence = linkVisitor ? [] : presence;
+  // A guest who has nothing but the link sees no people (ADR-069). The server already sends
+  // them only the host of an invitation (ADR-362); that entry is for following and must not
+  // turn into a face, a cursor or a row in a list. An invited person stays a participant
+  // while the link is on.
+  const visiblePresence = isLinkOnly(access) ? [] : presence;
 
   // The connect effect must not depend on words or on the cursor name: editing the name
   // used to destroy and rebuild the socket on every keystroke, and switching language did
@@ -206,5 +207,5 @@ export function useBoardSession({
     });
   }, [connection, identity.name, identity.color, accountId, accountHandle, session]);
 
-  return { connection, status, synced, saveState, presence, visiblePresence, linkVisitor, authorised };
+  return { connection, status, synced, saveState, presence, visiblePresence, authorised };
 }

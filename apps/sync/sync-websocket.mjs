@@ -9,6 +9,8 @@
  */
 import { WebSocketServer } from "ws";
 import { guardReadOnly } from "./readonly.mjs";
+import { createGuestAwareness } from "./guest-awareness.mjs";
+import { isLinkOnly } from "./iam.mjs";
 import { createEditAudit } from "./sync-edit-audit.mjs";
 import { createWsQuota, guardQuota, quotaSettings } from "./ws-quota.mjs";
 import { decodeSaveAck, isSyncStep1, isSyncStep2, SAVE_ACK_MESSAGE } from "./save-ack.mjs";
@@ -68,6 +70,11 @@ export function attachWebSocket({
     measure: (doc) => Y.encodeStateAsUpdate(doc).length,
   });
 
+  // A public-link guest gets the invitation and the host's view, never the people (ADR-362).
+  const guestAwareness = createGuestAwareness({
+    onRefused: () => metrics.inc("remo_ws_readonly_write_attempt"),
+  });
+
   // One aggregate audit row per session per window, not one per frame (ADR-175).
   const editAudit = createEditAudit({ store, metrics, log });
 
@@ -88,6 +95,15 @@ export function attachWebSocket({
     const readOnly = Boolean(
       auth?.access && !(auth.access.capabilities ?? []).includes("board.edit"),
     );
+
+    // Installed first: its frames come after the read-only guard and the write budgets.
+    if (auth?.boardId) {
+      guestAwareness.join(socket, getYDoc(auth.boardId), {
+        guest: isLinkOnly(auth.access),
+        accountId: auth.session?.user.id ?? null,
+        handle: auth.session?.user.handle ?? "",
+      });
+    }
 
     if (readOnly) {
       const state = { readOnly: true, initialRequestUsed: false };
@@ -119,6 +135,7 @@ export function attachWebSocket({
         unlockToken: auth.unlockToken ?? null,
         role: auth.access?.role ?? null,
         capabilities: auth.access?.capabilities ?? [],
+        linkOnly: isLinkOnly(auth.access),
       };
       registerConnection(auth.boardId, record);
       socket.on("close", () => unregisterConnection(auth.boardId, record));

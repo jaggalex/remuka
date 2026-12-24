@@ -31,6 +31,8 @@ Follow **does not give access**: if the room is closed, you will see only what y
 
 This is an invitation, not coercion: a person receives a request, agrees — and ends up in your part of the room with follow on. A refusal changes nothing. If automatic follow is enabled in the room, the invitation does not ask — the view moves immediately.
 
+A link guest does not see the participants, and their browser never receives the names or cursors. A guest does get the invitation, and it names the person who sent it. If they agree, they receive that person's view. A guest cannot bring everyone to themselves.
+
 ## Practical consequence
 
 Two people can look at different parts of the room and not get in each other's way. A shared picture appears only with follow or with an explicit jump via a link to an object.

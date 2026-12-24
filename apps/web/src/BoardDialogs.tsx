@@ -4,6 +4,7 @@ import type { Access, SessionUser } from "./api";
 import type { VoteController } from "./useVoteSessions";
 import type { BoardSettings } from "./settings";
 import type { Identity } from "./identity";
+import { isLinkOnly } from "./boardAccess";
 import { AuthDialog } from "./AuthDialog";
 import { ExportDialog } from "./ExportDialog";
 import { AppsPanel } from "./AppsPanel";
@@ -199,6 +200,7 @@ function DialogsBody({
       />
       <FollowDialog
         open={followOpen}
+        guest={isLinkOnly(access)}
         followers={followerNames}
         peers={otherPeers}
         allowBringEveryone={allowBringEveryone}

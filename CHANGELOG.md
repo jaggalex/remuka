@@ -8,6 +8,13 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**A link guest follows the host and sees nobody else (PKG-06, ADR-362).** «Bring everyone to me»
+reaches guests of the public link: they can follow the host's view, but cannot call or stop
+anyone. The server no longer sends a guest the names, accounts, cursors and views of the people in
+the room, which it did while the interface hid them. An invited person stays a participant while
+the link is on: the people, following and reactions are there again. «All rooms» in ⌘K opens the
+home instead of sending 👍, and every reaction sends its own emoji.
+
 **⌘Z does what the windows say (PKG-08, ADR-361).** Uploading and replacing a picture are
 ordinary undo steps; several files added at once are one, and ⌘Z during an upload stops it.
 The delete window no longer calls an undoable deletion final. Deleting a comment says that it is
