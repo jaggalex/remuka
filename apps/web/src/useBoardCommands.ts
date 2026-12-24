@@ -370,7 +370,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
         if (!canEditNow()) return;
         const camera = cameraStore.get();
         const point = at ?? hoveredPoint() ?? { x: camera.x, y: camera.y };
-        await startImageUploads(images, point, { centred: true });
+        await startImageUploads(board, images, point, { centred: true });
         return;
       }
 

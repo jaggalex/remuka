@@ -346,12 +346,12 @@ export function useBoardAppState() {
     setCommentsOpen(false);
     roomAgent.openPanel();
   }, [closeInspector, roomAgent.openPanel, setCommentsOpen]);
-  const { active, addTemplate, replaceBoard } = useBoardTemplates({
+  const { addTemplate, replaceBoard } = useBoardTemplates({
     board,
     widgets,
     access,
     boardTitle,
-    synced, status,
+    synced, status, attempted: connection !== null,
     setSelectedIds,
     reframe: applyImportedCamera,
     langReady: sessionReady && (!me || !me.preferences?.lang || me.preferences.lang === lang),
@@ -367,7 +367,7 @@ export function useBoardAppState() {
     (cursor: { x: number; y: number } | null) => connection?.setCursor(cursor),
     [connection],
   );
-  const { undo, redo, forceRender, pinUndo, pinRedo } = useBoardHistory(board);
+  const { undo, redo, forceRender, outsideUndo, outsideRedo } = useBoardHistory(board);
   const { info, openInfo, closeInfo } = useInfoCard(typeName, t);
 
   const gatherSelection = useGatherSelection({
@@ -470,8 +470,8 @@ export function useBoardAppState() {
     writeBlocked,
     blockedHint,
     canComment: Boolean(access?.capabilities.includes("board.comment")),
-    canUndo: (!writeBlocked && board.canUndo) || pinUndo,
-    canRedo: (!writeBlocked && board.canRedo) || pinRedo,
+    canUndo: (!writeBlocked && board.canUndo) || outsideUndo,
+    canRedo: (!writeBlocked && board.canRedo) || outsideRedo,
     undo,
     redo,
     canConnect: canJoinSelection,
@@ -748,7 +748,6 @@ export function useBoardAppState() {
     toggleProperties,
     setCommentsPanel,
     openAgentPanel,
-    active,
     addTemplate,
     replaceBoard,
     counts,

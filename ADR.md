@@ -13326,3 +13326,48 @@ behind when the board scrolled. The right button opened a menu at the end of eve
 always did on Windows. `usePopover` keeps its interface and uses the shared dismissal. A new
 popup takes `placeMenu`, `placeSubmenu` or the clamp and `useDismiss`; it does not write
 listeners of its own.
+
+## ADR-361: One rule for ⌘Z — a window promises only what undo does (amends ADR-019, ADR-077, ADR-105, ADR-249)
+
+**Status:** proposed (2026-12-24), accepted when the package is merged. UX audit package PKG-08: UX-012, 096, 112, 120.
+
+**Context.** Undo followed four different rules. The delete window said «cannot be undone»
+while ⌘Z brought the objects back. Uploading and replacing a picture are server commands
+(ADR-249), so ⌘Z did not see them. Deleting a comment is not undoable, and ⌘Z after it
+silently took back an unrelated canvas edit behind the panel. «Replace room…» destroyed
+everything with a template that nobody had chosen: the last one added, or the kanban.
+
+**Decision.**
+1. **A confirmation says what ⌘Z will do.** Deleting objects and connectors names ⌘Z.
+   Deleting a comment, replacing the room and importing a backup say that they are final.
+2. **A picture is an ordinary step of its author's history.** When the server's write for
+   this person's upload arrives, the client puts the object back to what it was outside the
+   history and sets it again as a local edit (`adoptServerWrite`). Undo, redo and other
+   people's later edits then follow the rules of any other object. The server command, its
+   permission check, its audit and the protocol do not change. A picture that somebody else
+   has already changed is not adopted.
+3. **One gesture is one step, however many files it carries.** While files are on their way
+   ⌘Z stops them and removes what has landed; an edit made after the drop is undone first.
+   A request whose bytes are already out is left to finish and its picture is taken away on
+   arrival. The × of a placeholder follows the same rule.
+4. **Deleting a comment stays final (ADR-105), but ⌘Z answers for it.** The deletion takes
+   one place in the order of steps. ⌘Z there changes nothing and says why; the next press is
+   the canvas again. The place appears with the click and leaves if the server refuses.
+5. **`outsideHistory` is the one list of steps beside the document:** pin moves, uploads on
+   their way, deleted comments. An entry is current while the document step it was made after
+   is still the latest one.
+6. **The room is replaced only by a template the person named.** The command, in the menu and
+   in the search, opens the template list; the window repeats the name, says that it is final
+   and points at the backup when the person can take one. Nothing is remembered between
+   replacements. Replacing stays outside undo (ADR-019).
+7. **A `?template=` address fills only an empty room.** «Disconnected» counts as «no server»
+   only after a connection was attempted; the page used to start in that state and add the
+   template to a room that had not loaded yet.
+
+**Consequences.** An uploaded picture produces two more document updates. A person whose
+picture was removed by undo keeps the file until the daily collector takes it, 30 days
+later, so redo finds it; the storage quota is freed then, the room's picture count at once.
+Leaving the page right after stopping an upload whose bytes were already out can leave the
+picture in the room. Restoring a deleted comment would need a new server command with its
+own rights and audit; that is a separate decision. Tests: `packages/doc/src/serverStep.test.ts`,
+`apps/web/src/imageSteps.test.ts`, `e2e/undo.spec.ts`.

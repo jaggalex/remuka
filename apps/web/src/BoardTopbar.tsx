@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import type { Presence, SaveState } from "@remo/doc";
-import { BrandMark, Button, ConfirmDialog, Icon, Menu, Popover, Tooltip } from "@remo/ui";
+import { BrandMark, Button, Menu, Tooltip } from "@remo/ui";
 import type { SessionUser } from "./api";
 import type { FollowState } from "./follow";
-import { formatRemaining, TEMPLATE_KEYS, type TemplateKey } from "@remo/model";
+import { formatRemaining, type TemplateKey } from "@remo/model";
 import { useI18n } from "./i18n";
 import { useChromeQuiet } from "./quietChrome";
 import { roomLink, type Identity } from "./identity";
 import type { Theme } from "./useTheme";
 import { useMediaQuery } from "./useMediaQuery";
-import { TEMPLATE_LABEL_KEY } from "./templateLabels";
+import { RoomTemplateMenu } from "./topbar/RoomTemplateMenu";
 import { CHROME_COMMANDS, menuCommands, reactionCommands, type ChromeCommand, type ChromeContext } from "./commands";
 import { recordChromeUse } from "./chromeUse";
 import { useChromeSurfaceRegistration } from "./chromeSurfaces";
@@ -37,7 +37,7 @@ import { requestPresentStart } from "./deck/presentStart";
 const inviteCommand = CHROME_COMMANDS.find(command => command.id === "invite.open")!;
 
 /** Which top-bar surface is open. One at a time: they share the same screen edge. */
-type MenuView = "board" | "people" | "run" | "agent" | "templates" | "account" | null;
+type MenuView = "board" | "people" | "run" | "agent" | "templates" | "replace" | "account" | null;
 
 /**
  * The room's header: eight things, not sixteen (ADR-266 §2).
@@ -98,7 +98,7 @@ export interface BoardTopbarProps {
   onRestore: () => void;
   onDuplicate: () => void;
   onTrash: () => void;
-  onReplace: () => void;
+  onReplace: (key: TemplateKey) => void;
   voteRunning: boolean;
   voteHint: string;
   /** Votes cast so far in the open session; zero keeps the number out of the chip. */
@@ -151,7 +151,6 @@ export function BoardTopbar(props: BoardTopbarProps) {
   const narrow = useMediaQuery("(max-width: 899px)");
   const [menu, setMenu] = useState<MenuView>(null);
   const [sessionsOpen, setSessionsOpen] = useState(false);
-  const [confirmReplace, setConfirmReplace] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [externalAgentRoom, setExternalAgentRoom] = useState<string | null>(null);
@@ -169,7 +168,6 @@ export function BoardTopbar(props: BoardTopbarProps) {
   // returns focus to the trigger (ADR-124).
   const runAnchor = useMenuFocus(menu, "run");
   const agentAnchor = useMenuFocus(menu, "agent");
-  const templateAnchor = useMenuFocus(menu, "templates", ".topbar-templates-anchor .rm-popover button");
   const {
     title, titleDraft, setTitleDraft, titleCancelled, renameBoard, orgName, boardId, role,
     writeBlocked, readOnly, planFrozen, onOpenBilling, onOpenHome, canShare, copied,
@@ -206,8 +204,6 @@ export function BoardTopbar(props: BoardTopbarProps) {
     }
     setRenaming(false);
   };
-
-  const templates = TEMPLATE_KEYS.map((key) => ({ key, label: t(TEMPLATE_LABEL_KEY[key]) }));
 
   /**
    * Handlers by command id. The registry names the action, this map is the only place
@@ -271,10 +267,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
       close();
       setAppsOpen(true);
     },
-    "room.replace": () => {
-      close();
-      setConfirmReplace(true);
-    },
+    "room.replace": () => setMenu("replace"),
     "room.trash": () => {
       close();
       onTrash();
@@ -730,33 +723,11 @@ export function BoardTopbar(props: BoardTopbarProps) {
         </div>
       </header>
 
-      {menu === "templates" && (
-        <span className="topbar-templates-anchor" ref={templateAnchor}>
-          <Popover title={t("board.templates")} width={320} onClose={close}>
-            <p className="muted topbar-hint">
-              {writeBlocked ? t("iam.readOnly") : t("more.templatesHint")}
-            </p>
-            <div className="topbar-template-list">
-              {templates.map((template) => (
-                <Button
-                  key={template.key}
-                  variant="secondary"
-                  size="default"
-                  className="topbar-template"
-                  disabled={writeBlocked}
-                  onClick={() => {
-                    addTemplate(template.key);
-                    close();
-                  }}
-                >
-                  <Icon name="template" size={16} />
-                  {template.label}
-                </Button>
-              ))}
-            </div>
-          </Popover>
-        </span>
-      )}
+      <RoomTemplateMenu
+        mode={menu === "templates" ? "add" : menu === "replace" ? "replace" : null}
+        writeBlocked={writeBlocked} canBackup={canBackup}
+        onClose={close} onAdd={addTemplate} onReplace={onReplace}
+      />
 
       {planFrozen && (
         <div className="plan-frozen-bar" role="status">
@@ -765,19 +736,6 @@ export function BoardTopbar(props: BoardTopbarProps) {
             {t("billing.seePlans")}
           </Button>
         </div>
-      )}
-      {confirmReplace && (
-        <ConfirmDialog
-          title={t("board.replaceHeading")}
-          confirmLabel={t("board.replaceAction")}
-          onCancel={() => setConfirmReplace(false)}
-          onConfirm={() => {
-            setConfirmReplace(false);
-            onReplace();
-          }}
-        >
-          {t("board.replaceConfirm")}
-        </ConfirmDialog>
       )}
       <SessionsDialog
         open={sessionsOpen}

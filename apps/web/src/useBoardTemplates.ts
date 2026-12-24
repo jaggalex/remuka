@@ -17,7 +17,7 @@ import { useI18n } from "./i18n";
 type TemplatesFile = { locale?: string; templates: Record<string, NormalizedTemplate> };
 
 /**
- * Templates: the file, the active tab, and the two ways a template reaches the board.
+ * Templates: the file and the two ways a template reaches the board.
  *
  * Tabs **add** to the board, because applying a template must preserve what is there;
  * replacing the whole board is a separate, explicit action, because it destroys other
@@ -31,6 +31,7 @@ export function useBoardTemplates({
   boardTitle,
   synced,
   status,
+  attempted,
   setSelectedIds,
   reframe,
   langReady = true,
@@ -42,6 +43,8 @@ export function useBoardTemplates({
   boardTitle?: string;
   synced: boolean;
   status: string;
+  /** The room's socket has been opened at least once for this access decision. */
+  attempted: boolean;
   setSelectedIds: (ids: string[]) => void;
   /** Imported content is re-framed; remote edits never move the camera. */
   reframe: () => void;
@@ -59,7 +62,8 @@ export function useBoardTemplates({
   const requestedName = requested ? (params.get("name") ?? undefined) : undefined;
   const requestedTemplate = TEMPLATE_KEYS.find((key) => key === requested);
   const seedEmpty = requested === "empty";
-  const [active, setActive] = useState<TemplateKey>(requestedTemplate ?? "kanban-framework");
+  /** What an empty room is seeded with; a filled room is replaced only by a named template. */
+  const seed: TemplateKey = requestedTemplate ?? "kanban-framework";
 
   // The choice belongs to creation, not to every reload: drop it once read.
   useEffect(() => {
@@ -139,10 +143,13 @@ export function useBoardTemplates({
    *
    * With no sync service reachable there is nobody to clobber, so the app falls
    * back to local-only and seeds too; otherwise a missing server would leave an
-   * empty board and no explanation.
+   * empty board and no explanation. "Disconnected" before the first attempt is not that
+   * case: the page starts there, and a `?template=` address would then add a template to
+   * a room full of work (ADR-361).
    */
   const readyToSeed =
-    Boolean(access?.capabilities.includes("board.edit")) && (synced || status === "disconnected");
+    Boolean(access?.capabilities.includes("board.edit")) && 
+    (synced || (attempted && status === "disconnected"));
 
   useEffect(() => {
     if (!templates || !readyToSeed || !langReady || seeded.current) return;
@@ -156,9 +163,9 @@ export function useBoardTemplates({
     // with no server title gets the default template, and an explicit `?template=`
     // always wins.
     if (!requested && boardTitle) return;
-    loadTemplate(active, templates);
+    loadTemplate(seed, templates);
   }, [
-    active,
+    seed,
     boardTitle,
     lang,
     langReady,
@@ -172,7 +179,6 @@ export function useBoardTemplates({
   /** A tab adds its template beside what is already on the board. */
   const addTemplate = useCallback(
     (key: TemplateKey) => {
-      setActive(key);
       const template = templates?.templates[key];
       if (!template) return;
       const locale = templates.locale === "ru" ? "ru" : "en";
@@ -184,9 +190,10 @@ export function useBoardTemplates({
     [board, kanbanStatesFor, reframe, templates],
   );
 
-  const replaceBoard = useCallback(() => {
-    if (templates) loadTemplate(active, templates);
-  }, [active, loadTemplate, templates]);
+  /** The caller names the template: there is no remembered one to fall back on (ADR-361). */
+  const replaceBoard = useCallback((key: TemplateKey) => {
+    if (templates) loadTemplate(key, templates);
+  }, [loadTemplate, templates]);
 
-  return { active, setActive, addTemplate, replaceBoard };
+  return { addTemplate, replaceBoard };
 }

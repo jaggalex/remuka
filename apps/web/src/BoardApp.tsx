@@ -173,7 +173,6 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
     toggleProperties,
     setCommentsPanel,
     openAgentPanel,
-    active,
     addTemplate,
     replaceBoard,
     counts,
@@ -636,7 +635,7 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
           answersVisible={answersVisible}
           onGoToSection={revealWidget}
           connected={status === "connected"}
-          synced={synced} fitKey={`${active}#${cameraEpoch}`}
+          synced={synced} fitKey={String(cameraEpoch)}
           grid={settings.grid.style}
           hintAllowed={hintAllowed && !writeBlocked}
           settings={settings}

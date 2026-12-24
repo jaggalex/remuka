@@ -1,6 +1,6 @@
 import { anchorAt, fromClient, pinWorld } from "./commentGeometry";
 import { CommentPin } from "./CommentPin";
-import { recordPinMove } from "./commentHistory";
+import { recordOnce, recordPinMove } from "./outsideHistory";
 import { HintCopy } from "./HintCopy";
 import { actedOnHint } from "./hintCatalog";
 import { homeAction } from "./homeAction";
@@ -17,6 +17,7 @@ import { Button, ConfirmDialog as UiConfirmDialog, Dialog, IconButton, Textarea 
 import { PlainComment, PlainReply } from "./PlainComment";
 import { deletedUserName } from "./deletedUser";
 import { useI18n } from "./i18n";
+import { useNotices } from "./notices";
 
 /**
  * Discussion beside the board (ADR-104/105).
@@ -65,6 +66,7 @@ export function CommentsPanel({
   onUnread: (value: number) => void;
 }) {
   const { t } = useI18n();
+  const { notify } = useNotices();
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [reply, setReply] = useState("");
@@ -244,6 +246,22 @@ export function CommentsPanel({
   const remove = (comment: CommentMessage) => setPendingDelete(comment);
 
   /**
+   * A deleted comment is gone for good (ADR-105), and ⌘Z has to say so: without a step of
+   * its own the next press would take back an unrelated canvas edit behind the panel
+   * (ADR-361). The step is there from the click, not from the answer, and leaves if the
+   * server refused.
+   */
+  const confirmRemove = (comment: CommentMessage) => {
+    const step = recordOnce(board, () => notify("info", {
+      body: t(board.canUndo ? "comments.deleteNoUndoNext" : "comments.deleteNoUndo"),
+    }));
+    void run(() => commentsApi.remove(boardId, comment.id).catch((failure) => {
+      step.drop();
+      throw failure;
+    }));
+  };
+
+  /**
    * A pin is a person's mark, not a state of the room: its colour comes from the
    * author's account (ADR-267), so every client and an offline author see it alike.
    */
@@ -328,7 +346,7 @@ export function CommentsPanel({
           onConfirm={() => {
             const target = pendingDelete;
             setPendingDelete(null);
-            void run(() => commentsApi.remove(boardId, target.id));
+            confirmRemove(target);
           }}
         >
           {t("comments.deleteConfirm")}

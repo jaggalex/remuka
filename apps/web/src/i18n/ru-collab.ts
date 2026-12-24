@@ -5,6 +5,9 @@
  * `keyof typeof en` in i18n.tsx remains the single type (ADR-093).
  */
 export const ruCollab = {
+  // What ⌘Z answers after a comment was deleted (ADR-361).
+  "comments.deleteNoUndo": "Удалённый комментарий вернуть нельзя.",
+  "comments.deleteNoUndoNext": "Удалённый комментарий вернуть нельзя. Следующее ⌘Z отменит вашу правку в комнате.",
   "externalAgent.title": "Внешний агент",
   "externalAgent.description": "Выдайте внешнему MCP-сеансу временный доступ к этой комнате.",
   "externalAgent.collaborate": "Совместная работа в комнате",

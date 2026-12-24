@@ -724,7 +724,7 @@ export function BoardCanvas({
       />
       {/* Pictures arrive through three doors and one owner (§9.2, §9.3). */}
       <ImageIntake
-        boardRef={boardRef}
+        board={board} boardRef={boardRef}
         camera={camera}
         viewport={viewport}
         widgets={widgets}
