@@ -83,6 +83,11 @@ function object(value, name) {
   return value;
 }
 
+/** The one refusal every command that changes an object's content gives (ADR-107, ADR-367). */
+function refuseLocked(widget, why = "the object is locked") {
+  if (widget.locked) throw new CommandError("OBJECT_LOCKED", why, 409);
+}
+
 /** May this caller release the lock (ADR-107)? A legacy lock has no author. */
 function mayUnlock(widget, actor, capabilities) {
   if (!widget.lockedBy) return true;
@@ -269,9 +274,7 @@ export const COMMANDS = {
       if (widget.type !== "image") {
         throw new CommandError("NOT_IMAGE", `${widget.type} is not a picture`);
       }
-      if (widget.locked) {
-        throw new CommandError("OBJECT_LOCKED", "the object is locked", 409);
-      }
+      refuseLocked(widget);
       // The row was read by `authorizeCommand` under this room's tenant; without it there
       // is nothing to copy the natural size and the colour from.
       const file = facts?.file ?? null;
@@ -525,13 +528,7 @@ export const COMMANDS = {
     },
     apply({ ydoc, input }) {
       const widget = existing(ydoc, input.id);
-      if (widget.locked) {
-        throw new CommandError(
-          "OBJECT_LOCKED",
-          "a locked object must be unlocked before it can be deleted",
-          409,
-        );
-      }
+      refuseLocked(widget, "a locked object must be unlocked before it can be deleted");
       const removedConnectors = [];
       ydoc.transact(() => {
         for (const [id, candidate] of widgets(ydoc)) {
@@ -569,6 +566,7 @@ export const COMMANDS = {
       if (!TEXT_TYPES.has(widget.type)) {
         throw new CommandError("NOT_TEXT", `${widget.type} does not hold text`);
       }
+      refuseLocked(widget);
       ydoc.transact(() => {
         replaceText(ydoc, input.id, input.text);
         widgets(ydoc).set(input.id, {
@@ -671,6 +669,7 @@ export const COMMANDS = {
       if (widget.type !== "connector") {
         throw new CommandError("NOT_CONNECTOR", `${widget.type} is not a connector`);
       }
+      refuseLocked(widget);
       const next = {
         ...widget,
         routing: input.routing ?? widget.routing ?? "elbow",

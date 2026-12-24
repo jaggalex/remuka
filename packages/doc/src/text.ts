@@ -680,6 +680,10 @@ export function toggleNoteMark(
 }
 
 
+/**
+ * Remove the text of these objects. A locked object keeps it (ADR-040, ADR-367), and an
+ * object with nothing to clear is not written, so the command leaves no empty undo step.
+ */
 export function clearContent(
   board: BoardDocument,
   ids: readonly string[],
@@ -688,7 +692,7 @@ export function clearContent(
   board.transact(() => {
     for (const id of ids) {
       const widget = board.readWidget(id);
-      if (!widget) continue;
+      if (!widget || widget.locked) continue;
       if (side === "back") {
         // The back side exists only as its shared text; deleting the key is the whole
         // removal, and the snapshot stops materializing it (ADR-320).
@@ -696,14 +700,14 @@ export function clearContent(
         continue;
       }
       if (widget.type === "card") {
-        board.widgets.set(id, { ...widget, title: "" });
+        if (widget.title) board.widgets.set(id, { ...widget, title: "" });
         const text = board.texts.get(id);
-        if (text) text.delete(0, plainOf(text).length);
+        if (text?.length) text.delete(0, plainOf(text).length);
         continue;
       }
       if (!holdsText(widget)) continue;
       if (board.deltaOf(id).length) setWidgetDelta(board, id, []);
-      board.widgets.set(id, { ...widget, content: "", title: "" });
+      if (widget.content || widget.title) board.widgets.set(id, { ...widget, content: "", title: "" });
     }
   });
 }

@@ -49,7 +49,7 @@ export function setImageAlt(board: BoardDocument, id: string, alt: string): void
   const value = alt.trim().slice(0, MAX_ALT);
   board.transact(() => {
     const current = board.readWidget(id);
-    if (!current || current.type !== "image") return;
+    if (!current || current.type !== "image" || current.locked) return;
     const next = { ...current };
     if (value) next.alt = value;
     else delete next.alt;

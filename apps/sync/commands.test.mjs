@@ -18,6 +18,29 @@ function docWithNote() {
   return { ydoc, id: created.result.id, version: created.version };
 }
 
+describe("the lock covers text and lines as well (ADR-367)", () => {
+  it("refuses board.text.set and board.connector.update on a locked object", () => {
+    const ydoc = new Y.Doc();
+    const run = (name, input) => runCommand({ ydoc, name, input, actor, boardId: "b1" }).result;
+    const box = { x: 0, y: 0, width: 100, height: 100 };
+    const from = run("board.item.create", { type: "sticky_note", ...box }).id;
+    const to = run("board.item.create", { type: "sticky_note", ...box, x: 400 }).id;
+    const line = run("board.connector.create", { from, to }).id;
+    run("board.text.set", { id: from, text: "Keep" });
+    for (const id of [from, line]) run("board.item.update", { id, patch: { locked: true } });
+
+    const refused = expect.objectContaining({ code: "OBJECT_LOCKED", status: 409 });
+    expect(() => run("board.text.set", { id: from, text: "" })).toThrow(refused);
+    expect(() => run("board.text.set", { id: line, text: "label" })).toThrow(refused);
+    expect(() => run("board.connector.update", { id: line, routing: "curved" })).toThrow(refused);
+    expect(ydoc.getMap("texts").get(from).toString()).toBe("Keep");
+    expect(ydoc.getMap("widgets").get(line).routing).toBe("elbow");
+
+    run("board.item.update", { id: from, patch: { locked: false } });
+    expect(run("board.text.set", { id: from, text: "New" }).length).toBe(3);
+  });
+});
+
 describe("command registry (ADR-092)", () => {
   it("creates one object and its text in one transaction", () => {
     const { ydoc, id } = docWithNote();

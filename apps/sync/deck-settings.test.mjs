@@ -70,6 +70,17 @@ describe("deck settings and notes (ADR-337)", () => {
     ).toThrow(expect.objectContaining({ code: "BAD_INPUT" }));
   });
 
+  it("keeps the notes of a locked slide (ADR-367)", () => {
+    const ydoc = new Y.Doc();
+    const frame = createFrame(ydoc);
+    run(ydoc, "board.deck.notes", { slideId: frame, text: "Keep" });
+    run(ydoc, "board.item.update", { id: frame, patch: { locked: true } });
+    expect(() => run(ydoc, "board.deck.notes", { slideId: frame, text: "" })).toThrow(
+      expect.objectContaining({ code: "OBJECT_LOCKED", status: 409 }),
+    );
+    expect(ydoc.getMap("texts").get(notesTextKey(frame)).toString()).toBe("Keep");
+  });
+
   it("is registered with board.edit and no domain event", () => {
     for (const name of ["board.deck.theme", "board.deck.format", "board.deck.notes"]) {
       expect(COMMANDS[name].capabilities).toEqual(["board.edit"]);
