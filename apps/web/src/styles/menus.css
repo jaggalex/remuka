@@ -202,7 +202,7 @@
   cursor: default;
 }
 
-.context-menu-item.danger {
+.context-menu-item.danger:not([aria-disabled="true"]) {
   color: var(--text-danger);
 }
 
@@ -261,7 +261,7 @@
   font: var(--type-palette-title);
   color: var(--text-column-menu-heading);
 }
-.context-menu:has(.context-menu-inline-palette) .context-menu-item.danger { color: var(--text-brand-danger); }
+.context-menu:has(.context-menu-inline-palette) .context-menu-item.danger:not([aria-disabled="true"]) { color: var(--text-brand-danger); }
 .context-menu .rm-menu-pair .context-menu-item:first-child { padding-inline-end: var(--space-1); }
 .context-menu .rm-menu-pair .context-menu-item:last-child { padding-inline-start: var(--space-1); }
 .context-menu-inline-palette {

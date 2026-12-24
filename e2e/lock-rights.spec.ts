@@ -163,7 +163,7 @@ test("the panel of a locked object is off, says why and still unlocks (UX-079)",
   await expect(actions.getByRole("button", { name: /^Duplicate/ })).not.toHaveAttribute("aria-disabled", "true");
   expect((await widget(page, "note-a")).style).toEqual(before);
 
-  await panel.getByRole("checkbox", { name: "Pin in place" }).click();
+  await panel.getByText("Pin in place", { exact: true }).click();
   await expect(page.locator(".badge-lock")).toHaveCount(0);
   await expect(panel.locator(".inspector-refusal")).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "A+", exact: true })).toBeEnabled();
@@ -213,6 +213,9 @@ test("Delete never offers to delete nothing (UX-086)", async ({ page }) => {
   await page.mouse.click(at.x, at.y, { button: "right" });
   await expect(row(page, "delete")).toHaveAttribute("aria-disabled", "true");
   await expect(row(page, "delete")).toHaveAttribute("title", LOCKED);
+  // Refused, it is as grey as its neighbours: the red of a live Delete would promise it.
+  const ink = (id: string) => row(page, id).evaluate((node) => getComputedStyle(node).color);
+  expect(await ink("delete")).toBe(await ink("editText"));
   await expect(row(page, "cut")).toBeDisabled();
   await expect(row(page, "lock")).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
@@ -299,22 +302,21 @@ test("«Connect» on the bar joins the note to the next object clicked (UX-078)"
 
 test("a menu offers no style and no text to pictures (UX-097)", async ({ page }) => {
   await room(page, "picture-menu");
-  for (const x of [1, 2]) {
-    const png = await page.evaluate(async () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 480;
-      canvas.height = 320;
-      canvas.getContext("2d")!.fillRect(0, 0, 480, 320);
-      const blob = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), "image/png"));
-      return Array.from(new Uint8Array(await blob.arrayBuffer()));
-    });
-    const choosing = page.waitForEvent("filechooser");
-    await page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Image" }).click();
-    await (await choosing).setFiles({ name: `p${x}.png`, mimeType: "image/png", buffer: Buffer.from(png) });
-    await expect.poll(async () => (await widgets(page)).filter((entry) => entry.type === "image").length).toBe(x);
-  }
+  const png = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 320;
+    canvas.getContext("2d")!.fillRect(0, 0, 480, 320);
+    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), "image/png"));
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  const choosing = page.waitForEvent("filechooser");
+  await page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Image" }).click();
+  await (await choosing).setFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from(png) });
+  const images = async () => (await widgets(page)).filter((entry) => entry.type === "image").map((entry) => entry.id);
+  await expect.poll(images).toHaveLength(1);
   const top = page.locator(".context-menu").first();
-  const picture = (await widgets(page)).find((entry) => entry.type === "image")!.id;
+  const picture = (await images())[0]!;
   const openMenu = async () => {
     const at = await screenOf(page, picture);
     await page.mouse.click(at.x, at.y, { button: "right" });
@@ -324,13 +326,15 @@ test("a menu offers no style and no text to pictures (UX-097)", async ({ page })
   await expect(top.getByRole("menuitem", { name: "Style", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // The second picture lands on the first: move it aside, then take both.
-  const start = await screenOf(page, picture);
+  // A copy lands beside the first: move it aside, then take both.
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(images).toHaveLength(2);
+  const pictures = await images();
+  const start = await screenOf(page, pictures.find((id) => id !== picture)!);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 40, start.y + 170, { steps: 6 });
   await page.mouse.up();
-  const pictures = (await widgets(page)).filter((entry) => entry.type === "image").map((entry) => entry.id);
   await page.keyboard.press("Escape");
   await pickObject(page, pictures[0]!);
   await pickObject(page, pictures[1]!, ["Shift"]);
