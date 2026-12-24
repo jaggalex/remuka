@@ -4,7 +4,8 @@ import type { Widget } from "@remo/model";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
-  adoptServerWrite, BoardDocument, createSticky, dropServerWrite, hasEffect, loadBoard, readServerWrite, type ServerWrite,
+  adoptServerWrite, BoardDocument, createSticky, dropServerWrite, hasEffect, loadBoard, passServerWrite, readServerWrite,
+  type ServerWrite,
 } from "./index";
 import { moveWidgets } from "./widgets";
 
@@ -307,5 +308,46 @@ describe("dropServerWrite", () => {
     edits.move(other); sync();
     dropServerWrite(me, mine);
     expect(me.readWidget("a")?.x).toBe(40);
+  });
+});
+
+describe("a replacement that leaves no step", () => {
+  // Yjs folds the removed versions of a picture together, so one earlier step is not enough
+  // to see whether the link reaches the version that undo reads.
+  for (const [name, settle] of [["the same file", passServerWrite], ["a cancelled one", dropServerWrite]] as const) {
+    for (const server of [false, true]) {
+      it(`keeps every earlier step on the picture (${name}, ${server ? "replaced" : "moved"} before)`, () => {
+        const { me, other, write, sync } = room();
+        createSticky(me, "note", { x: 0, y: 0 });
+        adoptServerWrite(me, write(picture("a", "f1")));
+        for (const x of [10, 20]) {
+          if (server) adoptServerWrite(me, write({ ...picture("a", "f1"), x } as Widget));
+          else moveWidgets(me, [{ id: "a", x, y: 0 }]);
+          sync();
+        }
+        const now = me.widgets.get("a")!;
+        settle(me, write(name === "the same file" ? { ...now } : { ...now, fileId: "f2" } as Widget));
+        const places = [];
+        for (let i = 0; i < 3; i += 1) {
+          me.undoOnce(); sync();
+          places.push(other.widgets.get("a")?.x ?? null);
+        }
+        expect(places).toEqual([10, 0, null]);
+        expect(me.readWidget("note")).toBeDefined();
+        for (const x of [0, 10, 20]) {
+          me.redoOnce(); sync();
+          expect(other.widgets.get("a")).toMatchObject({ x, fileId: "f1" });
+        }
+      });
+    }
+  }
+
+  it("does not hold on to what others do to other objects meanwhile", () => {
+    const { me, other, sync, seen } = room();
+    createSticky(other, "note", { x: 0, y: 0 }); sync();
+    const before = me.widgets._map.get("note")!;
+    moveWidgets(other, [{ id: "note", x: 50, y: 0 }]); sync();
+    expect(before.keep).toBe(false);
+    expect(seen).toEqual([]);
   });
 });

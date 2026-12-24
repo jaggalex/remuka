@@ -36,12 +36,26 @@ function rangeOf(item: Y.Item | null) {
 }
 
 /**
+ * Say that `to` stands for `from`, the way Yjs links an item it redoes. The mark is set
+ * through the document: Yjs folds neighbouring removed items into one, so the object seen
+ * on arrival may no longer be the one that undo reads.
+ */
+function link(board: BoardDocument, from: Y.Item, to: Y.Item): void {
+  board.doc.transact((transaction) => {
+    Y.iterateDeletedStructs(transaction, rangeOf(from), (struct) => {
+      if (struct instanceof Y.Item) struct.redone = to.id;
+    });
+  }, SERVER_STEP_ORIGIN);
+}
+
+/**
  * Read the write that `event` brought for `id`. Call it from a `widgets` observer: right
  * after the observers Yjs drops the content of the replaced item, and undo would have
  * nothing to bring back, so that item is marked as kept here.
  *
- * Null when the event is this person's own, when nothing new stands there, and when the
- * write came together with somebody's later change: the object is theirs as well then.
+ * Null when the event is this person's own, when nothing new stands there or it is not a
+ * picture, and when the write came together with somebody's later change: the object is
+ * theirs as well then.
  */
 export function readServerWrite(board: BoardDocument, event: Y.YMapEvent<Widget>, id: string): ServerWrite | null {
   const { transaction } = event;
@@ -51,6 +65,8 @@ export function readServerWrite(board: BoardDocument, event: Y.YMapEvent<Widget>
   const left = item.left;
   if (left && isNew(left)) return null;
   const value = board.widgets.get(id)!;
+  // A kept item stays in memory, so what peers do to other objects is not marked.
+  if (value.type !== "image") return null;
   const change = event.changes.keys.get(id);
   if (change?.action === "add") return { id, value, before: null, item, replaced: null };
   if (change?.action !== "update" || !left) return null;
@@ -103,7 +119,7 @@ export const changesNothing = ({ value, before }: ServerWrite) => before !== nul
  * Without the link the person's earlier steps on the object would find nothing to undo.
  */
 export function passServerWrite(board: BoardDocument, write: ServerWrite): void {
-  if (write.replaced && isUntouched(board, write)) write.replaced.redone = write.item.id;
+  if (write.replaced && isUntouched(board, write)) link(board, write.replaced, write.item);
 }
 
 /** Undoing this step would change something: at least one of its objects is as it left them. */
@@ -129,5 +145,5 @@ export function dropServerWrite(board: BoardDocument, write: ServerWrite): void 
   }, SERVER_STEP_ORIGIN, { merge: true });
   // The restored value stands for the one the server replaced, as in `passServerWrite`.
   const restored = itemOf(board, id);
-  if (replaced && restored) replaced.redone = restored.id;
+  if (replaced && restored) link(board, replaced, restored);
 }

@@ -377,13 +377,26 @@ test("replacing a picture with the same file leaves no empty step", async ({ pag
   await expect.poll(() => images(page), { timeout: 20_000 }).toHaveLength(1);
   await expect(page.locator(".image-slot")).toHaveCount(0);
   await page.mouse.click(...(await centreOf(page, "image")));
+  const place = async () => (await widgets(page)).filter(({ type }) => type === "image").map(({ x }) => x);
+  const places = [await place()];
+  for (let i = 0; i < 2; i += 1) {
+    const [x, y] = await centreOf(page, "image");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(place).not.toEqual(places.at(-1));
+    places.push(await place());
+  }
   const answered = page.waitForResponse((response) => /\/api\/boards\/[^/]+\/files$/.test(response.url()));
   const bar = page.getByRole("toolbar", { name: "Image", exact: true });
   await choose(page, bar.getByRole("button", { name: "Replace" }), [["one.png", same]]);
   expect((await answered).status()).toBe(201);
   await clickEmpty(page);
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect.poll(() => images(page)).toEqual([]);
+  for (const earlier of [places[1], places[0], []]) {
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(place).toEqual(earlier);
+  }
   expect(await texts(page)).toEqual(["Before"]);
 });
 

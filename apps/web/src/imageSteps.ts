@@ -144,7 +144,7 @@ function watchArrival(board: BoardDocument, { replaceWidgetId }: UploadOptions) 
     for (const id of event.keysChanged) {
       if (id === null || (replaceWidgetId && id !== replaceWidgetId)) continue;
       const write = readServerWrite(board, event, id);
-      if (write?.value.type === "image" && Boolean(write.before) === Boolean(replaceWidgetId)) seen.push(write);
+      if (write && Boolean(write.before) === Boolean(replaceWidgetId)) seen.push(write);
     }
     if (!waiting) return;
     const { file, run } = waiting;
