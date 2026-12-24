@@ -13519,7 +13519,8 @@ the arrange bar vanished for objects inside a section and for one selected group
    (`MoreBar`, `auxiliaryBars.touchEntry` in `menus.json`), with «Select several» and, for a
    two-sided sticker, «Flip just for me» — the peek of ADR-325, also a row of the sticker's menu.
    It decides nothing about rights: a reader's rows are those ADR-321 leaves, and neither a reader
-   nor a locked sticker gets the editing sheet.
+   nor a locked sticker gets the editing sheet. The menu of chosen table cells only writes, so a
+   reader and a locked table get the table's menu there, by pointer and by Shift+F10.
 3. **A finger that starts on a chosen table cell stretches the range** from its first cell. On any
    other cell it moves the board, as ADR-360 says. A cancelled touch gives the range back.
 4. **«Select several» is a mode of one person.** A tap adds an object, a group, a card, a line or a

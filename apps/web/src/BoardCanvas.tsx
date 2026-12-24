@@ -294,7 +294,7 @@ export function BoardCanvas({
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const viewport = useViewportSize(wrapRef);
-  const cellMenu = useTableCellMenu(widgets, camera, viewport, selectedIds);
+  const cellMenu = useTableCellMenu(widgets, camera, viewport, selectedIds, readOnly);
   /** One layout per kanban, shared by painting and hit-testing. */
   const layouts = useMemo(() => {
     const map = new Map<string, KanbanLayout>();

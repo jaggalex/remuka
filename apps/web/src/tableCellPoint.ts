@@ -1,6 +1,6 @@
 import { layoutTable, tableHitAt } from "@remo/canvas";
 import type { Widget } from "@remo/model";
-import { tableCellRangeIds, type TableCellRef, type TableCellSelection } from "./tableCellSelection";
+import { tableCellRangeIds, tableCellSelection, type TableCellRef, type TableCellSelection } from "./tableCellSelection";
 
 /** The table cell under a world point, or null when the point is not over a table. */
 export function tableCellAtPoint(
@@ -20,6 +20,16 @@ export function tableCellAtPoint(
     return { frame, cell: null };
   }
   return null;
+}
+
+/**
+ * The chosen cells, when they have a menu of their own. It only writes, so a reader and a
+ * locked table get the table's menu instead (ADR-364 §2).
+ */
+export function cellsWithMenu(widgets: readonly Widget[], readOnly: boolean): TableCellSelection | null {
+  const selection = readOnly ? null : tableCellSelection();
+  const table = selection && widgets.find((widget) => widget.id === selection.frameId);
+  return table && table.layout?.kind === "table" && !table.locked ? selection : null;
 }
 
 /** This cell belongs to the chosen range of this table. */

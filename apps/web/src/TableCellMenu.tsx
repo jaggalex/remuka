@@ -9,11 +9,11 @@ import { ContextMenu, type MenuState } from "./ContextMenu";
 import { TABLE_CELL_COMMANDS } from "./commandsTableCell";
 import { configuredMenuGroups } from "./selection-ui/menuRows";
 import { useI18n } from "./i18n";
+import { cellsWithMenu } from "./tableCellPoint";
 import { duplicateAxisNear, insertAxisNear, mergeFailureText } from "./tableActions";
 import {
   clearTableCellSelection,
   tableCellRangeIds,
-  tableCellSelection,
   type TableCellSelection,
 } from "./tableCellSelection";
 
@@ -35,13 +35,14 @@ export function useTableCellMenu(
   camera: Camera,
   viewport: { width: number; height: number },
   selectedIds: readonly string[],
+  readOnly: boolean,
 ): TableCellMenuState {
   const [point, setPoint] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-      const selection = tableCellSelection();
+      const selection = cellsWithMenu(widgets, readOnly);
       if (!selection) return;
       const frame = widgets.find((widget) => widget.id === selection.frameId);
       const grid = frame ? layoutTable(frame, widgets) : null;
@@ -57,21 +58,17 @@ export function useTableCellMenu(
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [widgets, camera, viewport]);
+  }, [widgets, camera, viewport, readOnly]);
 
   const openForTarget = (target: ContextTarget, x: number, y: number): boolean => {
-    const selection = tableCellSelection();
-    const table = selection
-      ? widgets.find((widget) => widget.id === selection.frameId)
-      : undefined;
+    const tableId = cellsWithMenu(widgets, readOnly)?.frameId;
     const onTable =
-      selection &&
-      table?.layout?.kind === "table" &&
+      tableId !== undefined &&
       selectedIds.length === 1 &&
-      selectedIds[0] === table.id &&
+      selectedIds[0] === tableId &&
       target.kind === "selection" &&
       target.ids.length === 1 &&
-      target.ids[0] === table.id;
+      target.ids[0] === tableId;
     if (!onTable) return false;
     setPoint({ x, y });
     return true;

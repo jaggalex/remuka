@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshBoard, openFacilitation } from "./helpers";
+import { enableLink, freshBoard, openFacilitation, seedObject } from "./helpers";
 import { bareCanvas, board, hold, rowsOutOfReach, screenOf, touch, type Point } from "./touch-helpers";
 
 /** The rarer kinds have the same way into their menu under a finger (ADR-364, PKG-03). */
@@ -87,6 +87,60 @@ for (const screen of [{ width: 820, height: 1180 }, { width: 390, height: 844 }]
       const list = await commands(page);
       expect(list.some((id) => /delete/i.test(id ?? "")), JSON.stringify(list)).toBe(true);
       expect(await rowsOutOfReach(page)).toEqual([]);
+    });
+
+    test("a chosen cell of a locked table, and a reader's, give the table's menu (UX-125, UX-147)", async ({ page }) => {
+      const account = await freshBoard(page, "touch-kinds", { template: "empty" });
+      const id = await seedObject(page, account.boardId, { type: "frame", x: 0, y: 0, width: 640, height: 420, title: "Table" });
+      await expect.poll(async () => (await board(page)).widgets.length).toBe(1);
+      await page.waitForTimeout(500);
+      const middle = await screenOf(page, id);
+      await hold(page, middle);
+      await page.getByRole("menuitem", { name: "Section", exact: true }).tap();
+      await page.locator('[data-command="frame.toTable"]').tap();
+      const apply = page.locator(".section-layout-card").getByRole("button", { name: "Apply", exact: true });
+      await apply.or(page.locator(".table-headers")).first().waitFor();
+      if (await apply.isVisible()) await apply.tap();
+      await expect(page.locator(".table-headers")).toBeVisible();
+      const locked = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+        headers: { "Idempotency-Key": `touch-kinds-lock-${Date.now()}` },
+        data: { command: "board.item.update", input: { id, patch: { locked: true } } },
+      });
+      expect(locked.ok(), await locked.text()).toBeTruthy();
+
+      const tableMenu = async (view: Page) => {
+        await view.waitForTimeout(500);
+        const { camera, widgets } = await board(view);
+        const table = widgets.find((widget) => widget.id === id)!;
+        const centre = await screenOf(view, id);
+        // The lower right part of the table: no title, header or tool rail stands there.
+        const cell = { x: centre.x + table.width * 0.12 * camera.zoom, y: centre.y + table.height * 0.25 * camera.zoom };
+        await view.touchscreen.tap(cell.x, cell.y);
+        await view.waitForTimeout(500);
+        await view.touchscreen.tap(cell.x, cell.y);
+        await view.waitForTimeout(500);
+        await hold(view, cell);
+        await expect(menu(view).locator('[data-command="properties"]')).toBeVisible();
+        expect((await commands(view)).filter((command) => command?.startsWith("table."))).toEqual([]);
+        await view.keyboard.press("Escape");
+        await expect(menu(view)).toHaveCount(0);
+        await view.keyboard.press("Shift+F10");
+        await expect(menu(view).locator('[data-command="properties"]')).toBeVisible();
+      };
+      await tableMenu(page);
+
+      await enableLink(page, account.boardId);
+      const context = await page.context().browser()!.newContext({
+        hasTouch: true, isMobile: true, deviceScaleFactor: 2, viewport: screen, locale: "en-US", baseURL: new URL(page.url()).origin,
+      });
+      const guest = await context.newPage();
+      await guest.goto(`/r/${account.slug}?lang=en`);
+      const name = guest.getByRole("dialog").getByRole("textbox");
+      await name.fill("Guest");
+      await name.press("Enter");
+      await expect(guest.getByRole("dialog")).toHaveCount(0);
+      await tableMenu(guest);
+      await context.close();
     });
   });
 }

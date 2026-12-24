@@ -606,7 +606,7 @@ export function useBoardAppState() {
     const point = box ? { x: box.left, y: box.bottom + 6 } : (at as { x: number; y: number });
     openMenu({ kind: "selection", ids: selectedIds }, { ...point, world: { x: 0, y: 0 } }, box ? (at as HTMLElement) : undefined);
   };
-  useObjectMenuKey({ selectedIds, openRef: openObjectMenuRef });
+  useObjectMenuKey({ selectedIds, widgets, readOnly: writeBlocked, openRef: openObjectMenuRef });
 
   /** The shared timer's deadline while it runs; a pinned voting session ends with it. */
   const voteTimerEndsAt =
