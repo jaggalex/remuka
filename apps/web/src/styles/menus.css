@@ -59,6 +59,18 @@
   color: var(--text-secondary);
 }
 
+/* Why the greyed rows below are greyed, once for the whole menu (ADR-367). */
+.context-menu-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  max-width: 260px;
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  font: var(--type-body);
+  color: var(--text-primary);
+}
+
 .context-menu-stepper {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;

@@ -42,7 +42,8 @@ A digit picks a tone and paints the main role of the selection:
 
 - sticky notes and shapes get a fill; the 100 or 300 row is kept, and different rows fall back to 100;
 - a connector gets its line, always 600;
-- text gets its colour, always 600.
+- text gets its colour, always 600;
+- cards get their own colour; the row is kept.
 
 A key works when only objects with that role are selected. In an input field, a menu or a dialog, a digit stays a digit. Named colours have no number.
 

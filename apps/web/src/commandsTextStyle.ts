@@ -29,11 +29,12 @@ const INKS: readonly CommandGridChoice[] = [
 const textValueCommand = {
   group: "main",
   kind: "value",
+  needs: "unlocked",
   applies: (subject) =>
     subject.kind === "objects" && subject.widgets.length > 0 && subject.widgets.every(supportsTextStyle),
   surfaces: ["menu", "palette"],
   enabled: (ctx) => textSelection(ctx).some((widget) => !widget.locked),
-} satisfies Pick<Command, "group" | "kind" | "applies" | "surfaces" | "enabled">;
+} satisfies Pick<Command, "group" | "kind" | "applies" | "needs" | "surfaces" | "enabled">;
 
 /** Object-wide text formatting. Inline marks and links belong to the active editor. */
 export const TEXT_STYLE_COMMANDS: readonly Command[] = [

@@ -13497,3 +13497,48 @@ sees the names as before, also while the link is on.
 
 **Consequences.** ADR-126 stands for everybody else. The name of the person who leads the vote
 stays visible to guests, like the name on an invitation. Tests: `apps/sync/vote-api.test.mjs`.
+
+## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)
+
+**Status:** proposed (2026-12-24), accepted when the change is merged. UX audit: UX-071, UX-077,
+UX-078, UX-079, UX-086, UX-097, UX-105, UX-106.
+
+**Context.** Each surface decided for itself whether a command was available, mostly by "something
+is selected". The document refused a locked object (ADR-040), but the menu, the panel and the keys
+offered the action and then did nothing; Delete asked to delete no objects. A reader saw a panel
+greyed by CSS that the keyboard could still walk. A few document and server commands did not check
+the lock at all: clearing the content, the name, the image description, text and connector updates
+of the API, the notes of a slide.
+
+**Decision.**
+
+1. **The registry answers.** `commandRefusal(command, context)` returns the reason or nothing, in
+   this order: the right to write, the lock, the command's own condition. The canvas menu, the bar
+   and the panel, the command search and the keys ask it. A command declares `needs`: `read` runs
+   for a reader, `unlocked` changes what a lock protects; without it only the right to write is asked.
+2. **A lock stops a command only when everything selected is locked.** A mixed selection keeps the
+   command, which acts on the unlocked objects, as ADR-040 says. Unlocking, copying, duplicating,
+   moving (ADR-210) and the layer order stay available.
+3. **The reason is visible once and reachable everywhere.** The menu and the panel show one line:
+   how to unlock, or who can. A refused icon keeps focus (`aria-disabled`) and its tooltip carries
+   the reason; a refused key on a locked selection shows a notice and opens no dialog.
+4. **The model is the guard.** Every document command that writes the content of an object refuses
+   a locked one and leaves no undo step; `lockCoverage.test.ts` walks them for every kind. The
+   server refuses the same with `OBJECT_LOCKED`. Moving, ordering and grouping are not content.
+5. **A double click never falls through an object.** On an object without an editor it selects, and
+   names the lock if there is one. Empty canvas and the inside of a section still add a sticker
+   (ADR-327).
+6. **«Connect» works from one object.** It starts the pending line of ADR-080: the next object
+   clicked is the other end, the line leaves the side facing it, Escape cancels. Two selected
+   objects are joined at once, as before.
+7. **Keys 1–7 paint cards** with their own colour, in the row they already show, one undo step for
+   the selection. A selection of cards and other objects together is still not painted.
+8. **A menu lists what this selection can do.** A context in `menus.json` says what its kind could
+   ever do; a row that applies to none of the selected objects is left out. Copy style is offered
+   for objects that have a style; paste style only for objects that take the copied one.
+
+**Consequences.** A new command states `needs` instead of checking in a component. A lock is still
+coordination, not access control: a direct document write passes it (ADR-107). Deleting an unlocked
+container still removes locked objects inside it. A line started from the keyboard is finished with
+the pointer. Tests: `commandRefusal.test.ts`, `gestureDoubleClick.test.ts`, `cardTone.test.ts`,
+`packages/doc/src/lockCoverage.test.ts`, `apps/sync/commands.test.mjs`, `e2e/lock-rights.spec.ts`.

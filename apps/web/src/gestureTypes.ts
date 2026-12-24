@@ -67,6 +67,8 @@ export interface GestureDeps {
   onDeleteWaypoint: (id: string, waypointId: string) => void;
   /** The 32-point limit was hit; the app shows the message. */
   onLimit: () => void;
+  /** A double click that would edit an object a lock protects: the app says why (ADR-367). */
+  onLockedEdit: (id: string) => void;
   onReattachEnd: (
     id: string,
     end: "start" | "end",

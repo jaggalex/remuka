@@ -4,6 +4,7 @@ import {
   deleteWidgets,
   fitImageToNaturalSize,
   groupWidgets,
+  hasTransferableStyle,
   reorderWidgets,
   rotateWidgets,
   setConnectorProps,
@@ -12,9 +13,11 @@ import {
   setLocked,
   setWidgetRotation,
   styleSnapshotOf,
+  takesStyle,
   ungroupWidgets,
 } from "@remo/doc";
 import {
+  canConnect,
   canElevate,
   canUnlock,
   ELEVATIONS,
@@ -29,6 +32,7 @@ import {
 import type { Command, CommandContext, CommandGrid, MenuSubject } from "./commands";
 import { paletteChoices } from "./commands";
 import { commonColour } from "./floatingTargets";
+import { allLocked, foreignLock, selectedWidgets } from "./commandRefusal";
 import { isEditable } from "./editable";
 import type { TranslationKey } from "./i18n";
 import { openSectionLayout } from "./sectionLayoutStore";
@@ -81,27 +85,6 @@ export function selectionHasGroup(ctx: CommandContext): boolean {
   return ctx.widgets.some((widget) => ctx.ids.includes(widget.id) && Boolean(widget.groupId));
 }
 
-function selectedWidgets(ctx: CommandContext): Widget[] {
-  return ctx.ids
-    .map((id) => ctx.widgets.find((widget) => widget.id === id))
-    .filter((widget): widget is Widget => Boolean(widget));
-}
-
-function allLocked(ctx: CommandContext): boolean {
-  const selected = selectedWidgets(ctx);
-  return selected.length > 0 && selected.every((widget) => widget.locked);
-}
-
-/** The first selected lock this person may not release, if any (ADR-107). */
-function foreignLock(ctx: CommandContext): Widget | null {
-  return (
-    selectedWidgets(ctx).find(
-      (widget) =>
-        widget.locked && !canUnlock(widget, ctx.actor.id, ctx.canManage),
-    ) ?? null
-  );
-}
-
 const hasStyleClipboard = (ctx: CommandContext): boolean => ctx.styleClipboard.get() != null;
 
 /** At least one selected object is a kind whose angle means something (ADR-271). */
@@ -146,6 +129,7 @@ const SHADOW_CHOICES = (["none", ...ELEVATIONS] as const).map((value) => ({
 export const COMMANDS: readonly Command[] = [
   {
     id: "editText",
+    needs: "unlocked",
     applies: objectsWhere((w) => w.length === 1 && kindOf(w[0]!.type).editable),
     label: () => "inspector.editText",
     menuTitle: "menu.editText",
@@ -165,6 +149,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "colour",
+    needs: "unlocked",
     applies: objectsWhere((w) => commonColour(w) != null),
     label: () => "menu.colour",
     group: "main",
@@ -195,6 +180,7 @@ export const COMMANDS: readonly Command[] = [
     // «Тень» everywhere (ADR-322 §1): the one name for the lift of a shape, a frame or a
     // kanban (ADR-245). A value command: its levels are the submenu and the search rows.
     id: "shadow",
+    needs: "unlocked",
     applies: objectsWhere((w) => w.every(canElevate)),
     kind: "value",
     label: () => "inspector.elevation",
@@ -230,6 +216,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "copy",
+    needs: "read",
     label: () => "menu.copy",
     group: "clipboard",
     synonyms: { ru: ["копировать", "скопировать", "копия"], en: ["copy"] },
@@ -254,6 +241,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "cut",
+    needs: "unlocked",
     label: () => "menu.cut",
     group: "clipboard",
     synonyms: { ru: ["вырезать", "вырезание"], en: ["cut"] },
@@ -278,6 +266,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "copyLink",
+    needs: "read",
     applies: objectsWhere((w) => w.length === 1),
     label: () => "menu.copyLink",
     group: "clipboard",
@@ -293,29 +282,40 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "copyStyle",
+    needs: "read",
+    applies: objectsWhere((w) => w.some(hasTransferableStyle)),
     label: () => "menu.copyStyle",
     group: "clipboard",
     synonyms: { ru: ["стиль", "скопировать вид", "оформление"], en: ["style", "copy style", "look"] },
     icon: "palette",
     surfaces: ["menu", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
+    enabled: (ctx) => selectedWidgets(ctx).some(hasTransferableStyle),
+    unavailable: (ctx) => (hasSelection(ctx) ? "search.noStyle" : "search.needSelection"),
     run: (ctx) => {
-      const first = ctx.ids[0];
-      if (!first) return;
-      const snapshot = styleSnapshotOf(ctx.board, first);
+      const source = selectedWidgets(ctx).find(hasTransferableStyle);
+      if (!source) return;
+      const snapshot = styleSnapshotOf(ctx.board, source.id);
       if (snapshot) ctx.styleClipboard.set(snapshot);
     },
   },
   {
     id: "pasteStyle",
+    needs: "unlocked",
+    applies: objectsWhere((w) => w.some(hasTransferableStyle)),
     label: () => "menu.pasteStyle",
     group: "clipboard",
     synonyms: { ru: ["стиль", "вставить вид", "оформление"], en: ["style", "paste style", "look"] },
     icon: "palette",
     surfaces: ["menu", "palette"],
-    enabled: (ctx) => hasSelection(ctx) && hasStyleClipboard(ctx),
-    unavailable: "search.copyStyleFirst",
+    enabled: (ctx) => {
+      const snapshot = ctx.styleClipboard.get();
+      return snapshot != null && selectedWidgets(ctx).some((widget) => takesStyle(widget, snapshot));
+    },
+    unavailable: (ctx) => {
+      if (!hasSelection(ctx)) return "search.needSelection";
+      if (!selectedWidgets(ctx).some(hasTransferableStyle)) return "search.noStyle";
+      return hasStyleClipboard(ctx) ? "search.styleMismatch" : "search.copyStyleFirst";
+    },
     run: (ctx) => {
       const snapshot = ctx.styleClipboard.get();
       // Locked objects refuse the change inside the document command (ADR-040).
@@ -324,18 +324,20 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "clearContent",
+    needs: "unlocked",
     applies: objectsWhere((w) => w.some((widget) => kindOf(widget.type).editable)),
     label: () => "menu.clearContent",
     group: "main",
     synonyms: { ru: ["очистить", "содержимое", "текст"], en: ["clear", "content", "text"] },
     icon: "clear-format",
     surfaces: ["menu", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
+    enabled: (ctx) => selectedWidgets(ctx).some((widget) => kindOf(widget.type).editable),
+    unavailable: (ctx) => (hasSelection(ctx) ? "search.notEditable" : "search.needSelection"),
     run: (ctx) => clearContent(ctx.board, ctx.ids),
   },
   {
     id: "rotate90",
+    needs: "unlocked",
     applies: objectsWhere((w) => w.some(isRotatable)),
     label: () => "menu.rotate90",
     group: "main",
@@ -348,6 +350,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "resetRotation",
+    needs: "unlocked",
     applies: objectsWhere((w) => w.some(isRotatable)),
     label: () => "menu.resetRotation",
     group: "main",
@@ -360,6 +363,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "rotateLeft15",
+    needs: "unlocked",
     label: () => "menu.rotateLeft15",
     group: "main",
     synonyms: { ru: ["повернуть", "влево", "15"], en: ["rotate", "left", "15"] },
@@ -371,6 +375,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "rotateRight15",
+    needs: "unlocked",
     label: () => "menu.rotateRight15",
     group: "main",
     synonyms: { ru: ["повернуть", "вправо", "15"], en: ["rotate", "right", "15"] },
@@ -382,6 +387,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "info",
+    needs: "read",
     // A menu row only on a frame (T322 B): its card opens the agent's task, which the
     // properties panel does not; for every other object «Свойства…» shows the id.
     applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "frame"),
@@ -447,7 +453,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "lock",
-    label: (ctx) => (allLocked(ctx) ? "menu.unlock" : "menu.lock"),
+    label: (ctx) => (allLocked(selectedWidgets(ctx)) ? "menu.unlock" : "menu.lock"),
     group: "arrange",
     synonyms: { ru: ["закрепить", "открепить", "блокировать"], en: ["lock", "unlock", "freeze"] },
     icon: "lock",
@@ -456,9 +462,9 @@ export const COMMANDS: readonly Command[] = [
     enabled: hasSelection,
     unavailable: "search.needSelection",
     run: (ctx) => {
-      const locked = allLocked(ctx);
+      const locked = allLocked(selectedWidgets(ctx));
       if (locked) {
-        const foreign = foreignLock(ctx);
+        const foreign = foreignLock(selectedWidgets(ctx), ctx);
         if (foreign) {
           ctx.refuseUnlock(lockAuthorName(foreign) ?? "");
           return;
@@ -492,6 +498,21 @@ export const COMMANDS: readonly Command[] = [
         .map((widget) => widget.id);
       if (ids.length) setLocked(ctx.board, ids, false);
     },
+  },
+  {
+    // One object starts a line to the next one clicked, two are joined at once (ADR-367).
+    id: "connect",
+    label: () => "inspector.connect",
+    group: "main",
+    synonyms: { ru: ["соединить", "связать", "стрелка", "линия"], en: ["connect", "link objects", "arrow", "line"] },
+    icon: "connector",
+    surfaces: ["panel", "palette"],
+    enabled: (ctx) => {
+      const selected = selectedWidgets(ctx);
+      return Boolean(ctx.connect) && (selected.length === 1 || selected.length === 2) && selected.every(canConnect);
+    },
+    unavailable: (ctx) => (hasSelection(ctx) ? "inspector.connectHint" : "search.needSelection"),
+    run: (ctx) => ctx.connect?.(),
   },
   {
     id: "tidy",
@@ -562,6 +583,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "frame.toTable",
+    needs: "unlocked",
     applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "frame" && !isTableView(w[0]!)),
     label: () => "section.view.toTable",
     group: "main",
@@ -572,7 +594,7 @@ export const COMMANDS: readonly Command[] = [
       const frame = selectedWidgets(ctx)[0];
       return singleSelected(ctx) && frame?.type === "frame" && !frame.locked && !isTableView(frame);
     },
-    unavailable: "section.view.locked",
+    unavailable: "search.needFrame",
     run: (ctx) => {
       const frame = selectedWidgets(ctx)[0];
       if (!frame || frame.locked) return;
@@ -584,6 +606,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "frame.toFree",
+    needs: "unlocked",
     applies: objectsWhere((w) => w.length === 1 && isTableView(w[0]!)),
     label: () => "section.view.toFree",
     group: "main",
@@ -594,7 +617,7 @@ export const COMMANDS: readonly Command[] = [
       const frame = selectedWidgets(ctx)[0];
       return singleSelected(ctx) && Boolean(frame && isTableView(frame) && !frame.locked);
     },
-    unavailable: "section.view.locked",
+    unavailable: "search.needFrame",
     run: (ctx) => {
       const frame = selectedWidgets(ctx)[0];
       if (!frame || frame.locked || !ctx.t) return;
@@ -605,6 +628,7 @@ export const COMMANDS: readonly Command[] = [
   {
     // A picture's own rows (T322 C2): they were a small `⋯` list of the image bar.
     id: "image.naturalSize",
+    needs: "unlocked",
     applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "image"),
     label: () => "image.naturalSize",
     group: "main",
@@ -620,6 +644,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "image.downloadOriginal",
+    needs: "read",
     applies: objectsWhere((w) => w.length === 1 && w[0]!.type === "image"),
     label: () => "image.downloadOriginal",
     group: "main",
@@ -639,6 +664,7 @@ export const COMMANDS: readonly Command[] = [
     // The explicit way into the properties panel (ADR-321): `⋯` opens this menu, and the
     // panel is a row of it, a key and a search result, never a side effect of selecting.
     id: "properties",
+    needs: "read",
     label: () => "menu.properties",
     group: "arrange",
     synonyms: {
@@ -654,6 +680,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "delete",
+    needs: "unlocked",
     label: () => "menu.delete",
     group: "danger",
     synonyms: { ru: ["удалить", "стереть", "убрать"], en: ["delete", "remove", "erase"] },

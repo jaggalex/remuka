@@ -4,7 +4,8 @@ import type { BoardDocument } from "@remo/doc";
 import type { ConnectionStatus, Presence } from "@remo/doc";
 import { NAMED_COLORS, soleSelectedGroup, type KanbanState, type Tag, type Widget } from "@remo/model";
 import { api } from "./api";
-import { commandById, runCommand, type CommandContext } from "./commands";
+import { commandById, commandRefusal, runCommand, type CommandContext } from "./commands";
+import { allLocked, lockLine, selectedWidgets } from "./commandRefusal";
 import { noteFontSizeFor, textCapFor, textFloorFor } from "@remo/canvas";
 import type { BoardSettings } from "./settings";
 import { DEFAULT_INK } from "./objectDefaults";
@@ -13,7 +14,7 @@ import { addColumn, addSwimlane, groupNameOf } from "@remo/doc";
 import { currentRoom } from "./identity";
 import { CardColour, CardRecord, CardStatusBadge, CardTags } from "./CardRecord";
 import { CardFilterPanel } from "./CardFilterPanel";
-import { Button, Checkbox, Disclosure, DangerZone, IconButton, Select } from "@remo/ui";
+import { Button, Checkbox, Disclosure, DangerZone, Icon, IconButton, Select } from "@remo/ui";
 import { HelpLink } from "./help/HelpLink";
 
 import { useI18n } from "./i18n";
@@ -60,9 +61,6 @@ export interface BoardInspectorProps {
     board: BoardDocument,
     positions: { id: string; x: number; y: number }[],
   ) => void;
-  canJoinSelection: boolean;
-  connectSelection: () => void;
-  setEditingId: (id: string | null) => void;
   selectionLocked: boolean;
   counts: Array<[string, number]>;
   kanbanStates: Record<string, KanbanState>;
@@ -97,8 +95,8 @@ function InspectorBody(props: BoardInspectorProps) {
   const { t, typeName, statusName } = useI18n();
   const {
     toggleInspector, selectedIds, setSelectedIds, writeBlocked,
-    commandContext, widgets, board, setWidgetPositions, canJoinSelection,
-    connectSelection, setEditingId, selectionLocked, counts, kanbanStates,
+    commandContext, widgets, board, setWidgetPositions,
+    selectionLocked, counts, kanbanStates,
     status, visiblePresence, onOpenObject, stickyActions, settings, editingId, onGather, onOpenDeck,
   } = props;
   const groupId = soleSelectedGroup(widgets, selectedIds);
@@ -201,12 +199,19 @@ function InspectorBody(props: BoardInspectorProps) {
   // A note, a shape and text have a frequent half; everything else is its fields.
   const frequentSubject =
     !!selectedWidget && ["sticky_note", "shape", "text"].includes(selectedWidget.type);
+  // One answer for every field here: the right to write, then the lock (ADR-367). A locked
+  // object keeps its placement and its lock checkbox; the rest is off, and one line says why.
+  const selected = selectedWidgets(commandContext);
+  const fieldsOff = writeBlocked || allLocked(selected);
+  const refusal = commandContext.blocked
+    ? t(commandContext.blocked)
+    : writeBlocked ? null : lockLine(selected, commandContext, t);
   const deleteCommand = commandById("delete");
   const editCommand = commandById("editText");
   const lockCommand = commandById("lock");
 
   const tagEditor = <TagsPanel board={board} widgets={widgets} selectedIds={selectedIds}
-    setSelectedIds={setSelectedIds} disabled={writeBlocked} />;
+    setSelectedIds={setSelectedIds} disabled={fieldsOff} />;
   const tags = (
     <Disclosure label={t("tags.title")} value={tagNames || t("inspector.none")} className="tags-fold">
       {tagEditor}
@@ -214,7 +219,7 @@ function InspectorBody(props: BoardInspectorProps) {
   );
   const matrix = card?.parentId ? kanbanStates[card.parentId] : undefined;
   const cardColumn = card && matrix?.columns.find(column => column.id === matrix.cards[card.id]?.columnId);
-  const cardDisabled = writeBlocked || Boolean(card?.locked);
+  const cardDisabled = fieldsOff;
 
   return (
         <aside
@@ -262,6 +267,7 @@ function InspectorBody(props: BoardInspectorProps) {
           <>
           {card && (
             <div className="card-record">
+              {refusal && <RefusalLine text={refusal} />}
               <CardRecord board={board} card={card} people={people} disabled={cardDisabled} />
               <CardTags assigned={assignedTags}>{tagEditor}</CardTags>
               <CardColour board={board} card={card} column={cardColumn || undefined} disabled={cardDisabled} />
@@ -284,13 +290,14 @@ function InspectorBody(props: BoardInspectorProps) {
 
           {selectedIds.length > 0 && (
             <>
+              {!card && refusal && <RefusalLine text={refusal} />}
               {selectedWidget && (
                 <PropertiesFrequent
                   widget={selectedWidget}
                   actions={stickyActions}
                   commandContext={commandContext}
                   autoSize={autoSize}
-                  disabled={writeBlocked}
+                  disabled={fieldsOff}
                 />
               )}
 
@@ -309,9 +316,6 @@ function InspectorBody(props: BoardInspectorProps) {
                     setSelectedIds={setSelectedIds}
                     board={board}
                     setWidgetPositions={setWidgetPositions}
-                    canJoinSelection={canJoinSelection}
-                    connectSelection={connectSelection}
-                    setEditingId={setEditingId}
                     selectionLocked={selectionLocked}
                     writeBlocked={writeBlocked}
                   />
@@ -323,7 +327,7 @@ function InspectorBody(props: BoardInspectorProps) {
                           variant="ghost"
                           size="compact"
                           icon="pencil"
-                          disabled={!editCommand.enabled(commandContext)}
+                          disabled={commandRefusal(editCommand, commandContext) !== null}
                           onClick={() => runCommand(editCommand, commandContext, "panel")}
                         >
                           {t("inspector.editText")}
@@ -333,7 +337,7 @@ function InspectorBody(props: BoardInspectorProps) {
                       <Checkbox
                         label={t("properties.pin")}
                         checked={Boolean(selectedWidget.locked)}
-                        disabled={writeBlocked}
+                        disabled={commandRefusal(lockCommand, commandContext) !== null}
                         onChange={() => runCommand(lockCommand, commandContext, "panel")}
                       />
                     )}
@@ -348,7 +352,7 @@ function InspectorBody(props: BoardInspectorProps) {
                         { value: NAMED_COLORS.white, label: t("color.inkWhite") },
                       ]}
                       value={selectedWidget.style?.textColor ?? ""}
-                      disabled={writeBlocked}
+                      disabled={fieldsOff}
                       onChange={(event) =>
                         stickyActions.setInk(event.target.value || null)
                       }
@@ -361,7 +365,7 @@ function InspectorBody(props: BoardInspectorProps) {
                           variant="ghost"
                           size="compact"
                           icon="plus"
-                          disabled={writeBlocked}
+                          disabled={fieldsOff}
                           onClick={() => stickyActions.setLineIndent(1)}
                         >
                           {t("sticky.indentMore")}
@@ -370,7 +374,7 @@ function InspectorBody(props: BoardInspectorProps) {
                           variant="ghost"
                           size="compact"
                           icon="minus"
-                          disabled={writeBlocked}
+                          disabled={fieldsOff}
                           onClick={() => stickyActions.setLineIndent(-1)}
                         >
                           {t("sticky.indentLess")}
@@ -379,7 +383,7 @@ function InspectorBody(props: BoardInspectorProps) {
                           variant="ghost"
                           size="compact"
                           icon="clear-format"
-                          disabled={writeBlocked}
+                          disabled={fieldsOff}
                           onClick={() => stickyActions.clearFormatting()}
                         >
                           {t("sticky.clearFormatting")}
@@ -395,7 +399,7 @@ function InspectorBody(props: BoardInspectorProps) {
                             variant="ghost"
                             size="compact"
                             selected={selectedWidget.style?.fontSize == null}
-                            disabled={writeBlocked}
+                            disabled={fieldsOff}
                             onClick={() => stickyActions.setFont(null)}
                           >
                             {t("sticky.auto")}
@@ -403,7 +407,7 @@ function InspectorBody(props: BoardInspectorProps) {
                           <Button
                             variant="ghost"
                             size="compact"
-                            disabled={writeBlocked}
+                            disabled={fieldsOff}
                             onClick={() =>
                               stickyActions.setFont(
                                 Math.max(6, (selectedWidget.style?.fontSize ?? 13) - 1),
@@ -415,7 +419,7 @@ function InspectorBody(props: BoardInspectorProps) {
                           <Button
                             variant="ghost"
                             size="compact"
-                            disabled={writeBlocked}
+                            disabled={fieldsOff}
                             onClick={() =>
                               stickyActions.setFont(
                                 Math.min(96, (selectedWidget.style?.fontSize ?? 13) + 1),
@@ -428,7 +432,7 @@ function InspectorBody(props: BoardInspectorProps) {
                       </div>
                     )}
                   {kanban && (
-                    <KanbanStatePanel board={board} id={kanban.id} state={kanban.state} writeBlocked={writeBlocked} />
+                    <KanbanStatePanel board={board} id={kanban.id} state={kanban.state} writeBlocked={fieldsOff} />
                   )}
                   {groupId && (
                     <GroupNameField
@@ -443,7 +447,7 @@ function InspectorBody(props: BoardInspectorProps) {
                       board={board}
                       frame={section}
                       widgets={widgets}
-                      writeBlocked={writeBlocked}
+                      writeBlocked={fieldsOff}
                       onDeleted={() => setSelectedIds([])}
                     />
                   )}
@@ -456,12 +460,12 @@ function InspectorBody(props: BoardInspectorProps) {
                     />
                   )}
                   <Disclosure label={t("inspector.nameAndLink")} value={nameValue} className="name-link-fold">
-                    <ObjectNameField board={board} widget={selectedWidget} disabled={writeBlocked} />
+                    <ObjectNameField board={board} widget={selectedWidget} disabled={fieldsOff} />
                     <ObjectLinkPanel
                       board={board}
                       widget={selectedWidget}
                       widgets={widgets}
-                      disabled={writeBlocked}
+                      disabled={fieldsOff}
                       onOpenObject={onOpenObject}
                     />
                   </Disclosure>
@@ -476,9 +480,6 @@ function InspectorBody(props: BoardInspectorProps) {
                     setSelectedIds={setSelectedIds}
                     board={board}
                     setWidgetPositions={setWidgetPositions}
-                    canJoinSelection={canJoinSelection}
-                    connectSelection={connectSelection}
-                    setEditingId={setEditingId}
                     selectionLocked={selectionLocked}
                     writeBlocked={writeBlocked}
                   />
@@ -494,6 +495,7 @@ function InspectorBody(props: BoardInspectorProps) {
                     <Button
                       variant="ghost"
                       size="compact"
+                      disabled={fieldsOff}
                       onClick={() => onGather(selectedIds)}
                       onPointerEnter={() => setGatherPreview(true)}
                       onPointerLeave={() => setGatherPreview(false)}
@@ -553,7 +555,7 @@ function InspectorBody(props: BoardInspectorProps) {
                 variant="ghost-danger"
                 size="compact"
                 icon="trash"
-                disabled={writeBlocked || !deleteCommand?.enabled(commandContext)}
+                disabled={!deleteCommand || commandRefusal(deleteCommand, commandContext) !== null}
                 onClick={() => deleteCommand && runCommand(deleteCommand, commandContext, "panel")}
               >
                 {t("inspector.delete")}
@@ -561,6 +563,16 @@ function InspectorBody(props: BoardInspectorProps) {
             </DangerZone>
           )}
         </aside>
+  );
+}
+
+/** Why the fields under it are off, once for the panel (ADR-367). */
+function RefusalLine({ text }: { text: string }) {
+  return (
+    <p className="inspector-refusal" role="note">
+      <Icon name="lock" size={16} />
+      {text}
+    </p>
   );
 }
 

@@ -52,9 +52,3 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-
-/* Selection actions are writes; a reader sees them, greyed and inert. */
-.selection-actions.readonly button {
-  opacity: 0.45;
-  pointer-events: none;
-}

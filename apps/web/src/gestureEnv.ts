@@ -1,5 +1,6 @@
 import { ANCHOR_GAP, anchorsOf, placementOfCard } from "./canvasGeometry";
 import type { ResizeCorner } from "./canvasGeometry";
+import { onConnectRequest } from "./connectModeStore";
 import type { ConnectDraft, GestureDeps } from "./gestureTypes";
 import { connectorPath, isVisible, labelPoint, paintOrder, unionBox, visibleWorldRect } from "@remo/canvas";
 import type { AlignmentGuide, ConnectorHandle, ConnectorPath, SnapTarget } from "@remo/canvas";
@@ -159,6 +160,7 @@ export function useGestureEnv(deps: GestureDeps) {
     onMoveWaypoint,
     onDeleteWaypoint,
     onLimit,
+    onLockedEdit,
     onReattachEnd,
     onEdit,
     onCreateConnected,
@@ -287,7 +289,8 @@ export function useGestureEnv(deps: GestureDeps) {
   const [connectPending, setConnectPending] = useState(false);
   const connectPendingRef = useRef<{
     fromId: string;
-    fromSide: ConnectorSide;
+    /** Absent when the mode began from a button: the line leaves the side facing the pointer. */
+    fromSide?: ConnectorSide;
   } | null>(null);
 
   /**
@@ -486,18 +489,35 @@ export function useGestureEnv(deps: GestureDeps) {
   );
 
 
+  // «Connect» on the bar, in the panel or in the search starts the same mode (ADR-367).
+  useEffect(
+    () =>
+      onConnectRequest((fromId) => {
+        const source = widgetById(fromId);
+        if (readOnly || !source || !canConnect(source)) return;
+        const right = anchorsOf(source).find((anchor) => anchor.side === "right")!;
+        connectPendingRef.current = { fromId };
+        connectDraftRef.current = { fromId, fromSide: "right", x: right.x, y: right.y };
+        setConnectPending(true);
+        setConnectDraft(connectDraftRef.current);
+      }),
+    [readOnly, widgetById],
+  );
+
   useEffect(() => {
     if (!connectPending) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      // Escape leaves the mode first; the selection it began from stays.
+      event.stopImmediatePropagation();
       connectPendingRef.current = null;
       connectDraftRef.current = null;
       setConnectPending(false);
       setConnectDraft(null);
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [connectPending]);
 
   // Escape disarms the tool, so its absence is the cancel: the draft and the gesture
@@ -535,6 +555,7 @@ export function useGestureEnv(deps: GestureDeps) {
     onMoveWaypoint,
     onDeleteWaypoint,
     onLimit,
+    onLockedEdit,
     onReattachEnd,
     onEdit,
     onCreateConnected,

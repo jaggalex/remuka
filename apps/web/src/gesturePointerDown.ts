@@ -6,6 +6,7 @@ import {
   rotationHandleAt,
   rotationMembers,
 } from "./rotationGeometry";
+import { sideFacing } from "./connectModeStore";
 import type { GestureEnv } from "./gestureEnv";
 import type { ConnectDraft } from "./gestureTypes";
 import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, layerKey, layoutTable, localBoxOf, pick, pickConnector, placementAt, resolvedEndSide, tableHitAt, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
@@ -196,7 +197,7 @@ export function pointerDown(
     if (target && target.id !== pending.fromId) {
       const snapped = nearestAnchor(placedWidget(target, layouts), world);
       onConnect(pending.fromId, target.id, {
-        startSide: pending.fromSide,
+        startSide: pending.fromSide ?? sideFacing(widgetById(pending.fromId), snapped),
         endSide: snapped.side,
       });
     }

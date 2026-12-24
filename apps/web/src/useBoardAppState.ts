@@ -407,6 +407,7 @@ export function useBoardAppState() {
     notice: showNotice,
     notifyPaste: versionPasteNotice,
     downloadOriginal: canExport ? (fileId) => downloadOriginal(fileId) : undefined,
+    blocked: readOnly ? "iam.readOnly" : writeBlocked ? "sync.blocked" : undefined,
   });
 
   const {

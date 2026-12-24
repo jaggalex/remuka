@@ -155,6 +155,7 @@ interface Props {
   onMoveWaypoint: (id: string, waypointId: string, x: number, y: number) => void;
   onDeleteWaypoint: (id: string, waypointId: string) => void;
   onLimit: () => void;
+  onLockedEdit: (id: string) => void;
   onReattachEnd: (
     id: string,
     end: "start" | "end",
@@ -247,7 +248,7 @@ export function BoardCanvas({
   onConnectorPatch,
   onAddWaypoint,
   onDeleteWaypoint,
-  onLimit,
+  onLimit, onLockedEdit,
   onMoveWaypoint,
   onReattachEnd,
   focusedWaypoint,
@@ -395,7 +396,7 @@ export function BoardCanvas({
     onAddWaypoint,
     onMoveWaypoint,
     onDeleteWaypoint,
-    onLimit,
+    onLimit, onLockedEdit,
     onReattachEnd,
     onEdit,
     onCreateConnected,

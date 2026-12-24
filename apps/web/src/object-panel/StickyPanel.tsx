@@ -356,7 +356,7 @@ export function StickyPanel({
         {!shape && <span className="sb-divider" aria-hidden="true" />}
         <span className="sb-group" role="group" aria-label={t("inspector.actions")}>
           <Tooltip
-            label={actions.canConnect ? t("inspector.connect") : t("inspector.connectHint")}
+            label={actions.canConnect ? t("connect.fromOne") : t("inspector.connectHint")}
           >
             <IconButton
               icon="connector"

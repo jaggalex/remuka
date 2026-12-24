@@ -70,9 +70,11 @@ import {
   writeClipboard,
 } from "./clipboard";
 import { cameraStore } from "./cameraStore";
+import { paintCards } from "./cardTone";
+import { startConnectFrom } from "./connectModeStore";
 import { hoveredPoint, startImageUploads } from "./imageIntake";
 import { canEditNow } from "./accessSnapshot";
-import { isGroupable, selectionHasGroup, type CommandContext } from "./commands";
+import { commandById, commandRefusal, isGroupable, selectionHasGroup, type CommandContext } from "./commands";
 import { useBoardCreation } from "./useBoardCreation";
 import type { BoardCommandDeps } from "./boardCommandDeps";
 import { rememberRouting } from "./toolDefaults";
@@ -309,13 +311,19 @@ export function useBoardCommands(deps: BoardCommandDeps) {
    * silently doing nothing.
    */
   const connectSelection = useCallback(() => {
+    // One object starts a line to the next one clicked, the mode of a port (ADR-080, ADR-367).
+    if (selectedIds.length === 1) {
+      startConnectFrom(selectedIds[0]!);
+      deps.notice?.(deps.t("connect.pickTarget"));
+      return;
+    }
     if (selectedIds.length !== 2) return;
     // The whole remembered style, routing included (ADR-241): a line made with «Соединить»
     // or the rail is the same kind of new line as one dragged by hand.
     createConnector(board, newId("conn"), selectedIds[0]!, selectedIds[1]!, {
       ...lastConnector.current,
     });
-  }, [board, selectedIds]);
+  }, [board, selectedIds, deps.notice, deps.t]);
 
   const onConnect = useCallback(
     (
@@ -466,6 +474,8 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       },
       openProperties: deps.openProperties,
       downloadOriginal: deps.downloadOriginal,
+      connect: connectSelection,
+      blocked: deps.blocked,
       t: deps.t,
       notice: deps.notice,
     }),
@@ -486,6 +496,8 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       widgets,
       deps.openProperties,
       deps.downloadOriginal,
+      connectSelection,
+      deps.blocked,
       deps.t,
       deps.notice,
     ],
@@ -517,7 +529,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     selectedIds,
     requestDelete,
     connectSelection,
-    canJoinSelection,
+    canConnect: commandRefusal(commandById("connect")!, commandContext) === null,
     openProperties: deps.openProperties,
     openMenu: deps.openObjectMenu,
     applyLineBlock,
@@ -650,7 +662,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
    * Keys 1–7 paint the main colour of the selection without opening the window (ADR-127).
    *
    * The main colour is the one the bar's sample shows: fill for notes, shapes and a
-   * multi-selection, the line for connectors, the ink for free text. A fill keeps its row
+   * multi-selection, the line for connectors, the ink for free text, a card's own colour. A fill keeps its row
    * (100 or 300) and a line, border or text is always 600. A selection with no common role
    * does nothing rather than recolouring half of it.
    */
@@ -670,6 +682,10 @@ export function useBoardCommands(deps: BoardCommandDeps) {
         if (hex) runSelected("text.colour", () => setTextColor(board, selectedIds, hex), "key");
         return;
       }
+      if (selected.every((widget) => widget.type === "card")) {
+        runSelected("colour", () => paintCards(board, selected, toneIndex, kanbanStates), "key");
+        return;
+      }
       if (!selected.every((widget) => widget.type === "sticky_note" || widget.type === "shape")) {
         return;
       }
@@ -683,7 +699,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       const hex = toneColor(toneIndex, sharedFillLevel(fills));
       if (hex) runSelected("colour", () => setFillColor(board, selectedIds, hex), "key");
     },
-    [board, runSelected, selectedIds, widgets],
+    [board, kanbanStates, runSelected, selectedIds, widgets],
   );
 
   return {
