@@ -66,7 +66,7 @@ import { useDeckPaint } from "./deckPaint";
 import { canvasCursor } from "./cursorIcons";
 
 export { isEditable };
-import { contextTargetAt, type ContextTarget } from "./canvasTargets";
+import type { ContextTarget } from "./canvasTargets";
 import { KanbanAddCardLayer } from "./KanbanAddCardLayer";
 import { editorTargetFor } from "./editorTarget";
 import { ConnectorBar, type ConnectorBarActions } from "./ConnectorBar";
@@ -77,7 +77,7 @@ import { EdgeContinueLayer } from "./EdgeContinueLayer";
 import { ResizeLimitTag } from "./ResizeLimitTag";
 import { MoreBar } from "./object-panel/MoreBar";
 import { MultiSelectBar } from "./object-panel/MultiSelectBar";
-import { useMultiSelecting } from "./multiSelect";
+import { menuTargetAt, useMultiSelecting } from "./multiSelect";
 import { useCoarsePointer } from "./useCoarsePointer";
 import { useLongPress } from "./useLongPress";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
@@ -481,7 +481,7 @@ export function BoardCanvas({
   const resolveContextTarget = (
     event: React.MouseEvent<HTMLCanvasElement>,
   ): ContextTarget =>
-    contextTargetAt({
+    menuTargetAt({
       world: toWorld(event),
       widgets,
       layouts,

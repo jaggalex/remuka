@@ -13526,16 +13526,22 @@ the arrange bar vanished for objects inside a section and for one selected group
 4. **«Select several» is a mode of one person.** A tap adds an object, a group, a card, a line or a
    whole kanban, or takes it out; a drag from a chosen object carries them all; a drag from
    anywhere else moves the board. A small bar says how many are chosen and ends the mode; so do Escape,
-   an empty selection, a tool, an editor and a presentation. The command is shown on a touch
-   screen only. Shift and the marquee are unchanged.
+   an empty selection, any tool or new object, an editor and a presentation. A long touch on
+   another object adds it and opens the menu of all the chosen ones: the menu never costs a
+   person what they have gathered. The command is shown on a touch screen only. Shift and the
+   marquee are unchanged.
 5. **A card and a whole kanban are objects.** The right button opens for them the menu that
    Shift+F10 opens. The card's colour with «Same as the column» and the kanban's «Add column» and
-   «Add swimlane» moved into those menus; `kanban.card` and `kanban.body` are gone from
-   `menus.json`. A cell keeps its own menu and gains «Whole kanban…», because a kanban may have no
+   «Add swimlane» moved into those menus. Deleting a card by the right button now asks first, as
+   the Delete key and the object menu always did; it used to delete at once. `kanban.card` and
+   `kanban.body` are gone from `menus.json`. A cell keeps its own menu and gains «Whole kanban…», because a kanban may have no
    free place of its own. In a locked kanban a card's menu writes nothing.
 6. **An open menu stays about what it was opened on.** Another person's edit does not redraw it,
-   and it closes when that person removes its object, column, lane or cell. It is placed again
-   when the screen turns. A tap past it on the board only closes it; a mouse press goes on.
+   and it closes when that person removes its object, column, lane or cell. When only some of
+   the chosen objects are removed, it opens again in its place for those that are left. An
+   object that is gone is not selected (`liveSelection.ts`): bars, counters, menus and commands
+   read one list of living ids, and undoing the deletion selects the object again. The menu is placed
+   again when the screen turns. A tap past it on the board only closes it; a mouse press goes on.
 7. **What a chosen container carries is not a thing of its own.** Only such objects are left out
    of Align; objects chosen inside a section are arranged like any others. An object in a table
    cell stands where the cell puts it: the bar is there, Align is off. One selected group has the
@@ -13549,7 +13555,8 @@ the arrange bar vanished for objects inside a section and for one selected group
 the very selection; `applies` still answers for the kind of object and is what `menus.json` is
 checked against. Tests: `multiSelect.test.ts`, `boardMenu.test.ts`, `floatingTargets.test.ts`,
 `arrange.test.ts`, `e2e/touch-menus.spec.ts`, `e2e/touch-selection.spec.ts`,
-`e2e/touch-kinds.spec.ts`, `e2e/object-menu-entries.spec.ts`. The test WebKit
+`e2e/touch-kinds.spec.ts`, `e2e/object-menu-entries.spec.ts`, `e2e/live-selection.spec.ts`,
+`liveSelection.test.ts`. The test WebKit
 gets touches made by a script; a real iPad and iPhone are checked by hand.
 
 ## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)

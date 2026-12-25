@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { contextTargetAt } from "./canvasTargets";
+import { contextTargetAt, type ContextTarget, type ContextTargetArgs } from "./canvasTargets";
 import type { GestureEnv } from "./gestureEnv";
 
 /**
@@ -34,7 +34,7 @@ export function useMultiSelecting(): boolean {
 
 /** What a tap at this point chooses: an object with its group, a card, a line or a whole kanban. */
 export function objectIdsAt(env: GestureEnv, event: { clientX: number; clientY: number }): string[] {
-  const target = contextTargetAt({
+  return objectIds({
     world: env.toWorld(event as Parameters<GestureEnv["toWorld"]>[0]),
     widgets: env.widgets,
     layouts: env.layouts,
@@ -47,7 +47,20 @@ export function objectIdsAt(env: GestureEnv, event: { clientX: number; clientY: 
       stubRatio: env.settings.connectors.stubRatio,
     },
   });
+}
+
+function objectIds(args: ContextTargetArgs): string[] {
+  const target = contextTargetAt({ ...args, selectedIds: [] });
   return target.kind === "selection" ? target.ids : [target.kanbanId];
+}
+
+/**
+ * What a menu opens on. While several objects are being chosen, the object under the finger
+ * joins them and the menu is about them all; nothing chosen is lost (ADR-364 §4).
+ */
+export function menuTargetAt(args: ContextTargetArgs): ContextTarget {
+  if (!on) return contextTargetAt(args);
+  return { kind: "selection", ids: [...new Set([...args.selectedIds, ...objectIds(args)])] };
 }
 
 /** The selection after a tap on `ids`; a tap past every object leaves nothing chosen. */

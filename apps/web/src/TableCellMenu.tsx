@@ -9,6 +9,7 @@ import { ContextMenu, type MenuState } from "./ContextMenu";
 import { TABLE_CELL_COMMANDS } from "./commandsTableCell";
 import { configuredMenuGroups } from "./selection-ui/menuRows";
 import { useI18n } from "./i18n";
+import { multiSelecting } from "./multiSelect";
 import { cellsWithMenu } from "./tableCellPoint";
 import { duplicateAxisNear, insertAxisNear, mergeFailureText } from "./tableActions";
 import {
@@ -61,6 +62,8 @@ export function useTableCellMenu(
   }, [widgets, camera, viewport, readOnly]);
 
   const openForTarget = (target: ContextTarget, x: number, y: number): boolean => {
+    // Taps choose whole objects then, and so does a long touch (ADR-364 §4).
+    if (multiSelecting()) return false;
     const tableId = cellsWithMenu(widgets, readOnly)?.frameId;
     const onTable =
       tableId !== undefined &&
