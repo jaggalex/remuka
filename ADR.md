@@ -13616,6 +13616,7 @@ open and confirm it.
    its 32 px picture and gets a 44 px target. On a phone the zoom buttons grow in height only.
    There the bar of a selected text takes the strip at the top that other objects have, and the
    object menu stays within 480 px on a low screen and scrolls, so canvas is left to tap past it.
+   A bar keeps the height it is placed by, and beside the right edge it moves in by its own width.
 
 **Consequences.** `handOver` passes a press, with the rest of its gesture, to the element it was
 meant for; the browser has already chosen the topmost one. Object lookups run on a press and

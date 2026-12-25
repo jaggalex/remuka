@@ -111,12 +111,36 @@
     max-width: calc(100vw - var(--space-4));
     padding-block: 2px;
   }
+
+  /* They are also wider than the width they were placed by, and beside the right edge the
+     end of the bar with its "⋯" would leave the screen. Widths as painted here. */
+  .sticky-bar {
+    --finger-bar-width: 0px;
+    left: min(var(--object-anchor-left), 100% - var(--finger-bar-width) - var(--space-2));
+  }
+
+  .sticky-bar:is(.shape-selection-bar, .connector-bar) {
+    --finger-bar-width: 337px;
+  }
+
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar) {
+    --finger-bar-width: 401px;
+  }
 }
 
 /* The plate that stands over the zoom panel here keeps its distance from it. */
 @media (pointer: coarse) and (max-width: 900px) {
   .canvas-hint {
     bottom: calc(var(--space-4) + var(--space-12) + var(--space-2));
+  }
+}
+
+/* These two are placed by the height they have with a mouse (`floatingTargets.ts`): a
+   taller one would cover the object it stands over. */
+@media (pointer: coarse) {
+  .image-selection-bar,
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar) {
+    padding-block: 0;
   }
 }
 

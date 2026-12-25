@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openBoard, register, seedObject } from "./helpers";
+import { openBoard, register, seedConnector, seedObject } from "./helpers";
 import { board, screenOf } from "./touch-helpers";
 
 /** 44 px controls around a selected object on a touch screen (ADR-365 §7, UX-145). */
@@ -94,6 +94,29 @@ for (const screen of [SCREENS[0]!, SCREENS[5]!]) {
     const cut = await bar.locator(".rm-btn-label").evaluateAll((labels) =>
       labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent));
     expect(cut).toEqual([]);
+  });
+}
+
+for (const type of ["shape", "text", "line"]) {
+  test(`the bar of a ${type} at the right edge stays on the screen (UX-145)`, async ({ page }) => {
+    await page.setViewportSize(SCREENS[2]!);
+    const account = await register(page, "touch-controls");
+    const seed = (x: number) => seedObject(page, account.boardId, {
+      type: type === "text" ? "text" : "shape", x, y: 0, width: 120, height: 60, content: "Да",
+    });
+    await seed(-900);
+    const from = await seed(-60);
+    const to = await seed(120);
+    if (type === "line") await seedConnector(page, account.boardId, from, to);
+    await openBoard(page, account.slug, { lang: "ru" });
+    await expect.poll(async () => (await board(page)).widgets.length).toBe(type === "line" ? 4 : 3);
+    await page.waitForTimeout(400);
+    const start = await screenOf(page, from);
+    const at = await screenOf(page, to);
+    await page.touchscreen.tap(type === "line" ? (start.x + at.x) / 2 : at.x, at.y);
+    const area = (await page.locator(".sticky-bar").boundingBox())!;
+    expect(area.x).toBeGreaterThanOrEqual(0);
+    expect(area.x + area.width).toBeLessThanOrEqual(SCREENS[2]!.width);
   });
 }
 
