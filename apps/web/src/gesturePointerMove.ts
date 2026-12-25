@@ -10,6 +10,7 @@ import {
   tableDropOffset,
   tableDropSelection,
 } from "./canvasGeometry";
+import { sideFacing } from "./connectModeStore";
 import type { GestureEnv } from "./gestureEnv";
 import { panBy } from "./touchPoints";
 import { bendStep, curveStep, flipStep, moveStep } from "./gestureSteps";
@@ -61,7 +62,7 @@ export function pointerMove(env: GestureEnv, event: React.PointerEvent<HTMLEleme
       const snapped = allowed ? nearestAnchor(placedWidget(target, layouts), world) : null;
       const draft: ConnectDraft = {
         fromId: pending.fromId,
-        fromSide: pending.fromSide,
+        fromSide: pending.fromSide ?? sideFacing(widgetById(pending.fromId), snapped ?? world),
         x: world.x,
         y: world.y,
         ...(allowed && snapped

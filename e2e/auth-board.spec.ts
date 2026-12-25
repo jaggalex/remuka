@@ -104,6 +104,8 @@ test("a guest invitation opens its room after acceptance", async ({ page, browse
       current.pathname === `/r/${owner.slug}` && !current.searchParams.has("invite"));
     await expect(guest.locator(".rm-readonly")).toContainText("View only");
     await expect(guest.locator(".save-state")).toHaveAttribute("data-state", "saved");
+    // A room the server has not loaded yet can answer "saved" just before its content.
+    await expect.poll(() => guest.evaluate(() => window.__remo.widgets.length)).toBe(1);
     const canvas = guest.locator("canvas.layer.overlay");
     await canvas.click();
     await expect.poll(() => guest.evaluate(() => window.__remo.selectedIds.length)).toBe(1);

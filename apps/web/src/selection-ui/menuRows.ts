@@ -1,6 +1,7 @@
 import type { Widget } from "@remo/model";
 import {
   COMMANDS,
+  commandRefusal,
   registryCommand,
   runCommand,
   runCommandAction,
@@ -8,10 +9,12 @@ import {
   shortcutLabel,
   type Command,
   type CommandContext,
+  type MenuSubject,
 } from "../commands";
 import type { MenuItem } from "../ContextMenu";
 import type { TranslationKey } from "../i18n";
-import { MENUS, type MenuEntry, type MenusFile } from "./menus";
+import { selectedWidgets } from "../commandRefusal";
+import { commandApplies, MENUS, type MenuEntry, type MenusFile } from "./menus";
 
 /**
  * Menu rows built from `menus.json` (ADR-322 §5, T322 C).
@@ -36,13 +39,15 @@ export function menuContextFor(widgets: readonly Widget[], file: MenusFile = MEN
 export function commandRow(command: Command, context: CommandContext, t: T): MenuItem | null {
   const grid = command.grid?.(context) ?? null;
   if (command.grid && !grid) return null;
+  const refusal = commandRefusal(command, context);
   return {
     commandId: command.id,
     label: t(command.menuTitle ?? (command.label(context) as TranslationKey)),
     icon: command.icon,
     shortcut: command.shortcut ? shortcutLabel(command.shortcut) : undefined,
     danger: command.danger,
-    disabled: !command.enabled(context),
+    disabled: refusal !== null,
+    reason: refusal ? t(refusal) : undefined,
     action: grid ? undefined : () => runCommand(command, context),
     grid: grid
       ? {
@@ -86,6 +91,8 @@ export interface MenuRowsOptions {
 /** The groups of one context, ready for `ContextMenu`. Empty groups are dropped. */
 export function menuGroups(contextName: string, options: MenuRowsOptions, file: MenusFile = MENUS): MenuItem[][] {
   const { context, t, readOnly, override } = options;
+  const subject: MenuSubject =
+    contextName === "canvas" ? { kind: "canvas" } : { kind: "objects", widgets: selectedWidgets(context) };
 
   const row = (id: string): MenuItem | null => {
     if (readOnly && !readOnly(id)) return null;
@@ -94,7 +101,9 @@ export function menuGroups(contextName: string, options: MenuRowsOptions, file: 
         ? searchMenuItem(t)
         : (() => {
             const command = COMMANDS.find((entry) => entry.id === id);
-            return command ? commandRow(command, context, t) : null;
+            // A context lists what its kind of object could ever do; this selection may be
+            // narrower — two pictures have no text and no style to paste (ADR-367).
+            return command && (!context.ids.length || commandApplies(command, subject)) ? commandRow(command, context, t) : null;
           })();
     return base ? { ...base, ...override?.[id] } : null;
   };

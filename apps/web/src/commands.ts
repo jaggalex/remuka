@@ -69,6 +69,10 @@ export interface CommandContext {
   openProperties?: () => void;
   /** Download an image's original; absent without `board.export` (ADR-275). */
   downloadOriginal?: (fileId: string) => void;
+  /** Join two selected objects, or start a line from one (ADR-080, ADR-367). */
+  connect?: () => void;
+  /** Why this person cannot write now: a reader, or a full offline queue. Absent when they can. */
+  blocked?: TranslationKey;
   /** Words a command writes into the document (a table's placeholder axes, T322 C4). */
   t?: (key: TranslationKey, vars?: Record<string, string | number>) => string;
   /** A short notice after a command ("Table removed, cells kept"); the app owns it. */
@@ -252,13 +256,18 @@ export interface Command {
   /** Words people type when they mean it, in both interface languages (ADR-266 §1.2). */
   synonyms: CommandSynonyms;
   danger?: boolean;
+  /**
+   * What the command asks of the person and the object (ADR-367): `read` runs for a reader
+   * too, `unlocked` changes what a lock protects. Absent means the right to write only.
+   */
+  needs?: "read" | "unlocked";
+  /** The command's own condition. Surfaces ask `commandRefusal`, which adds rights and locks. */
   enabled: (ctx: CommandContext) => boolean;
   /**
-   * Why the command is greyed out right now, in words (ADR-266 §1.2). The search shows
-   * it under the title; the context menu does not, and a command without one falls back
-   * to "Select an object first".
+   * Why the command is greyed out right now, in words (ADR-266 §1.2). Every surface shows
+   * it; a command without one falls back to "Select an object first".
    */
-  unavailable?: TranslationKey;
+  unavailable?: TranslationKey | ((ctx: CommandContext) => TranslationKey);
   /**
    * A grid this row opens rather than a change it makes (ADR-267 §3). A grid row has
    * no `run`: its swatches are what write, which keeps "one descriptor, one action".
@@ -325,14 +334,16 @@ export const SEARCH_IN_CONTEXT_MENU = true;
  * ratchet. It is re-exported here so every consumer still imports one registry.
  */
 export { COMMANDS, hasSelection, isGroupable, selectionHasGroup, singleSelected } from "./commandsObject";
+export { commandRefusal } from "./commandRefusal";
 import { COMMANDS } from "./commandsObject";
+import { commandRefusal } from "./commandRefusal";
 
 /** Commands shown in a given place, in the order they should appear. */
 export function commandsFor(surface: CommandSurface, ctx?: CommandContext): Command[] {
   return COMMANDS.filter(
     (command) =>
       command.surfaces.includes(surface) &&
-      (surface !== "panel" || !ctx || command.enabled(ctx)),
+      (surface !== "panel" || !ctx || !commandRefusal(command, ctx)),
   );
 }
 
@@ -468,23 +479,29 @@ export function registryCommand(id: string): Command | ChromeCommand | KanbanCom
 }
 
 /** The command that owns this key press, or null. */
-export function commandForShortcut(
-  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey"> & { altKey?: boolean },
-  ctx: CommandContext,
-): Command | null {
+export function commandForShortcut(event: KeyChord, ctx: CommandContext): Command | null {
+  return (
+    commandsOnKey(event).find((command) => command.shortcut?.always || !commandRefusal(command, ctx)) ?? null
+  );
+}
+
+/** Why the key does nothing: its command exists but is refused here (ADR-367). */
+export function shortcutRefusal(event: KeyChord, ctx: CommandContext): TranslationKey | null {
+  if (commandForShortcut(event, ctx)) return null;
+  const command = commandsOnKey(event)[0];
+  return command ? commandRefusal(command, ctx) : null;
+}
+
+type KeyChord = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey"> & { altKey?: boolean };
+
+function commandsOnKey(event: KeyChord): Command[] {
   const key = event.key.toLowerCase();
   const mod = event.metaKey || event.ctrlKey;
-
-  for (const command of COMMANDS) {
-    const shortcut = command.shortcut;
-    if (!shortcut) continue;
-    if (Boolean(shortcut.mod) !== mod) continue;
-    if (Boolean(shortcut.shift) !== event.shiftKey) continue;
-    if (Boolean(shortcut.alt) !== Boolean(event.altKey)) continue;
-    const keys = typeof shortcut.key === "string" ? [shortcut.key] : shortcut.key;
-    if (!keys.includes(key)) continue;
-    if (!shortcut.always && !command.enabled(ctx)) continue;
-    return command;
-  }
-  return null;
+  return COMMANDS.filter(({ shortcut }) => {
+    if (!shortcut) return false;
+    if (Boolean(shortcut.mod) !== mod) return false;
+    if (Boolean(shortcut.shift) !== event.shiftKey) return false;
+    if (Boolean(shortcut.alt) !== Boolean(event.altKey)) return false;
+    return typeof shortcut.key === "string" ? shortcut.key === key : shortcut.key.includes(key);
+  });
 }

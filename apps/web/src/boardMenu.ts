@@ -23,7 +23,8 @@ import {
 } from "@remo/model";
 import type { ContextTarget } from "./BoardCanvas";
 import type { MenuGrid, MenuItem, MenuState } from "./ContextMenu";
-import { paletteChoices, type CommandContext } from "./commands";
+import { commandById, commandRefusal, paletteChoices, type CommandContext } from "./commands";
+import { lockLine } from "./commandRefusal";
 import { KANBAN_COMMANDS } from "./commandsKanban";
 import { menuContextFor, menuGroups } from "./selection-ui/menuRows";
 import { partGroups } from "./selection-ui/menus";
@@ -161,12 +162,18 @@ export function buildBoardMenu({
     result.menu = state;
   };
   const { x, y } = point;
+  /** Why a kanban's part is off: the first locked one of these, the kanban before its card. */
+  const partNote = (ids: string[]): string | undefined => {
+    const locked = ids.map((id) => board.readWidget(id)).find((widget) => widget?.locked);
+    return locked && !writeBlocked ? (lockLine([locked], commandContext, t) ?? undefined) : undefined;
+  };
 
   if (target.kind === "column" || target.kind === "swimlane" || target.kind === "card") {
     const state = kanbanStates[target.kanbanId];
     if (!state) return result;
     const id = target.kanbanId;
     const canWrite = !writeBlocked && !board.readWidget(id)?.locked;
+    const note = partNote([id, ...(target.kind === "card" ? [target.cardId] : [])]);
     type Binding = Pick<MenuItem, "action" | "grid" | "disabled" | "shortcut" | "submenu" | "visibleLabel">;
     const bindings: Record<string, Binding> = {};
     let requiresDeleteConfirmation = false;
@@ -282,7 +289,7 @@ export function buildBoardMenu({
       const [first, second] = entry.map(rowFor);
       return first && second ? [{ ...first, pairedWithNext: true }, second] : [first, second].filter((row): row is MenuItem => row !== null);
     }));
-    menu({ x, y, title, groups: groups.filter(rows => rows.length) });
+    menu({ x, y, title, note, groups: groups.filter(rows => rows.length) });
     return result;
   }
 
@@ -313,6 +320,7 @@ export function buildBoardMenu({
       x,
       y,
       title: target.kind === "cell" && column && lane ? t("menu.cell", { column: column.title, lane: lane.title }) : t("menu.kanban"),
+      note: partNote([kanbanId]),
       groups: groups.filter((rows) => rows.length),
     });
     return result;
@@ -327,13 +335,11 @@ export function buildBoardMenu({
     }
     const context: CommandContext = { ...commandContext, ids: target.ids };
     const frame = target.ids.length === 1 ? board.readWidget(target.ids[0]!) : undefined;
-    const readOnly = (commandId: string) =>
-      commandId === "copy" ||
-      commandId === "copyLink" ||
-      commandId === "copyStyle" ||
-      commandId === "info" ||
-      // A reader sees an object's details in the properties panel too (ADR-321).
-      commandId === "properties";
+    // A reader keeps the rows that only read (ADR-093, ADR-321): the registry says which.
+    const reads = (commandId: string) => {
+      const command = commandById(commandId);
+      return command?.needs === "read" && commandRefusal(command, context) === null;
+    };
 
     // The rows, their groups and submenus come from `menus.json` (ADR-322 §5); a frame's
     // own rows (cover, table view) are registry commands in its «Раздел ›» (T322 C4).
@@ -343,7 +349,7 @@ export function buildBoardMenu({
     const groups = menuGroups(menuContextFor(widgets), {
       context,
       t,
-      readOnly: writeBlocked ? readOnly : undefined,
+      readOnly: writeBlocked ? reads : undefined,
     });
     menu({
       x,
@@ -356,6 +362,7 @@ export function buildBoardMenu({
           : count
             ? count("objects", target.ids.length)
             : t("menu.objects", { count: target.ids.length }),
+      note: writeBlocked ? undefined : (lockLine(widgets, commandContext, t) ?? undefined),
       groups,
     });
     return result;

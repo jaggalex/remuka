@@ -31,9 +31,9 @@ function only(input, key) {
 
 function slide(ydoc, id) {
   if (typeof id !== "string" || !id) throw new CommandError("BAD_INPUT", "slideId is required");
-  if (!ydoc.getMap("widgets").has(id)) {
-    throw new CommandError("BAD_INPUT", `no object ${id} on this board`);
-  }
+  const widget = ydoc.getMap("widgets").get(id);
+  if (!widget) throw new CommandError("BAD_INPUT", `no object ${id} on this board`);
+  return widget;
 }
 
 export const deckCommands = {
@@ -96,7 +96,8 @@ export const deckCommands = {
     },
     apply({ ydoc, input }) {
       const { slideId, text } = input;
-      slide(ydoc, slideId);
+      // The lock protects the notes as it does the text (ADR-107, ADR-367).
+      if (slide(ydoc, slideId).locked) throw new CommandError("OBJECT_LOCKED", "the object is locked", 409);
       const key = notesTextKey(slideId);
       const texts = ydoc.getMap("texts");
       ydoc.transact(() => {

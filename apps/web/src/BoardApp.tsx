@@ -22,6 +22,7 @@ import { InfoCard } from "./InfoCard";
 import { MoveNotice } from "./MoveNotice";
 import { RoomAgentPanel } from "./RoomAgentPanel";
 import { ToolRail } from "./ToolRail";
+import { lockLine } from "./commandRefusal";
 import { useBoardAppState } from "./useBoardAppState";
 import {
   CHROME_COMMANDS,
@@ -124,7 +125,6 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
     hintAllowed,
     editingId,
     editingSide,
-    setEditingId,
     follow,
     dispatchFollow, startFollow,
     followInvite,
@@ -205,8 +205,6 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
     onMoveCard,
     onAddCard,
     onAddColumn,
-    canJoinSelection,
-    connectSelection,
     onConnect,
     commandContext,
     addConnectedNote,
@@ -627,6 +625,7 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
           onMoveWaypoint={onMoveWaypoint}
           onDeleteWaypoint={onDeleteWaypoint}
           onLimit={() => showNotice(t("line.limit"))}
+          onLockedEdit={(id) => showNotice(lockLine(widgets.filter((widget) => widget.id === id), commandContext, t) ?? "")}
           onReattachEnd={onReattachEnd}
           focusedWaypoint={focusedWaypoint}
           editingId={editingId}
@@ -687,9 +686,6 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
         widgets={widgets}
         board={board}
         setWidgetPositions={setWidgetPositions}
-        canJoinSelection={canJoinSelection}
-        connectSelection={connectSelection}
-        setEditingId={setEditingId}
         selectionLocked={selectionLocked}
         counts={counts}
         kanbanStates={kanbanStates}

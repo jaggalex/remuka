@@ -8,7 +8,8 @@ import {
   tableCellSelection,
 } from "./tableCellSelection";
 import { isEditable } from "./BoardCanvas";
-import { commandForShortcut, runCommand, runCommandAction, type CommandContext } from "./commands";
+import { lockLine, selectedWidgets } from "./commandRefusal";
+import { commandForShortcut, shortcutRefusal, runCommand, runCommandAction, type CommandContext } from "./commands";
 import { openCommandSearch } from "./commandSearchStore";
 import { clearPeek, currentPeek, togglePeek } from "./peekStore";
 import type { RailTool } from "./ToolRail";
@@ -214,6 +215,12 @@ useEffect(() => {
     }
 
     const command = commandForShortcut(event, commandContext);
+    /** Say why a wholly locked selection does not take this key; false when it is not one. */
+    const explainLock = (): boolean => {
+      const line = commandContext.t && lockLine(selectedWidgets(commandContext), commandContext, commandContext.t);
+      if (line) commandContext.notice?.(line);
+      return Boolean(line);
+    };
 
     // An offline overflow or a revoked write permission stops every mutating
     // shortcut; properties, copy, the board palette and Escape still work.
@@ -249,6 +256,7 @@ useEffect(() => {
           : undefined;
       if (block) {
         event.preventDefault();
+        if (explainLock()) return;
         const id = block === "check" ? "text.checklist" : block === "bullet" ? "text.bullet" : "text.block";
         runCommandAction(id, commandContext, "key", () => onLineBlock(block));
         return;
@@ -304,6 +312,14 @@ useEffect(() => {
       return;
     }
 
+    // The key has a command, and a lock stops it: say so instead of doing nothing, or
+    // of asking to delete nothing (ADR-367).
+    if (!command && shortcutRefusal(event, commandContext) === "search.locked") {
+      event.preventDefault();
+      if (!event.repeat) explainLock();
+      return;
+    }
+
     if (mod && key === "k") {
       // The command search (ADR-266 §1.2). Fields and the canvas editor returned above,
       // so ⌘K keeps its meaning there: a link window in the text editor.
@@ -325,6 +341,7 @@ useEffect(() => {
     ) {
       if (document.querySelector('[aria-modal="true"], [role="menu"]')) return;
       event.preventDefault();
+      if (explainLock()) return;
       onTone(Number(event.key) - 1);
       return;
     }
@@ -361,7 +378,7 @@ useEffect(() => {
       if (target && isEditable(target)) {
         event.preventDefault();
         runCommandAction("editText", commandContext, "key", () => setEditingId(target.id));
-      }
+      } else if (target && explainLock()) event.preventDefault();
       return;
     }
 

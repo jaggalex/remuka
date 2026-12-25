@@ -344,7 +344,7 @@ export function DeckPanel({
     {
       label: t("deck.fit"),
       icon: "fit",
-      disabled: !isSlideOffFormat(widget, format),
+      disabled: Boolean(widget.locked) || !isSlideOffFormat(widget, format),
       onSelect: () => {
         closeMenu();
         fit(widget);

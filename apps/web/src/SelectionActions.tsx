@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import type { Widget } from "@remo/model";
 import { IconButton, Tooltip, type IconName, type MenuItem } from "@remo/ui";
-import { commandById, runCommand,
+import { commandById, commandRefusal, runCommand,
   runCommandAction, type CommandContext } from "./commands";
 import { useI18n, type TranslationKey } from "./i18n";
 import { AnchoredMenu } from "./AnchoredMenu";
@@ -31,9 +31,6 @@ export function SelectionActions({
   setSelectedIds,
   board,
   setWidgetPositions,
-  canJoinSelection,
-  connectSelection,
-  setEditingId,
   selectionLocked,
   writeBlocked,
 }: {
@@ -43,9 +40,6 @@ export function SelectionActions({
   setSelectedIds: (ids: string[]) => void;
   board: BoardDocument;
   setWidgetPositions: (board: BoardDocument, positions: { id: string; x: number; y: number }[]) => void;
-  canJoinSelection: boolean;
-  connectSelection: () => void;
-  setEditingId: (id: string | null) => void;
   selectionLocked: boolean;
   writeBlocked: boolean;
 }) {
@@ -57,15 +51,20 @@ export function SelectionActions({
     const command = commandById(id);
     if (!command) return null;
     const label = t(command.label(commandContext) as TranslationKey);
+    // A refused icon keeps focus, so its reason reaches the keyboard too (ADR-367).
+    const refusal = commandRefusal(command, commandContext);
     return (
-      <Tooltip key={id} label={label}>
+      <Tooltip key={id} label={refusal ? `${label}. ${t(refusal)}` : label}>
         <IconButton
           icon={icon}
           size="compact"
           label={label}
-          disabled={!command.enabled(commandContext)}
+          aria-disabled={refusal ? true : undefined}
+          className={refusal ? "is-disabled" : undefined}
           selected={extra?.selected}
-          onClick={() => runCommand(command, commandContext, "panel")}
+          onClick={() => {
+            if (!refusal) runCommand(command, commandContext, "panel");
+          }}
         />
       </Tooltip>
     );
@@ -73,28 +72,28 @@ export function SelectionActions({
 
   const run = (id: string) => {
     const command = commandById(id);
+    const refusal = command && commandRefusal(command, commandContext);
     return command
       ? {
           label: t(command.label(commandContext) as TranslationKey),
-          disabled: !command.enabled(commandContext),
+          disabled: Boolean(refusal),
+          hint: refusal ? t(refusal) : undefined,
           onSelect: () => runCommand(command, commandContext, "panel"),
         }
       : null;
   };
   const info = run("info");
   const editText = run("editText");
+  const connect = run("connect");
   const shadow = commandById("shadow");
   const selectedWidget = selectedIds.length === 1 ? widgets.find((widget) => widget.id === selectedIds[0]) : null;
   // The single shape already has this control at the top of properties.
   const shadowValues = selectedWidget?.type === "shape" ? null : shadow?.grid?.(commandContext);
   const more: MenuItem[] = [
     ...(editText ? [{ ...editText, icon: "pencil" as const }] : []),
-    {
-      label: t("inspector.connect"),
-      hint: canJoinSelection ? t("inspector.connectTitle") : t("inspector.connectHint"),
-      disabled: !canJoinSelection,
-      onSelect: connectSelection,
-    },
+    ...(connect
+      ? [{ ...connect, hint: connect.hint ?? t(selectedIds.length === 2 ? "inspector.connectTitle" : "connect.fromOne") }]
+      : []),
     { separator: true },
     ...MORE_LAYERS.map(run).filter((item): item is NonNullable<typeof item> => item !== null),
     ...(shadow && shadowValues
@@ -104,7 +103,7 @@ export function SelectionActions({
           ...shadowValues.choices.map((choice) => ({
             label: t(choice.label),
             checked: shadowValues.current === choice.value,
-            disabled: writeBlocked || !shadow.enabled(commandContext),
+            disabled: commandRefusal(shadow, commandContext) !== null,
             onSelect: () => runCommandAction("shadow", commandContext, "panel", () => shadowValues.pick(choice.value)),
           })),
         ]
@@ -112,6 +111,7 @@ export function SelectionActions({
     { separator: true },
     {
       label: t("inspector.nudge"),
+      disabled: writeBlocked,
       onSelect: () => {
         const positions = widgets
           .filter((w) => selectedIds.includes(w.id) && !w.parentId)
@@ -119,16 +119,16 @@ export function SelectionActions({
         setWidgetPositions(board, positions);
       },
     },
-    ...(info ? [{ ...info, hint: t("inspector.infoTitle"), icon: "info" as const }] : []),
+    ...(info ? [{ ...info, hint: info.hint ?? t("inspector.infoTitle"), icon: "info" as const }] : []),
     { label: t("inspector.clear"), onSelect: () => setSelectedIds([]) },
   ];
   const ungroup = commandById("ungroup");
   const grouping: readonly [string, IconName] =
-    ungroup?.enabled(commandContext) ? ["ungroup", "group-break"] : ["group", "group-make"];
+    ungroup && !commandRefusal(ungroup, commandContext) ? ["ungroup", "group-break"] : ["group", "group-make"];
   const lock = commandById("lock");
 
   return (
-    <div className={`selection-actions${writeBlocked ? " readonly" : ""}`}>
+    <div className="selection-actions">
       <div className="selection-row" role="group" aria-label={t("inspector.actions")}>
         {CLIPBOARD.map((entry) => commandButton(entry))}
         <span className="selection-sep" aria-hidden="true" />

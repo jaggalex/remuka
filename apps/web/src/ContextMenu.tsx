@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon, IconButton, type IconName } from "@remo/ui";
 import { ContextSubmenu } from "./ContextSubmenu";
 import { useI18n } from "./i18n";
@@ -39,6 +39,8 @@ export interface MenuItem {
   shortcut?: string;
   keyShortcuts?: string;
   disabled?: boolean;
+  /** Why the row is off, in words: its hover title and its description (ADR-367). */
+  reason?: string;
   checked?: boolean;
   checkRole?: "menuitemcheckbox";
   danger?: boolean;
@@ -86,6 +88,8 @@ export interface MenuState {
   y: number;
   /** What was right-clicked: "Sticky note", "3 objects", "Column “Doing”". */
   title: string;
+  /** One line under the title when the whole target is stopped by one thing, e.g. a lock. */
+  note?: string;
   /** Separated groups in reading order (ADR-267 §3). */
   groups: MenuItem[][];
   /**
@@ -177,6 +181,7 @@ export function InlinePalette({ grid, disabled }: { grid: MenuGrid; disabled?: b
  */
 export function ContextMenu({ state, onClose }: { state: MenuState | null; onClose: () => void }) {
   const { t } = useI18n();
+  const noteId = useId();
   const ref = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   /** What held focus before the menu opened; Escape gives it back (T6). */
@@ -387,7 +392,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
               tabIndex={-1}
               data-command={button.commandId}
               label={button.shortcut ? `${button.label} (${button.shortcut})` : button.label}
-              title={button.shortcut ? `${button.label} ${button.shortcut}` : button.label}
+              title={button.reason ?? (button.shortcut ? `${button.label} ${button.shortcut}` : button.label)}
               icon={button.icon ?? "more"}
               variant="ghost"
               disabled={button.disabled}
@@ -412,6 +417,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         className={item.danger ? "context-menu-item danger" : "context-menu-item"}
         aria-label={item.visibleLabel ? item.label : undefined}
         aria-disabled={item.disabled || undefined}
+        title={item.reason}
         aria-checked={item.checked}
         aria-keyshortcuts={item.keyShortcuts}
         aria-haspopup={item.grid || item.submenu ? "menu" : undefined}
@@ -459,6 +465,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         }}
         role="menu"
         aria-label={state.title}
+        aria-describedby={state.note ? noteId : undefined}
         data-has-child={gridItem ? "" : undefined}
         onKeyDown={onMenuKey}
         onPointerMove={(event) => aim.move(event, 1)}
@@ -467,6 +474,12 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         <div className="context-menu-title" role="presentation">
           {state.title}
         </div>
+        {state.note && (
+          <p className="context-menu-note" id={noteId} role="note">
+            <Icon name="lock" size={16} />
+            {state.note}
+          </p>
+        )}
         {state.groups.map((group, groupIndex) => (
           <div className="context-menu-group" key={groupIndex} role="presentation">
             {group.map((item, index) => {

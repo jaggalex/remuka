@@ -7,7 +7,8 @@ A locked object cannot be resized, edited or deleted, but it can still be select
 1. Select the object and click **Lock** in the menu or press `⌘⇧L` / `Ctrl+Shift+L`.
 2. To release it, select the object and click **Unlock**.
 3. If somebody else locked it, the interface names them and points you to the author or a room manager.
-4. **Unlock everything you can** in the menu releases your locks; a room manager releases every lock.
+4. While the object is locked, the menu and the properties say why, and the actions that are off do not run. In a mixed selection the action applies to the unlocked objects.
+5. **Unlock everything you can** in the menu releases your locks; a room manager releases every lock.
 
 ## Check
 

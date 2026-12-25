@@ -1,6 +1,7 @@
 import {
   STICKY_SIZES,
   canElevate,
+  kindOf,
   type Elevation,
   routingOf,
   withRouting,
@@ -220,6 +221,16 @@ export function styleSnapshotOf(board: BoardDocument, id: string): StyleSnapshot
   return snapshot;
 }
 
+/** The kinds whose look can travel: a line, and anything that holds text (ADR-367). */
+export function hasTransferableStyle(widget: Pick<Widget, "type">): boolean {
+  return widget.type === "connector" || kindOf(widget.type).text;
+}
+
+/** Whether `applyStyleSnapshot` would write to this object. A line and a shape share a colour. */
+export function takesStyle(widget: Widget, snapshot: StyleSnapshot): boolean {
+  return !widget.locked && hasTransferableStyle(widget) && hasTransferableStyle(snapshot);
+}
+
 /** Apply a copied style to every compatible object in `ids`, in one undo step. */
 export function applyStyleSnapshot(
   board: BoardDocument,
@@ -229,7 +240,7 @@ export function applyStyleSnapshot(
   board.transact(() => {
     for (const id of ids) {
       const widget = board.readWidget(id);
-      if (!widget || widget.locked) continue;
+      if (!widget || !takesStyle(widget, snapshot)) continue;
 
       if (widget.type === "connector" && snapshot.type === "connector") {
         let next: Widget = {
@@ -242,7 +253,6 @@ export function applyStyleSnapshot(
         continue;
       }
 
-      if (!holdsText(widget) || !holdsText({ ...widget, type: snapshot.type })) continue;
       const sized =
         widget.type === "sticky_note" && snapshot.style.stickySize
           ? {

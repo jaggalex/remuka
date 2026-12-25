@@ -166,6 +166,7 @@ export function ContextSubmenu({
                 tabIndex={-1}
                 className={row.danger ? "context-menu-item danger" : "context-menu-item"}
                 aria-disabled={row.disabled || undefined}
+                title={row.reason}
                 aria-checked={row.checked}
                 aria-keyshortcuts={row.keyShortcuts}
                 aria-haspopup={row.submenu ? "menu" : undefined}

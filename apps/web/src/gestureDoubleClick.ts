@@ -17,7 +17,7 @@ import { markHintDone } from "./hints";
    * cards are not pickable as widgets.
    */
 export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement>) {
-  const { camera, settings, widgets, layouts, selectedIds, isCardOfKanban, toWorld, worldToScreenPoint, onSelect, onAddCard, onDeleteWaypoint, onEdit, readOnly, widgetById } = env;
+  const { camera, settings, widgets, layouts, selectedIds, isCardOfKanban, toWorld, worldToScreenPoint, onSelect, onAddCard, onDeleteWaypoint, onEdit, onLockedEdit, readOnly, widgetById } = env;
   const world = toWorld(event);
   const hit = pick(widgets, world, isCardOfKanban);
   const labelFrame = hit
@@ -28,7 +28,9 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
   if (labelFrame) {
     onSelect(expandGroups(widgets, [labelFrame.id]));
     // The field is SectionTitleLayer's: one "Rename section", opened from the canvas.
-    if (!readOnly && !labelFrame.locked) openFrameLabelEdit(labelFrame.id);
+    if (readOnly) return;
+    if (labelFrame.locked) onLockedEdit(labelFrame.id);
+    else openFrameLabelEdit(labelFrame.id);
     return;
   }
 
@@ -45,11 +47,17 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
     const layout = layouts.get(hit.id)!;
     const placement = placementAt(layout, world);
     if (placement) {
-      onEdit(placement.cardId);
+      if (widgetById(placement.cardId)?.locked) onLockedEdit(placement.cardId);
+      else onEdit(placement.cardId);
+      return;
+    }
+    // A locked kanban takes no new title and no new card (ADR-107).
+    if (hit.locked) {
+      onLockedEdit(hit.id);
       return;
     }
     // A column's or a lane's title opens its field on the kanban (ADR-244).
-    const title = hit.locked ? null : kanbanTitleAt(layout, world, measureText, settings.text.fontFamily, camera.zoom);
+    const title = kanbanTitleAt(layout, world, measureText, settings.text.fontFamily, camera.zoom);
     if (title) {
       openKanbanTitleEdit({ kanbanId: hit.id, kind: title.kind, id: title.id });
       return;
@@ -88,7 +96,7 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
     if (isEditable(line)) {
       markHintDone("canvas.doubleClickEdit");
       onEdit(line.id);
-    }
+    } else onLockedEdit(line.id);
     return;
   }
 
@@ -99,7 +107,7 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
     if (isEditable(hit)) {
       markHintDone("canvas.doubleClickEdit");
       onEdit(hit.id, hit.side);
-    }
+    } else if (hit.locked) onLockedEdit(hit.id);
     return;
   }
 
@@ -107,6 +115,15 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
     onSelect(expandGroups(widgets, [hit.id]));
     markHintDone("canvas.doubleClickEdit");
     onEdit(hit.id, hit.side);
+    return;
+  }
+
+  // An object with no text here — locked, a timer, a stamp — is still an object: the double
+  // click selects it, says why a lock stops it, and never falls through to the canvas
+  // (ADR-367). A section is a place, so a double click inside it goes on to add a sticker.
+  if (hit && hit.type !== "frame") {
+    onSelect(expandGroups(widgets, [hit.id]));
+    if (hit.locked) onLockedEdit(hit.id);
     return;
   }
 

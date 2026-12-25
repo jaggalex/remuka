@@ -44,13 +44,14 @@ export function createWidget(board: BoardDocument, widget: Widget): void {
  * Rename an object (ADR-165).
  *
  * A name is interface metadata, not canvas text: it is trimmed, capped and never
- * painted. An empty value clears it, which is how a person removes a name.
+ * painted. An empty value clears it, which is how a person removes a name. A locked object
+ * keeps its name, as the server command does (ADR-367).
  */
 export function setWidgetName(board: BoardDocument, id: string, name: string): void {
   const trimmed = name.trim().slice(0, 120);
   board.transact(() => {
     const current = board.readWidget(id);
-    if (!current) return;
+    if (!current || current.locked) return;
     const next = { ...current };
     if (trimmed) next.name = trimmed;
     else delete next.name;

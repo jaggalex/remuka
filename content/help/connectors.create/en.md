@@ -14,7 +14,8 @@ Two objects are joined by a line. When at least one end is a shape, the line has
    - When the slot beside it is free, a connected copy of the object appears one gap away.
    - When another connectable object stands there, the two are joined with a line. The second end lands on the nearest anchor.
 3. Or drag from the anchor to the second object and release on it. The result is the same: a line between the two objects.
-4. If you change your mind, press `Esc` or click an empty spot: no connector is made.
+4. Or click **Connect** in the bar above the object and then the second object. With two objects selected, **Connect** in the properties draws the line at once.
+5. If you change your mind, press `Esc` or click an empty spot: no connector is made.
 
 ## Check the result
 

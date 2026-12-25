@@ -330,3 +330,18 @@
   font: var(--type-caption);
   font-weight: 600;
 }
+
+/* Why the fields below are off: the lock, or the right to write (ADR-367). */
+.inspector-refusal {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  font: var(--type-body);
+  color: var(--text-primary);
+}
+
+.card-record .inspector-refusal {
+  padding: 0;
+}

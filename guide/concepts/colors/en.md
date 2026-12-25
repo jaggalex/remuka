@@ -49,9 +49,10 @@ A digit picks a tone, not a level, and paints the main role of the selection:
 
 - sticky notes and shapes get a fill; the 100 or 300 row is kept, and when the objects sit on different rows the 100 row is chosen;
 - a connector gets its line, always 600;
-- text gets its colour, always 600.
+- text gets its colour, always 600;
+- cards get their own colour; the row is kept.
 
-A key works when only objects with that role are selected: sticky notes and shapes, connectors, or text. A mixed selection is not repainted halfway. In an input field, an open menu or a dialog, a digit stays a digit.
+A key works when only objects with that role are selected: sticky notes and shapes, connectors, text, or cards. A mixed selection is not repainted halfway. In an input field, an open menu or a dialog, a digit stays a digit.
 
 Named colours have no number: White, Black and Transparent are chosen with a button, not a key.
 

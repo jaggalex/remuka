@@ -6,7 +6,7 @@ import type {
   CommandIntent,
   CommandSynonyms,
 } from "./commands";
-import { CHROME_COMMANDS, COMMANDS, runCommand,
+import { CHROME_COMMANDS, COMMANDS, commandRefusal, runCommand,
   runCommandAction, shortcutLabel } from "./commands";
 import type { TranslationKey } from "./i18n";
 
@@ -79,7 +79,6 @@ export function buildSearchRows(object: CommandContext, chrome: ChromeContext): 
 }
 
 function objectRow(command: Command, ctx: CommandContext): SearchRow {
-  const enabled = command.enabled(ctx);
   return {
     id: command.id,
     title: command.label(ctx) as TranslationKey,
@@ -87,7 +86,7 @@ function objectRow(command: Command, ctx: CommandContext): SearchRow {
     synonyms: command.synonyms,
     shortcut: command.shortcut ? shortcutLabel(command.shortcut) : undefined,
     danger: command.danger,
-    reason: enabled ? undefined : (command.unavailable ?? "search.needSelection"),
+    reason: commandRefusal(command, ctx) ?? undefined,
     scope: "object",
     intent: "canvas",
     run: () => runCommand(command, ctx, "palette"),
@@ -99,7 +98,7 @@ function objectRow(command: Command, ctx: CommandContext): SearchRow {
  * submenu row does. With nothing it applies to, it is one row that says why.
  */
 function valueRows(command: Command, ctx: CommandContext): SearchRow[] {
-  const grid = command.enabled(ctx) ? command.grid?.(ctx) : null;
+  const grid = commandRefusal(command, ctx) ? null : command.grid?.(ctx);
   if (!grid) return [{ ...objectRow(command, ctx), run: () => undefined }];
   return grid.choices.map((choice) => ({
     ...objectRow(command, ctx),

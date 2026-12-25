@@ -78,7 +78,8 @@ export function SectionTitleLayer({
     if (!editing) return;
     const frame = widgets.find((widget) => widget.id === editing.id);
     const next = (value ?? editing.draft).trim();
-    if (frame && next !== (frame.title ?? "")) {
+    // Another person may have locked the section while its name was open.
+    if (frame && !frame.locked && next !== (frame.title ?? "")) {
       patchWidget(board, frame.id, { title: next });
     }
     setEditing(null);

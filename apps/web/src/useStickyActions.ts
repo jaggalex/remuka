@@ -35,7 +35,7 @@ export function useStickyActions({
   selectedIds,
   requestDelete,
   connectSelection,
-  canJoinSelection,
+  canConnect,
   openMenu,
   openProperties,
   applyLineBlock,
@@ -46,7 +46,8 @@ export function useStickyActions({
   selectedIds: string[];
   requestDelete: (ids: readonly string[]) => void;
   connectSelection: () => void;
-  canJoinSelection: boolean;
+  /** The registry's answer for `connect`: one object starts a line, two are joined. */
+  canConnect: boolean;
   openMenu: (anchor: HTMLElement) => void;
   openProperties: () => void;
   applyLineBlock: (block: BarBlock, side?: StickySide) => void;
@@ -112,7 +113,7 @@ export function useStickyActions({
         if (id) setEditingId(id, "front");
       }),
       connect: () => run("connect", connectSelection),
-      canConnect: canJoinSelection,
+      canConnect,
       openMenu,
       openProperties: () => run("properties", openProperties),
     }),
@@ -120,7 +121,7 @@ export function useStickyActions({
       applyLineBlock,
       applyLineIndent,
       board,
-      canJoinSelection,
+      canConnect,
       connectSelection,
       openMenu,
       openProperties,
