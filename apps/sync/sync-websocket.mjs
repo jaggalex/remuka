@@ -18,7 +18,7 @@ import { Y, encoding, websocketUtils } from "./y.mjs";
 import { failUpgrade, roomFromRequestUrl } from "./http-boundary.mjs";
 import { isAliasOrigin, movedOrigin } from "./origins.mjs";
 import { originAllowed } from "./csrf.mjs";
-import { isUnboundRoom } from "./failure-boundary.mjs";
+import { holdSyncRequests, isUnboundRoom } from "./failure-boundary.mjs";
 
 const { getYDoc, setupWSConnection } = websocketUtils;
 
@@ -96,9 +96,21 @@ export function attachWebSocket({
       auth?.access && !(auth.access.capabilities ?? []).includes("board.edit"),
     );
 
-    // Installed first: its frames come after the read-only guard and the write budgets.
-    if (auth?.boardId) {
-      guestAwareness.join(socket, getYDoc(auth.boardId), {
+    // The document this socket belongs to for its whole life. Asking for it by name later
+    // could create an empty one after a failed load has already freed this one.
+    const socketDoc = auth?.boardId ? getYDoc(auth.boardId) : null;
+
+    // Installed first, so a request waits only after every guard below has allowed it.
+    if (socketDoc) {
+      holdSyncRequests(socket, socketDoc, (message) => {
+        const bytes = bytesOf(message);
+        return Boolean(bytes) && isSyncStep1(bytes);
+      });
+    }
+
+    // Its frames come after the read-only guard and the write budgets.
+    if (socketDoc) {
+      guestAwareness.join(socket, socketDoc, {
         guest: isLinkOnly(auth.access),
         accountId: auth.session?.user.id ?? null,
         handle: auth.session?.user.handle ?? "",
@@ -116,7 +128,7 @@ export function attachWebSocket({
       guardQuota(socket, {
         quota,
         state: quota.open({ orgKey: auth.orgId ?? `room:${room}` }),
-        room: () => getYDoc(room),
+        room: () => socketDoc,
         onLimit: (reason) => {
           metrics.inc("remo_ws_quota_closed_total", { reason });
           log.warn?.(`[sync] closed a socket on ${room}: ${reason}`);
