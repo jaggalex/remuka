@@ -65,9 +65,8 @@ for (const screen of [{ width: 820, height: 1180 }, { width: 390, height: 844 }]
       await freshBoard(page, "touch-kinds");
       await page.waitForTimeout(500);
       // On a phone the lanes' titles start under the tool rail: a finger moves the board aside.
-      const free = await bareCanvas(page, 30, 30);
-      const aside = { x: screen.width - 20, y: free.y };
-      await touch(page, [{ from: { x: Math.min(free.x, aside.x - 200), y: free.y }, to: aside }]);
+      const free = await bareCanvas(page, 220, 30);
+      await touch(page, [{ from: { x: free.x - 100, y: free.y }, to: { x: free.x + 100, y: free.y } }]);
       const at = await page.evaluate(() => {
         const remo = (window as unknown as { __remo: { camera: { x: number; y: number; zoom: number }; layouts: {
           left: number; laneStrip: number; lanes: { top: number; height: number }[] }[] } }).__remo;
