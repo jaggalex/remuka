@@ -46,7 +46,7 @@ test("a highlight keeps the original tour and an explicit board-only export excl
   await button("Close tours").click();
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^Export/ }).click();
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await dialog.getByRole("radio", { name: /Room backup/ }).click();
   const include = dialog.getByLabel("Include saved room tours");
   await expect(include).toBeChecked();

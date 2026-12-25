@@ -581,6 +581,24 @@ export function ExportDialog({
       }
       size="md"
       onClose={close}
+      footer={<>
+        <Button onClick={close}>
+          {t("export.cancel")}
+        </Button>
+        <Button
+          variant="primary"
+          onClick={() => void run()}
+          disabled={!canRun}
+        >
+          {status === "error"
+            ? t("export.retry")
+            : status === "running"
+              ? deckScope
+                ? t(`export.download.${format}`)
+                : t("export.running")
+              : t(`export.download.${format}`)}
+        </Button>
+      </>}
     >
       <section className="dialog-stack export-dialog">
         {deckScope ? (
@@ -702,25 +720,6 @@ export function ExportDialog({
             onDismiss={() => setPlanLimit(null)}
           />
         )}
-
-        <footer className="export-actions">
-          <Button onClick={close}>
-            {t("export.cancel")}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => void run()}
-            disabled={!canRun}
-          >
-            {status === "error"
-              ? t("export.retry")
-              : status === "running"
-                ? deckScope
-                  ? t(`export.download.${format}`)
-                  : t("export.running")
-                : t(`export.download.${format}`)}
-          </Button>
-        </footer>
 
         {canImport && !deckScope && (
           <details className="export-import" ref={importSection}>

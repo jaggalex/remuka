@@ -1946,7 +1946,7 @@ async function exportRoom(
   const pdf = filename.endsWith(".pdf");
   if (pdf) await page.locator(".export-dialog .export-choice", { hasText: "PDF" }).click();
   const download = page.waitForEvent("download");
-  await page.locator(".export-dialog").getByRole("button", { name: pdf ? "Download PDF" : "Download PNG", exact: true }).click();
+  await page.locator(".export-sheet").getByRole("button", { name: pdf ? "Download PDF" : "Download PNG", exact: true }).click();
   const exportFile = await download;
   const file = testInfo.outputPath(filename);
   await exportFile.saveAs(file);

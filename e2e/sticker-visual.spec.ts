@@ -62,7 +62,7 @@ for (const width of [1360, 390]) {
       await expect(editor).toBeHidden();
       await openBoardMenu(page);
       await page.getByRole("menuitem", { name: /^Export/ }).click();
-      const dialog = page.locator(".export-dialog");
+      const dialog = page.locator(".export-sheet");
       for (const format of ["PNG", "PDF"]) {
         if (format === "PDF") await dialog.locator(".export-choice", { hasText: "PDF" }).click();
         const [file] = await Promise.all([

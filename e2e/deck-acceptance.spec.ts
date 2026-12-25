@@ -552,7 +552,7 @@ async function capturePdf(
   const room = fixture.rooms.base;
   await panelPage(page, fixture, room);
   await page.locator(".deck-controls button").filter({ hasText: /PDF/ }).click();
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await expect(dialog).toBeVisible();
   const plan = dialog.locator(".plan-notice");
   const blocked = (await plan.count()) > 0 && (await plan.isVisible());
@@ -590,7 +590,7 @@ async function capturePdfNoSlides(
   await goRoom(page, fixture.appOrigin, room);
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await expect(dialog).toBeVisible();
   const deckScope = dialog.getByRole("radio", { name: /Deck|Колода/ });
   // A zero-slide deck can still be chosen; the action is what is disabled, and the

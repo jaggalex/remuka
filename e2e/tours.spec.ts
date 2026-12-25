@@ -314,7 +314,7 @@ test("restoring a tour backup replaces routes and refreshes the list", async ({ 
   await write(page, boardId, { ...lesson(), title: "Remove this route" });
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^Export/ }).click();
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await dialog.locator(".export-import summary").click();
   await dialog.locator(".export-import input[type=file]").setInputFiles({
     name: "lesson.remuka-backup.json",

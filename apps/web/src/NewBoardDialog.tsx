@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { type TemplateKey } from "@remo/model";
 import { Button, Dialog, Disclosure, Input, Select } from "@remo/ui";
 import { api, ApiError, type OrgSummary } from "./api";
@@ -40,6 +40,7 @@ export function NewBoardDialog({
   onCreated: (boardSlug: string, template: Choice, title: string) => void;
 }) {
   const { t } = useI18n();
+  const formId = useId();
   const [title, setTitle] = useState("");
   const [orgId, setOrgId] = useState("");
   const [teamId, setTeamId] = useState("");
@@ -130,8 +131,16 @@ export function NewBoardDialog({
       description={t("newBoard.intro")}
       onClose={onClose}
       dismissable={!busy}
+      footer={<>
+        <Button disabled={busy} onClick={onClose}>
+          {t("newBoard.cancel")}
+        </Button>
+        <Button type="submit" form={formId} variant="primary" disabled={busy || !orgId || !title.trim()}>
+          {busy ? t("newBoard.creating") : t("newBoard.create")}
+        </Button>
+      </>}
     >
-      <form className="dialog-stack new-board-dialog" onSubmit={submit} noValidate>
+      <form id={formId} className="dialog-stack new-board-dialog" onSubmit={submit} noValidate>
         <Input
           label={t("newBoard.name")}
             autoFocus
@@ -164,15 +173,6 @@ export function NewBoardDialog({
             onDismiss={() => setPlanLimit(null)}
           />
         )}
-
-        <div className="auth-actions">
-          <Button disabled={busy} onClick={onClose}>
-            {t("newBoard.cancel")}
-          </Button>
-          <Button type="submit" variant="primary" disabled={busy || !orgId || !title.trim()}>
-            {busy ? t("newBoard.creating") : t("newBoard.create")}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );
