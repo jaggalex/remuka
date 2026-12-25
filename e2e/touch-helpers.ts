@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export interface Point {
   x: number;
@@ -152,6 +152,23 @@ export const pinch = (centre: Point, from: number, to: number): Finger[] => [
   { from: { x: centre.x - from / 2, y: centre.y }, to: { x: centre.x - to / 2, y: centre.y } },
   { from: { x: centre.x + from / 2, y: centre.y }, to: { x: centre.x + to / 2, y: centre.y } },
 ];
+
+/** This zoom, with the object left where it is on the screen. */
+export async function zoomTo(page: Page, id: string, zoom: number) {
+  const at = await screenOf(page, id);
+  const { camera } = await board(page);
+  await page.evaluate(({ at, ratio }) => {
+    const canvas = document.elementFromPoint(at.x, at.y)!;
+    // The wheel takes at most a quarter at a time.
+    const steps = Math.ceil(Math.abs(Math.log(ratio)) / 0.2);
+    for (let step = 0; step < steps; step += 1) {
+      canvas.dispatchEvent(new WheelEvent("wheel", {
+        ctrlKey: true, deltaY: -Math.log(ratio) / steps / 0.005, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true,
+      }));
+    }
+  }, { at, ratio: zoom / camera.zoom });
+  await expect.poll(async () => (await board(page)).camera.zoom).toBeCloseTo(zoom, 2);
+}
 
 /**
  * One finger that lands, stays for `ms` and lifts where it was. In WebKit the events are made

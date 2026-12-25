@@ -1,19 +1,22 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
 import { addAxis, setAxisSize, tableLayoutOf } from "@remo/doc";
-import { layoutTable, type Camera, type TableGrid } from "@remo/canvas";
+import { layoutTable, pick, type Camera, type TableGrid } from "@remo/canvas";
 import { clampAxisSize, type Widget } from "@remo/model";
 import { Icon } from "@remo/ui";
+import { handOver } from "./handOver";
+import { hitTolerance } from "./hitTolerance";
 import { useI18n } from "./i18n";
 import { executePartCommand } from "./selection-ui/commandExecution";
 import { TableBandCorner } from "./TableBandCorner";
+import { TOUCH_SLOP } from "./touchPress";
 
 type AxisKind = "column" | "row";
 
 /** Screen gap between a table edge and its quiet "+ Column" / "+ Row" pills. */
 const EDGE_GAP = 8;
 /** Half-width of the invisible strip that resizes an axis on a header boundary. */
-const HANDLE_HALF = 4;
+const HANDLE_HALF = hitTolerance("axis", "mouse");
 const KEY_STEP = 8;
 const KEY_STEP_LARGE = 40;
 
@@ -59,6 +62,17 @@ export function TableAxisControls({
   onNotice?: (text: string) => void;
 }) {
   const { t } = useI18n();
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  /** Bare canvas beside the table: the outer boundary has no header on its other side. */
+  const bareAt = (event: PointerEvent) => {
+    const area = layerRef.current!.getBoundingClientRect();
+    const hit = pick(widgets, {
+      x: camera.x + (event.clientX - area.left - viewport.width / 2) / camera.zoom,
+      y: camera.y + (event.clientY - area.top - viewport.height / 2) / camera.zoom,
+    }, (widget) => widget.type === "card" && Boolean(widget.parentId));
+    return !hit || hit.type === "frame";
+  };
+  useFingerReach(layerRef, bareAt);
   const [nearAxis, setNearAxis] = useState<{ frameId: string; axisId: string } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -111,7 +125,7 @@ export function TableAxisControls({
   if (readOnly || !tables.length) return null;
 
   return (
-    <div className="table-axis-controls">
+    <div ref={layerRef} className="table-axis-controls">
       {tables.map(({ frame, grid }) => {
         // Only the selected table exposes its boundary handles and insert pills:
         // every unselected table would otherwise add a row of invisible tab stops.
@@ -143,6 +157,7 @@ export function TableAxisControls({
                   value={Math.round(column.width)}
                   label={t("section.size.handleColumn", { name })}
                   hint={t("section.size.handleHint")}
+                  active={activeFrameIds.has(frame.id)}
                   preview={live ? t("section.size.px", { n: live.size }) : null}
                   onHover={hovered => hoverAxis(column.axis.id, hovered)}
                   onStart={(clientX) => {
@@ -198,6 +213,7 @@ export function TableAxisControls({
                   value={Math.round(row.height)}
                   label={t("section.size.handleRow", { name })}
                   hint={t("section.size.handleHint")}
+                  active={activeFrameIds.has(frame.id)}
                   preview={live ? t("section.size.px", { n: live.size }) : null}
                   onHover={hovered => hoverAxis(row.axis.id, hovered)}
                   onStart={(clientY) => {
@@ -363,6 +379,81 @@ export function TableAxisControls({
 }
 
 /**
+ * The boundary takes a finger that starts beside it (ADR-365 §6).
+ *
+ * The strip stays 8 px, so a mouse finds everything where it was. A finger or a pen that
+ * lands on a header near a boundary may still be a tap on that header; once it travels
+ * along the axis, the press goes to the boundary. A header keeps its middle half: at 40 %
+ * a column is 48 px wide and two 44 px zones would leave it nothing. Outside the table
+ * only the selected one answers, and only over bare canvas.
+ */
+function useFingerReach(
+  layerRef: React.RefObject<HTMLDivElement | null>,
+  bareAt: (event: PointerEvent) => boolean,
+) {
+  const bare = useRef(bareAt);
+  bare.current = bareAt;
+  useEffect(() => {
+    let press: { event: PointerEvent; strip: Element; column: boolean } | null = null;
+    const down = (event: PointerEvent) => {
+      press = null;
+      if (event.pointerType === "mouse" || !(event.target instanceof Element)) return;
+      const header = event.target.closest(".table-header")?.getBoundingClientRect();
+      // Beyond the last boundary there is the pill that adds an axis, and then the canvas.
+      const outside = event.target.closest(".table-edge-add") ||
+        (event.target.matches("canvas.layer") && bare.current(event));
+      if (!layerRef.current || (!header && !outside)) return;
+      let nearest = hitTolerance("axis", event.pointerType);
+      for (const strip of layerRef.current.querySelectorAll(".table-resize")) {
+        const area = strip.getBoundingClientRect();
+        const column = strip.classList.contains("is-column");
+        if (!header && !strip.hasAttribute("data-active")) continue;
+        const along = column ? event.clientY : event.clientX;
+        if (along < (column ? area.top : area.left) || along > (column ? area.bottom : area.right)) continue;
+        const middle = column ? area.left + area.width / 2 : area.top + area.height / 2;
+        const distance = Math.abs((column ? event.clientX : event.clientY) - middle);
+        const room = header ? (column ? header.width : header.height) / 4 : Infinity;
+        if (distance > Math.min(nearest, room)) continue;
+        nearest = distance;
+        press = { event, strip, column };
+      }
+    };
+    const move = (event: PointerEvent) => {
+      if (event.pointerId !== press?.event.pointerId) return;
+      const { event: start, strip, column } = press;
+      const dx = Math.abs(event.clientX - start.clientX);
+      const dy = Math.abs(event.clientY - start.clientY);
+      if (Math.hypot(dx, dy) <= TOUCH_SLOP) return;
+      press = null;
+      if (column ? dx < dy : dy < dx) return;
+      event.stopPropagation();
+      // What the finger landed on drops the press, as it does when the system takes a touch.
+      start.target?.dispatchEvent(new PointerEvent("pointercancel", {
+        pointerId: start.pointerId, pointerType: start.pointerType, bubbles: true,
+      }));
+      handOver(start, strip);
+      strip.dispatchEvent(new PointerEvent("pointermove", {
+        pointerId: event.pointerId, pointerType: event.pointerType, bubbles: true,
+        clientX: event.clientX, clientY: event.clientY,
+      }));
+    };
+    const drop = () => {
+      press = null;
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", drop, true);
+    window.addEventListener("pointercancel", drop, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", drop, true);
+      window.removeEventListener("pointercancel", drop, true);
+    };
+  }, [layerRef]);
+}
+
+/**
  * One header boundary: a pointer strip and a keyboard separator in one element, so
  * the person who cannot drag still has the same control (WAI-ARIA window splitter).
  */
@@ -374,6 +465,7 @@ function ResizeHandle({
   value,
   label,
   hint,
+  active,
   preview,
   onHover,
   onStart,
@@ -390,6 +482,8 @@ function ResizeHandle({
   value: number;
   label: string;
   hint: string;
+  /** The table is selected, so its outer boundary may take a finger from the canvas. */
+  active: boolean;
   preview: string | null;
   onHover: (hovered: boolean) => void;
   onStart: (at: number) => void;
@@ -400,6 +494,8 @@ function ResizeHandle({
   onStep: (delta: number) => void;
   onAuto: () => void;
 }) {
+  /** The pointer that drags this boundary. */
+  const held = useRef<number | null>(null);
   const coordinate = (event: { clientX: number; clientY: number }) =>
     kind === "column" ? event.clientX : event.clientY;
   return (
@@ -412,6 +508,7 @@ function ResizeHandle({
       aria-valuenow={value}
       title={label}
       className={`table-resize is-${kind}`}
+      data-active={active || undefined}
       style={
         kind === "column"
           ? { left, top, width: HANDLE_HALF * 2, height: length }
@@ -423,19 +520,26 @@ function ResizeHandle({
         if (event.button !== 0) return;
         event.preventDefault();
         event.stopPropagation();
-        event.currentTarget.setPointerCapture(event.pointerId);
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          /* no active pointer (automation) */
+        }
+        held.current = event.pointerId;
         onStart(coordinate(event));
       }}
       onPointerMove={(event) => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        onMove(coordinate(event));
+        if (held.current === event.pointerId) onMove(coordinate(event));
       }}
       onPointerUp={(event) => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        event.currentTarget.releasePointerCapture(event.pointerId);
+        if (held.current !== event.pointerId) return;
+        held.current = null;
         onEnd();
       }}
-      onPointerCancel={onCancel}
+      onPointerCancel={() => {
+        held.current = null;
+        onCancel();
+      }}
       onDoubleClick={(event) => {
         event.stopPropagation();
         onAuto();

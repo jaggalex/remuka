@@ -2306,7 +2306,6 @@ server records (ADR-104/105), so the role now carries `board.comment`: it reads 
 and writes threads, but still cannot edit objects. A viewer reads comments and cannot
 write; a link visitor sees no discussion. The role name and rank stay unchanged.
 
-
 ## ADR-064: Existing rooms are claimed, not migrated in bulk
 
 **Status:** accepted (2026-10-25)
@@ -4009,7 +4008,6 @@ still write any value, exactly like the lock boundary (ADR-107); the UI and the 
 reject unsafe URLs, but the server does not rewrite them. When a link command is added,
 it must call the same validator.
 
-
 ## ADR-104: Comments and reactions are a server-side social layer, not document state
 
 **Status:** accepted (2026-10-28)
@@ -4159,7 +4157,6 @@ with one mechanism each.
   unread counts have one home.
 - Import cannot silently keep threads that the restored board never had.
 
-
 ## ADR-106: A card's status is its column; assignee, due date and tags are fields
 
 **Status:** accepted (2026-10-28)
@@ -4229,7 +4226,6 @@ assignee, tags, a link and a **Start Date / End Date** range. The original decis
 - **The card remains a record, not a second kanban.** A card outside a kanban can carry
   a status; a card inside one carries both its status and its column, and the inspector
   says which is which.
-
 
 ## ADR-107: An author lock records its author; only the author or a board manager unlocks it
 
@@ -4308,7 +4304,6 @@ details the decision implied but did not name.
 - The refusal has a name to show and does not need a network round trip.
 - The UI still cannot promise that a determined client is stopped; it promises that the
   product's own surfaces refuse, name the author and leave an audit trail.
-
 
 ## ADR-108: Presentation is frame order in the document and live state in awareness
 
@@ -5796,7 +5791,6 @@ answer, not a second rule.
 - `kinds.test.ts` pins the capability and the floor, `widgets.test.ts` pins grow, shrink,
   re-homing, the floor, the locked child and the single undo step, and the browser
   scenario in `gestures.spec.ts` checks the real handle and the unchanged child.
-
 
 ## ADR-142: An agent proposes a plan of objects; the client applies it in one transaction
 
@@ -11391,7 +11385,6 @@ would put light text on a yellow marker once the marker is restored.
 
 **Consequences.** Task T26. Dark-theme screenshots in reports become part of every later task.
 
-
 ## ADR-283: Rotation lives in one geometry function, and every reader calls it
 
 **Status:** accepted (2026-11-24). Spec: `spec/canvas-character.md` §2, §2.2. Task T18.
@@ -11700,7 +11693,6 @@ runtime for support decisions. A new ticket system would duplicate Chatwoot.
 [OWASP prompt injection prevention](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html).
 The numerical limits and service design in the specification are project decisions, not
 universal requirements inferred from these sources.
-
 
 ## ADR-289: Calm animations are an account preference, and a hint is learned by doing
 
@@ -13558,6 +13550,70 @@ checked against. Tests: `multiSelect.test.ts`, `boardMenu.test.ts`, `floatingTar
 `e2e/touch-kinds.spec.ts`, `e2e/object-menu-entries.spec.ts`, `e2e/live-selection.spec.ts`,
 `liveSelection.test.ts`. The test WebKit
 gets touches made by a script; a real iPad and iPhone are checked by hand.
+
+## ADR-365: A finger and a pen miss by more than a mouse, and the object keeps its middle (amends ADR-137, ADR-195, ADR-323)
+
+**Status:** proposed (2026-12-25), accepted when the package is merged. UX audit package PKG-04: UX-020, 132, 133, 134, 141, 142, 145, 150, 151.
+
+**Context.** Every target on the canvas had one distance in pixels, chosen for a mouse: 8 px for
+a line, 10–14 px for handles and connector points, a 4 px half-strip for a table boundary. A
+finger misses by more. The 44 px «+» had the opposite fault: its invisible ring, and the
+invisible zone of a connector point, took presses meant for the object next to them. On touch
+the browser reports `pointerleave` after every tap, before its click, and the «+» read that as
+the end of the visit. Its card could be placed over the «+» itself, so one tap could both
+open and confirm it.
+
+**Decision.**
+1. **One table, by the pointer of the event.** `hitTolerance(zone, pointerType)` holds every
+   distance. The type comes from the event, not from a media query: one tablet has a finger, a
+   pen and a mouse at the same time. The mouse column is what it was. A double click and a menu
+   request do not always name their pointer; they use the one of the latest press.
+
+   | Target, screen px | mouse | pen | finger |
+   |---|---|---|---|
+   | line | 8 | 12 | 22 |
+   | line label, least half-size of the chip | 0 | 12 | 22 |
+   | end, middle and label handle of a selected line | 12 | 16 | 22 |
+   | corner | 10 | 14 | 22 |
+   | rotation handle | 12 | 16 | 22 |
+   | connector point | 14 | 16 | 22 |
+   | table boundary, half-width | 4 | 8 | 22 |
+
+2. **The wider part gives way, the exact part does not.** Within the mouse's distance a handle
+   of the selection wins, as before. The part that only a finger or a pen has stops at the inner
+   half of any object under 88 px on the screen: a 24–48 px note can be moved and its neighbour
+   taken. The closest of a corner, the rotation handle and the handles of a line wins. A handle
+   can only be pulled, so a tap never uses the wider zone, and a tap on a corner or a rotation
+   handle that lies over another object chooses that object.
+3. **A line does not take a touch from an object.** Beyond 8 px it answers only over bare canvas
+   or inside a section of 88 px and more.
+4. **Next to another object only the visible mark is a connector control.** There a connector
+   point answers within its painted 6.5 px and only to a drag; a click chooses the object. The
+   ring of a «+» outside its 24 px disc passes a mouse or a pen press to the canvas, and so does
+   Shift with a click on the disc. For a finger the ring gives way to the middle of a small
+   object only. The section an object stands in is its ground, not a neighbour. An armed creation
+   tool hides the four «+».
+5. **The «+» on touch: the first tap asks, the second acts, a drag draws a line.** Nothing is
+   read from `pointerleave` of a finger. A tap elsewhere puts the «+» down. The card stands
+   beside the 44 px button and never over it, on the side where it covers the panels least. A
+   press must begin on the card to confirm it. With a mouse the card opens after 200 ms and
+   closes 200 ms after the pointer leaves, so it does not appear on the way to something else.
+6. **A table boundary keeps its 8 px strip.** A finger or a pen that lands beside it and moves
+   across it takes the boundary; a tap in the same place is still for the header. The zone ends
+   at a quarter of the header, so its middle half stays its own. Outside the table only a
+   selected one answers. The merge bar lies above the strips.
+7. **44 px controls on a coarse pointer** live in one stylesheet, `touch-targets.css`: the
+   sticker sheet, the object menu, the object bars, the properties of the selection and the zoom
+   buttons. The sheet puts both sides in one row and becomes lower than it was. A swatch keeps
+   its 32 px picture and gets a 44 px target. On a phone the zoom buttons grow in height only.
+
+**Consequences.** `handOver` passes a press, with the rest of its gesture, to the element it was
+meant for; the browser has already chosen the topmost one. Object lookups run on a press and
+when the pointer moves over a «+» or a connector point, not on every movement over the board.
+The object menu of a phone is taller and scrolls sooner. Tests: `hitTolerance.test.ts`,
+`e2e/touch-targets.spec.ts`, `e2e/touch-table.spec.ts`, `e2e/touch-controls.spec.ts`,
+`e2e/continue-neighbours.spec.ts`. The test WebKit gets touches made by a script, so Safari on
+iPad and iPhone is checked by hand.
 
 ## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)
 

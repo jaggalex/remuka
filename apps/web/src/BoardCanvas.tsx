@@ -80,6 +80,7 @@ import { MultiSelectBar } from "./object-panel/MultiSelectBar";
 import { menuTargetAt, useMultiSelecting } from "./multiSelect";
 import { useCoarsePointer } from "./useCoarsePointer";
 import { useLongPress } from "./useLongPress";
+import { hitTolerance, lastPointer } from "./hitTolerance";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
 import { useI18n } from "./i18n";
 import { useEditorFormatting } from "./useEditorFormatting";
@@ -489,7 +490,7 @@ export function BoardCanvas({
       isCardOfKanban,
       resolve: widgetById,
       connector: {
-        tolerance: 8 / camera.zoom,
+        tolerance: hitTolerance("line", lastPointer()) / camera.zoom,
         stubMax: settings.connectors.stubMax,
         stubRatio: settings.connectors.stubRatio,
       },
@@ -625,7 +626,7 @@ export function BoardCanvas({
         settings={settings}
         readOnly={Boolean(readOnly)}
         editing={Boolean(editingId)}
-        busy={edgeBusy}
+        busy={edgeBusy || Boolean(creationTool)}
         presenting={presenting}
         onPreview={setContinuePreview}
         onCreate={onCreateConnected}

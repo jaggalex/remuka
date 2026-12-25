@@ -538,8 +538,9 @@
 .table-range-bar {
   position: absolute;
   transform: translate(-50%, -100%);
-  /* Canvas chrome: above the overlay canvas, below the topbar and popovers. */
-  z-index: var(--z-canvas-overlay);
+  /* Canvas chrome: below the topbar and popovers, but above the boundary handles, which
+     share the header band with it and run through its middle (ADR-365 §6). */
+  z-index: calc(var(--z-canvas-overlay) + 1);
 }
 
 .table-range-live {

@@ -38,14 +38,12 @@
   opacity: 0.55;
 }
 
-.edge-continue:hover::before,
 .edge-continue:focus-visible::before,
 .edge-continue.is-selected::before {
   border-color: var(--accent);
   opacity: 1;
 }
 
-.edge-continue:hover .rm-icon,
 .edge-continue:focus-visible .rm-icon,
 .edge-continue.is-selected .rm-icon {
   color: var(--accent);
