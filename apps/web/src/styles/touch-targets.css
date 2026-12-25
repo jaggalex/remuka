@@ -42,13 +42,6 @@
     --bar-button-width: auto;
   }
 
-  /* The strip keeps its height: the room comes out of its padding. */
-  .sticky-bar:is(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar) {
-    width: auto;
-    max-width: calc(100vw - var(--space-4));
-    padding-block: 2px;
-  }
-
   .context-menu-item,
   .context-menu-icon-row .rm-iconbtn,
   .context-menu-back,
@@ -56,6 +49,12 @@
     --control-h: var(--space-11);
     min-width: var(--space-11);
     min-height: var(--space-11);
+  }
+
+  /* Taller rows do not cover more of a small phone: there the menu scrolls, as it can
+     anywhere, and leaves canvas to tap past it. */
+  .context-menu {
+    max-height: min(100dvh - var(--space-4), max(480px, 100dvh - 160px));
   }
 
   .context-menu:has(.context-menu-inline-palette) {
@@ -104,10 +103,33 @@
   }
 }
 
+/* The strip keeps its height: the room comes out of its padding. A phone has its own
+   strip, which wraps to a second row (`object-bars.css`). */
+@media (pointer: coarse) and (min-width: 641px) {
+  .sticky-bar:is(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar) {
+    width: auto;
+    max-width: calc(100vw - var(--space-4));
+    padding-block: 2px;
+  }
+}
+
 /* The plate that stands over the zoom panel here keeps its distance from it. */
 @media (pointer: coarse) and (max-width: 900px) {
   .canvas-hint {
     bottom: calc(var(--space-4) + var(--space-12) + var(--space-2));
+  }
+}
+
+/* The bar of a selected text floats by its object. With 44 px buttons it is wider than a
+   phone, and in two rows it covers a short text: it takes the strip every other kind of
+   object has there (`object-bars.css`). */
+@media (pointer: coarse) and (max-width: 640px) {
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar) {
+    left: calc(var(--toolbar-width) + 6px);
+    top: 14px;
+    max-width: min(264px, calc(100% - var(--toolbar-width) - var(--space-4)));
+    padding: calc(var(--space-5) / 4);
+    flex-wrap: wrap;
   }
 }
 

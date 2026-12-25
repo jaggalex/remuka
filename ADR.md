@@ -13614,11 +13614,13 @@ open and confirm it.
    sticker sheet, the object menu, the object bars, the properties of the selection and the zoom
    buttons. The sheet puts both sides in one row and is no higher than it was. A swatch keeps
    its 32 px picture and gets a 44 px target. On a phone the zoom buttons grow in height only.
+   There the bar of a selected text takes the strip at the top that other objects have, and the
+   object menu stays within 480 px on a low screen and scrolls, so canvas is left to tap past it.
 
 **Consequences.** `handOver` passes a press, with the rest of its gesture, to the element it was
 meant for; the browser has already chosen the topmost one. Object lookups run on a press and
 when the pointer moves over a «+» or a connector point, not on every movement over the board.
-The object menu of a phone is taller and scrolls sooner. Tests: `hitTolerance.test.ts`,
+The object menu has taller rows and scrolls sooner. Tests: `hitTolerance.test.ts`,
 `e2e/touch-targets.spec.ts`, `e2e/touch-table.spec.ts`, `e2e/touch-controls.spec.ts`,
 `e2e/continue-neighbours.spec.ts`. The test WebKit gets touches made by a script, so Safari on
 iPad and iPhone is checked by hand.

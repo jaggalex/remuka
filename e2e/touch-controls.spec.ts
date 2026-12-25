@@ -71,6 +71,7 @@ for (const screen of SCREENS) {
     expect(area.x).toBeGreaterThanOrEqual(0);
     expect(area.x + area.width).toBeLessThanOrEqual(screen.width);
     expect(area.y + area.height).toBeLessThanOrEqual(screen.height);
+    if (screen.height <= 640) expect(area.height, "rows of 36 px took 479 px").toBeLessThanOrEqual(480);
     expect(await menu.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 
     await page.getByRole("menuitem", { name: "Цвет", exact: true }).tap();
@@ -82,9 +83,13 @@ for (const screen of SCREENS) {
 }
 
 for (const screen of [SCREENS[0]!, SCREENS[5]!]) {
-  test(`the bar of a shape takes a finger and keeps its words at ${screen.width}×${screen.height} (UX-145)`, async ({ page }) => {
-    await select(page, screen, "shape");
-    const bar = page.locator(".shape-selection-bar");
+  for (const type of ["shape", "text"]) test(`the bar of a ${type} takes a finger and keeps its words at ${screen.width}×${screen.height} (UX-145)`, async ({ page }) => {
+    const id = await select(page, screen, type);
+    const bar = page.locator(".sticky-bar");
+    const area = (await bar.boundingBox())!;
+    expect(area.x + area.width).toBeLessThanOrEqual(screen.width);
+    const object = await screenOf(page, id);
+    expect(object.x > area.x && object.x < area.x + area.width && object.y > area.y && object.y < area.y + area.height, "the bar covers the object").toBe(false);
     expect(await small(bar.getByRole("button"))).toEqual([]);
     const cut = await bar.locator(".rm-btn-label").evaluateAll((labels) =>
       labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent));
