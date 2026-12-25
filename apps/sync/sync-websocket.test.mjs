@@ -14,7 +14,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { guardPersistence } from "./failure-boundary.mjs";
 import { attachWebSocket } from "./sync-websocket.mjs";
-import { websocketUtils } from "./y.mjs";
+import { Y, encoding, websocketUtils } from "./y.mjs";
 
 const { docs, setPersistence } = websocketUtils;
 
@@ -333,4 +333,152 @@ it("closes a socket that joins a room which failed to load", async () => {
   const socket = await connect(port, "test-unbound");
   const code = await new Promise((resolve) => socket.on("close", resolve));
   expect(code).toBe(1011);
+});
+
+/** Ask a room for its state as a client does, and collect every sync frame it sends. */
+function requestState(socket) {
+  const frames = [];
+  socket.on("message", (data) => {
+    const bytes = new Uint8Array(data);
+    if (bytes[0] === 0) frames.push(bytes);
+  });
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, 0);
+  encoding.writeVarUint(encoder, 0);
+  encoding.writeVarUint8Array(encoder, Y.encodeStateVector(new Y.Doc()));
+  socket.send(encoding.toUint8Array(encoder));
+  return frames;
+}
+
+/** Sync step 2: the answer after which a client calls the room loaded. */
+const answers = (frames) => frames.filter((bytes) => bytes[1] === 1);
+
+it("answers a sync request only when the room has loaded (ADR-368)", async () => {
+  const port = await listen([]);
+  let finishLoad;
+  const gate = new Promise((resolve) => { finishLoad = resolve; });
+  setPersistence(guardPersistence({
+    async bindState(_name, ydoc) {
+      await gate;
+      ydoc.getMap("widgets").set("note", "text");
+    },
+    writeState: async () => {},
+  }, { metrics: { inc() {} } }));
+
+  const socket = await connect(port, "test-cold-room");
+  cleanups.push(() => new Promise((resolve) => {
+    socket.on("close", resolve);
+    socket.close();
+  }));
+  const frames = requestState(socket);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  expect(answers(frames)).toEqual([]);
+
+  finishLoad();
+  await vi.waitFor(() => expect(answers(frames)).toHaveLength(1));
+  const received = new Y.Doc();
+  // Frame: message type, sync type, then the update with its length in one byte.
+  const [answer] = answers(frames);
+  expect(answer[2]).toBe(answer.length - 3);
+  Y.applyUpdate(received, answer.slice(3));
+  expect(received.getMap("widgets").get("note")).toBe("text");
+});
+
+it("closes a socket that waited for a room that failed to load", async () => {
+  const port = await listen([]);
+  let failLoad;
+  const gate = new Promise((_resolve, reject) => { failLoad = reject; });
+  setPersistence(guardPersistence(
+    { bindState: () => gate, writeState: async () => {} },
+    { metrics: { inc() {} }, log: { error() {} } },
+  ));
+  const socket = await connect(port, "test-cold-failure");
+  const frames = requestState(socket);
+  const closed = new Promise((resolve) => socket.on("close", resolve));
+  failLoad(new Error("database down"));
+  expect(await closed).toBe(1011);
+  expect(answers(frames)).toEqual([]);
+  // Neither the failed document nor an empty copy made by a late frame stays behind.
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  expect(docs.has("test-cold-failure")).toBe(false);
+});
+
+const editor = { accessForBoard: async () => ({ access: { allowed: true, capabilities: ["board.edit"] } }) };
+
+/** An update frame, as a client sends it for an edit. */
+function editFrame(key, value) {
+  const doc = new Y.Doc();
+  doc.getMap("widgets").set(key, value);
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, 0);
+  encoding.writeVarUint(encoder, 2);
+  encoding.writeVarUint8Array(encoder, Y.encodeStateAsUpdate(doc));
+  return encoding.toUint8Array(encoder);
+}
+
+it("keeps an edit whose author leaves before the room has loaded", async () => {
+  const port = await listen([], editor);
+  let finishLoad;
+  const gate = new Promise((resolve) => { finishLoad = resolve; });
+  let flushed;
+  setPersistence(guardPersistence({
+    bindState: () => gate,
+    async writeState(_name, ydoc) {
+      await gate;
+      flushed = ydoc.getMap("widgets").toJSON();
+    },
+  }, { metrics: { inc() {} } }));
+  const socket = await connect(port, "test-cold-leave");
+  requestState(socket);
+  socket.send(editFrame("mine", "kept"));
+  socket.close();
+  await vi.waitFor(() => expect(docs.has("test-cold-leave")).toBe(false));
+  finishLoad();
+  await vi.waitFor(() => expect(flushed).toEqual({ mine: "kept" }));
+  expect(docs.has("test-cold-leave")).toBe(false);
+});
+
+it("leaves no copy of a room that failed to load with an edit on the way", async () => {
+  const port = await listen([], editor);
+  let failLoad;
+  const gate = new Promise((_resolve, reject) => { failLoad = reject; });
+  setPersistence(guardPersistence(
+    { bindState: () => gate, writeState: async () => {} },
+    { metrics: { inc() {} }, log: { error() {} } },
+  ));
+  const socket = await connect(port, "test-cold-edit");
+  requestState(socket);
+  const closed = new Promise((resolve) => socket.on("close", resolve));
+  socket.send(editFrame("early", 1));
+  failLoad(new Error("database down"));
+  socket.send(editFrame("late", 2));
+  expect(await closed).toBe(1011);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  expect(docs.has("test-cold-edit")).toBe(false);
+});
+
+it("echoes awareness while the room is loading, so a client does not give up", async () => {
+  const port = await listen([]);
+  setPersistence(guardPersistence(
+    { bindState: () => new Promise(() => {}), writeState: async () => {} },
+    { metrics: { inc() {} } },
+  ));
+  const socket = await connect(port, "test-cold-awareness");
+  cleanups.push(() => new Promise((resolve) => {
+    socket.on("close", resolve);
+    socket.close();
+  }));
+  const echoed = new Promise((resolve) => socket.on("message", (data) => {
+    if (data[0] === 1) resolve(true);
+  }));
+  const entry = encoding.createEncoder();
+  encoding.writeVarUint(entry, 1);
+  encoding.writeVarUint(entry, 7);
+  encoding.writeVarUint(entry, 1);
+  encoding.writeVarString(entry, JSON.stringify({ user: { name: "Ann" } }));
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, 1);
+  encoding.writeVarUint8Array(encoder, encoding.toUint8Array(entry));
+  socket.send(encoding.toUint8Array(encoder));
+  expect(await echoed).toBe(true);
 });

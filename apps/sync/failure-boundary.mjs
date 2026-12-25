@@ -16,6 +16,39 @@ export function isUnboundRoom(ydoc) {
   return unboundRooms.has(ydoc);
 }
 
+/** Documents whose load is still running, with the promise that ends it. */
+const loadingRooms = new WeakMap();
+
+/**
+ * Keep a socket's request for the document until the room has loaded (ADR-368).
+ *
+ * y-websocket answers a sync request at once, from an empty document while the load runs,
+ * and the client takes that answer for the whole room. Only the request waits. An edit must
+ * not: its author may leave before the load ends, and the document keeps it. Awareness must
+ * not either: its echo is what tells a client that a slow connection is alive.
+ */
+export function holdSyncRequests(socket, ydoc, isRequest) {
+  const loading = loadingRooms.get(ydoc);
+  if (!loading) return;
+  let held = [];
+  const original = socket.emit.bind(socket);
+  socket.emit = (event, ...args) => {
+    if (held && event === "message" && isRequest(args[0])) {
+      held.push(args);
+      return true;
+    }
+    return original(event, ...args);
+  };
+  void loading.then(() => {
+    const requests = held;
+    held = null;
+    if (isUnboundRoom(ydoc)) return;
+    for (const args of requests) {
+      if (socket.readyState === 1) original("message", ...args);
+    }
+  });
+}
+
 /**
  * Persistence for y-websocket. Both methods start synchronously, as the library expects,
  * and neither rejects.
@@ -23,6 +56,8 @@ export function isUnboundRoom(ydoc) {
 export function guardPersistence(store, { metrics, log = console }) {
   return {
     async bindState(docName, ydoc) {
+      let loaded;
+      loadingRooms.set(ydoc, new Promise((resolve) => { loaded = resolve; }));
       try {
         await store.bindState(docName, ydoc);
       } catch (error) {
@@ -32,6 +67,9 @@ export function guardPersistence(store, { metrics, log = console }) {
         // The clients reconnect, and the last close here frees the document, so the next
         // connection loads the room again.
         for (const socket of ydoc.conns.keys()) socket.close(1011, "room unavailable");
+      } finally {
+        loadingRooms.delete(ydoc);
+        loaded();
       }
     },
     async writeState(docName, ydoc) {

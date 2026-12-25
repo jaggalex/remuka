@@ -13543,3 +13543,22 @@ coordination, not access control: a direct document write passes it (ADR-107). D
 container still removes locked objects inside it. A line started from the keyboard is finished with
 the pointer. Tests: `commandRefusal.test.ts`, `gestureDoubleClick.test.ts`, `cardTone.test.ts`,
 `packages/doc/src/lockCoverage.test.ts`, `apps/sync/commands.test.mjs`, `e2e/lock-rights.spec.ts`.
+
+## ADR-368: A room answers a sync request after it has loaded (amends ADR-160)
+
+**Context.** The first socket of a room starts its load from the database, and the library
+answers that socket's sync request at once, from the document that is still empty. The client
+takes the answer for the whole room: it reports "saved" with no objects, decides that the room is
+empty and does not fit the camera when the content arrives a moment later. A click in that moment
+selects nothing. The slower the database, the longer the gap.
+
+**Decision.** While a room is loading, the server keeps the sync requests of its sockets and
+answers them when the load ends, so the first answer holds the content. Only the request waits.
+An edit is applied at once, because its author may leave before the load ends; awareness is echoed
+at once, because a client closes a connection on which it hears nothing for 30 seconds. After a
+failed load the requests are dropped and the socket closes with 1011, as ADR-160 says. A room that
+is already loaded is not delayed.
+
+**Consequences.** "Saved" in the client means the content has arrived. A socket keeps the document
+it joined instead of asking for it by name, so a late message cannot create an empty copy of a
+room. Tests: `apps/sync/sync-websocket.test.mjs`.
