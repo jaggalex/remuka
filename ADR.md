@@ -13657,11 +13657,13 @@ canvas. A vote counter had a fixed size, left a small object and lay on a commen
    answer. It works on a window up to 900 px or with a coarse pointer. A wider window with a
    mouse keeps its layout: no variable is written there. The `+` of an object belongs to the
    canvas and goes under a panel. A page enlarged by the browser is not mistaken for a keyboard.
+   Nothing moves while a finger is down, nor before its click: a panel that arrives under the
+   finger would take the tap meant for the object.
 2. **The rail scrolls its tools, never undo and redo.** When it does not fit, the list above the
    last separator scrolls and a shade shows there is more. Its flyouts are placed against the window.
    With a keyboard open the rail ends above it, if at least 200 px remain.
 3. **Properties take a part of the room, not the room.** Up to 900 px the panel is the lower half
-   of the workspace; on a low wide screen it is a column at the right, 280 to 340 px, so
+   of the workspace; on a low wide screen it is a column at the right, 260 to 340 px, so
    that the zoom panel still fits beside it. The canvas gets smaller, so the rail with undo stays, and the camera moves only when
    the selected object would be covered. The sticker sheet and the selection plate step aside
    while the panel is open: they say the same. The menus of the header open over the panel.

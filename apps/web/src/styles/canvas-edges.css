@@ -123,7 +123,7 @@
   }
 
   .workspace > .inspector {
-    flex: 0 0 clamp(280px, 100% - 360px, 340px);
+    flex: 0 0 clamp(260px, 100% - 408px, 340px);
     border-top: 0;
     border-left: var(--panel-border-width) solid var(--border-ink);
   }

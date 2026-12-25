@@ -48,8 +48,10 @@ export function edgeLayout({ surface, visible, rail, hud, sheet, plate }: EdgePa
     sheet && sheet.left < right && sheet.right > left ? sheet.height : 0;
   const railRight = rail ? RAIL_EDGE + rail.width : 0;
 
-  const place = (left: number) => {
+  const place = (wanted: number) => {
     const width = hud?.width ?? 0;
+    // A canvas hardly wider than the panel: the margins give way before the buttons do.
+    const left = Math.max(LAYER_GAP / 2, Math.min(wanted, surface.width - width - LAYER_GAP / 2));
     return { left, bottom: HUD_EDGE + (hud ? sheetUnder(left, left + width) : 0) };
   };
   let hudAt = place(HUD_EDGE);

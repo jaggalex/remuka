@@ -134,8 +134,34 @@ function measure() {
   for (const listener of listeners) listener();
 }
 
+/** The click of a tap follows `pointerup` within this time. */
+const CLICK_MS = 100;
+/** Fingers on the screen, and the pause before a lifted one has clicked. */
+let held = false;
+let release = 0;
+
 const schedule = () => {
+  // The first placement never waits: there is nothing under a finger yet.
+  if (held && current !== nothing) return;
   frame ||= requestAnimationFrame(measure);
+};
+
+/**
+ * Selecting a note brings the sheet, and the zoom panel steps up over it. Under a finger that
+ * is still down it would get the click of that same tap, so the layers wait for the click.
+ */
+const hold = (event: PointerEvent) => {
+  if (event.pointerType === "mouse") return;
+  window.clearTimeout(release);
+  held = true;
+};
+const letGo = () => {
+  if (!held) return;
+  window.clearTimeout(release);
+  release = window.setTimeout(() => {
+    held = false;
+    schedule();
+  }, CLICK_MS);
 };
 
 function watch(element: HTMLElement) {
@@ -167,11 +193,19 @@ export function useEdgeSurface(ref: RefObject<HTMLElement | null>) {
     watch(element);
     const view = window.visualViewport;
     window.addEventListener("resize", schedule);
+    window.addEventListener("pointerdown", hold, true);
+    window.addEventListener("pointerup", letGo, true);
+    window.addEventListener("pointercancel", letGo, true);
     view?.addEventListener("resize", schedule);
     view?.addEventListener("scroll", schedule);
     return () => {
       observer?.unobserve(element);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("pointerdown", hold, true);
+      window.removeEventListener("pointerup", letGo, true);
+      window.removeEventListener("pointercancel", letGo, true);
+      window.clearTimeout(release);
+      held = false;
       view?.removeEventListener("resize", schedule);
       view?.removeEventListener("scroll", schedule);
       if (surface === element) surface = null;

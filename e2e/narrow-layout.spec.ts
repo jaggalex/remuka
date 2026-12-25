@@ -223,6 +223,29 @@ test("turning the phone places the layers again", async ({ page }) => {
   }
 });
 
+test("the zoom panel makes way for the sheet only after the tap has clicked", async ({ page }) => {
+  const { ids } = await room(page, PHONES[1]!);
+  // A click comes some milliseconds after the finger is up: a panel that moved under it by
+  // then would take it. The wait is measured, a lost race would show only now and then.
+  await page.evaluate(() => {
+    const panel = document.querySelector(".canvas-hud")!;
+    const top = panel.getBoundingClientRect().top;
+    addEventListener("pointerup", () => {
+      const up = performance.now();
+      const look = () => {
+        if (panel.getBoundingClientRect().top === top) requestAnimationFrame(look);
+        else (window as unknown as { __waited: number }).__waited = performance.now() - up;
+      };
+      look();
+    }, { capture: true, once: true });
+  });
+  await select(page, ids[0]!);
+  await expect(page.locator(".sticker-sheet")).toBeVisible();
+  const waited = () => page.evaluate(() => (window as unknown as { __waited?: number }).__waited ?? 0);
+  await expect.poll(waited).toBeGreaterThan(0);
+  expect(await waited()).toBeGreaterThanOrEqual(95);
+});
+
 /** Counters that leave their object or lie on a comment pin. */
 const lostCounters = (page: Page, ids: string[]) =>
   page.evaluate((wanted) => {
