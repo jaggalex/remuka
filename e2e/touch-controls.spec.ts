@@ -58,7 +58,6 @@ for (const screen of SCREENS) {
     const strip = page.locator(".sticker-sheet, .sticky-bar").first();
     expect(await small(strip.getByRole("button"))).toEqual([]);
     const sheet = page.locator(".sticker-sheet");
-    if (process.env.FRAMES) await page.screenshot({ path: `${process.env.FRAMES}-sheet-${screen.width}x${screen.height}.png` });
     if (await sheet.isVisible()) {
       const box = (await sheet.boundingBox())!;
       expect(box.height, "four rows of 28 px took 166 px").toBeLessThanOrEqual(166);
@@ -68,12 +67,17 @@ for (const screen of SCREENS) {
     await page.locator("[data-object-menu]").first().tap();
     const menu = page.locator(".context-menu").first();
     expect(await small(menu.locator(".context-menu-item, .rm-iconbtn, .context-menu-swatch"))).toEqual([]);
-    if (process.env.FRAMES) await page.screenshot({ path: `${process.env.FRAMES}-menu-${screen.width}x${screen.height}.png` });
     const area = (await menu.boundingBox())!;
     expect(area.x).toBeGreaterThanOrEqual(0);
     expect(area.x + area.width).toBeLessThanOrEqual(screen.width);
     expect(area.y + area.height).toBeLessThanOrEqual(screen.height);
     expect(await menu.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+    await page.getByRole("menuitem", { name: "Цвет", exact: true }).tap();
+    expect(await small(page.locator(".context-menu-swatch"))).toEqual([]);
+    const colours = (await page.locator(".context-menu").last().boundingBox())!;
+    expect(colours.x).toBeGreaterThanOrEqual(0);
+    expect(colours.x + colours.width).toBeLessThanOrEqual(screen.width);
   });
 }
 
@@ -85,6 +89,5 @@ test("the properties of a selection take a finger (UX-145)", async ({ page }) =>
   await expect(panel).toBeVisible();
   await page.waitForTimeout(400);
   expect(await small(panel.locator(".inspector-head .rm-iconbtn, .selection-row .rm-iconbtn, .prop-swatch, .properties-frequent .rm-btn"))).toEqual([]);
-  if (process.env.FRAMES) await page.screenshot({ path: `${process.env.FRAMES}-panel.png` });
   expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 });

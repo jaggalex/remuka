@@ -318,7 +318,10 @@ export function EdgeContinueLayer({
                 timer.current = window.setTimeout(hide, CARD_DELAY);
               }
             }}
-            onFocus={() => show(target.direction, false, "keys")}
+            onFocus={() => {
+              // A tap may bring focus along; the "+" it armed stays armed.
+              if (!(armed.current && isActive)) show(target.direction, false, "keys");
+            }}
             onBlur={() => {
               if (!isActive || !hasCard) hide();
             }}

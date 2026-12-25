@@ -72,7 +72,7 @@
   .prop-swatch::after {
     content: "";
     position: absolute;
-    inset: calc(var(--space-3) / -2 - var(--panel-border-width));
+    inset: calc(var(--space-3) / -2 - 1px);
   }
 
   .inspector :is(.inspector-head, .selection-row, .properties-frequent) .rm-compact:not(.prop-swatch) {

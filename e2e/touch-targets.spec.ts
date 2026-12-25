@@ -58,9 +58,14 @@ const centreOf = async (page: Page, target: ReturnType<typeof plus>): Promise<Po
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 const undo = (page: Page) => page.locator(".tool-rail").getByRole("button", { name: /^Отменить/ });
-/** Chromium makes no click of a tap that follows a fast drag at once, wherever the two were. */
+/**
+ * Undo with a finger. After a fast drag Chromium takes the next tap as the end of a fling and
+ * makes no click of it, on a blank page too; the edge of the header takes that tap here.
+ */
 async function takeBack(page: Page) {
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
+  await page.touchscreen.tap(page.viewportSize()!.width / 2, 3);
+  await page.waitForTimeout(400);
   // On a phone lying on its side the button is below the fold, and reaching it moves the page.
   if (page.viewportSize()!.height < 500) await page.keyboard.press("ControlOrMeta+z");
   else await undo(page).tap();
