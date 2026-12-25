@@ -14,11 +14,11 @@ const SCREENS = [
   { width: 360, height: 640 },
 ];
 
-async function select(page: Page, screen: { width: number; height: number }) {
+async function select(page: Page, screen: { width: number; height: number }, type = "sticky_note") {
   await page.setViewportSize(screen);
   const account = await register(page, "touch-controls");
   const id = await seedObject(page, account.boardId, {
-    type: "sticky_note", x: 0, y: 0, width: 200, height: 200, content: "Повестка",
+    type, x: 0, y: 0, width: 200, height: 200, content: "Повестка",
   });
   await openBoard(page, account.slug, { lang: "ru" });
   await expect.poll(async () => (await board(page)).widgets.length).toBe(1);
@@ -60,7 +60,7 @@ for (const screen of SCREENS) {
     const sheet = page.locator(".sticker-sheet");
     if (await sheet.isVisible()) {
       const box = (await sheet.boundingBox())!;
-      expect(box.height, "four rows of 28 px took 166 px").toBeLessThanOrEqual(166);
+      expect(box.height, "not higher than it was with rows of 28 px").toBeLessThanOrEqual(125);
       expect(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     }
 
@@ -78,6 +78,17 @@ for (const screen of SCREENS) {
     const colours = (await page.locator(".context-menu").last().boundingBox())!;
     expect(colours.x).toBeGreaterThanOrEqual(0);
     expect(colours.x + colours.width).toBeLessThanOrEqual(screen.width);
+  });
+}
+
+for (const screen of [SCREENS[0]!, SCREENS[5]!]) {
+  test(`the bar of a shape takes a finger and keeps its words at ${screen.width}×${screen.height} (UX-145)`, async ({ page }) => {
+    await select(page, screen, "shape");
+    const bar = page.locator(".shape-selection-bar");
+    expect(await small(bar.getByRole("button"))).toEqual([]);
+    const cut = await bar.locator(".rm-btn-label").evaluateAll((labels) =>
+      labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent));
+    expect(cut).toEqual([]);
   });
 }
 

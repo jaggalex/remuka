@@ -37,6 +37,11 @@
     height: var(--space-11);
   }
 
+  /* A value needs its own width: "2 px" does not fit a square. */
+  .sticky-bar .sb-width.rm-btn.rm-compact:not(.rm-popover *, .rm-menu *) {
+    --bar-button-width: auto;
+  }
+
   /* The strip keeps its height: the room comes out of its padding. */
   .sticky-bar:is(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar) {
     width: auto;
@@ -93,15 +98,22 @@
     --control-h: var(--space-11);
     height: var(--space-11);
   }
+
+  .canvas-hud .rm-zoom {
+    padding-block: 0;
+  }
+}
+
+/* The plate that stands over the zoom panel here keeps its distance from it. */
+@media (pointer: coarse) and (max-width: 900px) {
+  .canvas-hint {
+    bottom: calc(var(--space-4) + var(--space-12) + var(--space-2));
+  }
 }
 
 /* A phone has no width left beside the search row; the height alone still helps. */
 @media (pointer: coarse) and (max-width: 640px) {
   .canvas-hud .rm-zoom .rm-iconbtn {
     width: var(--control-compact);
-  }
-
-  .canvas-hud .rm-zoom {
-    padding-block: 0;
   }
 }

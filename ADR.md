@@ -2306,6 +2306,7 @@ server records (ADR-104/105), so the role now carries `board.comment`: it reads 
 and writes threads, but still cannot edit objects. A viewer reads comments and cannot
 write; a link visitor sees no discussion. The role name and rank stay unchanged.
 
+
 ## ADR-064: Existing rooms are claimed, not migrated in bulk
 
 **Status:** accepted (2026-10-25)
@@ -4008,6 +4009,7 @@ still write any value, exactly like the lock boundary (ADR-107); the UI and the 
 reject unsafe URLs, but the server does not rewrite them. When a link command is added,
 it must call the same validator.
 
+
 ## ADR-104: Comments and reactions are a server-side social layer, not document state
 
 **Status:** accepted (2026-10-28)
@@ -4157,6 +4159,7 @@ with one mechanism each.
   unread counts have one home.
 - Import cannot silently keep threads that the restored board never had.
 
+
 ## ADR-106: A card's status is its column; assignee, due date and tags are fields
 
 **Status:** accepted (2026-10-28)
@@ -4226,6 +4229,7 @@ assignee, tags, a link and a **Start Date / End Date** range. The original decis
 - **The card remains a record, not a second kanban.** A card outside a kanban can carry
   a status; a card inside one carries both its status and its column, and the inspector
   says which is which.
+
 
 ## ADR-107: An author lock records its author; only the author or a board manager unlocks it
 
@@ -4304,6 +4308,7 @@ details the decision implied but did not name.
 - The refusal has a name to show and does not need a network round trip.
 - The UI still cannot promise that a determined client is stopped; it promises that the
   product's own surfaces refuse, name the author and leave an audit trail.
+
 
 ## ADR-108: Presentation is frame order in the document and live state in awareness
 
@@ -5791,6 +5796,7 @@ answer, not a second rule.
 - `kinds.test.ts` pins the capability and the floor, `widgets.test.ts` pins grow, shrink,
   re-homing, the floor, the locked child and the single undo step, and the browser
   scenario in `gestures.spec.ts` checks the real handle and the unchanged child.
+
 
 ## ADR-142: An agent proposes a plan of objects; the client applies it in one transaction
 
@@ -11385,6 +11391,7 @@ would put light text on a yellow marker once the marker is restored.
 
 **Consequences.** Task T26. Dark-theme screenshots in reports become part of every later task.
 
+
 ## ADR-283: Rotation lives in one geometry function, and every reader calls it
 
 **Status:** accepted (2026-11-24). Spec: `spec/canvas-character.md` §2, §2.2. Task T18.
@@ -11693,6 +11700,7 @@ runtime for support decisions. A new ticket system would duplicate Chatwoot.
 [OWASP prompt injection prevention](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html).
 The numerical limits and service design in the specification are project decisions, not
 universal requirements inferred from these sources.
+
 
 ## ADR-289: Calm animations are an account preference, and a hint is learned by doing
 
@@ -13604,7 +13612,7 @@ open and confirm it.
    selected one answers. The merge bar lies above the strips.
 7. **44 px controls on a coarse pointer** live in one stylesheet, `touch-targets.css`: the
    sticker sheet, the object menu, the object bars, the properties of the selection and the zoom
-   buttons. The sheet puts both sides in one row and becomes lower than it was. A swatch keeps
+   buttons. The sheet puts both sides in one row and is no higher than it was. A swatch keeps
    its 32 px picture and gets a 44 px target. On a phone the zoom buttons grow in height only.
 
 **Consequences.** `handOver` passes a press, with the rest of its gesture, to the element it was
