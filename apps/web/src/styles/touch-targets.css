@@ -123,7 +123,7 @@
     --finger-bar-width: 337px;
   }
 
-  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar) {
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar, .sticker-sheet-controls) {
     --finger-bar-width: 401px;
   }
 }
@@ -139,16 +139,17 @@
    taller one would cover the object it stands over. */
 @media (pointer: coarse) {
   .image-selection-bar,
-  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar) {
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .sticker-sheet-controls) {
     padding-block: 0;
   }
 }
 
 /* The bar of a selected text floats by its object. With 44 px buttons it is wider than a
    phone, and in two rows it covers a short text: it takes the strip every other kind of
-   object has there (`object-bars.css`). */
+   object has there (`object-bars.css`). The controls inside the sticker sheet are not a bar
+   of their own. */
 @media (pointer: coarse) and (max-width: 640px) {
-  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar) {
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar, .sticker-sheet-controls) {
     left: calc(var(--toolbar-width) + 6px);
     top: 14px;
     max-width: min(264px, calc(100% - var(--toolbar-width) - var(--space-4)));
