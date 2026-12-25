@@ -57,7 +57,7 @@
 /* ADR-265 §3.7: a chosen tool sits on a marker chip with an ink outline; the icon stays ink. */
 .rm-btn[aria-pressed="true"], .rm-btn.is-selected { background: var(--accent-chosen); color: var(--text-on-chosen); border-color: var(--border-ink); }
 .rm-btn:disabled, .rm-btn.is-disabled { cursor: not-allowed; background: var(--bg-hover); color: var(--text-muted); border-color: transparent; box-shadow: none; }
-.rm-btn-ghost:disabled { background: transparent; }
+.rm-btn-ghost:disabled, .rm-btn-ghost.is-disabled { background: transparent; }
 .rm-btn.is-loading { cursor: progress; background: var(--bg-hover); color: var(--text-secondary); }
 .rm-iconbtn { width: var(--control-h); padding: 0; position: relative; }
 .rm-iconbtn-count { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: var(--radius-pill); background: var(--accent); color: var(--text-on-accent); font: 700 9px/14px var(--font-sans); text-align: center; }

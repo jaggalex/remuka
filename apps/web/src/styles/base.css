@@ -83,7 +83,8 @@ button.rm-btn[aria-pressed="true"] {
   color: var(--text-on-chosen);
 }
 
-button.rm-btn:disabled {
+button.rm-btn:disabled,
+button.rm-btn.is-disabled {
   color: var(--text-muted);
 }
 
