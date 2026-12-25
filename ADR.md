@@ -13559,7 +13559,7 @@ checked against. Tests: `multiSelect.test.ts`, `boardMenu.test.ts`, `floatingTar
 `liveSelection.test.ts`. The test WebKit
 gets touches made by a script; a real iPad and iPhone are checked by hand.
 
-## ADR-365: A finger and a pen miss by more than a mouse, and the object keeps its middle (amends ADR-137, ADR-195, ADR-323)
+## ADR-365: A finger and a pen miss by more than a mouse, and the object keeps its middle (amends ADR-137, ADR-195, ADR-323, ADR-364 §9)
 
 **Status:** proposed (2026-12-25), accepted when the package is merged. UX audit package PKG-04: UX-020, 132, 133, 134, 141, 142, 145, 150, 151.
 
@@ -13576,6 +13576,7 @@ open and confirm it.
    distance. The type comes from the event, not from a media query: one tablet has a finger, a
    pen and a mouse at the same time. The mouse column is what it was. A double click and a menu
    request do not always name their pointer; they use the one of the latest press.
+   This amends ADR-364 §9: a finger and a pen now reach a connector point from further away.
 
    | Target, screen px | mouse | pen | finger |
    |---|---|---|---|
