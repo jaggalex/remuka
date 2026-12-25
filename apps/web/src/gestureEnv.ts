@@ -506,19 +506,26 @@ export function useGestureEnv(deps: GestureDeps) {
 
   useEffect(() => {
     if (!connectPending) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      // Escape leaves the mode first; the selection it began from stays.
-      event.stopImmediatePropagation();
+    const leave = () => {
       connectPendingRef.current = null;
       connectDraftRef.current = null;
       setConnectPending(false);
       setConnectDraft(null);
     };
+    // The right to write may go while the line waits for its other end.
+    if (readOnly) return leave();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      // A dialog opened over the mode, such as the command search, closes first.
+      if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
+      event.preventDefault();
+      // Escape leaves the mode first; the selection it began from stays.
+      event.stopImmediatePropagation();
+      leave();
+    };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [connectPending]);
+  }, [connectPending, readOnly]);
 
   // Escape disarms the tool, so its absence is the cancel: the draft and the gesture
   // go, and the release has nothing to commit (ADR-271).

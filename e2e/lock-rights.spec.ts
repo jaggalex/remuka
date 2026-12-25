@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { enableLink, freshBoard, seedStableNote, selectKanbanCard, settleCamera } from "./helpers";
+import { enableLink, freshBoard, openBoard, register, seedStableNote, selectKanbanCard, settleCamera } from "./helpers";
 import { screenOf } from "./touch-helpers";
 
 /**
@@ -229,6 +229,57 @@ test("Delete never offers to delete nothing (UX-086)", async ({ page }) => {
   await expect(page.getByRole("alertdialog")).toContainText("1");
   await page.getByRole("alertdialog").getByRole("button", { name: /^Delete/ }).click();
   await expect.poll(async () => (await widgets(page)).map((entry) => entry.id)).toEqual(["note-a"]);
+});
+
+test("a lock or a role that comes later stops an open menu and a waiting line (UX-086, UX-078)", async ({ page, browser }) => {
+  const account = await room(page, "late-refusal", 2);
+  const context = await browser.newContext({ locale: "en-US" });
+  const other = await context.newPage();
+  try {
+    const { email } = await register(other, "late-editor");
+    const { user } = (await (await other.request.get("/api/auth/me")).json()) as { user: { id: string } };
+    const invited = await page.request.post(`/api/orgs/${account.orgId}/invitations`, { data: { email } });
+    const { url } = (await invited.json()) as { url: string };
+    const joined = await other.request.post("/api/invitations/accept", {
+      data: { token: new URL(url).searchParams.get("invite") },
+    });
+    expect(joined.ok(), await joined.text()).toBeTruthy();
+    const grant = async (role: "editor" | "viewer") => {
+      const granted = await page.request.post(`/api/boards/${account.boardId}/grants`, {
+        data: { subjectType: "user", subjectId: user.id, role },
+      });
+      expect(granted.ok(), await granted.text()).toBeTruthy();
+    };
+    await grant("editor");
+    await openBoard(other, account.slug);
+    await expect.poll(async () => (await widgets(other)).length).toBe(2);
+    await settleCamera(other);
+    await pickObject(other, "note-a");
+    const at = await screenOf(other, "note-a");
+    await other.mouse.click(at.x, at.y, { button: "right" });
+    await expect(row(other, "delete")).toBeVisible();
+    await pickObject(page, "note-a");
+    await lock(page);
+    await expect(other.locator(".badge-lock").first()).toBeVisible();
+    await row(other, "delete").click();
+    await expect(notice(other)).toBeVisible();
+    await expect(other.getByRole("alertdialog")).toHaveCount(0);
+
+    await pickObject(other, "note-b");
+    await other.locator(".note-selection-bar").getByRole("button", { name: "Connect", exact: true }).click();
+    await expect.poll(() => drafting(other)).toBe("note-b");
+    await grant("viewer");
+    await expect(other.locator(".rm-readonly")).toContainText(VIEW_ONLY);
+    await expect.poll(() => drafting(other)).toBeNull();
+    // The new role reconnects the room; the click needs its objects back.
+    await expect.poll(async () => (await widgets(other)).length).toBe(2);
+    await settleCamera(other);
+    const target = await screenOf(other, "note-a");
+    await other.mouse.click(target.x, target.y);
+    expect((await widgets(other)).filter((entry) => entry.type === "connector")).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });
 
 test("keys 1–7 paint a card, one key is one undo step (UX-106)", async ({ page }) => {

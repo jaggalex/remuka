@@ -85,8 +85,6 @@ export function selectionHasGroup(ctx: CommandContext): boolean {
   return ctx.widgets.some((widget) => ctx.ids.includes(widget.id) && Boolean(widget.groupId));
 }
 
-const hasStyleClipboard = (ctx: CommandContext): boolean => ctx.styleClipboard.get() != null;
-
 /** At least one selected object is a kind whose angle means something (ADR-271). */
 function hasRotatable(ctx: CommandContext): boolean {
   return selectedWidgets(ctx).some((widget) => isRotatable(widget) && !widget.locked);
@@ -313,8 +311,8 @@ export const COMMANDS: readonly Command[] = [
     },
     unavailable: (ctx) => {
       if (!hasSelection(ctx)) return "search.needSelection";
-      if (!selectedWidgets(ctx).some(hasTransferableStyle)) return "search.noStyle";
-      return hasStyleClipboard(ctx) ? "search.styleMismatch" : "search.copyStyleFirst";
+      if (!selectedWidgets(ctx).some(hasTransferableStyle)) return "search.noPasteStyle";
+      return "search.copyStyleFirst";
     },
     run: (ctx) => {
       const snapshot = ctx.styleClipboard.get();

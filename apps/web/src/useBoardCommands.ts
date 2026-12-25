@@ -75,6 +75,7 @@ import { startConnectFrom } from "./connectModeStore";
 import { hoveredPoint, startImageUploads } from "./imageIntake";
 import { canEditNow } from "./accessSnapshot";
 import { commandById, commandRefusal, isGroupable, selectionHasGroup, type CommandContext } from "./commands";
+import { lockLine, selectedWidgets } from "./commandRefusal";
 import { useBoardCreation } from "./useBoardCreation";
 import type { BoardCommandDeps } from "./boardCommandDeps";
 import { rememberRouting } from "./toolDefaults";
@@ -107,13 +108,23 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     setEditingId,
     openInfo,
     menuPoint,
-    requestDelete,
     copyLink,
     actor,
     canManage,
     refuseUnlock,
     onTidy,
   } = deps;
+
+  /** The room as it is now: an open menu was built before a lock or a role that came later. */
+  const live = useRef<CommandContext | null>(null);
+  const askDelete = deps.requestDelete;
+  const requestDelete = useCallback((ids: readonly string[]) => {
+    const context = live.current && { ...live.current, ids };
+    const refusal = context && commandRefusal(commandById("delete")!, context);
+    if (!refusal) return askDelete(ids);
+    const t = context.t;
+    if (t) context.notice?.((context.blocked ? null : lockLine(selectedWidgets(context), context, t)) ?? t(refusal));
+  }, [askDelete]);
 
   useSelectionMetrics(board, widgets, selectedIds);
 
@@ -502,6 +513,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       deps.notice,
     ],
   );
+  live.current = commandContext;
 
   /** One note beside another, linked, in one undo step; the caret moves there. */
   const addConnectedNote = useCallback(

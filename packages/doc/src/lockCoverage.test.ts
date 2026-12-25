@@ -133,12 +133,13 @@ describe("clearing text", () => {
 describe("which objects take a copied style", () => {
   const widget = (type: WidgetType, extra: Partial<Widget> = {}) =>
     ({ id: "w", type, parentId: null, x: 0, y: 0, width: 1, height: 1, ...extra }) as Widget;
-  it("passes a line to a line and text to text, never to a picture or a locked object", () => {
+  it("passes between lines and objects with text, never to a picture or a locked object", () => {
     const note = { type: "sticky_note" as const, style: {} };
     const line = { type: "connector" as const, style: {} };
     expect(takesStyle(widget("shape"), note)).toBe(true);
     expect(takesStyle(widget("connector"), line)).toBe(true);
-    expect(takesStyle(widget("connector"), note)).toBe(false);
+    expect(takesStyle(widget("connector"), note)).toBe(true);
+    expect(takesStyle(widget("shape"), line)).toBe(true);
     expect(takesStyle(widget("image"), note)).toBe(false);
     expect(takesStyle(widget("frame"), { type: "frame", style: {} })).toBe(false);
     expect(takesStyle(widget("shape", { locked: true }), note)).toBe(false);

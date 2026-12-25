@@ -39,7 +39,7 @@ export const enChrome = {
   "search.notGrouped": "Nothing is grouped in the selection",
   "search.locked": "Locked — unlock it first",
   "search.noStyle": "This object has no style to copy",
-  "search.styleMismatch": "The copied style does not fit here",
+  "search.noPasteStyle": "A style cannot be pasted here",
   "search.needFrame": "Select one frame",
   "connect.pickTarget": "Pick the second object. Esc to cancel",
   "connect.fromOne": "Connect to another object",

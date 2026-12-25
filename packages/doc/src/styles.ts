@@ -226,10 +226,9 @@ export function hasTransferableStyle(widget: Pick<Widget, "type">): boolean {
   return widget.type === "connector" || kindOf(widget.type).text;
 }
 
-/** Whether `applyStyleSnapshot` would write to this object: line to line, text to text. */
+/** Whether `applyStyleSnapshot` would write to this object. A line and a shape share a colour. */
 export function takesStyle(widget: Widget, snapshot: StyleSnapshot): boolean {
-  if (widget.locked || !hasTransferableStyle(widget) || !hasTransferableStyle(snapshot)) return false;
-  return (widget.type === "connector") === (snapshot.type === "connector");
+  return !widget.locked && hasTransferableStyle(widget) && hasTransferableStyle(snapshot);
 }
 
 /** Apply a copied style to every compatible object in `ids`, in one undo step. */
@@ -243,7 +242,7 @@ export function applyStyleSnapshot(
       const widget = board.readWidget(id);
       if (!widget || !takesStyle(widget, snapshot)) continue;
 
-      if (widget.type === "connector") {
+      if (widget.type === "connector" && snapshot.type === "connector") {
         let next: Widget = {
           ...widget,
           style: { ...widget.style, ...snapshot.style },

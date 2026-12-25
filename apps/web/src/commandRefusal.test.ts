@@ -66,14 +66,15 @@ describe("commandRefusal", () => {
     }
   });
 
-  it("does not take a style that would not fit", () => {
+  it("takes a style from any kind that has one, a line included", () => {
     const image = contextWith([base("i", "image")]);
     expect(refusal("copyStyle", image)).toBe("search.noStyle");
+    expect(refusal("pasteStyle", image)).toBe("search.noPasteStyle");
     const note = contextWith([base("n")]);
     expect(refusal("pasteStyle", note)).toBe("search.copyStyleFirst");
     const line = contextWith([base("l", "connector"), base("n")]);
     note.styleClipboard.set(styleSnapshotOf(line.board, "l")!);
-    expect(refusal("pasteStyle", note)).toBe("search.styleMismatch");
+    expect(refusal("pasteStyle", note)).toBeNull();
     note.styleClipboard.set(styleSnapshotOf(line.board, "n")!);
     expect(refusal("pasteStyle", note)).toBeNull();
   });

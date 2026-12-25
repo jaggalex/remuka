@@ -13521,7 +13521,8 @@ of the API, the notes of a slide.
    moving (ADR-210) and the layer order stay available.
 3. **The reason is visible once and reachable everywhere.** The menu and the panel show one line:
    how to unlock, or who can. A refused icon keeps focus (`aria-disabled`) and its tooltip carries
-   the reason; a refused key on a locked selection shows a notice and opens no dialog.
+   the reason; a refused key on a locked selection shows a notice and opens no dialog. Delete
+   asks again when it runs, because a lock or a role may change while a menu is open.
 4. **The model is the guard.** Every document command that writes the content of an object refuses
    a locked one and leaves no undo step; `lockCoverage.test.ts` walks them for every kind. The
    server refuses the same with `OBJECT_LOCKED`. Moving, ordering and grouping are not content.
@@ -13529,13 +13530,13 @@ of the API, the notes of a slide.
    names the lock if there is one. Empty canvas and the inside of a section still add a sticker
    (ADR-327).
 6. **«Connect» works from one object.** It starts the pending line of ADR-080: the next object
-   clicked is the other end, the line leaves the side facing it, Escape cancels. Two selected
-   objects are joined at once, as before.
+   clicked is the other end, the line leaves the side facing it; Escape or losing the right to
+   write cancels. Two selected objects are joined at once, as before.
 7. **Keys 1–7 paint cards** with their own colour, in the row they already show, one undo step for
    the selection. A selection of cards and other objects together is still not painted.
 8. **A menu lists what this selection can do.** A context in `menus.json` says what its kind could
-   ever do; a row that applies to none of the selected objects is left out. Copy style is offered
-   for objects that have a style; paste style only for objects that take the copied one.
+   ever do; a row that applies to none of the selected objects is left out. Copy style and
+   paste style are offered for objects that have a style.
 
 **Consequences.** A new command states `needs` instead of checking in a component. A lock is still
 coordination, not access control: a direct document write passes it (ADR-107). Deleting an unlocked

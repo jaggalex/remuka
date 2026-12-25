@@ -39,7 +39,7 @@ export const ruChrome = {
   "search.notGrouped": "В выделении нет группы",
   "search.locked": "Заблокировано — сначала разблокируйте",
   "search.noStyle": "У этого объекта нет стиля для копирования",
-  "search.styleMismatch": "Скопированный стиль сюда не подходит",
+  "search.noPasteStyle": "Сюда стиль не вставить",
   "search.needFrame": "Нужен один фрейм",
   "connect.pickTarget": "Выберите второй объект. Esc — отмена",
   "connect.fromOne": "Соединить с другим объектом",
