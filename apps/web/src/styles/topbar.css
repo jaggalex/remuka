@@ -231,6 +231,18 @@
   border-color: var(--danger);
 }
 
+/* The chip stays small in the row; a finger gets 44 px around it. */
+@media (pointer: coarse) {
+  .session-chip {
+    position: relative;
+  }
+  .session-chip::after {
+    content: "";
+    position: absolute;
+    inset: calc((var(--control-compact) - var(--space-11)) / 2) 0;
+  }
+}
+
 .agent-trigger {
   border: 2px dashed var(--agent);
   background: var(--agent-soft);
@@ -515,6 +527,14 @@
   border-radius: var(--radius-menu);
   background: var(--bg-panel);
   box-shadow: var(--shadow-bar);
+}
+
+/* The tools without history: on a low screen this part scrolls (`canvas-edges.css`). */
+.tool-rail-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 /* The design-system IconButton paints hover, active, focus and disabled; the rail only

@@ -10,26 +10,6 @@
 @media (max-width: 640px) {
   .tool-rail-sticky > .rm-popover { width: 270px; }
 }
-/* On short phones the centred rail's sticky button can be level with the pinned
-   selection bar. Give its open palette a separate row, with scrolling if needed. */
-@media (max-width: 640px) and (max-height: 700px) {
-  .workspace:has(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar:not(.arrange-shapes)) {
-    & .tool-rail:has(.tool-rail-sticky > .rm-popover) {
-      inset-block: 0;
-      height: max-content;
-      margin-block: auto;
-      transform: none;
-    }
-    & .tool-rail-sticky > .rm-popover {
-      position: fixed;
-      left: calc(var(--toolbar-width) + var(--space-4));
-      top: calc(var(--topbar-height) + 120px);
-      min-height: 0;
-      max-height: calc(100dvh - var(--topbar-height) - 120px - var(--space-2));
-      overflow: auto;
-    }
-  }
-}
 .tool-rail-sticky .rm-popover-arrow { display: none; }
 .tool-rail-sticky .rm-popover-head {
   padding: 2px var(--space-1) var(--space-2);

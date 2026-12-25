@@ -4,6 +4,8 @@ import { rotatedBounds, type Rect, type Widget } from "@remo/model";
 import { fitTidyPreview } from "./proposalStore";
 import { boardObjectBounds } from "./boardObjectBounds";
 import { cameraStore } from "./cameraStore";
+import { canvasEdges, useCanvasEdges } from "./edges/canvasEdges";
+import { cameraShowing } from "./edges/freeSpot";
 import type { BoardSettings } from "./settings";
 
 export type FitObjects = (ids: readonly string[]) => boolean;
@@ -62,7 +64,9 @@ export function useBoardCameraFit({
       const rail = canvas.parentElement?.querySelector(".tool-rail-panel")?.getBoundingClientRect();
       const hud = canvas.querySelector(".canvas-hud")?.getBoundingClientRect();
       const left = rail?.width ? Math.max(0, rail.right - box.left) : 0;
-      const bottom = hud?.height ? Math.max(0, box.bottom - hud.top) : 0;
+      const edges = canvasEdges.get();
+      const bottom = edges.compact ? edges.surface.height - edges.layout.free.bottom
+        : hud?.height ? Math.max(0, box.bottom - hud.top) : 0;
       setCamera(fitUnobstructed(target, surface, left, bottom));
     } else {
       setCamera(fitToBounds(target, surface));
@@ -78,6 +82,21 @@ export function useBoardCameraFit({
     const boxes = ids.map(widgetById).filter((widget): widget is Widget => Boolean(widget)).map(rotatedBounds);
     frameBounds(unionBox(boxes), avoidControls);
   }, [frameBounds, selectedIds, widgetById, widgets]);
+
+  // Properties take half of a small screen: the object they change stays in the other half,
+  // at the zoom the person chose (ADR-366 §3).
+  const { panelOpen, surface: { width, height } } = useCanvasEdges();
+  const chosen = useRef(selectedIds);
+  chosen.current = selectedIds;
+  useEffect(() => {
+    if (!panelOpen) return;
+    const boxes = chosen.current.map(widgetById).filter((widget): widget is Widget => Boolean(widget));
+    const bounds = unionBox(boxes.map(rotatedBounds));
+    const { surface, layout } = canvasEdges.get();
+    const next = bounds && cameraShowing(bounds, cameraStore.get(), surface, layout.free);
+    if (next) setCamera(next);
+    // Only when the panel opens or the screen turns: choosing or moving an object keeps the view.
+  }, [panelOpen, width, height]);
 
   /** Zoom around the middle of the canvas, for the two HUD buttons. */
   const zoomBy = useCallback(

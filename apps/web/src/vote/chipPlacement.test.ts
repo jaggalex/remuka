@@ -1,88 +1,163 @@
 import { describe, expect, it } from "vitest";
 import type { Widget } from "@remo/model";
-import { CHIP_INSET, CHIP_VIEWPORT_MARGIN, chipPlacement, connectorLabelBoxes, labelWidth, screenBox, type Box, FULL_CHIP_MIN, voteChipForm } from "./chipPlacement";
+import {
+  CHIP_INSET,
+  chipShapes,
+  connectorLabelBoxes,
+  intersects,
+  labelWidth,
+  pinBox,
+  placeChip,
+  screenBox,
+  votedObjects,
+  FULL_CHIP_MIN,
+  type Box,
+  type PlacedChip,
+} from "./chipPlacement";
 
 /**
  * The counter's position is a rule, not a number that looked right once
- * (ADR-119.3): same corner for every object, inside the object, clear of
- * connector labels and neighbours, and always inside the canvas.
+ * (ADR-119.3, ADR-366 §5): same corner for every object, never outside the object, clear of
+ * comment pins always and of labels and neighbours while there is a clear place.
  */
 const viewport = { width: 1440, height: 900 };
-const chip = { width: 60, height: 32 };
+const area: Box = { x: 72, y: 8, width: 1440 - 72 - 8, height: 900 - 16 };
+const mouse = chipShapes({ votes: 3, running: true, touch: false, caption: "· yours" });
+const finger = chipShapes({ votes: 3, running: true, touch: true, caption: "· yours" });
 
 function objectAt(x: number, y: number, width = 168, height = 168): Box {
   return { x, y, width, height };
 }
 
+function place(object: Box, options: Partial<Parameters<typeof placeChip>[0]> = {}) {
+  return placeChip({ object, area, shapes: mouse, blocked: [], covered: [], ...options });
+}
+
+function boxOf(chip: PlacedChip, shapes = mouse): Box {
+  const shape = shapes.find((entry) => entry.form === chip.form)!;
+  return { x: chip.right - shape.width, y: chip.bottom - shape.height, width: shape.width, height: shape.height };
+}
+
+function inside(inner: Box, outer: Box): boolean {
+  const slack = 0.01;
+  return inner.x >= outer.x - slack && inner.y >= outer.y - slack &&
+    inner.x + inner.width <= outer.x + outer.width + slack && inner.y + inner.height <= outer.y + outer.height + slack;
+}
+
 describe("chip placement", () => {
   it("pins the same corner of every object: 8 px inside the bottom-right", () => {
-    const first = chipPlacement({
-      object: objectAt(100, 100),
-      chip,
-      viewport,
-      obstacles: [],
-    });
-    const second = chipPlacement({
-      object: objectAt(700, 400),
-      chip,
-      viewport,
-      obstacles: [],
+    for (const object of [objectAt(100, 100), objectAt(700, 400)]) {
+      const chip = place(object)!;
+      expect(chip.form).toBe("full");
+      expect(chip.right).toBe(object.x + object.width - CHIP_INSET);
+      expect(chip.bottom).toBe(object.y + object.height - CHIP_INSET);
+    }
+  });
+
+  it.each([["a mouse", mouse], ["a finger", finger]] as const)(
+    "never leaves its object from 10 % to 400 % with %s", (_name, shapes) => {
+      for (let zoom = 0.1; zoom <= 4; zoom += 0.05) {
+        for (const [width, height] of [[161, 185], [360, 120], [104, 104], [60, 400]] as const) {
+          const object = objectAt(300, 200, width * zoom, height * zoom);
+          const chip = place(object, { shapes });
+          if (chip) expect(inside(boxOf(chip, shapes), object), `${width}×${height} at ${zoom}`).toBe(true);
+          else expect(Math.min(object.width, object.height)).toBeLessThan(20.5);
+        }
+      }
     });
 
-    expect(first.left).toBe(100 + 168 - CHIP_INSET - chip.width);
-    expect(first.top).toBe(100 + 168 - CHIP_INSET - chip.height);
-    // The offset is the object's own, so the second object gets the same one.
-    expect(700 + 168 - CHIP_INSET - chip.width).toBe(second.left);
-    expect(400 + 168 - CHIP_INSET - chip.height).toBe(second.top);
+  it("stays on the visible part of an object that is half under the rail or the edge", () => {
+    for (const object of [objectAt(20, 100), objectAt(-100, -40), objectAt(1400, 860), objectAt(1300, 300)]) {
+      const chip = place(object);
+      if (!chip) continue;
+      expect(inside(boxOf(chip), object)).toBe(true);
+      expect(inside(boxOf(chip), area)).toBe(true);
+    }
+    expect(place(objectAt(-140, 100)), "nothing to press under the rail").toBeNull();
   });
 
   it("slides left along the bottom edge instead of covering a connector label", () => {
-    const object = objectAt(100, 100);
-    const corner = chipPlacement({ object, chip, viewport, obstacles: [] });
-    // The label sits on the chip's corner, as in the reported screenshot.
-    const label: Box = {
-      x: corner.left + 4,
-      y: corner.top + 4,
-      width: 40,
-      height: 20,
-    };
+    const object = objectAt(100, 100, 400, 168);
+    const corner = place(object)!;
+    const label: Box = { x: corner.right - 40, y: corner.bottom - 20, width: 40, height: 20 };
 
-    const placed = chipPlacement({ object, chip, viewport, obstacles: [label] });
+    const chip = place(object, { covered: [label] })!;
 
-    expect(placed.top).toBe(corner.top);
-    expect(placed.left).toBeLessThan(corner.left);
-    const rect = { x: placed.left, y: placed.top, width: chip.width, height: chip.height };
-    expect(rect.x + rect.width <= label.x || label.x + label.width <= rect.x ||
-      rect.y + rect.height <= label.y || label.y + label.height <= rect.y).toBe(true);
+    expect(chip.form).toBe("full");
+    expect(chip.bottom).toBe(corner.bottom);
+    expect(intersects(boxOf(chip), label)).toBe(false);
   });
 
-  it("keeps the corner when the object is too narrow to slide inside", () => {
-    const object = objectAt(100, 100, 40, 40);
-    const corner = chipPlacement({ object, chip, viewport, obstacles: [] });
-    const label: Box = { x: corner.left, y: corner.top, width: 20, height: 20 };
-
-    const placed = chipPlacement({ object, chip, viewport, obstacles: [label] });
-
-    // Nowhere to go without leaving the object: the corner stays, the object never moves.
-    expect(placed).toEqual(corner);
+  it("keeps clear of a comment pin wherever the pin stands on the object", () => {
+    const object = objectAt(300, 300, 84, 84);
+    for (let x = 300; x <= 384; x += 6) {
+      for (let y = 300; y <= 384; y += 6) {
+        for (const shapes of [mouse, finger]) {
+          const pin = pinBox({ x, y });
+          const chip = place(object, { shapes, blocked: [pin] });
+          expect(chip, `pin at ${x},${y}`).not.toBeNull();
+          expect(intersects(boxOf(chip!, shapes), pin), `pin at ${x},${y}`).toBe(false);
+        }
+      }
+    }
   });
 
-  it("clamps into the canvas instead of moving the object", () => {
-    const object = objectAt(-40, -40);
+  it("keeps the corner when neighbours leave no clear place, but never lies on a pin", () => {
+    const object = objectAt(300, 300);
+    const everywhere = objectAt(280, 280, 170, 220);
+    expect(place(object, { covered: [everywhere] })!.right).toBe(place(object)!.right);
+    expect(place(object, { covered: [everywhere, objectAt(440, 280, 60, 220)], blocked: [objectAt(280, 280, 220, 220)] })).toBeNull();
+  });
+});
 
-    const placed = chipPlacement({ object, chip, viewport, obstacles: [] });
+describe("chip forms (ADR-235, ADR-366)", () => {
+  const form = (width: number, height: number, shapes = mouse) => place(objectAt(300, 300, width, height), { shapes })?.form;
 
-    expect(placed.left).toBeGreaterThanOrEqual(CHIP_VIEWPORT_MARGIN);
-    expect(placed.top).toBeGreaterThanOrEqual(CHIP_VIEWPORT_MARGIN);
+  it("keeps the full counter where it takes at most half the object", () => {
+    expect(form(320, 320)).toBe("full");
+    expect(form(400, FULL_CHIP_MIN.height)).toBe("full");
+    expect(form(400, FULL_CHIP_MIN.height - 1)).toBe("compact");
+    expect(form(FULL_CHIP_MIN.width - 1, 400)).toBe("compact");
   });
 
-  it("clamps at the right and bottom edges of the canvas", () => {
-    const object = objectAt(viewport.width - 40, viewport.height - 40);
+  it("drops the words, then the button, then the number, as the object gets smaller", () => {
+    // A 160-unit note at the fitted 37 %: about 59 px on screen.
+    expect(form(59, 59)).toBe("compact");
+    expect(form(40, 40)).toBe("count");
+    expect(form(16, 16)).toBeUndefined();
+  });
 
-    const placed = chipPlacement({ object, chip, viewport, obstacles: [] });
+  it("gives a finger 44 px while the object has them, then the whole small counter", () => {
+    expect(form(70, 60, finger)).toBe("compact");
+    expect(form(59, 59, finger)).toBe("mini");
+    const tall = place(objectAt(300, 300, 59, 59), { shapes: finger })!;
+    expect(24 + Math.min(20, tall.above)).toBeGreaterThanOrEqual(43);
+  });
 
-    expect(placed.left + chip.width).toBeLessThanOrEqual(viewport.width - CHIP_VIEWPORT_MARGIN);
-    expect(placed.top + chip.height).toBeLessThanOrEqual(viewport.height - CHIP_VIEWPORT_MARGIN);
+  it("has the same form with and without my vote, and makes room for a long number", () => {
+    const wide = chipShapes({ votes: 1234, running: true, touch: false, caption: "· yours" });
+    expect(wide[0]!.width).toBeGreaterThan(mouse[0]!.width);
+    expect(chipShapes({ votes: 3, running: true, touch: false, caption: "· yours" })).toEqual(mouse);
+  });
+});
+
+describe("neighbours of the voted objects", () => {
+  const note = (id: string, x: number, y: number, more: Partial<Widget> = {}): Widget => ({
+    id, type: "sticky_note", parentId: null, x, y, width: 160, height: 160, ...more,
+  });
+
+  it("takes what overlaps the object, not its section and not a line", () => {
+    const widgets = [
+      note("section", 0, 0, { type: "frame", width: 2000, height: 2000 }),
+      note("a", 0, 0),
+      note("over", 100, 0),
+      note("far", 700, 0),
+      note("line", 0, 0, { type: "connector" }),
+    ];
+    const byId = new Map(widgets.map((widget) => [widget.id, widget]));
+    const found = votedObjects(["a", "gone"], widgets, (id) => byId.get(id));
+    expect([...found.keys()]).toEqual(["a"]);
+    expect(found.get("a")!.neighbours).toEqual([{ x: 20, y: -80, width: 160, height: 160 }]);
   });
 });
 
@@ -160,21 +235,5 @@ describe("connector label boxes", () => {
         fontFamily: "Inter",
       }),
     ).toEqual([]);
-  });
-});
-
-describe("vote chip form (ADR-235)", () => {
-  const box = (width: number, height: number) => ({ x: 0, y: 0, width, height });
-
-  it("keeps the full counter where it takes at most half the object", () => {
-    expect(voteChipForm(box(FULL_CHIP_MIN.width, FULL_CHIP_MIN.height))).toBe("full");
-    expect(voteChipForm(box(320, 320))).toBe("full");
-  });
-
-  it("shows only the number on an object too small for it", () => {
-    // A 160-unit note at the fitted 37 %: about 59 px on screen.
-    expect(voteChipForm(box(59, 59))).toBe("compact");
-    expect(voteChipForm(box(400, FULL_CHIP_MIN.height - 1))).toBe("compact");
-    expect(voteChipForm(box(FULL_CHIP_MIN.width - 1, 400))).toBe("compact");
   });
 });

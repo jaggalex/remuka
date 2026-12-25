@@ -95,14 +95,15 @@
 }
 
 /* Up to 900 px the command is a bottom sheet, not a floating bar (the design's 390
-   rule; 1024 and up keep the bar). The sheet is the section's own head and action. */
+   rule; 1024 and up keep the bar). The sheet is the section's own head and action. It
+   stands on the canvas, not on the window: properties beside the canvas stay clear. */
 .section-answers-sheet {
-  position: fixed;
+  position: absolute;
   left: 50%;
   bottom: 0;
   z-index: var(--z-bar);
   box-sizing: border-box;
-  width: min(560px, 100vw);
+  width: min(560px, 100%);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -154,12 +155,12 @@
 /* The sticker panel on a narrow screen: a bottom sheet with the way back to its
    section and both sides named in full (ADR-320, M04/M05). */
 .sticker-sheet {
-  position: fixed;
+  position: absolute;
   left: 50%;
   bottom: 0;
   z-index: var(--z-bar);
   box-sizing: border-box;
-  width: min(560px, 100vw);
+  width: min(560px, 100%);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;

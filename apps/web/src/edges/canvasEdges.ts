@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { pageEnlarged } from "../pageZoom";
+import type { Box } from "../vote/chipPlacement";
+import { edgeLayout, type EdgeLayout } from "./edgeLayout";
+
+/**
+ * The one register of what stands along the edges of the canvas (ADR-366).
+ *
+ * A layer says that it is there (`useEdge`), the register measures it, and `edgeLayout`
+ * decides the places. On a small or a touch screen the places go to CSS as `--edge-*` on
+ * the workspace, under `data-edges`; a wide screen with a mouse keeps the places its
+ * stylesheets always had. New objects and vote counters read the same answer from here.
+ */
+export type EdgeKind = "rail" | "hud" | "sheet" | "plate" | "panel";
+
+export interface CanvasEdges {
+  /** The register places the layers: a narrow window or a finger. */
+  compact: boolean;
+  /** The properties panel stands under the canvas or beside it on a small screen. */
+  panelOpen: boolean;
+  surface: { width: number; height: number };
+  layout: EdgeLayout;
+  /** Zoom panel, plate and sheet where they stand now, in canvas pixels. */
+  covers: readonly Box[];
+}
+
+/** The width under which every layer is a phone layer (`responsive.css`). */
+export const NARROW_WIDTH = 900;
+
+const nothing: CanvasEdges = {
+  compact: false,
+  panelOpen: false,
+  surface: { width: 0, height: 0 },
+  layout: edgeLayout({
+    surface: { width: 0, height: 0 }, visible: { top: 0, bottom: 0 },
+    rail: null, hud: null, sheet: null, plate: null,
+  }),
+  covers: [],
+};
+
+const layers = new Map<EdgeKind, Set<HTMLElement>>();
+const listeners = new Set<() => void>();
+let surface: HTMLElement | null = null;
+let current = nothing;
+let observer: ResizeObserver | null = null;
+let frame = 0;
+
+const shown = (kind: EdgeKind) =>
+  [...(layers.get(kind) ?? [])].find((element) => element.getClientRects().length > 0) ?? null;
+
+/**
+ * The rail with every tool shown, whatever height it was given. Counted from the buttons and
+ * not from `scrollHeight`, which an open flyout would stretch.
+ */
+function railSize(element: HTMLElement) {
+  const list = element.querySelector<HTMLElement>(".tool-rail-tools");
+  const [first, last, end] = [list?.firstElementChild, list?.lastElementChild, element.lastElementChild];
+  if (!list || !first || !last || !end) return { width: element.offsetWidth, height: element.offsetHeight };
+  const tools = last.getBoundingClientRect().bottom - first.getBoundingClientRect().top;
+  const history = end.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+  const style = getComputedStyle(element);
+  const frame = [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth]
+    .reduce((sum, value) => sum + (Number.parseFloat(value) || 0), 0);
+  return { width: element.offsetWidth, height: tools + history + frame };
+}
+
+/** A plate as wide as one line of its words, not as the place it was squeezed into. */
+function plateSize(element: HTMLElement) {
+  const before = element.style.cssText;
+  element.style.width = "max-content";
+  element.style.whiteSpace = "nowrap";
+  element.style.right = "auto";
+  const width = Math.ceil(element.getBoundingClientRect().width);
+  element.style.cssText = before;
+  return { width, height: element.offsetHeight };
+}
+
+function visiblePart(box: DOMRect) {
+  const view = window.visualViewport;
+  // An enlarged page is not a keyboard: the browser's own zoom moves everything together.
+  if (!view || pageEnlarged()) return { top: 0, bottom: box.height };
+  return {
+    top: Math.max(0, view.offsetTop - box.top),
+    bottom: Math.min(box.height, view.offsetTop + view.height - box.top),
+  };
+}
+
+function measure() {
+  frame = 0;
+  if (!surface) return;
+  const box = surface.getBoundingClientRect();
+  if (box.width < 2 || box.height < 2) return;
+  const compact = window.innerWidth <= NARROW_WIDTH || Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+  const [rail, hud, sheet, plate, panel] = (["rail", "hud", "sheet", "plate", "panel"] as const).map(shown);
+  const inside = (element: HTMLElement): Box => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height };
+  };
+  const sheetBox = sheet ? inside(sheet) : null;
+  const layout = edgeLayout({
+    surface: { width: box.width, height: box.height },
+    visible: visiblePart(box),
+    rail: rail ? railSize(rail) : null,
+    hud: hud ? { width: hud.offsetWidth, height: hud.offsetHeight } : null,
+    sheet: sheetBox ? { left: sheetBox.x, right: sheetBox.x + sheetBox.width, height: sheetBox.height } : null,
+    plate: plate ? plateSize(plate) : null,
+  });
+
+  const host = surface.parentElement;
+  if (host) {
+    if (compact) {
+      host.dataset.edges = layout.rail.scrolls ? "scroll" : "fit";
+      host.style.setProperty("--edge-rail-top", `${layout.rail.top}px`);
+      host.style.setProperty("--edge-rail-height", `${layout.rail.maxHeight}px`);
+      host.style.setProperty("--edge-hud-left", `${layout.hud.left}px`);
+      host.style.setProperty("--edge-hud-bottom", `${layout.hud.bottom}px`);
+      host.style.setProperty("--edge-plate-left", `${layout.plate.left}px`);
+      host.style.setProperty("--edge-plate-bottom", `${layout.plate.bottom}px`);
+    } else {
+      delete host.dataset.edges;
+    }
+  }
+
+  const next: CanvasEdges = {
+    compact,
+    panelOpen: compact && Boolean(panel),
+    surface: { width: box.width, height: box.height },
+    layout,
+    // Read after the places are set: this is where the layers stand from now on.
+    covers: [hud, plate, sheet].filter((element): element is HTMLElement => Boolean(element)).map(inside),
+  };
+  if (JSON.stringify(next) === JSON.stringify(current)) return;
+  current = next;
+  for (const listener of listeners) listener();
+}
+
+const schedule = () => {
+  frame ||= requestAnimationFrame(measure);
+};
+
+function watch(element: HTMLElement) {
+  observer ??= new ResizeObserver(schedule);
+  observer.observe(element);
+  schedule();
+}
+
+export const canvasEdges = {
+  get: (): CanvasEdges => current,
+  subscribe: (listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+};
+
+export function useCanvasEdges(): CanvasEdges {
+  return useSyncExternalStore(canvasEdges.subscribe, canvasEdges.get, canvasEdges.get);
+}
+
+/** The canvas area the layers stand on. One room, one surface. */
+export function useEdgeSurface(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    surface = element;
+    watch(element);
+    const view = window.visualViewport;
+    window.addEventListener("resize", schedule);
+    view?.addEventListener("resize", schedule);
+    view?.addEventListener("scroll", schedule);
+    return () => {
+      observer?.unobserve(element);
+      window.removeEventListener("resize", schedule);
+      view?.removeEventListener("resize", schedule);
+      view?.removeEventListener("scroll", schedule);
+      if (surface === element) surface = null;
+      current = nothing;
+    };
+  }, [ref]);
+}
+
+/**
+ * Tell the register that this element stands on an edge.
+ *
+ * `display: contents` hosts stand for their first child: a design-system control takes no
+ * ref of its own (the same way `useWindowClamp` finds its window).
+ */
+export function useEdge(kind: EdgeKind): (node: HTMLElement | null) => void {
+  const known = useRef<HTMLElement | null>(null);
+  return useCallback((node: HTMLElement | null) => {
+    const set = layers.get(kind) ?? new Set();
+    layers.set(kind, set);
+    if (known.current) {
+      set.delete(known.current);
+      observer?.unobserve(known.current);
+      known.current = null;
+      schedule();
+    }
+    const element = node?.dataset.edge === "inside" ? (node.firstElementChild as HTMLElement | null) : node;
+    if (!element) return;
+    known.current = element;
+    set.add(element);
+    watch(element);
+  }, [kind]);
+}

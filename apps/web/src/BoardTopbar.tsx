@@ -585,8 +585,9 @@ export function BoardTopbar(props: BoardTopbarProps) {
               aria-expanded={menu === "run"}
               onClick={() => setMenu(menu === "run" ? null : "run")}
             >
-              {!narrow && t("facilitation.menu")}
-              {narrow && isLive && <span className="topbar-dot" aria-hidden="true" />}
+              {!narrow
+                ? t("facilitation.menu")
+                : voteRunning ? <span className="topbar-dot" aria-hidden="true" /> : undefined}
             </Button>
             {menu === "run" && (
               <Menu
@@ -618,7 +619,8 @@ export function BoardTopbar(props: BoardTopbarProps) {
                 </div>
               </Menu>
             )}
-            {!narrow && timerRunning && (
+            {/* The time is what the timer is for: it stays in words at every width (ADR-366 §6). */}
+            {timerRunning && (
               <button
                 type="button"
                 className={timerDanger ? "session-chip is-danger" : "session-chip"}

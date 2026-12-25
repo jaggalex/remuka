@@ -1,6 +1,7 @@
 import { Button, ZoomControls } from "@remo/ui";
 import type { Camera } from "@remo/canvas";
 import { openCommandSearch } from "./commandSearchStore";
+import { useEdge } from "./edges/canvasEdges";
 import { useI18n } from "./i18n";
 import { useChromeQuiet } from "./quietChrome";
 
@@ -28,8 +29,9 @@ export function CanvasHud({
 }) {
   const { t } = useI18n();
   const quiet = useChromeQuiet();
+  const edge = useEdge("hud");
   return (
-    <div className={quiet ? "canvas-hud is-quiet" : "canvas-hud"}>
+    <div ref={edge} className={quiet ? "canvas-hud is-quiet" : "canvas-hud"}>
       <Button
         variant="secondary"
         size="default"

@@ -82,6 +82,7 @@ import { useLongPress } from "./useLongPress";
 import { useCentredEditor } from "./useCentredEditor";
 import { hitTolerance, lastPointer } from "./hitTolerance";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
+import { useEdgeSurface } from "./edges/canvasEdges";
 import { useI18n } from "./i18n";
 import { useEditorFormatting } from "./useEditorFormatting";
 import type { BoardSettings } from "./settings";
@@ -295,6 +296,7 @@ export function BoardCanvas({
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const viewport = useViewportSize(wrapRef);
+  useEdgeSurface(wrapRef);
   const cellMenu = useTableCellMenu(widgets, camera, viewport, selectedIds, readOnly);
   /** One layout per kanban, shared by painting and hit-testing. */
   const layouts = useMemo(() => {

@@ -1,3 +1,8 @@
+/* The slot only tells the edges of the canvas which element the line is. */
+.vote-board-slot {
+  display: contents;
+}
+
 /* The line above the board: one counter, one clock, one way into the panel.
    It is centred in the space the zoom controls leave, not in the whole canvas: the plate
    and the HUD then never touch, whatever the inspector does to the canvas width
@@ -202,6 +207,30 @@
     width: var(--space-11);
     height: var(--space-11);
   }
+
+  /* No room for 44 px on the object: the counter keeps its small size, and the whole of it,
+     with the free part of the object above, is the button (ADR-366 §5). */
+  .vote-chip.compact.mini:not(.ended) {
+    height: var(--space-6);
+  }
+
+  .vote-chip.compact.mini .vote-chip-button {
+    position: static;
+    width: var(--space-6);
+    height: var(--space-6);
+  }
+
+  .vote-chip.mini .vote-chip-button::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--vote-chip-lift, 0px)) 0 0;
+  }
+}
+
+/* The number alone: a small object, or the only place clear of a pin. */
+.vote-chip.compact.count:not(.mini) {
+  height: var(--space-5);
+  padding: 0 2px;
 }
 
 .vote-timer-note {

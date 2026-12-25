@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { unionBox, worldToScreen, type Camera } from "@remo/canvas";
 import { rotatedBounds, type Widget } from "@remo/model";
+import { useEdge } from "./edges/canvasEdges";
 import { useI18n } from "./i18n";
 import { useCoarsePointer } from "./useCoarsePointer";
 import { useOnceHint } from "./useOnceHint";
@@ -34,7 +35,12 @@ export function CanvasHint({ allowed, suggestSeries, selected, camera, viewport 
   const basic = useOnceHint("canvas.doubleClickEdit", { active: allowed && !series.show, touch });
   const { show, variant } = series.show ? series : basic;
 
-  const plate = useRef<HTMLDivElement>(null);
+  const plate = useRef<HTMLDivElement | null>(null);
+  const edge = useEdge("plate");
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    plate.current = node;
+    edge(node);
+  }, [edge]);
   const [covers, setCovers] = useState(false);
   const bounds = touch
     ? unionBox(selected.filter((widget): widget is Widget => Boolean(widget)).map(rotatedBounds))
@@ -56,7 +62,7 @@ export function CanvasHint({ allowed, suggestSeries, selected, camera, viewport 
 
   if (!show) return null;
   return (
-    <div ref={plate} className="canvas-hint" role="status" data-aside={covers || undefined}>
+    <div ref={attach} className="canvas-hint" role="status" data-aside={covers || undefined}>
       {t(variant.key)}
     </div>
   );

@@ -7,7 +7,19 @@ import { placementOfCard } from "./canvasGeometry";
 import { useI18n } from "./i18n";
 import { deletedUserName } from "./deletedUser";
 import { useNow } from "./useNow";
-import { connectorLabelBoxes, objectBoxes, screenBox, type Box } from "./vote/chipPlacement";
+import {
+  CHIP_VIEWPORT_MARGIN,
+  chipShapes,
+  connectorLabelBoxes,
+  intersects,
+  pinBox,
+  placeChip,
+  screenBox,
+  votedObjects,
+} from "./vote/chipPlacement";
+import { useCommentPins } from "./commentPins";
+import { useCanvasEdges, useEdge } from "./edges/canvasEdges";
+import { useCoarsePointer } from "./useCoarsePointer";
 import { VoteChip } from "./vote/VoteChip";
 import { objectLabel } from "./vote/voteLabels";
 import { sameDeadline } from "./vote/voteModel";
@@ -109,18 +121,16 @@ export function VoteLayer({
     [visible, widgets, resolve, labels.stubMax, labels.stubRatio, labels.fontFamily],
   );
 
-  /**
-   * What the chips stand on, once per frame: every object's plate and every connector
-   * label, both in screen pixels. A chip never covers either (spec §10.3). Without a
-   * session nothing is measured, so an idle board pays nothing for this layer.
-   */
-  const { plates, labelPlates } = useMemo(
-    () => ({
-      plates: visible ? objectBoxes(widgets, resolve, camera, viewport) : [],
-      labelPlates: labelWorld.map((box) => screenBox(box, camera, viewport)),
-    }),
-    [visible, widgets, resolve, camera, viewport, labelWorld],
+  /** The voted objects and what overlaps them: counted on a change of the document only. */
+  const objectIds = session?.objectIds;
+  const voted = useMemo(
+    () => (visible && objectIds ? votedObjects(objectIds, widgets, resolve) : new Map()) as ReturnType<typeof votedObjects>,
+    [visible, objectIds, widgets, resolve],
   );
+  const touch = useCoarsePointer();
+  const pins = useCommentPins();
+  const { covers } = useCanvasEdges();
+  const edge = useEdge("plate");
 
   if (!session || !visible) return null;
 
@@ -133,12 +143,28 @@ export function VoteLayer({
       unnamed: (tail) => t("facilitation.vote.unnamed", { name: tail }),
     });
 
-  /** An object that left the canvas has no counter to show; a half-visible one keeps it. */
-  const onCanvas = (box: Box) =>
-    box.x < viewport.width && box.x + box.width > 0 && box.y < viewport.height && box.y + box.height > 0;
+  const canvas = { x: 0, y: 0, ...viewport };
+  /** Where a counter can be seen and pressed: not under the rail, not on the very edge. */
+  const area = {
+    x: railReserve,
+    y: CHIP_VIEWPORT_MARGIN,
+    width: viewport.width - railReserve - CHIP_VIEWPORT_MARGIN,
+    height: viewport.height - 2 * CHIP_VIEWPORT_MARGIN,
+  };
+  const onScreen = (box: Parameters<typeof screenBox>[0]) => screenBox(box, camera, viewport);
+  const labelPlates = labelWorld.map(onScreen);
+  const blocked = [
+    ...covers,
+    ...pins.map((pin) => {
+      const at = onScreen({ ...pin, width: 0, height: 0 });
+      return pinBox(at);
+    }),
+  ];
+  const caption = running ? t("facilitation.vote.chipMine") : t("facilitation.vote.total");
 
   return (
     <>
+      <span ref={edge} data-edge="inside" className="vote-board-slot">
       <Button
         variant="secondary"
         className={`vote-board-bar${running ? "" : " ended"}`}
@@ -183,29 +209,33 @@ export function VoteLayer({
           <Icon name="chevron-right" size={14} />
         </span>
       </Button>
+      </span>
 
       {session.objectIds.map((id) => {
-        const widget = byId.get(id);
-        const plate = plates.find((row) => row.id === id);
-        if (!widget || !plate || !onCanvas(plate.box)) return null;
-        const obstacles = [
-          ...labelPlates,
-          ...plates.filter((row) => row.id !== id).map((row) => row.box),
-        ];
+        const object = voted.get(id);
+        const box = object && onScreen(object.box);
+        // An object that left the canvas has no counter to show; a half-visible one keeps it.
+        if (!box || !intersects(box, canvas)) return null;
+        const place = placeChip({
+          object: box,
+          area,
+          shapes: chipShapes({ votes: countFor(id), running, touch, caption }),
+          blocked,
+          covered: [...labelPlates, ...object.neighbours.map(onScreen)],
+        });
+        if (!place) return null;
         return (
           <VoteChip
             key={id}
             id={id}
-            object={plate.box}
+            place={place}
             votes={countFor(id)}
             mine={running && session.myObjectIds.includes(id)}
             running={running}
             remaining={session.remaining}
             busy={busy}
-            label={labelFor(widget, id)}
+            label={labelFor(byId.get(id), id)}
             viewport={viewport}
-            obstacles={obstacles}
-            leftInset={railReserve}
             onVote={onVote}
             onWithdraw={onWithdraw}
           />

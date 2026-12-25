@@ -1,0 +1,361 @@
+import { expect, test, type Page } from "@playwright/test";
+import { enableLink, openBoard, register, seedNote, seedObject } from "./helpers";
+import { surfaceViolations } from "./invariants";
+import { board, screenOf } from "./touch-helpers";
+
+/**
+ * The layers along the edges of a small or a touch screen (ADR-366): the rail, the zoom
+ * panel, the bottom sheet, the voting line, the properties panel and the vote counters.
+ */
+test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+const PHONES = [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 667, height: 375 }];
+const TABLETS = [{ width: 712, height: 1138 }, { width: 820, height: 1180 }, { width: 1180, height: 820 }];
+const SCREENS = [...PHONES, ...TABLETS];
+const TITLE = "Ретроспектива_квартального планирования команды разработки и продаж";
+const LAYERS = [".topbar", ".tool-rail-panel", ".canvas-hud", ".sticker-sheet", ".vote-board-bar", ".canvas-hint", "aside.inspector"];
+
+type Screen = (typeof SCREENS)[number];
+const nameOf = (screen: Screen) => `${screen.width}×${screen.height}`;
+
+async function room(page: Page, screen: Screen, notes = 1, lang: "ru" | "en" = "ru") {
+  await page.setViewportSize(screen);
+  const account = await register(page, "narrow", { title: TITLE });
+  const ids: string[] = [];
+  for (let at = 0; at < notes; at += 1) {
+    ids.push(await seedNote(page, account.boardId, { x: at * 170, y: 0 }, undefined, `Идея ${at + 1}`));
+  }
+  await openBoard(page, account.slug, { lang, template: "empty" });
+  if (notes) await expect.poll(async () => (await board(page)).widgets.length).toBe(notes);
+  await settled(page);
+  return { ...account, ids };
+}
+
+/** The layers are measured on the frame after a change. */
+const settled = (page: Page) => page.waitForTimeout(350);
+
+async function vote(page: Page, boardId: string, objectIds: string[]) {
+  const made = await page.request.post(`/api/boards/${boardId}/vote-sessions`, {
+    data: { objectIds, votesPerSubject: 3, minutes: 10, anonymous: true },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  await expect(page.locator(".vote-board-bar")).toBeVisible();
+  await settled(page);
+}
+
+/** Pairs of layers that lie on each other, and layers that leave the screen. */
+const collisions = (page: Page) =>
+  page.evaluate((selectors) => {
+    const boxes = selectors.flatMap((selector) => {
+      const element = document.querySelector(selector);
+      if (!element || !element.getClientRects().length || getComputedStyle(element).visibility === "hidden") return [];
+      return [{ selector, box: element.getBoundingClientRect() }];
+    });
+    const bad: string[] = [];
+    boxes.forEach(({ selector, box }, at) => {
+      if (box.left < -0.5 || box.right > innerWidth + 0.5 || box.top < -0.5 || box.bottom > innerHeight + 0.5) bad.push(`${selector} is off the screen`);
+      for (const other of boxes.slice(at + 1)) {
+        const width = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
+        const height = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
+        if (width > 1 && height > 1) bad.push(`${selector} and ${other.selector} by ${Math.round(width)}×${Math.round(height)}`);
+      }
+    });
+    return bad;
+  }, LAYERS);
+
+/** Rail buttons a finger cannot press, after scrolling the list; undo and redo never scroll. */
+const railOutOfReach = (page: Page) =>
+  page.evaluate(() => {
+    const pressed = (button: Element) => {
+      const box = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return Boolean(hit && button.contains(hit));
+    };
+    const bad = [...document.querySelectorAll(".tool-history-button")].filter((button) => !pressed(button));
+    const list = document.querySelector(".tool-rail-tools") ?? document.querySelector(".tool-rail-panel")!;
+    for (const button of list.querySelectorAll(".tool-rail-button")) {
+      button.scrollIntoView({ block: "nearest" });
+      if (!pressed(button)) bad.push(button);
+    }
+    list.scrollTop = 0;
+    return bad.map((button) => button.getAttribute("aria-label"));
+  });
+
+/** What lies at the centre of an object. */
+const atObject = async (page: Page, id: string) => {
+  const point = await screenOf(page, id);
+  return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className ?? "off the screen", point);
+};
+
+const select = async (page: Page, id: string) => {
+  const point = await screenOf(page, id);
+  await page.touchscreen.tap(point.x, point.y);
+  await expect.poll(async () => (await board(page)).selectedIds).toEqual([id]);
+  await settled(page);
+};
+
+for (const screen of SCREENS) {
+  test(`every rail tool is in reach and undo stays on the screen at ${nameOf(screen)} (UX-143)`, async ({ page }) => {
+    const { ids } = await room(page, screen);
+    expect(await railOutOfReach(page)).toEqual([]);
+    expect(await collisions(page)).toEqual([]);
+
+    const more = page.locator(".tool-rail").getByRole("button", { name: "Ещё", exact: true });
+    await more.tap();
+    const flyout = page.locator(".tool-rail .rm-popover");
+    await expect(flyout).toBeVisible();
+    await settled(page);
+    const box = (await flyout.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
+    expect(await surfaceViolations(page, "rail flyout", ".tool-rail .rm-popover")).toEqual([]);
+    for (const row of await flyout.getByRole("menuitem").all()) await row.tap({ trial: true });
+    await page.keyboard.press("Escape");
+
+    await select(page, ids[0]!);
+    expect(await railOutOfReach(page), "with a selected note").toEqual([]);
+  });
+
+  test(`the sheet, the zoom panel and the voting line stand apart at ${nameOf(screen)} (UX-148, UX-131)`, async ({ page }) => {
+    const { boardId, ids } = await room(page, screen, 2);
+    await vote(page, boardId, ids);
+    expect(await collisions(page), "voting").toEqual([]);
+    await page.locator(".vote-board-bar").tap({ trial: true });
+    await select(page, ids[0]!);
+    if (screen.width <= 900) await expect(page.locator(".sticker-sheet")).toBeVisible();
+    expect(await collisions(page), "voting with a sheet").toEqual([]);
+    for (const button of await page.locator(".canvas-hud button:enabled").all()) await button.tap({ trial: true });
+  });
+
+  test(`a new object lands clear of the rail and the panels at ${nameOf(screen)} (UX-139)`, async ({ page }) => {
+    await room(page, screen, 0);
+    for (const name of ["Фигура", "Стикер", "Фигура"]) {
+      const before = (await board(page)).widgets.length;
+      await page.locator(".tool-rail").getByRole("button", { name, exact: true }).tap();
+      // The rail waits 400 ms for a second press before it takes the tool.
+      await page.waitForTimeout(500);
+      // A shape waits for its place: a tap without a drag gives the default one (ADR-271).
+      if ((await board(page)).widgets.length === before) {
+        await page.touchscreen.tap(screen.width - 24, 110);
+      } else {
+        // An empty note goes away with its editor.
+        await page.keyboard.type("Идея");
+      }
+      await expect.poll(async () => (await board(page)).widgets.length, name).toBe(before + 1);
+      await page.keyboard.press("Escape");
+      await settled(page);
+    }
+    const covered = await page.evaluate(() => {
+      const { camera, widgets } = (window as unknown as { __remo: { camera: { x: number; y: number; zoom: number };
+        widgets: { type: string; x: number; y: number; width: number; height: number }[] } }).__remo;
+      const canvas = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+      const panels = [".tool-rail-panel", ".canvas-hud"].map((selector) => document.querySelector(selector)!.getBoundingClientRect());
+      return widgets.flatMap((widget) => {
+        const x = canvas.left + canvas.width / 2 + (widget.x - widget.width / 2 - camera.x) * camera.zoom;
+        const y = canvas.top + canvas.height / 2 + (widget.y - widget.height / 2 - camera.y) * camera.zoom;
+        const right = x + widget.width * camera.zoom, bottom = y + widget.height * camera.zoom;
+        const under = panels.some((panel) => x < panel.right && right > panel.left && y < panel.bottom && bottom > panel.top);
+        return under || x < canvas.left || right > canvas.right || y < canvas.top || bottom > canvas.bottom ? [`${widget.type} at ${Math.round(x)},${Math.round(y)}`] : [];
+      });
+    });
+    expect(covered).toEqual([]);
+  });
+
+  test(`properties leave the object and undo in sight, under the header menus, at ${nameOf(screen)} (UX-146, UX-138)`, async ({ page }) => {
+    const { ids } = await room(page, screen, 2);
+    await select(page, ids[1]!);
+    await page.keyboard.press("Alt+Enter");
+    const panel = page.locator("aside.inspector");
+    await expect(panel).toBeVisible();
+    await settled(page);
+    expect(await atObject(page, ids[1]!)).toContain("layer");
+    expect(await collisions(page)).toEqual([]);
+    expect(await railOutOfReach(page)).toEqual([]);
+    expect(await surfaceViolations(page, "properties", "aside.inspector")).toEqual([]);
+
+    // A change is seen on the object and taken back without closing the panel.
+    const undo = page.locator(".tool-rail").getByRole("button", { name: /^Отменить/ });
+    await expect(undo).toBeDisabled();
+    await panel.locator(".inspector-body button[data-hex], .inspector-body .tool-swatch, .inspector-body button").nth(3).tap();
+    await expect(undo).toBeEnabled();
+    await undo.tap();
+    await expect(undo).toBeDisabled();
+    await expect(panel).toBeVisible();
+
+    for (const trigger of [".account-button", ".people-trigger", ".board-title-button", ".run-trigger"]) {
+      await page.locator(trigger).tap();
+      const menu = page.locator(".topbar .rm-popover, .topbar .rm-menu").first();
+      await expect(menu, trigger).toBeVisible();
+      await page.waitForTimeout(250);
+      const buried = await menu.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return [0.15, 0.5, 0.85].flatMap((x) => [0.1, 0.5, 0.9].map((y) => [box.left + box.width * x, box.top + box.height * y] as const))
+          .filter(([x, y]) => !element.contains(document.elementFromPoint(x, y))).length;
+      });
+      expect(buried, `${trigger} opens over the panel`).toBe(0);
+      await page.locator(trigger).tap();
+      await expect(menu).toHaveCount(0);
+    }
+  });
+}
+
+test("an on-screen keyboard leaves the rail with undo above it (UX-143)", async ({ page }) => {
+  await room(page, PHONES[1]!);
+  // No browser of the harness has a keyboard: the page is told what the visual viewport reports.
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport!, "height", { configurable: true, value: innerHeight - 336 });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  });
+  await settled(page);
+  const bottom = await page.locator(".tool-rail-panel").evaluate((rail) => rail.getBoundingClientRect().bottom);
+  expect(bottom).toBeLessThanOrEqual(844 - 336);
+  expect(await railOutOfReach(page)).toEqual([]);
+});
+
+test("turning the phone places the layers again", async ({ page }) => {
+  await room(page, PHONES[1]!);
+  for (const screen of [PHONES[2]!, PHONES[1]!]) {
+    await page.setViewportSize(screen);
+    await settled(page);
+    expect(await collisions(page), nameOf(screen)).toEqual([]);
+    expect(await railOutOfReach(page), nameOf(screen)).toEqual([]);
+  }
+});
+
+/** Counters that leave their object or lie on a comment pin. */
+const lostCounters = (page: Page, ids: string[]) =>
+  page.evaluate((wanted) => {
+    const { camera, widgets } = (window as unknown as { __remo: { camera: { x: number; y: number; zoom: number };
+      widgets: { id: string; x: number; y: number; width: number; height: number }[] } }).__remo;
+    const canvas = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+    const objects = widgets.filter((widget) => wanted.includes(widget.id)).map((widget) => ({
+      left: canvas.left + canvas.width / 2 + (widget.x - widget.width / 2 - camera.x) * camera.zoom,
+      top: canvas.top + canvas.height / 2 + (widget.y - widget.height / 2 - camera.y) * camera.zoom,
+      width: widget.width * camera.zoom, height: widget.height * camera.zoom,
+    }));
+    const pins = [...document.querySelectorAll(".comment-pin")].map((pin) => pin.getBoundingClientRect());
+    const chips = [...document.querySelectorAll(".vote-chip")].map((chip) => chip.getBoundingClientRect());
+    return {
+      zoom: camera.zoom,
+      count: chips.length,
+      bad: chips.flatMap((chip) => {
+        const own = objects.some((object) => chip.left >= object.left - 1 && chip.top >= object.top - 1 &&
+          chip.right <= object.left + object.width + 1 && chip.bottom <= object.top + object.height + 1);
+        const pinned = pins.some((pin) => chip.left < pin.right && chip.right > pin.left && chip.top < pin.bottom && chip.bottom > pin.top);
+        return [...(own ? [] : [`outside at ${Math.round(chip.left)},${Math.round(chip.top)}`]), ...(pinned ? ["on a pin"] : [])];
+      }),
+    };
+  }, ids);
+
+for (const screen of [PHONES[1]!, TABLETS[1]!, { width: 1440, height: 900 }]) {
+  test(`vote counters stay on their objects and off the pins from 10 to 400 % at ${nameOf(screen)} (UX-129, UX-113)`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const { boardId, ids } = await room(page, screen, 6);
+    ids.push(await seedObject(page, boardId, { type: "shape", x: 380, y: 240, width: 60, height: 60 }));
+    for (const [at, id] of ids.entries()) {
+      const made = await page.request.post(`/api/boards/${boardId}/comments`, {
+        data: { anchor: { kind: "widget", widgetId: id, fx: 0.55 + (at % 4) * 0.13, fy: 0.95 }, body: "Почему так?" },
+      });
+      expect(made.ok(), await made.text()).toBeTruthy();
+    }
+    await vote(page, boardId, ids);
+    await expect(page.locator(".comment-pin").first()).toBeAttached({ timeout: 15_000 });
+    await settled(page);
+    const out = page.locator(".canvas-hud").getByRole("button", { name: "Отдалить" });
+    const into = page.locator(".canvas-hud").getByRole("button", { name: "Приблизить" });
+    const problems: string[] = [];
+    let seen = 0;
+    const check = async () => {
+      await page.waitForTimeout(60);
+      const state = await lostCounters(page, ids);
+      seen = Math.max(seen, state.count);
+      problems.push(...state.bad.map((detail) => `${Math.round(state.zoom * 100)} %: ${detail}`));
+      return state.zoom;
+    };
+    let zoom = await check();
+    for (let step = 0; step < 16 && zoom > 0.11 && (await out.isEnabled()); step += 1) {
+      await out.click();
+      zoom = await check();
+    }
+    for (let step = 0; step < 26 && zoom < 3.9 && (await into.isEnabled()); step += 1) {
+      await into.click();
+      zoom = await check();
+    }
+    expect(problems).toEqual([]);
+    expect(seen, "the counters were there").toBeGreaterThan(3);
+  });
+}
+
+test("a finger votes on a small object through the whole counter (UX-129)", async ({ page }) => {
+  const { boardId, ids } = await room(page, PHONES[1]!, 2);
+  await vote(page, boardId, ids);
+  const chip = page.locator(".vote-chip").first();
+  const out = page.locator(".canvas-hud").getByRole("button", { name: "Отдалить" });
+  for (let step = 0; step < 12 && !(await chip.evaluate((element) => element.classList.contains("mini"))); step += 1) {
+    await out.tap();
+    await page.waitForTimeout(80);
+  }
+  await expect(chip).toHaveClass(/mini/);
+  await settled(page);
+  // The number is a part of the target too, and so is the free part of the object above it.
+  const box = (await chip.boundingBox())!;
+  await page.touchscreen.tap(box.x + 6, box.y - 6);
+  await expect(chip).toHaveClass(/mine/);
+});
+
+for (const screen of [PHONES[0]!, PHONES[2]!]) {
+  for (const lang of ["ru", "en"] as const) {
+    test(`the action of a dialog is on the screen at once at ${nameOf(screen)} in ${lang} (UX-136)`, async ({ page }) => {
+      await page.setViewportSize(screen);
+      const account = await register(page, "narrow-dialog", { title: TITLE });
+      await page.goto(`/?lang=${lang}`);
+      await page.getByRole("button", { name: lang === "ru" ? "Новая комната" : "New room", exact: true }).first().tap();
+      const create = page.getByRole("button", { name: lang === "ru" ? "Создать комнату" : "Create room", exact: true });
+      await expect(create).toBeInViewport({ ratio: 1 });
+      await page.locator(".new-room-sheet input").first().fill("План");
+      await expect(create).toBeInViewport({ ratio: 1 });
+      await create.tap({ trial: true });
+      await page.keyboard.press("Escape");
+
+      await openBoard(page, account.slug, { lang, template: "empty" });
+      await page.locator(".board-title-button").tap();
+      await page.getByRole("menuitem", { name: lang === "ru" ? /^Экспорт/ : /^Export/ }).tap();
+      const download = page.getByRole("button", { name: lang === "ru" ? "Скачать PNG" : "Download PNG", exact: true });
+      await expect(download).toBeInViewport({ ratio: 1 });
+      expect(await surfaceViolations(page, "export", ".export-sheet")).toEqual([]);
+      // The form still scrolls to its end above the buttons.
+      const last = page.locator(".export-import summary");
+      await last.scrollIntoViewIfNeeded();
+      await last.tap({ trial: true });
+      await expect(download).toBeInViewport({ ratio: 1 });
+    });
+  }
+}
+
+for (const screen of [PHONES[0]!, PHONES[2]!, TABLETS[1]!]) {
+  test(`everyone reads the time of the shared timer in the header at ${nameOf(screen)} (UX-155)`, async ({ page, browser, baseURL }) => {
+    const { boardId, slug } = await room(page, screen, 1);
+    await page.locator(".run-trigger").tap();
+    await page.getByRole("menuitem", { name: /^Таймер/ }).tap();
+    await page.getByRole("button", { name: "15 мин", exact: true }).tap();
+    await enableLink(page, boardId);
+    const context = await browser.newContext({ baseURL, viewport: screen, hasTouch: true, isMobile: browser.browserType().name() !== "firefox", locale: "ru-RU" });
+    const guest = await context.newPage();
+    await guest.goto(`/r/${slug}?lang=ru`);
+    await guest.getByLabel("Имя").fill("Анастасия");
+    await guest.getByRole("button", { name: "Войти в комнату" }).tap();
+    for (const [who, view, lang] of [["leader", page, "ru"], ["leader", page, "en"], ["guest", guest, "ru"], ["guest", guest, "en"]] as const) {
+      await view.goto(`/r/${slug}?lang=${lang}`);
+      const chip = view.locator(".topbar .session-chip").first();
+      await expect(chip, `${who} ${lang}`).toHaveText(/^1[45]:\d\d$/, { timeout: 20_000 });
+      await expect(chip).toBeInViewport({ ratio: 1 });
+      expect(await surfaceViolations(view, `${who} ${lang}`, ".topbar"), `${who} ${lang}`).toEqual([]);
+      const row = await view.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: innerWidth }));
+      expect(row.page, `${who} ${lang}`).toBeLessThanOrEqual(row.screen);
+      await chip.tap();
+      await expect(view.locator(".facilitation-panel")).toBeVisible();
+    }
+    await context.close();
+  });
+}

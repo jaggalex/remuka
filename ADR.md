@@ -13637,6 +13637,58 @@ The object menu has taller rows and scrolls sooner. Tests: `hitTolerance.test.ts
 `e2e/continue-neighbours.spec.ts`. The test WebKit gets touches made by a script, so Safari on
 iPad and iPhone is checked by hand.
 
+## ADR-366: One account of what covers the edges of a small screen (amends ADR-119, ADR-235, ADR-320, ADR-323)
+
+**Status:** proposed (2026-12-25), accepted when the package is merged. UX audit package PKG-05:
+UX-113, 129, 131, 136, 138, 139, 143, 146, 148, 155.
+
+**Context.** The rail, the zoom panel, the sticker sheet, the voting line and the hint each had
+their own offsets and knew nothing of each other. On a phone the rail was taller than the screen
+and took undo with it, the sheet lay on the zoom panel, the voting line lay on the notes' counters
+and on the rail, and a new shape appeared under the rail. The properties panel covered the whole
+canvas. A vote counter had a fixed size, left a small object and lay on a comment pin.
+
+**Decision.**
+1. **The layers report themselves; one function places them.** Each layer gives its element to
+   `edges/canvasEdges.ts` (`useEdge`). The pure `edgeLayout` gets their sizes, the canvas and its
+   part above an on-screen keyboard, and answers where the rail, the zoom panel and the plate
+   stand and which rectangle of the canvas stays free. The sheet is at the bottom, the zoom panel
+   above it, the plate beside or above that. The counters, «Fit» and a new object read the same
+   answer. It works on a window up to 900 px or with a coarse pointer. A wider window with a
+   mouse keeps its layout: no variable is written there. The `+` of an object belongs to the
+   canvas and goes under a panel. A page enlarged by the browser is not mistaken for a keyboard.
+2. **The rail scrolls its tools, never undo and redo.** When it does not fit, the list above the
+   last separator scrolls and a shade shows there is more. Its flyouts are placed against the window.
+   With a keyboard open the rail ends above it, if at least 200 px remain.
+3. **Properties take a part of the room, not the room.** Up to 900 px the panel is the lower half
+   of the workspace; on a low wide screen it is a column at the right, 280 to 340 px, so
+   that the zoom panel still fits beside it. The canvas gets smaller, so the rail with undo stays, and the camera moves only when
+   the selected object would be covered. The sticker sheet and the selection plate step aside
+   while the panel is open: they say the same. The menus of the header open over the panel.
+4. **A new object without a point of its own** appears in the free rectangle and, while something
+   stands there, a step aside. A point given by a tap is not corrected.
+5. **A counter is inside its object or not drawn.** The largest form that fits is taken: with the
+   button, the small one, the number only. It moves along the object's edge away from a comment
+   pin and from an object above it. When no form fits, the counter waits for a closer zoom; the
+   vote itself stays in the panel. Neighbours are searched once per change of the document, not
+   per frame of the camera. The box of a rotated object is its bounding box, as before.
+6. **The header shows the time of the running timer at any width**, to a guest and a reader too, and
+   pressing it opens the panel. The room's name gives way first and keeps its arrow. On a phone
+   voting still marks «Run» with a dot, because the voting line carries its own time.
+7. **The action of a long dialog stands in its foot.** «New room» and «Take it with you» use the
+   `footer` of `Dialog`, which does not scroll. A dialog is measured in `dvh`, so the browser's
+   own bar does not cover the foot.
+
+**Rejected.** More offsets and z-index per screen: that is how the overlaps appeared. A rail that
+folds into «More»: undo and the tools would move under the finger with every turn. A properties
+sheet over the canvas with a drag handle: a second sheet beside the sticker's, and the object
+still under it.
+
+**Consequences.** ADR-323 stands: the sheet itself is unchanged. A counter may be missing on an
+object smaller than its number at a small scale. Tests: `edges/edgeLayout.test.ts`,
+`vote/chipPlacement.test.ts`, `e2e/narrow-layout.spec.ts`. The test browsers have no on-screen
+keyboard, and touches in WebKit are made by a script: a real phone is checked by hand.
+
 ## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)
 
 **Status:** proposed (2026-12-24), accepted when the change is merged. UX audit: UX-071, UX-077,
