@@ -216,4 +216,15 @@ test.describe("under a finger", () => {
       if (tool === "Фрейм") await expect.poll(async () => (await board(page)).widgets.some((widget) => widget.type === "frame")).toBe(true);
     });
   }
+
+  test("a template ends «Select several» and keeps what was chosen", async ({ page }) => {
+    const { ids: [first] } = await threeNotes(page);
+    await startWith(page, first);
+    await page.locator(".tool-rail").getByRole("button", { name: "Ещё", exact: true }).tap();
+    await page.getByRole("menuitem", { name: /^Шаблоны/ }).tap();
+    await page.locator(".topbar-template").nth(1).tap();
+    await expect.poll(async () => (await board(page)).widgets.length).toBeGreaterThan(3);
+    await expect(manyBar(page)).toHaveCount(0);
+    expect(await selected(page)).toEqual([first]);
+  });
 });
