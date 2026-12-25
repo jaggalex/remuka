@@ -9,13 +9,13 @@
 
 /* No transform: a flyout of the scrolling list is fixed to the window, not to the rail. */
 .workspace[data-edges] > .tool-rail {
-  top: var(--edge-rail-top);
+  top: var(--edge-rail-top, var(--space-3));
   transform: none;
 }
 
 .workspace[data-edges] .tool-rail-panel {
   box-sizing: border-box;
-  max-height: var(--edge-rail-height);
+  max-height: var(--edge-rail-height, 100%);
 }
 
 /* The tools give way first; undo and redo stay on the screen under them (UX-143). */
@@ -57,21 +57,21 @@
 }
 
 .workspace[data-edges] .canvas-hud {
-  left: var(--edge-hud-left);
-  bottom: var(--edge-hud-bottom);
+  left: var(--edge-hud-left, var(--space-4));
+  bottom: var(--edge-hud-bottom, var(--space-4));
 }
 
 /* The "+" of an object belongs to the canvas: beside a panel it goes under it. */
 .workspace[data-edges] .edge-continue-layer { z-index: var(--z-canvas-overlay); }
 
 .workspace[data-edges] :is(.vote-board-bar, .canvas-hint) {
-  left: var(--edge-plate-left);
-  bottom: var(--edge-plate-bottom);
+  left: var(--edge-plate-left, var(--space-4));
+  bottom: var(--edge-plate-bottom, var(--space-4));
 }
 
 /* Above the zoom panel the voting line may be narrower than its sentence. */
 .workspace[data-edges] .vote-board-bar {
-  max-width: calc(100% - var(--edge-plate-left) - var(--space-4));
+  max-width: calc(100% - var(--edge-plate-left, var(--space-4)) - var(--space-4));
   white-space: normal;
   text-align: start;
   border-radius: var(--radius-xl);
