@@ -13688,7 +13688,7 @@ still under it.
 
 **Consequences.** ADR-323 stands: the sheet itself is unchanged. A counter may be missing on an
 object smaller than its number at a small scale. Tests: `edges/edgeLayout.test.ts`,
-`vote/chipPlacement.test.ts`, `e2e/narrow-layout.spec.ts`. The test browsers have no on-screen
+`vote/chipPlacement.test.ts`, `e2e/narrow-layout.spec.ts`, `e2e/narrow-window.spec.ts`. The test browsers have no on-screen
 keyboard, and touches in WebKit are made by a script: a real phone is checked by hand.
 
 ## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)
