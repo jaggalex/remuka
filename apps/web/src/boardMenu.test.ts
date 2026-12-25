@@ -263,6 +263,30 @@ describe("the canvas menu", () => {
     expect(usable).not.toContain("delete");
     expect(usable).not.toContain("kanban.card.color");
     expect(usable).toContain("properties");
+    expect(menu.note).toBe("search.locked");
+    expect(menu.groups.flat().find((row) => row.commandId === "delete")!.reason).toBe("search.locked");
+  });
+
+  it("stops on a lock what writes, and leaves what only looks or gathers (ADR-364, ADR-367)", () => {
+    const flat = (rows: MenuItem[]): MenuItem[] =>
+      rows.flatMap((row) => [row, ...flat(row.iconRow ?? []), ...flat(row.submenu?.groups.flat() ?? [])]);
+    const off = (board: BoardDocument, ids: string[]) => {
+      const rows = flat(menuFor({ kind: "selection", ids }, board, { ids }).groups.flat());
+      return (id: string) => rows.find((row) => row.commandId === id)?.disabled;
+    };
+    const note = off(boardWith([widget("n1", "sticky_note", { locked: true, backContent: "Answer" })]), ["n1"]);
+    expect(note("clearContent")).toBe(true);
+    expect(note("sticky.peek")).toBe(false);
+
+    const kanban = off(boardWith([widget("kanban1", "kanban", { locked: true })]), ["kanban1"]);
+    expect(kanban("kanban.column.add")).toBe(true);
+    expect(kanban("kanban.lane.add")).toBe(true);
+
+    // Grouping is not content: a locked group still comes apart (ADR-367 §4).
+    const member = (id: string) => widget(id, "sticky_note", { locked: true, groupId: "g" });
+    const group = off(boardWith([member("a"), member("b")]), ["a", "b"]);
+    expect(group("clearContent")).toBe(true);
+    expect(group("ungroup")).toBe(false);
   });
 
   it("offers the other side of a sticker only when it has one, to a reader too", () => {

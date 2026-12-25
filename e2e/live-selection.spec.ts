@@ -154,6 +154,47 @@ test.describe("under a finger", () => {
     await expect(named(page, "3 объекта")).toBeVisible();
   });
 
+  test("the menu of a long touch on locked objects writes nothing, and still gathers and ungroups", async ({ page }) => {
+    const { account, ids: [first, second, third] } = await threeNotes(page);
+    for (const id of [first, second]) {
+      const locked = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+        headers: { "Idempotency-Key": `live-lock-${id}` },
+        data: { command: "board.item.update", input: { id, patch: { locked: true } } },
+      });
+      expect(locked.ok(), await locked.text()).toBeTruthy();
+    }
+    await page.waitForTimeout(500);
+    const why = page.locator(".context-menu-note");
+    // «Текст ›» holds «Очистить содержимое»; with nothing to offer it does not open.
+    const text = menu(page).getByRole("menuitem", { name: "Текст", exact: true });
+    await hold(page, await screenOf(page, first));
+    await expect(why).toHaveText("Заблокировано — сначала разблокируйте");
+    await expect(text).toHaveAttribute("aria-disabled", "true");
+    await row(page, "select.many").tap();
+    await tap(page, second);
+    await expect(manyBar(page)).toContainText("2 объекта");
+
+    // A free object among them brings the writing rows back (ADR-040).
+    await tap(page, third);
+    await hold(page, await screenOf(page, first));
+    await expect(named(page, "3 объекта")).toBeVisible();
+    await expect(why).toHaveCount(0);
+    await expect(text).not.toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Escape");
+    await tap(page, third);
+    await expect(manyBar(page)).toContainText("2 объекта");
+    await manyBar(page).getByRole("button", { name: "Готово" }).tap();
+
+    // Grouping is not content: a locked group comes apart (ADR-367 §4).
+    await page.getByRole("button", { name: "Сгруппировать", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Разгруппировать", exact: true })).toBeVisible();
+    await hold(page, await screenOf(page, first));
+    await expect(text).toHaveAttribute("aria-disabled", "true");
+    await menu(page).getByRole("menuitem", { name: "Группа", exact: true }).tap();
+    await row(page, "ungroup").or(page.locator('[data-command="ungroup"]')).first().tap();
+    await expect(page.getByRole("button", { name: "Сгруппировать", exact: true })).toBeVisible();
+  });
+
   test("deleting a kanban card from «⋯» asks first too", async ({ page }) => {
     await freshBoard(page, "live");
     const card = await firstCard(page);
