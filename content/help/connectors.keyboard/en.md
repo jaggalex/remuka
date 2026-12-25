@@ -24,4 +24,4 @@ You can walk the points of a selected connector, move them and delete them witho
 
 - The walk covers rigid points. Connector ends and automatic midpoints are not included.
 - A connector without rigid points does not start a walk on `Tab`.
-- Ports and creating a new connector still use the mouse or trackpad.
+- Ports and creating a new connector still use the mouse, the trackpad or a finger.

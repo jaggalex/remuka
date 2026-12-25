@@ -11,7 +11,7 @@ A line between two objects that stays attached to them and reroutes when the obj
 ## How it works
 
 1. Select an object with a single click: an anchor appears at the middle of each of the four sides.
-2. Click an anchor. When the slot beside it is free, a connected copy of the object appears; when another connectable object stands there, the two are joined. Dragging from an anchor to the second object is another way to join them.
+2. Click an anchor. When the slot beside it is free, a connected copy of the object appears; when another connectable object stands there, the two are joined. Dragging from an anchor to the second object is another way to join them. On a tablet or a phone the first tap on the “+” of a sticky note or a shape shows what will happen, and the second one creates it.
 
 A connector remembers objects, not coordinates: when its ends move, the line is rebuilt. One pair of objects has one connector. A new connector takes the style of the last line you styled — shape, arrow, colour and width — however it is made: dragged from an object, with **Connect**, or with the rail's connector tool.
 
@@ -53,7 +53,7 @@ A selected connector can be walked without a mouse: the focus moves along its fi
 | Delete the waypoint | `Delete` or `Backspace` |
 | Leave the walk | `Esc` |
 
-The walk covers fixed waypoints only: connector ends and automatic midpoints are not part of it. When a connector has no fixed waypoints, `Tab` does not start the walk. Anchors and creating a new connector are done with a mouse or a trackpad.
+The walk covers fixed waypoints only: connector ends and automatic midpoints are not part of it. When a connector has no fixed waypoints, `Tab` does not start the walk. Anchors and creating a new connector are done with a mouse, a trackpad or a finger.
 
 ## Practical instructions
 
