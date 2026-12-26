@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { openBoard, register, seedObject, settleCamera } from "./helpers";
-import { board, screenOf } from "./touch-helpers";
+import { board, screenOf, test } from "./touch-helpers";
 
 /** A mouse beside the round "+" and the connector points of an object (ADR-365, UX-020). */
 const count = async (page: Page) => (await board(page)).widgets.length;

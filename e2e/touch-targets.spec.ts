@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { openBoard, register, seedConnector, seedObject } from "./helpers";
-import { board, screenOf, touch, zoomTo, type Point } from "./touch-helpers";
+import { board, screenOf, test, touch, zoomTo, type Point } from "./touch-helpers";
 
 /** What a finger can take around an object (ADR-365, audit package PKG-04). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -206,5 +206,64 @@ for (const zoom of [0.1, 0.4, 1, 4]) {
     await chosen(page, [a!]);
     await tap(page, await screenOf(page, b!));
     await chosen(page, [b!]);
+  });
+}
+
+for (const zoom of [0.4, 1]) {
+  test(`a flat text is moved by its middle, and a line is drawn from beside it at ${zoom * 100} %`, async ({ page }) => {
+    // A text has connector points instead of the "+": 9 px off each side of a 24 px high box.
+    const { ids: [a, b] } = await room(page, TABLET, [
+      { type: "text", x: 0, y: 0, width: 96 / zoom, height: 24 / zoom, content: "Да" },
+      { x: 0, y: 200 / zoom, width: 100 / zoom, height: 100 / zoom },
+    ]);
+    await zoomTo(page, a!, zoom);
+    const place = async () => (await board(page)).widgets.find((entry) => entry.id === a)!;
+    for (const off of [0, 8]) {
+      const at = await screenOf(page, a!);
+      await tap(page, at);
+      await chosen(page, [a!]);
+      const from = { x: at.x, y: at.y + off };
+      await touch(page, [{ from, to: { x: from.x - 70, y: from.y - 50 } }]);
+      await expect.poll(async () => (await place()).x * zoom, `${off} px under the middle`).toBeLessThan(-40);
+      expect(await lines(page)).toEqual([]);
+      await takeBack(page);
+      await expect.poll(async () => (await place()).x).toBeCloseTo(0, 1);
+    }
+    const at = await screenOf(page, a!);
+    await touch(page, [{ from: { x: at.x, y: at.y + 12 + 9 + 16 }, to: await screenOf(page, b!) }]);
+    await expect.poll(async () => (await lines(page)).map(({ start, end }) => ({ start, end })))
+      .toEqual([{ start: a, end: b }]);
+  });
+}
+
+for (const routing of ["elbow", "straight", "curved"]) {
+  test(`the label of a line is taken from under it, not the bend below it: ${routing}`, async ({ page }) => {
+    const { ids: [a, b], account, reopen } = await room(page, TABLET, [{ x: -300, y: 0 }, { x: 300, y: 60 }]);
+    const line = await seedConnector(page, account.boardId, a!, b!);
+    for (const [command, input] of [
+      ["board.connector.update", { id: line, routing }],
+      ["board.item.update", { id: line, patch: { content: "согласовать" } }],
+    ] as const) {
+      const response = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+        headers: { "Idempotency-Key": `${command}-${line}` }, data: { command, input },
+      });
+      expect(response.ok(), await response.text()).toBeTruthy();
+    }
+    await reopen(3);
+    const shape = () => page.evaluate((id) => {
+      const remo = (window as unknown as { __remo: {
+        widgets: { id: string; labelAt: { t: number } | null }[]; connectorPath: (id: string) => unknown;
+      } }).__remo;
+      return { labelAt: remo.widgets.find((entry) => entry.id === id)!.labelAt?.t ?? 0.5, path: remo.connectorPath(id) };
+    }, line);
+    const from = await screenOf(page, a!);
+    const to = await screenOf(page, b!);
+    const label = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    await tap(page, label);
+    await chosen(page, [line]);
+    const before = await shape();
+    await touch(page, [{ from: { x: label.x, y: label.y + 18 }, to: { x: label.x + 60, y: label.y + 18 } }]);
+    await expect.poll(async () => (await shape()).labelAt).toBeGreaterThan(before.labelAt + 0.02);
+    expect((await shape()).path, "the line keeps its form").toEqual(before.path);
   });
 }

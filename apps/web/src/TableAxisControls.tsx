@@ -64,8 +64,8 @@ export function TableAxisControls({
   const { t } = useI18n();
   const layerRef = useRef<HTMLDivElement | null>(null);
   /** Bare canvas beside the table: the outer boundary has no header on its other side. */
-  const bareAt = (event: PointerEvent) => {
-    const area = layerRef.current!.getBoundingClientRect();
+  const bareAt = (event: PointerEvent, layer: HTMLElement) => {
+    const area = layer.getBoundingClientRect();
     const hit = pick(widgets, {
       x: camera.x + (event.clientX - area.left - viewport.width / 2) / camera.zoom,
       y: camera.y + (event.clientY - area.top - viewport.height / 2) / camera.zoom,
@@ -389,7 +389,7 @@ export function TableAxisControls({
  */
 function useFingerReach(
   layerRef: React.RefObject<HTMLDivElement | null>,
-  bareAt: (event: PointerEvent) => boolean,
+  bareAt: (event: PointerEvent, layer: HTMLElement) => boolean,
 ) {
   const bare = useRef(bareAt);
   bare.current = bareAt;
@@ -398,13 +398,16 @@ function useFingerReach(
     const down = (event: PointerEvent) => {
       press = null;
       if (event.pointerType === "mouse" || !(event.target instanceof Element)) return;
+      // A board without a table has no layer, and most presses land on such a board.
+      const layer = layerRef.current;
+      if (!layer) return;
       const header = event.target.closest(".table-header")?.getBoundingClientRect();
       // Beyond the last boundary there is the pill that adds an axis, and then the canvas.
       const outside = event.target.closest(".table-edge-add") ||
-        (event.target.matches("canvas.layer") && bare.current(event));
-      if (!layerRef.current || (!header && !outside)) return;
+        (event.target.matches("canvas.layer") && bare.current(event, layer));
+      if (!header && !outside) return;
       let nearest = hitTolerance("axis", event.pointerType);
-      for (const strip of layerRef.current.querySelectorAll(".table-resize")) {
+      for (const strip of layer.querySelectorAll(".table-resize")) {
         const area = strip.getBoundingClientRect();
         const column = strip.classList.contains("is-column");
         if (!header && !strip.hasAttribute("data-active")) continue;

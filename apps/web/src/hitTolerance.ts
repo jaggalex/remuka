@@ -37,6 +37,21 @@ export function hitTolerance(zone: HitZone, pointerType: string): number {
 /** The painted radius of an active connector point. */
 export const PORT_DOT = 6.5;
 
+/**
+ * How far from a connector point a press still starts a line (ADR-365 §4).
+ *
+ * The point stands outside its object. A finger or a pen on the object means the object: on
+ * a text 24 px high the points above and below are 21 px from the middle, and nothing would
+ * be left to move it by. Next to another object only the painted dot answers.
+ */
+export function portReach(under: string | undefined, source: string, pointerType: string, tap: boolean): number {
+  const exact = hitTolerance("port", "mouse");
+  const reach = hitTolerance("port", pointerType);
+  if (under === undefined) return tap ? exact : reach;
+  if (under !== source) return PORT_DOT;
+  return reach > exact ? 0 : exact;
+}
+
 let last = "mouse";
 
 /** The pointer of the latest press on the board. */

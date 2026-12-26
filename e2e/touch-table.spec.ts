@@ -1,7 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { layoutTable, type Widget } from "@remo/model";
 import { openBoard, register } from "./helpers";
-import { board, screenOf, touch, zoomTo } from "./touch-helpers";
+import { board, screenOf, test, touch, zoomTo } from "./touch-helpers";
 
 /** Table boundaries and the merge bar under a finger (ADR-365, UX-150, UX-151). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });

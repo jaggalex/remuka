@@ -1,6 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { openBoard, register, seedConnector, seedObject } from "./helpers";
-import { board, screenOf } from "./touch-helpers";
+import { board, screenOf, test } from "./touch-helpers";
 
 /** 44 px controls around a selected object on a touch screen (ADR-365 §7, UX-145). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });

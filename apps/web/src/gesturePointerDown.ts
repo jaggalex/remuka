@@ -6,7 +6,7 @@ import {
   rotationMembers,
 } from "./rotationGeometry";
 import { sideFacing } from "./connectModeStore";
-import { PORT_DOT, bodyAt, hitTolerance, lineAt, middleOfSmall, type HitZone } from "./hitTolerance";
+import { bodyAt, hitTolerance, lineAt, middleOfSmall, portReach, type HitZone } from "./hitTolerance";
 import type { GestureEnv } from "./gestureEnv";
 import type { ConnectDraft } from "./gestureTypes";
 import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, localBoxOf, pick, placementAt, resolvedEndSide, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
@@ -291,12 +291,16 @@ export function pointerDown(
       let grabbed = handles.filter((handle) => away(handle.point) <= exact);
       let grabsLabel = labelAway <= exact;
       if (!grabsLabel && !grabbed.length) {
-        const [closest] = [...handles].sort((a, b) => away(a.point) - away(b.point));
+        // A label hides the handle it stands on, the bend in the middle of the line as a rule:
+        // beside the label a finger means the label it sees.
+        const [closest] = handles
+          .filter((handle) => connectorLabelAt(handle.point) !== soleLine.id)
+          .sort((a, b) => away(a.point) - away(b.point));
         const distance = closest ? away(closest.point) : Infinity;
-        if (reaches("lineHandle", Math.min(distance, labelAway))) {
-          grabsLabel = labelAway < distance;
-          grabbed = [closest!];
-        }
+        const label = connectorLabelAt(world, hitTolerance("label", grip) / camera.zoom) === soleLine.id ||
+          reaches("lineHandle", labelAway);
+        if (closest && reaches("lineHandle", distance) && !(label && labelAway <= distance)) grabbed = [closest];
+        else grabsLabel = label && !objectKeeps();
       }
 
       if (grabsLabel) {
@@ -380,7 +384,7 @@ export function pointerDown(
     // it would take the presses meant for that object (ADR-365 §4).
     const under = bodyAt(env, world, selectedIds);
     const neighbour = under && under.id !== anchorSource.id ? under : null;
-    const reach = neighbour ? PORT_DOT : hitTolerance("port", grip);
+    const reach = portReach(under?.id, anchorSource.id, event.pointerType, finger === "tap");
     for (const anchor of anchorsOf(anchorSource, ANCHOR_GAP / camera.zoom)) {
       const screen = worldToScreenPoint({ x: anchor.x, y: anchor.y });
       const distance = Math.hypot(screen.x - event.clientX, screen.y - event.clientY);

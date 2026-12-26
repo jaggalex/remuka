@@ -1,4 +1,14 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
+
+/** A test that also fails on an error of the page: a gesture can end right and still throw. */
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
+    await use(page);
+    expect(errors, "errors of the page").toEqual([]);
+  },
+});
 
 export interface Point {
   x: number;

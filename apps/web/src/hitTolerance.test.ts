@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { continueCardAt } from "./continueCard";
 import type { GestureEnv } from "./gestureEnv";
 import { pointerDown } from "./gesturePointerDown";
-import { hitTolerance, lineAt, middleOfSmall, type HitZone } from "./hitTolerance";
+import { PORT_DOT, hitTolerance, lineAt, middleOfSmall, portReach, type HitZone } from "./hitTolerance";
 import { areaAt } from "./selection-ui/placement";
 
 const box = (id: string, x: number, y: number, size: number, extra: Partial<Widget> = {}): Widget =>
@@ -84,6 +84,16 @@ describe.each(ZOOMS)("who gets the press at zoom %f", (zoom) => {
     expect(pressed(board, ["a"], at, zoom, "touch", "drag").mode).toBe("rotate");
   });
 
+  it("moves a flat text by its middle instead of drawing a line from the point beside it", () => {
+    const flat = box("text", 0, 0, 0, { type: "text", width: 96 / zoom, height: 24 / zoom } as Partial<Widget>);
+    for (const [pointer, finger] of [["touch", "drag"], ["pen", undefined]] as const) {
+      for (const y of [0, 8, 11]) expect(pressed([flat], ["text"], { x: 0, y: y / zoom }, zoom, pointer, finger).mode).toBe("move text");
+      // The point itself is 9 px outside, and there the whole distance counts.
+      expect(pressed([flat], ["text"], { x: 0, y: (12 + 9 + 14) / zoom }, zoom, pointer, finger).mode).toBe("connect");
+    }
+    expect(pressed([flat], ["text"], { x: 0, y: 8 / zoom }, zoom, "mouse").mode, "as before").toBe("connect");
+  });
+
   it("does not count the section an object stands in as a neighbour", () => {
     const frame = box("f", 0, 0, px(60), { type: "frame" });
     const inside = { ...object(30), parentId: "f" };
@@ -109,6 +119,16 @@ describe.each(ZOOMS)("who gets the press at zoom %f", (zoom) => {
     }
     expect(found("touch", 15, box("n", 0, 0, px(100))), "an object under the finger").toBeNull();
     expect(found("touch", 15, box("f", 0, 0, px(60), { type: "frame" })), "a small section").toBeNull();
+  });
+});
+
+describe("how far a connector point answers (ADR-365 §4)", () => {
+  it.each([
+    [undefined, 14, 16, 22], ["own", 14, 0, 0], ["next", PORT_DOT, PORT_DOT, PORT_DOT],
+  ])("with %s under the pointer", (under, mouse, pen, touch) => {
+    expect(portReach(under, "own", "mouse", false)).toBe(mouse);
+    expect(portReach(under, "own", "pen", false)).toBe(pen);
+    expect(portReach(under, "own", "touch", false)).toBe(touch);
   });
 });
 

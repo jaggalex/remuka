@@ -13593,7 +13593,9 @@ open and confirm it.
    half of any object under 88 px on the screen: a 24–48 px note can be moved and its neighbour
    taken. The closest of a corner, the rotation handle and the handles of a line wins. A handle
    can only be pulled, so a tap never uses the wider zone, and a tap on a corner or a rotation
-   handle that lies over another object chooses that object.
+   handle that lies over another object chooses that object. A label hides the handle it stands
+   on, as a rule the bend in the middle of the line: beside the label a finger and a pen take
+   the label, and to bend the line there one moves the label away first, as with a mouse.
 3. **A line does not take a touch from an object.** Beyond 8 px it answers only over bare canvas
    or inside a section of 88 px and more.
 4. **Next to another object only the visible mark is a connector control.** There a connector
@@ -13601,7 +13603,8 @@ open and confirm it.
    ring of a «+» outside its 24 px disc passes a mouse or a pen press to the canvas, and so does
    Shift with a click on the disc. For a finger the ring gives way to the middle of a small
    object only. The section an object stands in is its ground, not a neighbour. An armed creation
-   tool hides the four «+».
+   tool hides the four «+». The object itself is its own, whatever its size: a connector point
+   stands 9 px outside it, and a finger or a pen that lands on the object moves it.
 5. **The «+» on touch: the first tap asks, the second acts, a drag draws a line.** Nothing is
    read from `pointerleave` of a finger. A tap elsewhere puts the «+» down. The card stands
    beside the 44 px button and never over it, on the side where it covers the panels least. A
