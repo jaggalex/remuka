@@ -79,14 +79,64 @@
     inset: calc(var(--space-3) / -2 - 1px);
   }
 
-  .inspector :is(.inspector-head, .selection-row, .properties-frequent) .rm-compact:not(.prop-swatch) {
+  /* The whole panel, not a list of its parts: a new field here is a finger's size at once. */
+  .inspector :is(.rm-btn, .rm-iconbtn):not(.prop-swatch) {
     --control-h: var(--space-11);
+  }
+
+  /* Only the ones with a sign or a letter: a word would be cut down to 44 px. */
+  .inspector :is(.rm-iconbtn, .properties-group .rm-btn):not(.prop-swatch) {
     min-width: var(--space-11);
   }
 
-  .inspector .rm-switch {
+  /* The field is the target, and its frame takes a line above and below it. */
+  .inspector .rm-input {
+    --control-h: calc(var(--space-11) + 2 * var(--panel-border-width));
+  }
+
+  .inspector :is(.rm-check, .rm-switch) {
     align-items: center;
     min-height: var(--space-11);
+  }
+
+  .inspector :is(.rm-disclosure > summary, .rm-segment, .section-axis-row, .section-fill-row) {
+    min-height: var(--space-11);
+  }
+
+  .inspector :is(.rm-number-step, .help-link.icon-link) {
+    width: var(--space-11);
+    height: var(--space-11);
+  }
+
+  /* As many 44 px steps as fit, so the swatches of a table never run out of a phone. */
+  .inspector .cw-grid {
+    grid-template-columns: repeat(auto-fill, var(--space-8));
+    gap: var(--space-3);
+  }
+
+  .inspector :is(.cw-body, .cw-extras) {
+    gap: var(--space-3);
+  }
+
+  .inspector .cw-swatch {
+    position: relative;
+    width: var(--space-8);
+    height: var(--space-8);
+  }
+
+  .inspector .cw-swatch::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--space-3) / -2);
+  }
+
+  /* A number with its two steps needs a line of its own where the panel is narrow. */
+  .inspector .deck-slide-size-row {
+    flex-wrap: wrap;
+  }
+
+  .inspector .deck-slide-size-row > * {
+    flex-basis: 240px;
   }
 
   .inspector .selection-row {

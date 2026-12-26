@@ -13581,7 +13581,7 @@ open and confirm it.
    | Target, screen px | mouse | pen | finger |
    |---|---|---|---|
    | line | 8 | 12 | 22 |
-   | line label, least half-size of the chip | 0 | 12 | 22 |
+   | line label, from the edge of its chip | 0 | 12 | 22 |
    | end, middle and label handle of a selected line | 12 | 16 | 22 |
    | corner | 10 | 14 | 22 |
    | rotation handle | 12 | 16 | 22 |
@@ -13615,8 +13615,8 @@ open and confirm it.
    at a quarter of the header, so its middle half stays its own. Outside the table only a
    selected one answers. The merge bar lies above the strips.
 7. **44 px controls on a coarse pointer** live in one stylesheet, `touch-targets.css`: the
-   sticker sheet, the object menu, the object bars, the properties of the selection and the zoom
-   buttons. The sheet puts both sides in one row and is no higher than it was. A swatch keeps
+   sticker sheet, the object menu, the object bars, the whole Properties panel for every kind of
+   object and the zoom buttons. The sheet puts both sides in one row and is no higher than it was. A swatch keeps
    its 32 px picture and gets a 44 px target. On a phone the zoom buttons grow in height only.
    There the bar of a selected text takes the strip at the top that other objects have, and the
    object menu stays within 480 px on a low screen and scrolls, so canvas is left to tap past it.

@@ -84,14 +84,24 @@ describe.each(ZOOMS)("who gets the press at zoom %f", (zoom) => {
     expect(pressed(board, ["a"], at, zoom, "touch", "drag").mode).toBe("rotate");
   });
 
-  it("moves a flat text by its middle instead of drawing a line from the point beside it", () => {
-    const flat = box("text", 0, 0, 0, { type: "text", width: 96 / zoom, height: 24 / zoom } as Partial<Widget>);
+  it.each([
+    ["text", 96, 24], ["text", 72, 24], ["text", 50, 10], ["card", 60, 25], ["image", 72, 24], ["stamp", 24, 24],
+  ] as const)("moves a flat %s of %i×%i px by its body instead of drawing a line from beside it", (type, width, height) => {
+    const flat = box("flat", 0, 0, 0, { type, width: px(width), height: px(height) } as Partial<Widget>);
     for (const [pointer, finger] of [["touch", "drag"], ["pen", undefined]] as const) {
-      for (const y of [0, 8, 11]) expect(pressed([flat], ["text"], { x: 0, y: y / zoom }, zoom, pointer, finger).mode).toBe("move text");
+      for (const y of [0, height / 4]) {
+        expect(pressed([flat], ["flat"], { x: 0, y: px(y) }, zoom, pointer, finger).mode, `${pointer} at ${y}`).toBe(`move flat`);
+      }
       // The point itself is 9 px outside, and there the whole distance counts.
-      expect(pressed([flat], ["text"], { x: 0, y: (12 + 9 + 14) / zoom }, zoom, pointer, finger).mode).toBe("connect");
+      if (type === "text" && width > 90) {
+        expect(pressed([flat], ["flat"], { x: 0, y: px(height / 2 + 9 + 14) }, zoom, pointer, finger).mode).toBe("connect");
+      }
     }
-    expect(pressed([flat], ["text"], { x: 0, y: 8 / zoom }, zoom, "mouse").mode, "as before").toBe("connect");
+  });
+
+  it("leaves the connector points of a flat text to a mouse as they were", () => {
+    const flat = box("text", 0, 0, 0, { type: "text", width: px(96), height: px(24) } as Partial<Widget>);
+    expect(pressed([flat], ["text"], { x: 0, y: px(8) }, zoom, "mouse").mode).toBe("connect");
   });
 
   it("does not count the section an object stands in as a neighbour", () => {

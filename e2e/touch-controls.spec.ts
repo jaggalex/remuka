@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { openBoard, register, seedConnector, seedObject } from "./helpers";
-import { board, screenOf, test } from "./touch-helpers";
+import { board, screenOf, test, zoomTo, type Point } from "./touch-helpers";
 
 /** 44 px controls around a selected object on a touch screen (ADR-365 §7, UX-145). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -120,13 +120,143 @@ for (const type of ["shape", "text", "line"]) {
   });
 }
 
-test("the properties of a selection take a finger (UX-145)", async ({ page }) => {
-  await select(page, SCREENS[0]!);
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const KINDS = ["note", "shape", "text", "line", "frame", "table", "card", "kanban", "image", "several"] as const;
+
+const cardOf = (page: Page, id: string) => page.evaluate((id) => {
+  type Placement = { cardId: string; x: number; y: number };
+  const { camera, layouts } = (window as unknown as { __remo: {
+    camera: Point & { zoom: number }; layouts: { placements: Placement[] }[];
+  } }).__remo;
+  const card = layouts.flatMap((entry) => entry.placements).find((entry) => entry.cardId === id)!;
+  const rect = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+  return {
+    x: rect.left + rect.width / 2 + (card.x - camera.x) * camera.zoom,
+    y: rect.top + rect.height / 2 + (card.y - camera.y) * camera.zoom,
+  };
+}, id);
+
+/** A room with one object of the kind, chosen, and its Properties open. */
+async function properties(page: Page, kind: (typeof KINDS)[number]) {
+  const account = await register(page, "touch-controls");
+  const add = (input: Record<string, unknown>) => seedObject(page, account.boardId, { x: 0, y: 0, width: 160, height: 160, ...input });
+  if (kind === "note") await add({ type: "sticky_note", content: "Повестка" });
+  if (kind === "shape") await add({ type: "shape" });
+  if (kind === "text") await add({ type: "text", width: 240, height: 60, content: "Повестка" });
+  if (kind === "frame") await add({ type: "frame", width: 640, height: 420, title: "Раздел" });
+  if (kind === "several") {
+    await add({ type: "sticky_note" });
+    await add({ type: "sticky_note", y: 240 });
+  }
+  if (kind === "line") {
+    const from = await add({ type: "sticky_note", x: -240 });
+    const to = await add({ type: "sticky_note", x: 240 });
+    const line = await seedConnector(page, account.boardId, from, to);
+    const named = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+      headers: { "Idempotency-Key": `label-${line}` },
+      data: { command: "board.item.update", input: { id: line, patch: { content: "Да" } } },
+    });
+    expect(named.ok(), await named.text()).toBeTruthy();
+  }
+  // The rail puts an object where a wide screen has room for it.
+  const screen = page.viewportSize()!;
+  await page.setViewportSize(SCREENS[0]!);
+  await openBoard(page, account.slug, { lang: "ru", template: "empty" });
+  const rail = page.locator(".tool-rail");
+  if (kind === "image") {
+    const chooser = page.waitForEvent("filechooser");
+    await rail.getByRole("button", { name: "Изображение" }).tap();
+    await (await chooser).setFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
+  }
+  if (kind === "table" || kind === "card" || kind === "kanban") {
+    const name = kind === "table" ? "Таблица" : "Канбан";
+    await rail.getByRole("button", { name: "Ещё", exact: true }).tap();
+    await page.getByRole("menuitem", { name, exact: true }).tap();
+  }
+  // Not the first column: on a phone the rail covers it.
+  if (kind === "card") await page.locator(".kanban-add-card").nth(2).tap();
+  const type = { note: "sticky_note", several: "sticky_note", line: "connector", table: "frame" }[kind as string] ?? kind;
+  const ids = async () => (await board(page)).widgets.filter((entry) => entry.type === type).map((entry) => entry.id);
+  await expect.poll(async () => (await ids()).length).toBeGreaterThan(0);
+  await page.waitForTimeout(400);
+  await page.setViewportSize(screen);
+  if (kind === "kanban") {
+    // A new one is chosen already, and on a phone its own part lies under the rail.
+    await expect.poll(async () => (await board(page)).selectedIds).toEqual(await ids());
+  } else {
+    await openBoard(page, account.slug, { lang: "ru" });
+    await expect.poll(async () => (await ids()).length).toBeGreaterThan(0);
+    await page.waitForTimeout(400);
+    const [id] = await ids();
+    await zoomTo(page, id!, 0.5);
+    // A card stands where its kanban puts it.
+    const at = kind === "card" ? await cardOf(page, id!) : await screenOf(page, id!);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect.poll(async () => (await board(page)).selectedIds).toEqual([id]);
+  }
+  if (kind === "several") {
+    await page.locator("[data-object-menu]").first().tap();
+    await page.getByRole("menuitem", { name: "Выбрать несколько", exact: true }).tap();
+    const other = await screenOf(page, (await ids())[1]!);
+    await page.touchscreen.tap(other.x, other.y);
+    await expect.poll(async () => (await board(page)).selectedIds.length).toBe(2);
+    await page.getByRole("button", { name: "Готово", exact: true }).tap();
+  }
+  await page.waitForTimeout(400);
   await page.locator("[data-object-menu]").first().tap();
   await page.getByRole("menuitem", { name: /^Свойства/ }).tap();
   const panel = page.locator(".inspector");
   await expect(panel).toBeVisible();
   await page.waitForTimeout(400);
-  expect(await small(panel.locator(".inspector-head .rm-iconbtn, .selection-row .rm-iconbtn, .prop-swatch, .properties-frequent .rm-btn"))).toEqual([]);
-  expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-});
+  return panel;
+}
+
+const unfold = async (panel: Locator) => {
+  await panel.evaluate((node) => {
+    for (const fold of node.querySelectorAll("details")) fold.open = true;
+  });
+  await panel.page().waitForTimeout(100);
+};
+
+for (const screen of [SCREENS[0]!, SCREENS[5]!]) {
+  for (const kind of KINDS) {
+    test(`every control in the properties of a ${kind} takes a finger at ${screen.width}×${screen.height} (UX-145)`, async ({ page }) => {
+      await page.setViewportSize(screen);
+      const panel = await properties(page, kind);
+      await unfold(panel);
+      if (kind === "note") {
+        // A tag and a link bring rows of their own.
+        await panel.locator(".tag-add input").fill("Срочно");
+        await panel.locator(".tag-add button").tap();
+        await panel.locator('input[type="url"]').fill("https://example.com/");
+        await panel.locator(".link-row button").first().tap();
+        await expect(panel.locator(".tag-row")).toHaveCount(1);
+        await expect(panel.locator(".link-current")).toBeVisible();
+      }
+      if (kind === "table") {
+        // A chosen column and an open colour bring theirs.
+        await panel.locator(".section-axis-row").first().tap();
+        await expect(panel.locator(".section-axis-detail")).toBeVisible();
+        await panel.locator(".section-fill-row").first().tap();
+        await expect(panel.locator(".cw-swatch").first()).toBeVisible();
+      }
+      // A checkbox is the label with its words; the input inside it is not painted.
+      const targets = panel.locator(
+        'button, a[href], summary, select, textarea, .rm-check, .rm-switch, .rm-segment, input:not([type="checkbox"], [type="radio"])');
+      expect(await targets.count()).toBeGreaterThan(4);
+      expect(await small(targets)).toEqual([]);
+      // "Clear formatting" is cut at the width every button of the product has at most.
+      const cut = await panel.locator(".rm-btn").evaluateAll((buttons) => buttons.filter((button) => {
+        const label = button.querySelector(".rm-btn-label");
+        return label && label.scrollWidth > label.clientWidth && button.clientWidth + 8 < parseFloat(getComputedStyle(button).maxWidth);
+      }).map((button) => button.textContent));
+      expect(cut, "words are not cut").toEqual([]);
+      const wide = await panel.evaluate((node) => [node, ...node.querySelectorAll("*")]
+        .filter((entry) => entry.scrollWidth > entry.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(entry).overflowX))
+        .map((entry) => entry.className));
+      expect(wide, "nothing scrolls sideways").toEqual([]);
+      expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    });
+  }
+}

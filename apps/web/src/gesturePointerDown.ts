@@ -285,22 +285,22 @@ export function pointerDown(
         return Math.hypot(screen.x - event.clientX, screen.y - event.clientY);
       };
       const exact = hitTolerance("lineHandle", "mouse");
-      const handles = connectorHandles(path, soleLine);
+      const labelReach = hitTolerance("label", grip);
+      // A label hides the handle it stands on, the bend in the middle of the line as a rule:
+      // beside the label a finger means the label it sees. A mouse keeps both.
+      const handles = connectorHandles(path, soleLine)
+        .filter((handle) => !labelReach || !connectorLabelAt(handle.point, 0, soleLine.id));
       const labelAway = soleLine.content?.trim() ? away(labelPoint(path, soleLine.labelAt)) : Infinity;
       // Under the pointer the order decides; in the wider zone of a finger, the distance.
       let grabbed = handles.filter((handle) => away(handle.point) <= exact);
       let grabsLabel = labelAway <= exact;
       if (!grabsLabel && !grabbed.length) {
-        // A label hides the handle it stands on, the bend in the middle of the line as a rule:
-        // beside the label a finger means the label it sees.
-        const [closest] = handles
-          .filter((handle) => connectorLabelAt(handle.point) !== soleLine.id)
-          .sort((a, b) => away(a.point) - away(b.point));
+        const [closest] = [...handles].sort((a, b) => away(a.point) - away(b.point));
         const distance = closest ? away(closest.point) : Infinity;
-        const label = connectorLabelAt(world, hitTolerance("label", grip) / camera.zoom) === soleLine.id ||
-          reaches("lineHandle", labelAway);
-        if (closest && reaches("lineHandle", distance) && !(label && labelAway <= distance)) grabbed = [closest];
-        else grabsLabel = label && !objectKeeps();
+        // From the edge of the label, not from its middle: a long one is reached at its ends.
+        const labelled = connectorLabelAt(world, Math.min(labelReach, distance) / camera.zoom, soleLine.id);
+        if (labelled) grabsLabel = !objectKeeps();
+        else if (closest && reaches("lineHandle", distance)) grabbed = [closest];
       }
 
       if (grabsLabel) {

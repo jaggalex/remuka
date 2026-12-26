@@ -237,7 +237,7 @@ for (const zoom of [0.4, 1]) {
 }
 
 for (const routing of ["elbow", "straight", "curved"]) {
-  test(`the label of a line is taken from under it, not the bend below it: ${routing}`, async ({ page }) => {
+  test(`the label of a line is taken 20 px from its edge on every side, not the bend: ${routing} (UX-133)`, async ({ page }) => {
     const { ids: [a, b], account, reopen } = await room(page, TABLET, [{ x: -300, y: 0 }, { x: 300, y: 60 }]);
     const line = await seedConnector(page, account.boardId, a!, b!);
     for (const [command, input] of [
@@ -252,18 +252,31 @@ for (const routing of ["elbow", "straight", "curved"]) {
     await reopen(3);
     const shape = () => page.evaluate((id) => {
       const remo = (window as unknown as { __remo: {
-        widgets: { id: string; labelAt: { t: number } | null }[]; connectorPath: (id: string) => unknown;
+        widgets: { id: string; labelAt: unknown }[]; connectorPath: (id: string) => unknown;
       } }).__remo;
-      return { labelAt: remo.widgets.find((entry) => entry.id === id)!.labelAt?.t ?? 0.5, path: remo.connectorPath(id) };
+      return { labelAt: remo.widgets.find((entry) => entry.id === id)!.labelAt, path: remo.connectorPath(id) };
     }, line);
     const from = await screenOf(page, a!);
     const to = await screenOf(page, b!);
     const label = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    const half = await page.evaluate(() => {
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.font = `500 13px ${getComputedStyle(document.body).fontFamily}`;
+      return { width: ctx.measureText("согласовать").width / 2 + 6, height: 10.4 };
+    });
+    const { camera } = await board(page);
+    const [x, y] = [half.width * camera.zoom + 20, half.height * camera.zoom + 20];
     await tap(page, label);
     await chosen(page, [line]);
     const before = await shape();
-    await touch(page, [{ from: { x: label.x, y: label.y + 18 }, to: { x: label.x + 60, y: label.y + 18 } }]);
-    await expect.poll(async () => (await shape()).labelAt).toBeGreaterThan(before.labelAt + 0.02);
-    expect((await shape()).path, "the line keeps its form").toEqual(before.path);
+    expect(before.labelAt).toBeNull();
+    for (const [dx, dy] of [[0, y], [0, -y], [x, 0], [-x, 0], [x, y], [-x, -y], [0, 13], [30, 13]] as const) {
+      const start = { x: label.x + dx, y: label.y + dy };
+      await touch(page, [{ from: start, to: { x: start.x + 60, y: start.y + 10 } }]);
+      await expect.poll(async () => (await shape()).labelAt, `from ${Math.round(dx)}, ${Math.round(dy)}`).not.toBeNull();
+      expect((await shape()).path, "the line keeps its form").toEqual(before.path);
+      await takeBack(page);
+      await expect.poll(async () => (await shape()).labelAt).toBeNull();
+    }
   });
 }

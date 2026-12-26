@@ -12,7 +12,7 @@ import { localAxesPoint, type Vec2, type Widget } from "@remo/model";
 const TOLERANCE = {
   /** A connector's line, from its axis. */
   line: { mouse: 8, pen: 12, touch: 22 },
-  /** A line's label: how far its chip has to reach from the centre at least. */
+  /** A line's label, from the edge of its chip. */
   label: { mouse: 0, pen: 12, touch: 22 },
   /** The ends, the bend and the waypoints of the selected line. */
   lineHandle: { mouse: 12, pen: 16, touch: 22 },

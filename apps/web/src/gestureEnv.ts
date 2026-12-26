@@ -383,11 +383,12 @@ export function useGestureEnv(deps: GestureDeps) {
    * the chip's centre a finger may land at least, in world units (ADR-365).
    */
   const connectorLabelAt = useCallback(
-    (world: { x: number; y: number }, reach = 0): string | null => {
+    /** `reach` is added to the painted chip on every side; `only` asks about one line. */
+    (world: { x: number; y: number }, reach = 0, only?: string): string | null => {
       const ctx = boardRef.current?.getContext("2d");
       if (!ctx) return null;
       for (const widget of [...paintOrder(widgets)].reverse()) {
-        if (widget.type !== "connector") continue;
+        if (widget.type !== "connector" || (only && widget.id !== only)) continue;
         const label = widget.content?.trim();
         if (!label) continue;
         const live = widgetById(widget.id) ?? widget;
@@ -403,8 +404,8 @@ export function useGestureEnv(deps: GestureDeps) {
         const width = ctx.measureText(label).width + size * 0.92;
         const height = size * 1.6;
         if (
-          Math.abs(world.x - at.x) <= Math.max(width / 2, reach) &&
-          Math.abs(world.y - at.y) <= Math.max(height / 2, reach)
+          Math.abs(world.x - at.x) <= width / 2 + reach &&
+          Math.abs(world.y - at.y) <= height / 2 + reach
         ) {
           return widget.id;
         }
