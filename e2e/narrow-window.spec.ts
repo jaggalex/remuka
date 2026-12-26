@@ -1,7 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { openBoard, register, seedNote } from "./helpers";
 import { surfaceViolations } from "./invariants";
-import { board, screenOf } from "./touch-helpers";
+import { board, screenOf, test } from "./touch-helpers";
 
 /**
  * The same layers under a mouse (ADR-366): a window of 800 px takes the narrow layout, a wide

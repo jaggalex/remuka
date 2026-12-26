@@ -54,6 +54,8 @@ for (const screen of SCREENS) {
     const at = await screenOf(page, NOTE);
     await page.touchscreen.tap(at.x, at.y);
     await expect.poll(async () => (await board(page)).selectedIds).toEqual([NOTE]);
+    // The zoom panel steps up over the sheet (ADR-366): look for bare canvas once it has.
+    await page.waitForTimeout(350);
 
     const from = await bareCanvas(page);
     const to = { x: from.x - 60, y: from.y - 24 };

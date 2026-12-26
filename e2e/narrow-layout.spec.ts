@@ -1,7 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { enableLink, openBoard, register, seedNote, seedObject } from "./helpers";
 import { surfaceViolations } from "./invariants";
-import { board, screenOf } from "./touch-helpers";
+import { board, screenOf, test } from "./touch-helpers";
 
 /**
  * The layers along the edges of a small or a touch screen (ADR-366): the rail, the zoom
