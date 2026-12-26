@@ -101,6 +101,17 @@
   }
 }
 
+/* From 390 px the row of a two-sided sticker is one row: its air gives way, not its targets. */
+@media (pointer: coarse) and (min-width: 390px) {
+  .workspace[data-edges] .sticker-sheet .sticker-sheet-controls {
+    column-gap: 0;
+  }
+
+  .workspace[data-edges] .sticker-sheet .sticker-sheet-controls .sb-divider {
+    margin-inline: 0;
+  }
+}
+
 /* The start of an empty room is laid out over the whole room; with the properties open it
    keeps to the canvas and scrolls there, so the panel stays readable and takes its taps. */
 .app:not(.no-inspector):has(> .workspace[data-edges]) > .empty-board {

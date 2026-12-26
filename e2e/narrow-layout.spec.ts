@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { enableLink, openBoard, register, seedNote, seedObject } from "./helpers";
 import { surfaceViolations } from "./invariants";
-import { board, screenOf, test } from "./touch-helpers";
+import { board, screenOf, test, touch } from "./touch-helpers";
 
 /**
  * The layers along the edges of a small or a touch screen (ADR-366): the rail, the zoom
@@ -276,6 +276,62 @@ test("turning the phone places the layers again", async ({ page }) => {
     expect(await collisions(page), nameOf(screen)).toEqual([]);
     expect(await railOutOfReach(page), nameOf(screen)).toEqual([]);
   }
+});
+
+/** The sheet of a sticker with words on both sides: the eye is one button more in its row. */
+async function twoSided(page: Page, screen: Screen, lang: "ru" | "en" = "ru") {
+  const { ids: [id] } = await room(page, screen, 1, lang);
+  await select(page, id!);
+  const sheet = page.locator(".sticker-sheet");
+  await sheet.getByRole("button", { name: lang === "ru" ? "Добавить оборот" : "Add back side" }).tap();
+  await page.keyboard.type("2");
+  await page.keyboard.press("Escape");
+  await settled(page);
+  if ((await board(page)).selectedIds.length === 0) await select(page, id!);
+  await expect(sheet.locator("[aria-pressed]").first()).toBeVisible();
+  await settled(page);
+  return { id: id!, sheet };
+}
+
+for (const width of [390, 430]) {
+  for (const lang of ["ru", "en"] as const) {
+    test(`the buttons of a two-sided sticker are one row of 44 px at ${width} px, ${lang} (UX-148)`, async ({ page }) => {
+      const { sheet } = await twoSided(page, { width, height: 844 }, lang);
+      const boxes = await sheet.locator(".sticker-sheet-controls button").evaluateAll((buttons) => buttons.map((button) => {
+        const { left, right, top, width: wide, height } = button.getBoundingClientRect();
+        return { left, right, top: Math.round(top), wide, height };
+      }));
+      expect(boxes.length).toBe(7);
+      expect(new Set(boxes.map((box) => box.top)).size, "one row").toBe(1);
+      expect(Math.min(...boxes.flatMap((box) => [box.wide, box.height]))).toBeGreaterThanOrEqual(44);
+      expect(boxes.every((box, at) => box.left >= (boxes[at - 1]?.right ?? 0) && box.right <= width)).toBe(true);
+    });
+  }
+}
+
+test("a sheet at the top leaves the rail and a new object below it (UX-139, UX-143)", async ({ page }) => {
+  const { id, sheet } = await twoSided(page, PHONES[0]!);
+  // An object that fits the free part: one larger than it is centred there.
+  for (let step = 0; step < 4; step += 1) await page.locator(".canvas-hud").getByRole("button", { name: "Отдалить" }).tap();
+  await settled(page);
+  // Down to the edge where the sheet stood: the sheet goes to the top.
+  const from = { x: 340, y: 200 };
+  const note = await screenOf(page, id);
+  await touch(page, [{ from, to: { x: from.x, y: from.y + (PHONES[0]!.height - 110 - note.y) } }]);
+  await settled(page);
+  await expect(sheet).toHaveAttribute("data-raised", "");
+  const low = (await sheet.boundingBox())!;
+  const choose = page.locator(".tool-rail").getByRole("button", { name: /^Выбор/ }).first();
+  await expect.poll(async () => (await choose.boundingBox())!.y).toBeGreaterThanOrEqual(low.y + low.height);
+  await choose.tap({ trial: true });
+  expect(await collisions(page)).toEqual([]);
+
+  await page.locator(".tool-rail").getByRole("button", { name: "Стикер", exact: true }).tap();
+  await expect.poll(async () => (await board(page)).widgets.length).toBe(2);
+  const { camera, widgets } = await board(page);
+  const made = widgets.find((widget) => widget.id !== id)!;
+  const middle = await screenOf(page, made.id);
+  expect(middle.y - (made.height / 2) * camera.zoom).toBeGreaterThanOrEqual(low.y + low.height);
 });
 
 test("the zoom panel comes down when the sheet moves to the top at the same size (UX-148)", async ({ page }) => {

@@ -46,6 +46,8 @@ const RAIL_LEAST = 200;
 export function edgeLayout({ surface, visible, rail, hud, sheet: anySheet, plate }: EdgeParts): EdgeLayout {
   // Only a sheet that reaches the bottom edge lifts what stands there.
   const sheet = anySheet && anySheet.top + anySheet.height >= surface.height - LAYER_GAP ? anySheet : null;
+  // One that stepped to the top takes its place from the rail and from new objects there.
+  const raised = anySheet && !sheet ? anySheet : null;
   const sheetUnder = (left: number, right: number) =>
     sheet && sheet.left < right && sheet.right > left ? sheet.height : 0;
   const railRight = rail ? RAIL_EDGE + rail.width : 0;
@@ -68,9 +70,10 @@ export function edgeLayout({ surface, visible, rail, hud, sheet: anySheet, plate
     }
   }
 
-  // Above the keyboard, while what is left is still a rail and not a strip of one.
+  // Above the keyboard and below a raised sheet, while what is left is still a rail.
   let ceiling = RAIL_EDGE;
-  const seenTop = Math.max(ceiling, visible.top + LAYER_GAP);
+  const overRail = raised && raised.left < railRight && raised.right > RAIL_EDGE ? raised.top + raised.height : 0;
+  const seenTop = Math.max(ceiling, visible.top + LAYER_GAP, overRail + LAYER_GAP);
   const seenFloor = Math.min(floor, visible.bottom - LAYER_GAP);
   if (seenFloor - seenTop >= RAIL_LEAST) {
     ceiling = seenTop;
@@ -100,7 +103,7 @@ export function edgeLayout({ surface, visible, rail, hud, sheet: anySheet, plate
     plate: plateAt,
     free: {
       left: railRight + (rail ? RAIL_EDGE : LAYER_GAP),
-      top: Math.max(0, visible.top) + LAYER_GAP,
+      top: Math.max(0, visible.top, raised ? raised.top + raised.height : 0) + LAYER_GAP,
       right: surface.width - LAYER_GAP,
       bottom: taken - LAYER_GAP,
     },

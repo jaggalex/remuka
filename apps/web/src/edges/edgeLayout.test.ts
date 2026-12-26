@@ -75,9 +75,21 @@ describe("the edges of the canvas", () => {
       sheet: { left: 0, right: width, top, height: 167 }, plate: { width: 420, height: 34 },
     }));
     const without = edgeLayout(parts(width, height, hud, { plate: { width: 420, height: 34 } }));
-    expect(at(8), "at the top").toEqual(without);
+    expect(at(8).hud, "at the top").toEqual(without.hud);
+    expect(at(8).plate, "at the top").toEqual(without.plate);
     expect(at(height - 167).hud.bottom, "at the bottom").toBe(HUD_EDGE + 167);
     expect(at(height - 167.4).hud.bottom, "a part of a pixel off").toBe(HUD_EDGE + 167);
+  });
+
+  it.each(SCREENS)("keeps the rail and a new object from under a raised sheet at %s", (_name, width, height, hud) => {
+    const wide = Math.min(560, width);
+    const sheet = { left: (width - wide) / 2, right: (width + wide) / 2, top: 8, height: 167 };
+    const { rail: place, free } = edgeLayout(parts(width, height, hud, { sheet }));
+    expect(free.top).toBe(8 + 167 + LAYER_GAP);
+    expect(free.bottom).toBe(edgeLayout(parts(width, height, hud)).free.bottom);
+    // A low canvas has no room for a rail under it: there the rail keeps its height.
+    if (sheet.left < 72 && height - 60 - LAYER_GAP - free.top >= 200) expect(place.top).toBeGreaterThanOrEqual(free.top);
+    else expect(place).toEqual(edgeLayout(parts(width, height, hud)).rail);
   });
 
   it("scrolls the rail over the zoom panel on a low phone, and beside it on a lying one", () => {
