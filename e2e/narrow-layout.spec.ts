@@ -225,9 +225,13 @@ test("turning the phone places the layers again", async ({ page }) => {
 });
 
 test("the zoom panel makes way for the sheet only after the tap has clicked", async ({ page }) => {
-  const { ids } = await room(page, PHONES[1]!);
   // A click comes some milliseconds after the finger is up: a panel that moved under it by
-  // then would take it. The wait is measured, a lost race would show only now and then.
+  // then would take it. Here the page never hears of the click, as if it were still on its
+  // way, and the wait is measured: a lost race would show only now and then.
+  await page.addInitScript(() => addEventListener("click", (event) => {
+    if ((event.target as Element).closest(".layer")) event.stopImmediatePropagation();
+  }, true));
+  const { ids } = await room(page, PHONES[1]!);
   await page.evaluate(() => {
     const panel = document.querySelector(".canvas-hud")!;
     const top = panel.getBoundingClientRect().top;

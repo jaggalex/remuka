@@ -134,7 +134,7 @@ function measure() {
   for (const listener of listeners) listener();
 }
 
-/** The click of a tap follows `pointerup` within this time. */
+/** The click of a tap follows `pointerup` within this time; a drag never sends one. */
 const CLICK_MS = 100;
 /** Fingers on the screen, and the pause before a lifted one has clicked. */
 let held = false;
@@ -158,10 +158,14 @@ const hold = (event: PointerEvent) => {
 const letGo = () => {
   if (!held) return;
   window.clearTimeout(release);
-  release = window.setTimeout(() => {
-    held = false;
-    schedule();
-  }, CLICK_MS);
+  release = window.setTimeout(clicked, CLICK_MS);
+};
+/** The tap is over: the next one must find the layers where they belong. */
+const clicked = () => {
+  if (!held) return;
+  window.clearTimeout(release);
+  held = false;
+  schedule();
 };
 
 function watch(element: HTMLElement) {
@@ -196,6 +200,7 @@ export function useEdgeSurface(ref: RefObject<HTMLElement | null>) {
     window.addEventListener("pointerdown", hold, true);
     window.addEventListener("pointerup", letGo, true);
     window.addEventListener("pointercancel", letGo, true);
+    window.addEventListener("click", clicked, true);
     view?.addEventListener("resize", schedule);
     view?.addEventListener("scroll", schedule);
     return () => {
@@ -204,6 +209,7 @@ export function useEdgeSurface(ref: RefObject<HTMLElement | null>) {
       window.removeEventListener("pointerdown", hold, true);
       window.removeEventListener("pointerup", letGo, true);
       window.removeEventListener("pointercancel", letGo, true);
+      window.removeEventListener("click", clicked, true);
       window.clearTimeout(release);
       held = false;
       view?.removeEventListener("resize", schedule);
