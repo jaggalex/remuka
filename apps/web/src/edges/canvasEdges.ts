@@ -20,7 +20,7 @@ export interface CanvasEdges {
   panelOpen: boolean;
   surface: { width: number; height: number };
   layout: EdgeLayout;
-  /** Zoom panel, plate and sheet where they stand now, in canvas pixels. */
+  /** Zoom panel, voting line and sheet where they stand now, in canvas pixels. */
   covers: readonly Box[];
 }
 
@@ -130,7 +130,9 @@ function measure() {
     surface: { width: box.width, height: box.height },
     layout,
     // Read after the places are set: this is where the layers stand from now on.
-    covers: [hud, plate, sheet].filter((element): element is HTMLElement => Boolean(element)).map(inside),
+    // The hint is not among them: it hides itself when it would lie on the selected object.
+    covers: [hud, plate?.matches(".canvas-hint") ? null : plate, sheet]
+      .filter((element): element is HTMLElement => Boolean(element)).map(inside),
   };
   if (JSON.stringify(next) === JSON.stringify(current)) return;
   current = next;

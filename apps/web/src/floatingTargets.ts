@@ -119,7 +119,12 @@ export interface EdgeContinueTarget {
 export const EDGE_CONTINUE_OFFSET = 30;
 const EDGE_HIT = 44;
 
-export function edgeContinueTargets(widget: Widget, frame: Frame): EdgeContinueTarget[] {
+export function edgeContinueTargets(
+  widget: Widget,
+  frame: Frame,
+  /** Panels over the canvas: a "+" they would cover steps to its object, at most to its edge. */
+  covers: readonly ScreenArea[] = [],
+): EdgeContinueTarget[] {
   const half = EDGE_HIT / 2;
   const viewport = { x: 0, y: 0, width: frame.viewport.width, height: frame.viewport.height };
   const handles = selectionHandleTargets([widget], frame);
@@ -135,15 +140,23 @@ export function edgeContinueTargets(widget: Widget, frame: Frame): EdgeContinueT
     const normal = widgetSideNormal(widget, side);
     const screen = worldToScreen(frame.camera, viewport, point);
     let offset = EDGE_CONTINUE_OFFSET;
-    const hitArea = () => areaAt(
-      screen.x + normal.x * offset - half, screen.y + normal.y * offset - half, EDGE_HIT, EDGE_HIT,
+    const hitArea = (at = offset) => areaAt(
+      screen.x + normal.x * at - half, screen.y + normal.y * at - half, EDGE_HIT, EDGE_HIT,
     );
+    const onHandle = (box: ScreenArea) =>
+      handles.some(({ centre, radius }) => circleOverlapsArea(centre, radius, box));
     let area = hitArea();
     // Tiny, turned objects may put a corner and the edge button almost at the same
     // screen coordinates. Give the button just enough room along the same normal.
-    while (handles.some(({ centre, radius }) => circleOverlapsArea(centre, radius, area))) {
+    while (onHandle(area)) {
       offset += 1;
       area = hitArea();
+    }
+    const covered = (box: ScreenArea) => covers.some((cover) =>
+      cover.left < box.right && cover.right > box.left && cover.top < box.bottom && cover.bottom > box.top);
+    for (let nearer = offset; nearer >= 0 && covered(area); nearer -= 1) {
+      const closer = hitArea(nearer);
+      if (!covered(closer) && !onHandle(closer)) area = closer;
     }
     return { direction, left: area.left, top: area.top };
   });

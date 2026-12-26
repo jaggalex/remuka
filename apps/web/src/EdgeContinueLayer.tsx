@@ -12,6 +12,7 @@ import {
 } from "./canvasGeometry";
 import { edgeContinueTargets, type EdgeContinueTarget, type Frame } from "./floatingTargets";
 import { continueCardAt } from "./continueCard";
+import { useCanvasEdges } from "./edges/canvasEdges";
 import { handOver } from "./handOver";
 import { bodyAt, lineAt, middleOfSmall } from "./hitTolerance";
 import { useI18n } from "./i18n";
@@ -149,9 +150,14 @@ export function EdgeContinueLayer({
     (source?.type === "sticky_note" || source?.type === "shape") &&
     !source?.locked;
 
+  const edges = useCanvasEdges();
+  const covers = useMemo(
+    () => (edges.compact ? edges.covers.map((box) => areaAt(box.x, box.y, box.width, box.height)) : []),
+    [edges],
+  );
   const targets = useMemo(
-    () => (source && eligible ? edgeContinueTargets(source, frame) : []),
-    [eligible, frame, source],
+    () => (source && eligible ? edgeContinueTargets(source, frame, covers) : []),
+    [covers, eligible, frame, source],
   );
 
   const entries = useMemo(() => {
