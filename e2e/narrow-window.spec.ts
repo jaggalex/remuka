@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { openBoard, register, seedNote } from "./helpers";
 import { surfaceViolations } from "./invariants";
 import { board, screenOf } from "./touch-helpers";
@@ -56,5 +56,67 @@ for (const screen of [{ width: 800, height: 700 }, { width: 1440, height: 900 }]
     await expect(menu).toHaveCount(0);
     await expect(trigger).toBeFocused();
     await expect(panel).toBeVisible();
+  });
+}
+
+/** Vote buttons whose centre is not theirs, and counters that are not on their own note. */
+async function unusable(page: Page, ids: string[]) {
+  return page.evaluate((wanted) => {
+    const { camera, widgets } = (window as unknown as { __remo: { camera: { x: number; y: number; zoom: number };
+      widgets: { id: string; x: number; y: number; width: number; height: number }[] } }).__remo;
+    const canvas = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+    const bad: string[] = [];
+    for (const [at, id] of wanted.entries()) {
+      const name = `Идея ${at + 1}`;
+      const note = widgets.find((widget) => widget.id === id)!;
+      const button = [...document.querySelectorAll(".vote-chip-button")].find((entry) => entry.getAttribute("aria-label")!.includes(name));
+      if (!button) { bad.push(`${name}: no button`); continue; }
+      const box = button.getBoundingClientRect();
+      if (!button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) bad.push(`${name}: covered`);
+      const left = canvas.left + canvas.width / 2 + (note.x - note.width / 2 - camera.x) * camera.zoom;
+      const top = canvas.top + canvas.height / 2 + (note.y - note.height / 2 - camera.y) * camera.zoom;
+      const chip = button.closest(".vote-chip")!.getBoundingClientRect();
+      if (chip.left < left - 1 || chip.top < top - 1 || chip.right > left + note.width * camera.zoom + 1 || chip.bottom > top + note.height * camera.zoom + 1) bad.push(`${name}: outside`);
+    }
+    return { zoom: camera.zoom, bad: bad.map((text) => `${Math.round(camera.zoom * 100)} %, ${text}`) };
+  }, ids);
+}
+
+for (const touch of [false, true]) {
+  test.describe(touch ? "a finger" : "a mouse", () => {
+    test.use({ hasTouch: touch, isMobile: touch });
+    test(`every note of a pile can be voted for with ${touch ? "a finger" : "a mouse"} from 100 to 40 % (ADR-366 §5)`, async ({ page }) => {
+      await page.setViewportSize(touch ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+      const account = await register(page, "pile");
+      const ids: string[] = [];
+      for (let at = 0; at < 5; at += 1) ids.push(await seedNote(page, account.boardId, { x: at * 40, y: at * 40 }, undefined, `Идея ${at + 1}`));
+      await openBoard(page, account.slug, { lang: "ru", template: "empty" });
+      await expect.poll(async () => (await board(page)).widgets.length).toBe(5);
+      const made = await page.request.post(`/api/boards/${account.boardId}/vote-sessions`, {
+        data: { objectIds: ids, votesPerSubject: 5, minutes: 10, anonymous: true },
+      });
+      expect(made.status(), await made.text()).toBe(201);
+      await expect(page.locator(".vote-chip")).toHaveCount(5);
+      const problems: string[] = [];
+      const out = page.locator(".canvas-hud").getByRole("button", { name: "Отдалить" });
+      const look = async () => {
+        await page.waitForTimeout(350);
+        const state = await unusable(page, ids);
+        if (state.zoom <= 1.01 && state.zoom >= 0.4) problems.push(...state.bad);
+        return state.zoom;
+      };
+      let zoom = await look();
+      for (let step = 0; step < 12 && zoom > 0.6; step += 1) { await out.click(); zoom = await look(); }
+      expect(problems).toEqual([]);
+
+      // The lowest of the pile takes the vote and gives it back.
+      const lowest = page.locator(".vote-chip-button").and(page.getByLabel(/Идея 1/)).first();
+      await lowest.click();
+      await expect(page.locator(".vote-chip.mine")).toHaveCount(1);
+      await page.locator(".vote-chip.mine .minus").click();
+      await expect(page.locator(".vote-chip.mine")).toHaveCount(0);
+      for (let step = 0; step < 12 && zoom > 0.45; step += 1) { await out.click(); zoom = await look(); }
+      expect(problems).toEqual([]);
+    });
   });
 }

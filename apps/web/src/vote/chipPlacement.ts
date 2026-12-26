@@ -5,7 +5,7 @@ import {
   type Camera,
   type StubOptions,
 } from "@remo/canvas";
-import { rotatedBounds, type Widget } from "@remo/model";
+import { paintOrder, rotatedBounds, type Widget } from "@remo/model";
 
 /**
  * Where the vote counter sits on its object, and which form it takes (ADR-119.3, ADR-366 §5).
@@ -13,9 +13,9 @@ import { rotatedBounds, type Widget } from "@remo/model";
  * The chip belongs to the object, not to the camera: it is pinned inside the object's
  * bottom-right corner by the same 8 px for every object and every zoom level, and the
  * object itself is never moved to make room. It never leaves the visible part of its
- * object: when the corner is taken by a connector's label, a neighbour, a comment pin or a
- * panel, it looks along the object's bottom edge and then up; when a form does not fit, it
- * takes a smaller one, and an object too small even for a number shows none.
+ * object: when the corner is taken by a connector's label, an object lying above, a comment
+ * pin or a panel, it looks along the object's bottom edge and then up; when a form does not
+ * fit, it takes a smaller one, and an object too small even for a number shows none.
  *
  * Pure geometry on purpose: the forms have fixed sizes, so nothing is measured per chip and
  * a change of form cannot change the answer that chose it.
@@ -54,6 +54,8 @@ export interface ChipShape {
   width: number;
   height: number;
   least: { width: number; height: number };
+  /** It carries a button, so the object can be voted for. */
+  button: boolean;
 }
 
 /** Caption glyphs are 12 px; this is their widest average, so a word never sticks out. */
@@ -74,12 +76,13 @@ export function chipShapes({ votes, running, touch, caption }: {
   const count = Math.max(16, Math.ceil(String(votes).length * DIGIT));
   const words = Math.ceil(caption.length * CAPTION_GLYPH);
   const small = { form: "count" as const, width: count + 4, height: 20 };
-  const fit = (shape: Omit<ChipShape, "least">): ChipShape => ({ ...shape, least: shape });
+  const fit = (shape: Omit<ChipShape, "least" | "button">): ChipShape =>
+    ({ ...shape, least: shape, button: running && shape.form !== "count" });
   if (!running) {
     const width = count + words + 28;
     const height = touch ? 44 : 32;
     return [
-      { form: "full", width, height, least: { width: width + 2 * CHIP_INSET, height: 2 * height } },
+      { form: "full", width, height, least: { width: width + 2 * CHIP_INSET, height: 2 * height }, button: false },
       fit({ form: "compact", width: count + 16, height: 24 }),
       fit(small),
     ];
@@ -90,6 +93,7 @@ export function chipShapes({ votes, running, touch, caption }: {
   const full: ChipShape = {
     form: "full", width, height,
     least: { width: Math.max(FULL_CHIP_MIN.width, width + 2 * CHIP_INSET), height: 2 * height },
+    button: true,
   };
   return touch
     ? [full, fit({ form: "compact", width: count + 52, height: 44 }), fit({ form: "mini", width: count + 32, height: 24 }), fit(small)]
@@ -114,16 +118,36 @@ const ROUNDING = 0.01;
 /** Longest label the painter draws before it truncates (`fitOneLine` in render.ts). */
 const LABEL_MAX_WIDTH = 260;
 
-/** A free place for one form inside the visible part of the object: along the bottom, then up. */
+interface Around {
+  /** Pins, panels and counters already placed: never touched. */
+  hard: readonly Box[];
+  /** Objects lying above this one and connector labels: kept clear, or covered least. */
+  soft: readonly Box[];
+}
+
+/** The rows to try, from the bottom: at equal steps, and right above and below each obstacle. */
+function rowsOf(top: number, last: number, height: number, around: readonly Box[]): number[] {
+  const step = Math.max(SLIDE_STEP, (last - top) / ROWS);
+  const rows: number[] = [];
+  for (let y = last; y > top; y -= step) rows.push(y);
+  for (const box of around) {
+    for (const y of [box.y - height, box.y + box.height]) if (y > top && y < last) rows.push(y);
+  }
+  return [...rows.sort((a, b) => b - a), Math.min(top, last)];
+}
+
+/**
+ * A place for one form inside the visible part of the object: along the bottom, then up.
+ * With `overlap` it may lie on what is soft, where it covers the least of it.
+ */
 function findPlace(
   object: Box,
   area: Box,
   shape: ChipShape,
-  taken: readonly Box[],
-): Omit<PlacedChip, "form"> | null {
+  { hard, soft }: Around,
+  { inset, overlap }: { inset: number; overlap: boolean },
+): { at: Omit<PlacedChip, "form">; covers: number } | null {
   if (object.width < shape.least.width || object.height < shape.least.height) return null;
-  // The number alone stands closer to the edge: beside a pin on a small object every pixel counts.
-  const inset = shape.form === "count" ? CHIP_INSET / 2 : CHIP_INSET;
   const insetX = Math.min(inset, (object.width - shape.width) / 2);
   const insetY = Math.min(inset, (object.height - shape.height) / 2);
   const left = Math.max(object.x + insetX, area.x);
@@ -132,40 +156,146 @@ function findPlace(
   const lastY = Math.min(object.y + object.height - insetY, area.y + area.height) - shape.height;
   // A form that fits exactly may miss by a rounding error of the zoom.
   if (lastX < left - ROUNDING || lastY < top - ROUNDING) return null;
-  const rowStep = Math.max(SLIDE_STEP, (lastY - top) / ROWS);
-  for (let y = lastY; y >= top - ROUNDING; y -= rowStep) {
+  // The last step is short: the strip an upper object leaves free is at the very edge.
+  const next = (value: number, to: number, end: number) => (value > end + ROUNDING ? Math.max(to, end) : -Infinity);
+  let best: ReturnType<typeof findPlace> = null;
+  for (const y of rowsOf(top, lastY, shape.height, [...hard, ...soft])) {
     for (let x = lastX; x >= left - ROUNDING; ) {
       const rect = { x, y, width: shape.width, height: shape.height };
-      const hit = taken.find((box) => intersects(rect, box));
-      if (!hit) return { right: x + shape.width, bottom: y + shape.height, above: Math.max(0, y - top) };
-      // Straight past the obstacle, never less than one step.
-      x = Math.min(x - SLIDE_STEP, hit.x - shape.width);
+      const hit = hard.find((box) => intersects(rect, box)) ?? (overlap ? undefined : soft.find((box) => overlapArea(rect, box) > ROUNDING * shape.width));
+      if (hit) {
+        // Straight past the obstacle, never less than one step.
+        x = next(x, Math.min(x - SLIDE_STEP, hit.x - shape.width), left);
+        continue;
+      }
+      const covers = overlap ? soft.reduce((sum, box) => sum + overlapArea(rect, box), 0) : 0;
+      if (!best || covers < best.covers) {
+        best = { at: { right: x + shape.width, bottom: y + shape.height, above: Math.max(0, y - top) }, covers };
+      }
+      if (!covers) return best;
+      x = next(x, x - SLIDE_STEP, left);
     }
   }
-  return null;
+  return best;
 }
 
+/**
+ * The form and the place of one counter (ADR-366 §5).
+ *
+ * Voting comes before a clear place. A form with a button looks for a place clear of what
+ * lies above the object, close to its edge if need be; with none it covers as little of it
+ * as it can. The number alone is left for an object too small for a button, or for one
+ * whose only free place is beside a pin.
+ */
 export function placeChip({ object, area, shapes, blocked, covered }: {
   /** The object's box on screen. */
   object: Box;
   /** The part of the canvas a counter may use: without the rail and the very edges. */
   area: Box;
   shapes: readonly ChipShape[];
-  /** Comment pins and panels: a chip under one cannot be used, over one it hides it. */
+  /** Pins, panels and other counters: a chip under one cannot be used, over one it hides it. */
   blocked: readonly Box[];
-  /** Neighbours and connector labels: the chip keeps clear of them while it can. */
+  /** Objects above this one and connector labels: the chip keeps clear of them while it can. */
   covered: readonly Box[];
 }): PlacedChip | null {
   const near = (box: Box) => intersects(box, object);
-  const hard = blocked.filter(near);
-  const all = [...hard, ...covered.filter(near)];
-  for (const taken of all.length > hard.length ? [all, hard] : [hard]) {
-    for (const shape of shapes) {
-      const place = findPlace(object, area, shape, taken);
-      if (place) return { form: shape.form, ...place };
+  const around = { hard: blocked.filter(near), soft: covered.filter(near) };
+  const voting = shapes.filter((shape) => shape.button);
+  const rest = shapes.filter((shape) => !shape.button);
+  for (const forms of [voting, rest]) {
+    // The number alone stands closer to the edge: beside a pin every pixel counts.
+    const inset = forms === rest && voting.length ? CHIP_INSET / 2 : CHIP_INSET;
+    const insets = around.soft.length ? [inset, 0] : [inset];
+    for (const at of insets) {
+      for (const shape of forms) {
+        const place = findPlace(object, area, shape, around, { inset: at, overlap: false });
+        if (place) return { form: shape.form, ...place.at };
+      }
+    }
+    if (!around.soft.length) continue;
+    // Over a neighbour the smallest form covers least, and leaves room for its counter.
+    for (const shape of [...forms].reverse()) {
+      const [usual, edge] = insets.map((at) => findPlace(object, area, shape, around, { inset: at, overlap: true }));
+      const place = usual && (!edge || edge.covers >= usual.covers) ? usual : edge;
+      if (place) return { form: shape.form, ...place.at };
     }
   }
   return null;
+}
+
+/** How a pile shares its room: from the front or the back, in small forms, packed close. */
+const PILE_WAYS: readonly { back?: boolean; small?: boolean; close?: boolean }[] = [
+  {}, { small: true }, { small: true, close: true }, { back: true, small: true },
+];
+
+/**
+ * Every counter on the screen, pile by pile. The front object goes first and the ones below
+ * find their place around its counter, so no counter lies on another and every button can be
+ * pressed. A pile too tight for that is shared in another way that leaves more buttons.
+ */
+export function placeChips({ voted, area, shapesOf, blocked, labels, onScreen, canvas }: {
+  /** Front to back, as `votedObjects` returns them. */
+  voted: ReadonlyMap<string, VotedObject>;
+  area: Box;
+  shapesOf: (id: string) => readonly ChipShape[];
+  blocked: readonly Box[];
+  /** Connector labels on screen. */
+  labels: readonly Box[];
+  onScreen: (box: Box) => Box;
+  canvas: Box;
+}): Map<string, PlacedChip> {
+  type Member = { id: string; object: Box; shapes: readonly ChipShape[]; covered: Box[] };
+  const piles = new Map<string, Member[]>();
+  for (const [id, { box, above, pile }] of voted) {
+    const object = onScreen(box);
+    // An object that left the canvas has no counter to show; a half-visible one keeps it.
+    if (!intersects(object, canvas)) continue;
+    const member = { id, object, shapes: shapesOf(id), covered: [...labels, ...above.map(onScreen)] };
+    piles.set(pile, [...(piles.get(pile) ?? []), member]);
+  }
+
+  const share = (members: readonly Member[], { back, small, close }: (typeof PILE_WAYS)[number]) => {
+    const placed: { id: string; place: PlacedChip; box: Box; button: boolean }[] = [];
+    for (const { id, object, shapes, covered } of back ? [...members].reverse() : members) {
+      const least = shapes.filter((shape) => shape.button).at(-1);
+      const forms = small && least ? shapes.filter((shape) => shape === least || !shape.button) : shapes;
+      const place = placeChip({
+        object, area, shapes: forms,
+        blocked: [...blocked, ...placed.map((chip) => chip.box)],
+        covered: close ? [] : covered,
+      });
+      if (!place) continue;
+      const { width, height, button } = shapes.find((shape) => shape.form === place.form)!;
+      placed.push({ id, place, button, box: { x: place.right - width, y: place.bottom - height, width, height } });
+    }
+    return placed;
+  };
+
+  const places = new Map<string, PlacedChip>();
+  for (const members of piles.values()) {
+    let best = share(members, {});
+    const buttons = (placed: typeof best) => placed.filter((chip) => chip.button).length;
+    const wanted = members.filter(({ object, shapes }) => shapes.some(({ button, least }) =>
+      button && least.width <= object.width && least.height <= object.height)).length;
+    for (const way of members.length > 1 ? PILE_WAYS.slice(1) : []) {
+      if (buttons(best) >= wanted) break;
+      const other = share(members, way);
+      if (buttons(other) > buttons(best)) best = other;
+    }
+    for (const { id, place, box } of best) {
+      // A finger's target grows upwards, and stops at the counter that stands there.
+      const over = best.filter((other) => other.box.y < box.y && other.box.x < box.x + box.width && box.x < other.box.x + other.box.width);
+      const above = Math.min(place.above, ...over.map((other) => box.y - other.box.y - other.box.height));
+      places.set(id, { ...place, above: Math.max(0, above) });
+    }
+  }
+  return places;
+}
+
+function overlapArea(a: Box, b: Box): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return width > 0 && height > 0 ? width * height : 0;
 }
 
 /** True when the two rectangles share any area; touching edges do not count. */
@@ -195,19 +325,26 @@ export function screenBox(
 /** An object with more neighbours than this has no clear place worth looking for. */
 const MANY_NEIGHBOURS = 64;
 
-/** One voted object in world units: its own box, and what overlaps it. */
+/** One voted object in world units: its own box, and what lies above it. */
 export interface VotedObject {
   box: Box;
-  neighbours: readonly Box[];
+  above: readonly Box[];
+  /** Voted objects that touch each other share this name. */
+  pile: string;
 }
 
+/** Kinds that hide all that is under them; a frame, a text or an outline does not. */
+const OPAQUE = new Set<Widget["type"]>(["sticky_note", "image"]);
+
 /**
- * The voted objects with the plates that overlap them, in world units.
+ * The voted objects, front to back, with the objects that lie above each, in world units.
  *
  * Computed when the document changes, from the grid the hit test uses: a pan or a zoom only
- * projects these boxes, so a board of thousands of objects costs a camera frame nothing. An
- * object that holds the voted one whole, such as its section, is not in the way. Connectors
- * are not either: their stored box is not the line the board draws.
+ * projects these boxes, so a board of thousands of objects costs a camera frame nothing.
+ * What lies below is not in the way: the counter belongs to the object in front. Nor is an
+ * object that holds the voted one whole, such as a raised section; but one hidden whole
+ * under a note or a picture has no counter, which would read as the upper one's. Connectors
+ * are skipped: their stored box is not the line the board draws.
  */
 export function votedObjects(
   ids: readonly string[],
@@ -215,19 +352,31 @@ export function votedObjects(
   resolve: (id: string) => Widget | undefined,
 ): Map<string, VotedObject> {
   const drawn = widgets.map((widget) => resolve(widget.id) ?? widget);
+  const layer = new Map(paintOrder(drawn).map((widget, at) => [widget.id, at]));
   const grid = spatialIndex(drawn);
   const found = new Map<string, VotedObject>();
-  for (const id of ids) {
+  const wanted = new Set(ids);
+  const piles = new Map<string, string>();
+  const pileOf = (id: string): string => {
+    let name = id;
+    while (piles.has(name)) name = piles.get(name)!;
+    return name;
+  };
+  const front = [...ids].sort((a, b) => (layer.get(b) ?? 0) - (layer.get(a) ?? 0));
+  for (const id of front) {
     const widget = resolve(id);
     if (!widget) continue;
     const box = rotatedBounds(widget);
-    const neighbours = grid
-      .query(box)
-      .filter((other) => other.id !== id)
-      .map(rotatedBounds)
-      .filter((other) => intersects(other, box) && !holds(other, box));
-    found.set(id, { box, neighbours: neighbours.length > MANY_NEIGHBOURS ? [] : neighbours });
+    const over = grid.query(box).filter((other) =>
+      other.id !== id && other.type !== "connector" && layer.get(other.id)! > layer.get(id)!);
+    if (over.some((other) => OPAQUE.has(other.type) && !other.rotation && holds(rotatedBounds(other), box))) continue;
+    for (const other of over) {
+      if (wanted.has(other.id) && pileOf(other.id) !== pileOf(id)) piles.set(pileOf(id), pileOf(other.id));
+    }
+    const above = over.map(rotatedBounds).filter((other) => intersects(other, box) && !holds(other, box));
+    found.set(id, { box, above: above.length > MANY_NEIGHBOURS ? [] : above, pile: id });
   }
+  for (const [id, object] of found) object.pile = pileOf(id);
   return found;
 }
 

@@ -11,9 +11,8 @@ import {
   CHIP_VIEWPORT_MARGIN,
   chipShapes,
   connectorLabelBoxes,
-  intersects,
   pinBox,
-  placeChip,
+  placeChips,
   screenBox,
   votedObjects,
 } from "./vote/chipPlacement";
@@ -152,7 +151,6 @@ export function VoteLayer({
     height: viewport.height - 2 * CHIP_VIEWPORT_MARGIN,
   };
   const onScreen = (box: Parameters<typeof screenBox>[0]) => screenBox(box, camera, viewport);
-  const labelPlates = labelWorld.map(onScreen);
   const blocked = [
     ...covers,
     ...pins.map((pin) => {
@@ -161,6 +159,11 @@ export function VoteLayer({
     }),
   ];
   const caption = running ? t("facilitation.vote.chipMine") : t("facilitation.vote.total");
+  const places = placeChips({
+    voted, area, blocked, onScreen, canvas,
+    labels: labelWorld.map(onScreen),
+    shapesOf: (id) => chipShapes({ votes: countFor(id), running, touch, caption }),
+  });
 
   return (
     <>
@@ -212,17 +215,7 @@ export function VoteLayer({
       </span>
 
       {session.objectIds.map((id) => {
-        const object = voted.get(id);
-        const box = object && onScreen(object.box);
-        // An object that left the canvas has no counter to show; a half-visible one keeps it.
-        if (!box || !intersects(box, canvas)) return null;
-        const place = placeChip({
-          object: box,
-          area,
-          shapes: chipShapes({ votes: countFor(id), running, touch, caption }),
-          blocked,
-          covered: [...labelPlates, ...object.neighbours.map(onScreen)],
-        });
+        const place = places.get(id);
         if (!place) return null;
         return (
           <VoteChip

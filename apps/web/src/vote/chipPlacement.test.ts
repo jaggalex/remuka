@@ -8,6 +8,7 @@ import {
   labelWidth,
   pinBox,
   placeChip,
+  placeChips,
   screenBox,
   votedObjects,
   FULL_CHIP_MIN,
@@ -104,9 +105,9 @@ describe("chip placement", () => {
 
   it("keeps the corner when neighbours leave no clear place, but never lies on a pin", () => {
     const object = objectAt(300, 300);
-    const everywhere = objectAt(280, 280, 170, 220);
+    const everywhere = objectAt(280, 280, 220, 220);
     expect(place(object, { covered: [everywhere] })!.right).toBe(place(object)!.right);
-    expect(place(object, { covered: [everywhere, objectAt(440, 280, 60, 220)], blocked: [objectAt(280, 280, 220, 220)] })).toBeNull();
+    expect(place(object, { covered: [everywhere], blocked: [objectAt(280, 280, 220, 220)] })).toBeNull();
   });
 });
 
@@ -141,23 +142,92 @@ describe("chip forms (ADR-235, ADR-366)", () => {
   });
 });
 
-describe("neighbours of the voted objects", () => {
+describe("what lies above the voted objects", () => {
   const note = (id: string, x: number, y: number, more: Partial<Widget> = {}): Widget => ({
     id, type: "sticky_note", parentId: null, x, y, width: 160, height: 160, ...more,
   });
 
-  it("takes what overlaps the object, not its section and not a line", () => {
-    const widgets = [
-      note("section", 0, 0, { type: "frame", width: 2000, height: 2000 }),
-      note("a", 0, 0),
-      note("over", 100, 0),
-      note("far", 700, 0),
-      note("line", 0, 0, { type: "connector" }),
-    ];
+  const find = (ids: string[], widgets: Widget[]) => {
     const byId = new Map(widgets.map((widget) => [widget.id, widget]));
-    const found = votedObjects(["a", "gone"], widgets, (id) => byId.get(id));
+    return votedObjects(ids, widgets, (id) => byId.get(id));
+  };
+
+  it("takes what lies above the object, not what is under it, its section or a line", () => {
+    const found = find(["a", "gone"], [
+      note("section", 0, 0, { type: "frame", width: 2000, height: 2000, z: 9000 }),
+      note("under", 100, 0, { z: 1 }),
+      note("a", 0, 0, { z: 2 }),
+      note("over", 0, 100, { z: 3 }),
+      note("far", 700, 0, { z: 4 }),
+      note("line", 0, 0, { type: "connector", z: 5 }),
+    ]);
     expect([...found.keys()]).toEqual(["a"]);
-    expect(found.get("a")!.neighbours).toEqual([{ x: 20, y: -80, width: 160, height: 160 }]);
+    expect(found.get("a")!.above).toEqual([{ x: -80, y: 20, width: 160, height: 160 }]);
+  });
+
+  it("goes from the front to the back and leaves out an object hidden whole", () => {
+    const found = find(["low", "hidden", "top", "seen"], [
+      note("low", 0, 0, { z: 1 }), note("hidden", 500, 0, { z: 2, width: 40, height: 40 }),
+      note("seen", 900, 0, { z: 3 }), note("text", 900, 0, { z: 4, type: "text", width: 400, height: 400 }),
+      note("top", 520, 0, { z: 5 }),
+    ]);
+    expect([...found.keys()]).toEqual(["top", "seen", "low"]);
+  });
+});
+
+describe("a pile of notes (ADR-366 §5)", () => {
+  /** Notes put down one after another from the rail: each lies 24 or 40 px over the last. */
+  const pile = (zoom: number, step: number, shapes: typeof mouse, pins: Box[] = []) => {
+    const voted = new Map([4, 3, 2, 1, 0].map((at) => [`n${at}`, {
+      box: objectAt(at * step, at * step, 160, 160),
+      pile: "p",
+      above: [4, 3, 2, 1].filter((over) => over > at).map((over) => objectAt(over * step, over * step, 160, 160)),
+    }]));
+    const onScreen = (box: Box) => screenBox({ ...box, x: box.x - 160, y: box.y - 160 }, { x: 0, y: 0, zoom }, viewport);
+    const places = placeChips({ voted, area, blocked: pins, labels: [], onScreen, canvas: { x: 0, y: 0, ...viewport }, shapesOf: () => shapes });
+    return [...voted].map(([id, { box, above }]) => ({
+      object: onScreen(box), above: above.map(onScreen), place: places.get(id), chip: places.has(id) ? boxOf(places.get(id)!, shapes) : null,
+    }));
+  };
+
+  for (const [name, shapes] of [["a mouse", mouse], ["a finger", finger]] as const) {
+    it.each([40, 24])(`every note keeps a button that no other counter covers with ${name}, step %d`, (step) => {
+      for (const zoom of step === 24 ? [0.5, 0.6, 0.8, 1, 1.4] : [0.4, 0.45, 0.5, 0.6, 0.8, 1, 1.4]) {
+        const chips = pile(zoom, step, shapes);
+        chips.forEach(({ object, place: at, chip }, index) => {
+          expect(at?.form, `${zoom}`).toMatch(/full|compact|mini/);
+          expect(inside(chip!, object), `${zoom}`).toBe(true);
+          for (const other of chips.slice(index + 1)) expect(intersects(chip!, other.chip!), `${zoom}`).toBe(false);
+        });
+      }
+    });
+  }
+
+  it("a counter stands on the free strip of its own note as soon as the strip holds it", () => {
+    for (const zoom of [0.6, 0.8, 1, 1.4]) {
+      for (const { chip, above } of pile(zoom, 40, mouse)) {
+        for (const over of above) {
+          const width = Math.min(chip!.x + chip!.width, over.x + over.width) - Math.max(chip!.x, over.x);
+          const height = Math.min(chip!.y + chip!.height, over.y + over.height) - Math.max(chip!.y, over.y);
+          expect(Math.min(width, height), `${zoom}`).toBeLessThan(0.1);
+        }
+      }
+    }
+  });
+
+  it("the front note keeps its corner whatever lies under it", () => {
+    const [front] = pile(1, 40, mouse);
+    expect(front!.place).toMatchObject({ form: "full", right: front!.object.x + 160 - CHIP_INSET, bottom: front!.object.y + 160 - CHIP_INSET });
+  });
+
+  it("a target stops at the counter above it", () => {
+    for (const [index, { chip, place: at }] of pile(0.5, 40, finger).entries()) {
+      if (at!.form !== "mini") continue;
+      const target = { ...chip!, y: chip!.y - at!.above, height: chip!.height + at!.above };
+      pile(0.5, 40, finger).forEach((other, place) => {
+        if (place !== index) expect(intersects(target, other.chip!)).toBe(false);
+      });
+    }
   });
 });
 
