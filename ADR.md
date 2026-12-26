@@ -13662,7 +13662,9 @@ canvas. A vote counter had a fixed size, left a small object and lay on a commen
    Nothing moves while a finger is down, nor before its click: a panel that arrives under the
    finger would take the tap meant for the object. A layer that then comes under the last press
    on the canvas stays unseen for 350 ms, because the second tap of a double tap belongs to the
-   object there. A layer anywhere else shows at once.
+   object there. A layer anywhere else shows at once. The same tap also creates or selects, and
+   the bar of the object or its `+` may appear under the finger before the click: a click that
+   lands on a control which was not there at the press is dropped (`edges/strayClick.ts`).
 2. **The rail scrolls its tools, never undo and redo.** When it does not fit, the list above the
    last separator scrolls and a shade shows there is more. Its flyouts are placed against the window.
    With a keyboard open the rail ends above it, if at least 200 px remain.
@@ -13709,7 +13711,7 @@ still under it.
 **Consequences.** ADR-323 stands: the sheet itself is unchanged. A counter may be missing on an
 object smaller than its number at a small scale, and in a dense pile some notes keep only a
 number, or none. Coming closer brings the buttons back. Tests: `edges/edgeLayout.test.ts`,
-`vote/chipPlacement.test.ts`, `e2e/narrow-layout.spec.ts`, `e2e/narrow-window.spec.ts`. The test
+`vote/chipPlacement.test.ts`, `e2e/narrow-layout.spec.ts`, `e2e/narrow-window.spec.ts`, `e2e/touch-taps.spec.ts`. The test
 browsers have no on-screen keyboard, and touches in WebKit are made by a script: a real phone is
 checked by hand.
 

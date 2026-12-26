@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } 
 import { pageEnlarged } from "../pageZoom";
 import type { Box } from "../vote/chipPlacement";
 import { edgeLayout, type EdgeLayout } from "./edgeLayout";
+import { watchStrayClicks } from "./strayClick";
 
 /**
  * The one register of what stands along the edges of the canvas (ADR-366).
@@ -231,6 +232,7 @@ export function useEdgeSurface(ref: RefObject<HTMLElement | null>) {
     surface = element;
     watch(element);
     const view = window.visualViewport;
+    const forgetClicks = watchStrayClicks();
     window.addEventListener("resize", schedule);
     window.addEventListener("pointerdown", hold, true);
     window.addEventListener("pointerup", letGo, true);
@@ -240,6 +242,7 @@ export function useEdgeSurface(ref: RefObject<HTMLElement | null>) {
     view?.addEventListener("scroll", schedule);
     return () => {
       observer?.unobserve(element);
+      forgetClicks();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("pointerdown", hold, true);
       window.removeEventListener("pointerup", letGo, true);
