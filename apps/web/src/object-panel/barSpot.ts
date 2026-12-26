@@ -44,7 +44,8 @@ export function clearOfObject(
 }
 
 /**
- * Measures the bar where the stylesheet put it and moves it off its object.
+ * Measures the bar where the stylesheet put it, keeps it on the canvas and moves it off its
+ * object.
  *
  * Only for a finger: with a mouse the bars keep the places they have. A sheet stands on the
  * bottom edge, so its one other place is the top.
@@ -59,9 +60,18 @@ export function useClearOfObject(about: BarSubject | undefined, sheet = false): 
     if (!bar || !canvas) return;
     // The stylesheet's own place first: it differs by screen and by kind of bar.
     bar.style.top = "";
+    bar.style.left = "";
     delete bar.dataset.raised;
-    if (!finger || !about) return;
-    const box = bar.getBoundingClientRect();
+    if (!finger) return;
+    let box = bar.getBoundingClientRect();
+    if (!sheet && box.right > canvas.right - EDGE) {
+      // The edge has squeezed the bar: only away from it does it have its own width.
+      bar.style.left = `${EDGE}px`;
+      box = bar.getBoundingClientRect();
+      bar.style.left = `${Math.max(EDGE, canvas.width - EDGE - box.width)}px`;
+      box = bar.getBoundingClientRect();
+    }
+    if (!about) return;
     const area = areaAt(box.left - canvas.left, box.top - canvas.top, box.width, box.height);
     if (sheet) {
       if (clearOfObject(area, about, Infinity) === null || about.object.top < EDGE + box.height) return;

@@ -13620,9 +13620,10 @@ open and confirm it.
    its 32 px picture and gets a 44 px target. On a phone the zoom buttons grow in height only.
    There the bar of a selected text takes the strip at the top that other objects have, and the
    object menu stays within 480 px on a low screen and scrolls, so canvas is left to tap past it.
-   A bar keeps the height it is placed by, and beside the right edge it moves in by its own width.
-   For a finger the painted bar is then measured, after its buttons have wrapped, and again when
-   its size changes. A bar that lies on its own object goes above it or under it, clear of the
+   A bar keeps the height it is placed by. For a finger the painted bar is then measured, after
+   its buttons have wrapped, and again when its size changes. Beside the right edge it moves in
+   by the width it has, so its last button stays on the screen; the row of a sticker sheet wraps
+   for the same reason. A bar that lies on its own object goes above it or under it, clear of the
    handles when they fit too; a sticker sheet, which has the bottom edge, goes to the top one.
    With no room on either side it stays, and so does the bar of a text being written, where the
    camera moves the object instead.
