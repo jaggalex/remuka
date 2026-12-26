@@ -96,12 +96,36 @@
   }
 }
 
+/* The start of an empty room is laid out over the whole room; with the properties open it
+   keeps to the canvas and scrolls there, so the panel stays readable and takes its taps. */
+.app:not(.no-inspector):has(> .workspace[data-edges]) > .empty-board {
+  inset: var(--topbar-height) var(--panel-beside, var(--inspector-width)) var(--panel-below, 0px) calc(var(--toolbar-width) + var(--space-3));
+  justify-content: safe center;
+  width: auto;
+  max-height: none;
+  transform: none;
+  overflow-y: auto;
+}
+
+/* A sheet beside the properties of a wide window: right of the rail, whose undo it would
+   cover from the middle of so narrow a canvas. */
+.workspace:not([data-edges]) :is(.sticker-sheet, .section-answers-sheet) {
+  left: calc(var(--space-3) + var(--toolbar-width) + var(--space-2));
+  width: min(560px, calc(100% - var(--space-3) - var(--toolbar-width) - var(--space-4)));
+  transform: none;
+}
+
 /*
  * Properties on a small screen (ADR-366 §3): the lower half of the room, or a column on the
  * right when the screen is lying down. The canvas keeps the rest, with the object, the rail
  * and undo in it, and header menus open over the panel as on a wide screen (UX-146, UX-138).
  */
 @media (max-width: 900px) {
+  .app {
+    --panel-beside: 0px;
+    --panel-below: calc((100% - var(--topbar-height)) / 2);
+  }
+
   .workspace {
     flex-direction: column;
   }
@@ -128,9 +152,19 @@
     flex-direction: row;
   }
 
+  .app {
+    --panel-beside: clamp(260px, 100% - 408px, 340px);
+    --panel-below: 0px;
+  }
+
   .workspace > .inspector {
-    flex: 0 0 clamp(260px, 100% - 408px, 340px);
+    flex: 0 0 var(--panel-beside);
     border-top: 0;
     border-left: var(--panel-border-width) solid var(--border-ink);
+  }
+
+  /* The column may be narrower than one row of the text controls. */
+  .workspace > .inspector .properties-row {
+    flex-wrap: wrap;
   }
 }

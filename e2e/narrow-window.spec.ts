@@ -59,6 +59,35 @@ for (const screen of [{ width: 800, height: 700 }, { width: 1440, height: 900 }]
   });
 }
 
+/** From 901 px the properties stand beside a canvas narrow enough for the sheet of a note. */
+for (const screen of [{ width: 901, height: 700 }, { width: 960, height: 700 }, { width: 1024, height: 768 }]) {
+  test(`the sheet of a note leaves the rail alone beside the properties at ${screen.width} px`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    const account = await register(page, "sheet-beside");
+    const id = await seedNote(page, account.boardId, { x: 0, y: 0 }, undefined, "Идея");
+    await openBoard(page, account.slug, { lang: "ru", template: "empty" });
+    await expect.poll(async () => (await board(page)).widgets.length).toBe(1);
+    const at = await screenOf(page, id);
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(async () => (await board(page)).selectedIds).toEqual([id]);
+    await page.keyboard.press("Alt+Enter");
+    await expect(page.locator("aside.inspector")).toBeVisible();
+    const sheet = page.locator(".sticker-sheet");
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(350);
+    const [own, rail, panel] = await Promise.all([sheet, page.locator(".tool-rail-panel"), page.locator("aside.inspector")].map((part) => part.boundingBox()));
+    expect(own!.x).toBeGreaterThanOrEqual(rail!.x + rail!.width);
+    expect(own!.x + own!.width).toBeLessThanOrEqual(panel!.x + 1);
+    const history = page.locator(".tool-history-button");
+    for (const button of await history.all()) {
+      expect(await button.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      })).toBe(true);
+    }
+  });
+}
+
 /** Vote buttons whose centre is not theirs, and counters that are not on their own note. */
 async function unusable(page: Page, ids: string[]) {
   return page.evaluate((wanted) => {

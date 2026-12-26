@@ -201,6 +201,59 @@ for (const screen of SCREENS) {
   });
 }
 
+/** Points of the properties panel that something else takes, and how far it scrolls sideways. */
+const panelTrouble = (page: Page) =>
+  page.locator("aside.inspector").evaluate((panel) => {
+    const box = panel.getBoundingClientRect();
+    const over = new Set<string>();
+    for (let x = box.left + 6; x < box.right; x += 12) {
+      for (let y = box.top + 6; y < box.bottom; y += 12) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && !panel.contains(hit)) over.add(String(hit.className));
+      }
+    }
+    const wide = [panel, ...panel.querySelectorAll("*")].filter((element) =>
+      element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(element).overflowX));
+    return [...over, ...wide.map((element) => `${element.className} is ${element.scrollWidth} in ${element.clientWidth}`)];
+  });
+
+for (const screen of [...SCREENS, { width: 640, height: 360 }]) {
+  test(`properties are clear of the empty room's start and do not scroll sideways at ${nameOf(screen)}`, async ({ page }) => {
+    const { boardId } = await room(page, screen, 0);
+    await expect(page.locator(".empty-board")).toBeVisible();
+    await page.locator(".board-title-button").tap();
+    // «Свойства и порядок» goes first, the panel itself after it.
+    await page.getByRole("menuitem", { name: /^Свойства/ }).first().tap();
+    const panelItem = page.getByRole("menuitem", { name: "Свойства", exact: true });
+    if (await panelItem.isVisible()) await panelItem.tap();
+    await expect(page.locator("aside.inspector")).toBeVisible();
+    await settled(page);
+    expect(await panelTrouble(page)).toEqual([]);
+    // The first way in stays in reach on what is left of the canvas.
+    const first = page.locator(".empty-card").first();
+    await first.scrollIntoViewIfNeeded();
+    await first.tap({ trial: true });
+
+    const id = await seedNote(page, boardId, { x: 0, y: 0 }, undefined, "Идея");
+    await expect(page.locator(".empty-board")).toHaveCount(0);
+    await settled(page);
+    const at = await screenOf(page, id);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect.poll(async () => (await board(page)).selectedIds).toEqual([id]);
+    await settled(page);
+    expect(await panelTrouble(page), "with a selected note").toEqual([]);
+    if (screen.width !== 640) return;
+    // The narrowest column, with the controls of the other kinds.
+    for (const type of ["shape", "text", "frame"] as const) {
+      const other = await seedObject(page, boardId, { type, x: 0, y: 0, width: 300, height: 260, z: 9000 });
+      await expect.poll(async () => (await board(page)).widgets.some((widget) => widget.id === other)).toBe(true);
+      await page.touchscreen.tap(at.x, at.y + (type === "frame" ? -30 : 0));
+      await settled(page);
+      expect(await panelTrouble(page), `with a selected ${type}`).toEqual([]);
+    }
+  });
+}
+
 test("an on-screen keyboard leaves the rail with undo above it (UX-143)", async ({ page }) => {
   await room(page, PHONES[1]!);
   // No browser of the harness has a keyboard: the page is told what the visual viewport reports.
