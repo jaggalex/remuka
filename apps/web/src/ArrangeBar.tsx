@@ -1,3 +1,4 @@
+import type { BarPlacement } from "./object-panel/barSpot";
 import { Button, IconButton, Menu, Popover } from "@remo/ui";
 import type { AlignEdge, DistributeAxis } from "@remo/doc";
 import { useI18n } from "./i18n";
@@ -11,7 +12,7 @@ import { PanelWindow } from "./object-panel/PanelWindow";
 
 export interface ArrangeBarTarget {
   /** Where the bar itself goes, already clamped to the canvas. */
-  placement: { left: number; top: number };
+  placement: BarPlacement;
   /** How many things will move; a group counts once. */
   units: number;
   /** How many objects are selected — the number "Delete" names. */

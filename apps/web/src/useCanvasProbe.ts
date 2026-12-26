@@ -31,6 +31,8 @@ export interface CursorReadout {
 /** A note a scenario places with an id of its own (ADR-265 §3.2 turns the id into a tilt). */
 export interface SeedNoteInput {
   id: string;
+  /** A kind no command creates, such as a card that came with a file. */
+  type?: "card" | "stamp";
   x: number;
   y: number;
   width?: number;
@@ -206,7 +208,7 @@ export function useCanvasProbe({
       seedNote(input: SeedNoteInput) {
         createWidget(board, {
           id: input.id,
-          type: "sticky_note",
+          type: input.type ?? "sticky_note",
           parentId: input.parentId ?? null,
           x: input.x,
           y: input.y,

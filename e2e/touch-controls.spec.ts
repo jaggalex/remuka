@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { openBoard, register, seedConnector, seedObject } from "./helpers";
-import { board, screenOf, test, zoomTo, type Point } from "./touch-helpers";
+import { board, screenOf, test, touch, zoomTo, type Point } from "./touch-helpers";
 
 /** 44 px controls around a selected object on a touch screen (ADR-365 §7, UX-145). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -257,6 +257,261 @@ for (const screen of [SCREENS[0]!, SCREENS[5]!]) {
         .map((entry) => entry.className));
       expect(wide, "nothing scrolls sideways").toEqual([]);
       expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    });
+  }
+}
+
+const BARS = [
+  "note", "text", "shape", "line", "image", "stamp", "card", "frame", "table", "several", "locked",
+] as const;
+/** «mixed» is a sticker with a shape: their bar has the most in it. */
+type BarKind = (typeof BARS)[number] | "mixed";
+type Lang = "ru" | "en";
+const WORDS = {
+  ru: { image: "Изображение", section: "Раздел", apply: "Применить", many: "Выбрать несколько", done: "Готово", back: "Добавить оборот" },
+  en: { image: "Image", section: "Section", apply: "Apply", many: "Select several", done: "Done", back: "Add back side" },
+};
+const pair = (kind: BarKind) => kind === "several" || kind === "mixed";
+
+/** A small object of the kind, about 100×64 on the screen; the ids that are chosen, the object first. */
+async function placed(page: Page, boardId: string, kind: BarKind): Promise<string[]> {
+  const add = (input: Record<string, unknown>) => seedObject(page, boardId, { x: 0, y: 0, width: 200, height: 128, ...input });
+  const update = async (id: string, patch: Record<string, unknown>) => {
+    const done = await page.request.post(`/api/boards/${boardId}/commands`, {
+      headers: { "Idempotency-Key": `bar-${id}` },
+      data: { command: "board.item.update", input: { id, patch } },
+    });
+    expect(done.ok(), await done.text()).toBeTruthy();
+  };
+  if (kind === "line") {
+    const from = await add({ type: "sticky_note", x: -110, width: 60, height: 60 });
+    const to = await add({ type: "sticky_note", x: 110, width: 60, height: 60 });
+    const line = await seedConnector(page, boardId, from, to);
+    await update(line, { content: "Да" });
+    return [line];
+  }
+  if (pair(kind)) {
+    return [
+      await add({ type: "sticky_note", x: -60, width: 100 }),
+      await add({ type: kind === "mixed" ? "shape" : "sticky_note", x: 60, width: 100 }),
+    ];
+  }
+  if (kind === "locked") {
+    const id = await add({ type: "shape" });
+    await update(id, { locked: true });
+    return [id];
+  }
+  const type = { note: "sticky_note", table: "frame" }[kind as string] ?? kind;
+  return [await add({ type, ...(kind === "text" ? { content: "Повестка" } : {}) })];
+}
+
+/** The kinds no command creates: an uploaded picture, and what comes with a file. */
+async function made(page: Page, boardId: string, kind: "image" | "stamp" | "card", lang: Lang): Promise<string[]> {
+  if (kind !== "image") {
+    await page.evaluate((type) => (window as unknown as { __remo: { seedNote: (input: object) => void } }).__remo
+      .seedNote({ id: "bar-object", type, x: 0, y: 0, width: 200, height: 128 }), kind);
+    return ["bar-object"];
+  }
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator(".tool-rail").getByRole("button", { name: WORDS[lang].image }).tap();
+  await (await chooser).setFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
+  const images = async () => (await board(page)).widgets.filter((entry) => entry.type === "image").map((entry) => entry.id);
+  await expect.poll(async () => (await images()).length).toBe(1);
+  const ids = await images();
+  const sized = await page.request.post(`/api/boards/${boardId}/commands`, {
+    headers: { "Idempotency-Key": `bar-${ids[0]}` },
+    data: { command: "board.item.update", input: { id: ids[0], patch: { x: 0, y: 0, width: 200, height: 128 } } },
+  });
+  expect(sized.ok(), await sized.text()).toBeTruthy();
+  return ids;
+}
+
+/** Turns the frame into a table with the object menu, as a person does. */
+async function tabled(page: Page, id: string, lang: Lang) {
+  const at = await screenOf(page, id);
+  await page.touchscreen.tap(at.x, at.y);
+  await page.locator("[data-object-menu]").first().tap();
+  await page.getByRole("menuitem", { name: WORDS[lang].section, exact: true }).tap();
+  await page.locator('[data-command="frame.toTable"]').tap();
+  const apply = page.locator(".section-layout-card").getByRole("button", { name: WORDS[lang].apply, exact: true });
+  await apply.or(page.locator(".table-headers")).first().waitFor();
+  if (await apply.isVisible()) await apply.tap();
+  await expect(page.locator(".table-headers")).toBeVisible();
+}
+
+const pan = (page: Page, by: Point) => page.evaluate(({ x, y }) => {
+  document.querySelector(".layer.overlay")!.dispatchEvent(
+    new WheelEvent("wheel", { deltaX: -x, deltaY: -y, bubbles: true, cancelable: true }));
+}, by);
+
+/** The chosen objects on the screen, and how much of them no bar covers. */
+const covered = (page: Page, ids: string[]) => page.evaluate((ids) => {
+  type Box = { id: string; x: number; y: number; width: number; height: number; start: string | null; end: string | null };
+  const { camera, widgets } = (window as unknown as { __remo: { camera: Point & { zoom: number }; widgets: Box[] } }).__remo;
+  const rect = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+  const chosen = widgets.filter((entry) => ids.includes(entry.id));
+  // A line lies between the notes it joins.
+  const boxes = chosen.flatMap((entry) => (entry.start
+    ? [{ x: 0, y: 0, width: 160, height: 28 }].map((box) => {
+        const ends = widgets.filter(({ id }) => id === entry.start || id === entry.end);
+        return { ...box, x: (ends[0]!.x + ends[1]!.x) / 2, y: (ends[0]!.y + ends[1]!.y) / 2 };
+      })
+    : [entry]));
+  const left = Math.min(...boxes.map((box) => box.x - box.width / 2));
+  const right = Math.max(...boxes.map((box) => box.x + box.width / 2));
+  const top = Math.min(...boxes.map((box) => box.y - box.height / 2));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height / 2));
+  const area = {
+    left: rect.left + rect.width / 2 + (left - camera.x) * camera.zoom,
+    top: rect.top + rect.height / 2 + (top - camera.y) * camera.zoom,
+    width: (right - left) * camera.zoom,
+    height: (bottom - top) * camera.zoom,
+  };
+  const bars = [...document.querySelectorAll(".sticky-bar, .sticker-sheet")]
+    .filter((bar) => !bar.parentElement!.closest(".sticker-sheet")).map((bar) => bar.getBoundingClientRect());
+  let open = 0;
+  for (let row = 0; row < 20; row += 1) for (let column = 0; column < 20; column += 1) {
+    const x = area.left + (area.width * (column + 0.5)) / 20;
+    const y = area.top + (area.height * (row + 0.5)) / 20;
+    if (!bars.some((bar) => x > bar.left && x < bar.right && y > bar.top && y < bar.bottom)) open += 1;
+  }
+  return { ...area, bars: bars.length, open: open / 400, canvas: { top: rect.top, right: rect.right } };
+}, ids);
+
+interface Screen {
+  width: number;
+  height: number;
+}
+
+/** A small object of the kind, chosen on this screen, and the places it can be moved to. */
+async function chosen(page: Page, kind: BarKind, screen: Screen, lang: Lang = "ru") {
+  await page.setViewportSize(SCREENS[0]!);
+  const account = await register(page, "touch-controls");
+  const own = kind === "image" || kind === "stamp" || kind === "card";
+  let ids = own ? [] : await placed(page, account.boardId, kind);
+  await openBoard(page, account.slug, { lang, template: "empty" });
+  if (own) ids = await made(page, account.boardId, kind, lang);
+  else await expect.poll(async () => (await board(page)).widgets.length).toBeGreaterThan(0);
+  if (kind === "table") await tabled(page, ids[0]!, lang);
+  await page.waitForTimeout(600);
+  await page.setViewportSize(screen);
+  await openBoard(page, account.slug, { lang });
+  await expect.poll(async () => (await board(page)).widgets.length).toBeGreaterThan(0);
+  await page.waitForTimeout(400);
+  await zoomTo(page, ids[0]!, 0.5);
+
+  const first = await covered(page, ids);
+  const rail = (await page.locator(".tool-rail").boundingBox())!;
+  const hud = (await page.locator(".canvas-hud").boundingBox())!;
+  const middle = { x: (rail.x + rail.width + screen.width - first.width) / 2, y: (first.canvas.top + hud.y - first.height) / 2 };
+  const spots = {
+    middle,
+    top: { x: middle.x, y: first.canvas.top + 6 },
+    bottom: { x: middle.x, y: hud.y - first.height - 6 },
+    left: { x: rail.x + rail.width + 6, y: middle.y },
+    right: { x: screen.width - first.width - 6, y: middle.y },
+  };
+  const go = async (to: Point) => {
+    const now = await covered(page, ids);
+    await pan(page, { x: to.x - now.left, y: to.y - now.top });
+    await page.waitForTimeout(150);
+  };
+  await go(middle);
+  const tap = async () => {
+    const now = await covered(page, ids);
+    const across = pair(kind) ? 0.2 : 0.5;
+    await page.touchscreen.tap(now.left + now.width * across, now.top + now.height / 2);
+  };
+  await tap();
+  if (pair(kind)) {
+    await expect.poll(async () => (await board(page)).selectedIds.length).toBe(1);
+    await page.locator("[data-object-menu]").first().tap();
+    await page.getByRole("menuitem", { name: WORDS[lang].many, exact: true }).tap();
+    const now = await covered(page, ids);
+    await page.touchscreen.tap(now.left + now.width * 0.8, now.top + now.height / 2);
+    await expect.poll(async () => (await board(page)).selectedIds.length).toBe(2);
+    await page.getByRole("button", { name: WORDS[lang].done, exact: true }).tap();
+  }
+  await expect.poll(async () => (await board(page)).selectedIds.toSorted()).toEqual(ids.toSorted());
+  return { ids, go, spots };
+}
+
+for (const screen of [SCREENS[5]!, SCREENS[3]!]) {
+  for (const kind of BARS) {
+    test(`the bar of a small ${kind} leaves it in sight and under the finger at ${screen.width}×${screen.height} (UX-134)`, async ({ page }) => {
+      const { ids, go, spots } = await chosen(page, kind, screen);
+      const hidden: string[] = [];
+      for (const [name, spot] of Object.entries(spots)) {
+        await go(spot);
+        const now = await covered(page, ids);
+        expect(now.bars, name).toBe(1);
+        if (now.open < 1) hidden.push(`${name}: ${Math.round(now.open * 100)} % in sight`);
+        // A line keeps to its notes, a locked object keeps its place, and a finger inside a
+        // chosen table chooses cells.
+        if (kind === "line" || kind === "locked" || kind === "table") continue;
+        const x = async () => (await board(page)).widgets.find((entry) => entry.id === ids[0])!.x;
+        const before = await x();
+        const from = { x: now.left + now.width * (kind === "several" ? 0.2 : 0.5), y: now.top + now.height / 2 };
+        await touch(page, [{ from, to: { x: from.x + (name === "right" ? -30 : 30), y: from.y } }]);
+        await page.waitForTimeout(200);
+        if (Math.abs((await x()) - before) < 30) hidden.push(`${name}: does not move`);
+      }
+      expect(hidden).toEqual([]);
+      if (kind !== "image") return;
+      // One more row while the object stays chosen: another language, another button.
+      await go(spots.middle);
+      const { open } = await covered(page, ids);
+      await page.addStyleTag({ content: ".image-selection-bar { min-height: 150px; }" });
+      await page.waitForTimeout(150);
+      expect([open, (await covered(page, ids)).open]).toEqual([1, 1]);
+    });
+  }
+}
+
+/** Buttons of the bar that leave the screen, or that a finger misses 21 px from their middle. */
+const outOfReach = (page: Page) => page.evaluate(() =>
+  [...document.querySelectorAll<HTMLElement>(".sticky-bar button, .sticker-sheet button")]
+    .filter((button) => button.getClientRects().length > 0)
+    .flatMap((button) => {
+      const area = button.getBoundingClientRect();
+      const x = area.left + area.width / 2;
+      const y = area.top + area.height / 2;
+      const hit = [[0, 0], [0, -21], [0, 21], [-21, 0], [21, 0]].every(([dx, dy]) =>
+        button.contains(document.elementFromPoint(x + dx!, y + dy!)));
+      return hit && area.left >= 0 && area.right <= innerWidth
+        ? [] : [`${button.getAttribute("aria-label") ?? button.textContent}: ${Math.round(area.left)}–${Math.round(area.right)}`];
+    }));
+
+for (const lang of ["ru", "en"] as const) {
+  for (const screen of [{ width: 320, height: 640 }, SCREENS[5]!, { width: 375, height: 667 }]) {
+    test(`the sheet of a two-sided sticker keeps every button on the screen at ${screen.width}×${screen.height}, ${lang} (UX-145)`, async ({ page }) => {
+      const { ids } = await chosen(page, "note", screen, lang);
+      const sheet = page.locator(".sticker-sheet");
+      await sheet.getByRole("button", { name: WORDS[lang].back }).tap();
+      await page.keyboard.type("2");
+      await page.keyboard.press("Escape");
+      if ((await board(page)).selectedIds.length === 0) {
+        const at = await screenOf(page, ids[0]!);
+        await page.touchscreen.tap(at.x, at.y);
+      }
+      // The eye comes with the back side: it is the button that made the row too long.
+      await expect(sheet.locator("[aria-pressed]").first()).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await outOfReach(page)).toEqual([]);
+    });
+  }
+
+  const low = SCREENS[4]!;
+  for (const [kind, screen] of [
+    ...BARS.map((kind) => [kind, low] as const), ["mixed", low] as const, ["mixed", SCREENS[3]!] as const,
+  ]) {
+    test(`the bar of a ${kind} at a side edge keeps every button on the screen at ${screen.width}×${screen.height}, ${lang} (UX-145)`, async ({ page }) => {
+      const { ids, go, spots } = await chosen(page, kind, screen, lang);
+      for (const name of ["left", "right"] as const) {
+        await go(spots[name]);
+        expect((await covered(page, ids)).bars, name).toBe(1);
+        expect(await outOfReach(page), name).toEqual([]);
+      }
     });
   }
 }

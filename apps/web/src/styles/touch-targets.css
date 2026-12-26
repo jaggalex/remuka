@@ -27,6 +27,11 @@
     grid-column: 1 / -1;
   }
 
+  /* A two-sided sticker has one button more than a narrow phone has room for. */
+  .sticker-sheet .sticker-sheet-controls {
+    flex-wrap: wrap;
+  }
+
   .sticky-bar :is(.rm-btn, .rm-iconbtn).rm-compact:not(.rm-popover *, .rm-menu *) {
     --control-h: var(--space-11);
     --bar-button-width: var(--space-11);
@@ -160,21 +165,6 @@
     width: auto;
     max-width: calc(100vw - var(--space-4));
     padding-block: 2px;
-  }
-
-  /* They are also wider than the width they were placed by, and beside the right edge the
-     end of the bar with its "⋯" would leave the screen. Widths as painted here. */
-  .sticky-bar {
-    --finger-bar-width: 0px;
-    left: min(var(--object-anchor-left), 100% - var(--finger-bar-width) - var(--space-2));
-  }
-
-  .sticky-bar:is(.shape-selection-bar, .connector-bar) {
-    --finger-bar-width: 337px;
-  }
-
-  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar, .sticker-sheet-controls) {
-    --finger-bar-width: 401px;
   }
 }
 

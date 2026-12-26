@@ -1,3 +1,4 @@
+import type { BarPlacement } from "./barSpot";
 import { IconButton } from "@remo/ui";
 import { useI18n } from "../i18n";
 import { startMultiSelect } from "../multiSelect";
@@ -6,7 +7,7 @@ import { PeekButton } from "./PeekButton";
 
 export interface MoreBarTarget {
   id: string;
-  placement: { left: number; top: number };
+  placement: BarPlacement;
   /** A two-sided sticker: its other side is one tap away (ADR-325). */
   peek: boolean;
 }

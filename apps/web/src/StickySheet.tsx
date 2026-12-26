@@ -2,6 +2,7 @@ import { StickerVisualButton } from "./StickerVisualButton";
 import { Button } from "@remo/ui";
 import { useI18n } from "./i18n";
 import { barContent, BarControl } from "./object-panel/ObjectBar";
+import { useClearOfObject } from "./object-panel/barSpot";
 import { StickyPanel } from "./object-panel/StickyPanel";
 import type { StickyBarActions, StickyBarTarget } from "./object-panel/stickyTypes";
 
@@ -22,9 +23,10 @@ export function StickySheet({
   backTo: { name: string; onClick: () => void } | null;
 }) {
   const { t } = useI18n();
+  const clear = useClearOfObject(target?.placement.about, true);
   if (!target?.editable) return null;
   return (
-    <div className="sticker-sheet" role="toolbar" aria-label={t("sticky.properties")}>
+    <div ref={clear} className="sticker-sheet" role="toolbar" aria-label={t("sticky.properties")}>
       {barContent("stickerSheet", <>
         {backTo && (
           <BarControl id="section.back">

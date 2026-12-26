@@ -8,6 +8,7 @@ import type { BoardSettings } from "./settings";
 import type { StickyBarTarget } from "./StickyBar";
 import type { ImageBarTarget } from "./object-panel/ImagePanel";
 import type { MoreBarTarget } from "./object-panel/MoreBar";
+import type { BarPlacement } from "./object-panel/barSpot";
 import { areaAt } from "./selection-ui/placement";
 import { useCoarsePointer } from "./useCoarsePointer";
 
@@ -102,5 +103,17 @@ export function useFloatingBars({
     return floating.moreBarTarget({ selectedIds, frame, settings, resolve, taken });
   }, [finger, busy, editingId, ownBar, selectedIds, frame, settings, resolve, readOnly, viewport.width]);
 
-  return { stickyBar, arrangeBar, connectorBar, imageBar, moreBar };
+  const about = useMemo(
+    () => (busy || editingId ? undefined : floating.barSubject({ selectedIds, frame, settings, resolve })),
+    [busy, editingId, selectedIds, frame, settings, resolve],
+  );
+  const placed = <T extends { placement: BarPlacement }>(bar: T | null): T | null =>
+    bar && { ...bar, placement: { ...bar.placement, about } };
+  return {
+    stickyBar: placed(stickyBar),
+    arrangeBar: placed(arrangeBar),
+    connectorBar: placed(connectorBar),
+    imageBar: placed(imageBar),
+    moreBar: placed(moreBar),
+  };
 }
