@@ -478,3 +478,50 @@ for (const screen of [PHONES[0]!, PHONES[2]!, TABLETS[1]!]) {
     await context.close();
   });
 }
+
+/** Texts of an element over time, with a mark when the element cannot be seen. */
+const watchSeen = (page: Page, selector: string) =>
+  page.evaluate((wanted) => {
+    const log: string[] = [];
+    (window as unknown as { __seen: string[] }).__seen = log;
+    const look = () => {
+      const element = document.querySelector(wanted);
+      if (element) {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        const entry = `${hit && element.contains(hit) ? "" : "hidden: "}${element.className}`;
+        if (log.at(-1) !== entry) log.push(entry);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  }, selector);
+
+for (const screen of [PHONES[0]!, PHONES[2]!]) {
+  test(`a dialog answers beside its button at ${nameOf(screen)} (UX-136)`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    const account = await register(page, "narrow-answer", { title: TITLE });
+    await page.goto("/?lang=ru");
+    await page.route("**/api/orgs/*/boards", (route) => route.request().method() === "POST"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : route.fallback());
+    await page.getByRole("button", { name: "Новая комната", exact: true }).first().tap();
+    await page.locator(".new-room-sheet input").first().fill("План");
+    const create = page.getByRole("button", { name: "Создать комнату", exact: true });
+    await create.tap();
+    const failure = page.locator(".new-room-sheet").getByRole("alert");
+    await expect(failure).toBeInViewport({ ratio: 1 });
+    await expect(create).toBeInViewport({ ratio: 1 });
+
+    await seedNote(page, account.boardId, { x: 0, y: 0 }, undefined, "Идея");
+    await openBoard(page, account.slug, { lang: "ru", template: "empty" });
+    await page.locator(".board-title-button").tap();
+    await page.getByRole("menuitem", { name: /^Экспорт/ }).tap();
+    await page.locator(".export-sheet .export-choice").filter({ hasText: "PDF" }).first().tap();
+    await watchSeen(page, ".export-status");
+    await page.getByRole("button", { name: "Скачать PDF", exact: true }).tap();
+    await expect(page.locator(".export-status.done")).toBeInViewport({ ratio: 1, timeout: 20_000 });
+    expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen))
+      .toEqual(["export-status running", "export-status done"]);
+    await expect(page.locator(".rm-dialog-notice[aria-live=polite] .export-status")).toBeVisible();
+  });
+}

@@ -131,6 +131,7 @@ export function NewBoardDialog({
       description={t("newBoard.intro")}
       onClose={onClose}
       dismissable={!busy}
+      notice={error && <p className="auth-error" role="alert">{error}</p>}
       footer={<>
         <Button disabled={busy} onClick={onClose}>
           {t("newBoard.cancel")}
@@ -164,7 +165,6 @@ export function NewBoardDialog({
             onChange={event => setTeamId(event.currentTarget.value)} />
         </Disclosure>
 
-        {error && <p className="auth-error">{error}</p>}
         {planLimit && (
           <PlanNotice
             orgId={orgId}

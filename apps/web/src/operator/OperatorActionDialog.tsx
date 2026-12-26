@@ -80,6 +80,10 @@ function ActionDialog({
       description={description}
       onClose={busy ? undefined : onClose}
       dismissable={!busy}
+      notice={<>
+        {notice && <p className="operator-notice">{notice}</p>}
+        {error && <p className="auth-error" role="alert">{error}</p>}
+      </>}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
@@ -103,8 +107,6 @@ function ActionDialog({
         value={reason}
         onChange={(event) => onReasonChange(event.target.value)}
       />
-      {notice && <p className="operator-notice">{notice}</p>}
-      {error && <p className="auth-error">{error}</p>}
     </Dialog>
   );
 }

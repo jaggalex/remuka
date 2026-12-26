@@ -563,6 +563,63 @@ export function ExportDialog({
       ? t("export.pageOf", { page: deckProgress.page, total: deckProgress.total })
       : t(`export.${stageLabel}`)
     : status === "done" ? t("export.done") : t("export.failed");
+  const notice = (
+    <>
+      {status !== "idle" && !(deckScope && status === "running") && (
+        <div className={`export-status ${status}`}>
+          <div className="export-status-caption">
+            <span>{statusLabel}</span>
+            {status === "running" && <span>{t("export.unchanged")}</span>}
+          </div>
+          {status === "running" && (
+            <>
+              <progress
+                className="rm-visually-hidden"
+                aria-label={statusLabel}
+                {...(deckProgress
+                  ? { value: deckProgress.page, max: deckProgress.total }
+                  : {})}
+              />
+              <div className={`export-progress${deckProgress ? " is-page" : ""}`} aria-hidden="true">
+                {deckProgress && (
+                  <span
+                    className="export-progress-page"
+                    style={{
+                      width: `${Math.round(
+                        (deckProgress.page / Math.max(1, deckProgress.total)) * 100,
+                      )}%`,
+                    }}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {error && (
+        <p className="auth-error" role="alert">
+          {error}
+        </p>
+      )}
+      {backupTooLarge && format === "backup" && (
+        <div className="export-warning" role="alert">
+          <span>{t("export.backupTooLarge")}</span>
+          <Button
+            size="compact"
+            onClick={() => void run({ withoutImages: true })}
+            disabled={status === "running"}
+          >
+            {t("export.backupWithoutImages")}
+          </Button>
+        </div>
+      )}
+      {imageWarning > 0 && (
+        <p className="export-warning" role="status">
+          {t("export.imagesFailed", { count: count("images", imageWarning) })}
+        </p>
+      )}
+    </>
+  );
   const close = () => {
     activeExport.current?.abort();
     onClose();
@@ -581,6 +638,7 @@ export function ExportDialog({
       }
       size="md"
       onClose={close}
+      notice={notice}
       footer={<>
         <Button onClick={close}>
           {t("export.cancel")}
@@ -659,59 +717,6 @@ export function ExportDialog({
           />
         )}
 
-        {status !== "idle" && !(deckScope && status === "running") && (
-          <div className={`export-status ${status}`} aria-live="polite">
-            <div className="export-status-caption">
-              <span>{statusLabel}</span>
-              {status === "running" && <span>{t("export.unchanged")}</span>}
-            </div>
-            {status === "running" && (
-              <>
-                <progress
-                  className="rm-visually-hidden"
-                  aria-label={statusLabel}
-                  {...(deckProgress
-                    ? { value: deckProgress.page, max: deckProgress.total }
-                    : {})}
-                />
-                <div className={`export-progress${deckProgress ? " is-page" : ""}`} aria-hidden="true">
-                  {deckProgress && (
-                    <span
-                      className="export-progress-page"
-                      style={{
-                        width: `${Math.round(
-                          (deckProgress.page / Math.max(1, deckProgress.total)) * 100,
-                        )}%`,
-                      }}
-                    />
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-        {error && (
-          <p className="auth-error" role="alert">
-            {error}
-          </p>
-        )}
-        {backupTooLarge && format === "backup" && (
-          <div className="export-warning" role="alert">
-            <span>{t("export.backupTooLarge")}</span>
-            <Button
-              size="compact"
-              onClick={() => void run({ withoutImages: true })}
-              disabled={status === "running"}
-            >
-              {t("export.backupWithoutImages")}
-            </Button>
-          </div>
-        )}
-        {imageWarning > 0 && (
-          <p className="export-warning" role="status">
-            {t("export.imagesFailed", { count: count("images", imageWarning) })}
-          </p>
-        )}
         {planLimit && (
           <PlanNotice
             orgId={orgId}

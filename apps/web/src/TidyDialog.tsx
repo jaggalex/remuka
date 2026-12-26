@@ -184,6 +184,7 @@ export function TidyDialog({
       size="md"
       dismissable={!busy}
       onClose={busy ? undefined : onClose}
+      notice={error && <Banner tone="danger" title={t("tidy.title")}>{error}</Banner>}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
@@ -200,12 +201,6 @@ export function TidyDialog({
         </>
       }
     >
-      {error && (
-        <Banner tone="danger" title={t("tidy.title")}>
-          {error}
-        </Banner>
-      )}
-
       <p className="muted">{t("tidy.selection", { objects: selectionCount })}</p>
 
       <section className="agent-plan-section" aria-label={t("tidy.strategy")}>

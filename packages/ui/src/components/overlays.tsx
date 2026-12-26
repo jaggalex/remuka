@@ -106,6 +106,8 @@ export interface DialogProps {
   /** An extra class on the sheet, for a dialog whose form is defined by its mockup. */
   className?: string;
   footer?: ReactNode;
+  /** What the footer button led to: an error or a progress. Stays beside the button, clear of the scroll. */
+  notice?: ReactNode;
   onClose?: () => void;
   dismissable?: boolean;
   /** Render in place without scrim and focus trap (catalogue, baselines). */
@@ -114,7 +116,7 @@ export interface DialogProps {
   children?: ReactNode;
 }
 
-export function Dialog({ title, description, help, size = "md", className, footer, onClose, dismissable = true, inline, alert, children }: DialogProps) {
+export function Dialog({ title, description, help, size = "md", className, footer, notice, onClose, dismissable = true, inline, alert, children }: DialogProps) {
   const { t } = useUiStrings();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -152,6 +154,8 @@ export function Dialog({ title, description, help, size = "md", className, foote
       </div>
       {description && <p className="rm-dialog-desc">{description}</p>}
       <div className="rm-dialog-body">{children}</div>
+      {/* Always there, so a screen reader hears what appears in it. */}
+      {footer && <div className="rm-dialog-notice" aria-live="polite">{notice}</div>}
       {footer && <div className="rm-dialog-foot">{footer}</div>}
     </div>
   );

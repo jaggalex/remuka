@@ -149,9 +149,13 @@ export function ExternalAgentConsent({ requestId }: { requestId: string }) {
   const approvalUrl = request?.approvalUrl && new URL(request.approvalUrl, window.location.origin);
   const approvalLink = approvalUrl && approvalUrl.origin === window.location.origin ? approvalUrl.href : null;
 
+  const failure = error && <Banner tone="danger">{t(error)}</Banner>;
+  const decision = canDecide && Boolean(request);
+
   return (
     <Dialog
       title={t("externalAgent.consentTitle")}
+      notice={decision && failure}
       footer={canDecide && request ? <>
         <Button onClick={() => void respond("deny")} disabled={sending}>{t("externalAgent.deny")}</Button>
         <Button
@@ -163,7 +167,7 @@ export function ExternalAgentConsent({ requestId }: { requestId: string }) {
     >
       <div className="external-agent-content">
         {loading && <p role="status">{t("externalAgent.loading")}</p>}
-        {error && <Banner tone="danger">{t(error)}</Banner>}
+        {!decision && failure}
         {needsSignIn && (
           <div>
             <p>{t("externalAgent.consentSignIn")}</p>

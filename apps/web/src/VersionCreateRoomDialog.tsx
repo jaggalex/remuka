@@ -47,6 +47,7 @@ export function VersionCreateRoomDialog({
       size="md"
       dismissable={!busy}
       onClose={onClose}
+      notice={failed && <Banner tone="danger" title={t("version.createError")}>{t("version.createErrorBody")}</Banner>}
       footer={
         <>
           <Button variant="secondary" disabled={busy} onClick={onClose}>{t("version.cancel")}</Button>
@@ -61,11 +62,6 @@ export function VersionCreateRoomDialog({
         </>
       }
     >
-      {failed && (
-        <Banner tone="danger" title={t("version.createError")}>
-          {t("version.createErrorBody")}
-        </Banner>
-      )}
       <Input
         id="version-room-name"
         label={t("version.roomName")}
