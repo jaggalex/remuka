@@ -159,7 +159,7 @@ test("Free keeps five rooms and names the sixth refusal", async ({ page }) => {
 
   // The same refusal from the form becomes one banner with the one useful action.
   await page.getByRole("button", { name: "New room" }).click();
-  const dialog = page.locator(".new-board-dialog");
+  const dialog = page.locator(".new-room-sheet");
   await dialog.getByLabel("Name").fill("Sixth room");
   await dialog.getByRole("button", { name: "Create room" }).click();
 
