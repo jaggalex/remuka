@@ -1,7 +1,8 @@
 import { isEditable } from "./editable";
 import type { GestureEnv } from "./gestureEnv";
-import { cellAt, connectorHandles, connectorPath, frameLabelAt, frameLabelFont, kanbanContains, layerKey, pick, pickConnector, placementAt, kanbanTitleAt } from "@remo/canvas";
+import { cellAt, connectorHandles, connectorPath, frameLabelAt, frameLabelFont, kanbanContains, pick, placementAt, kanbanTitleAt } from "@remo/canvas";
 import { expandGroups } from "@remo/model";
+import { hitTolerance, lastPointer, lineAt } from "./hitTolerance";
 import { openKanbanTitleEdit } from "./kanbanTitleEditStore";
 import { measureText } from "./KanbanTitleEditor";
 import { openFrameLabelEdit } from "./frameLabelEditStore";
@@ -82,7 +83,7 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
       for (const handle of connectorHandles(path, soleLineForPoint)) {
         if (handle.kind !== "waypoint" || !handle.waypointId) continue;
         const screen = worldToScreenPoint(handle.point);
-        if (Math.hypot(screen.x - event.clientX, screen.y - event.clientY) <= 12) {
+        if (Math.hypot(screen.x - event.clientX, screen.y - event.clientY) <= hitTolerance("lineHandle", lastPointer())) {
           onDeleteWaypoint(soleLineForPoint.id, handle.waypointId);
           return;
         }
@@ -90,11 +91,11 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
     }
   }
 
-  const line = pickConnector(widgets, world, 8 / camera.zoom, widgetById, {
+  const line = lineAt(env, world, camera.zoom, lastPointer(), hit, {
     max: settings.connectors.stubMax,
     ratio: settings.connectors.stubRatio,
   });
-  if (line && (!hit || layerKey(line) > layerKey(hit))) {
+  if (line) {
     onSelect([line.id]);
     if (isEditable(line)) {
       markHintDone("canvas.doubleClickEdit");

@@ -10,7 +10,7 @@ A connector is an object with two ends. Each end stores the **identifier of an o
 
 Anchors are four points on the edge of an object, one at the middle of each side. They are visible on a **selected** object: while the object is not selected, the same mouse movement moves it instead of creating a connector.
 
-A click on an anchor asks "what stands in this place": when the slot is free, a connected copy of the object appears one gap away; when the slot is taken by a connectable object, the two objects are joined with a line. Dragging from an anchor to another object also joins them. A pair that already has a line does not get a second one.
+A click on an anchor asks "what stands in this place": when the slot is free, a connected copy of the object appears one gap away; when the slot is taken by a connectable object, the two objects are joined with a line. On a tablet or a phone the “+” of a sticky note or a shape shows the answer first and creates on the second tap. Dragging from an anchor to another object also joins them. A pair that already has a line does not get a second one.
 
 The side of the anchor is chosen by the relative position of the objects. If you move an object around another one, the line moves to the nearest side. A connector joins a marquee selection only with both of its ends: a line with one end outside is a broken relation, not a separate object.
 

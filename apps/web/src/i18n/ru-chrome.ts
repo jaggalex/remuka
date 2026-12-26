@@ -47,5 +47,7 @@ export const ruChrome = {
   "account.helpShortcuts": "Помощь и горячие клавиши",
   "hints.reset": "Показать подсказки снова",
   "canvas.hintTouch": "Двойной тап — правка · щипок — масштаб · холст сдвигается пальцем",
+  "continue.touchConnect": "Нажмите «+» ещё раз, чтобы связать",
+  "continue.touchCreate": "Ещё раз — создать · тяните — связь",
   "canvas.hintTouchBenefit": "Хотите поправить текст на холсте? Коснитесь его дважды.",
 };

@@ -1,18 +1,19 @@
-import { ANCHOR_GAP, HANDLE_GAP, anchorsOf, portsAreEdgePlus, bendAxis, connectTargetAt, nearestAnchor, placedWidget, resizeMembersOf } from "./canvasGeometry";
+import { ANCHOR_GAP, anchorsOf, portsAreEdgePlus, bendAxis, connectTargetAt, nearestAnchor, placedWidget, resizeMembersOf } from "./canvasGeometry";
 import {
   angleAt,
-  frameCornerAt,
+  frameControlAt,
   rotationFrame,
-  rotationHandleAt,
   rotationMembers,
 } from "./rotationGeometry";
 import { sideFacing } from "./connectModeStore";
+import { bodyAt, hitTolerance, lineAt, middleOfSmall, portReach, type HitZone } from "./hitTolerance";
 import type { GestureEnv } from "./gestureEnv";
 import type { ConnectDraft } from "./gestureTypes";
-import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, layerKey, localBoxOf, pick, pickConnector, placementAt, resolvedEndSide, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
+import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, localBoxOf, pick, placementAt, resolvedEndSide, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
 import {
   canConnect,
   expandGroups,
+  isRotatable,
   kindOf,
   minimumSizeOf,
   rotationOf,
@@ -43,9 +44,30 @@ export function pointerDown(
   setRotationHover(false);
   const fingerPans = finger === "drag" && !event.shiftKey;
 
+  // A handle only drags, so a tap beside one is meant for what lies under it: the wider zone
+  // of a finger works from the moment it moves (ADR-365 §2).
+  const grip = finger === "tap" ? "mouse" : event.pointerType;
+  /** Whether the object under a finger keeps the press from the wider part of a zone. */
+  const objectKeeps = () => {
+    const under = bodyAt(env, world, selectedIds);
+    return Boolean(under && middleOfSmall(under, world, camera.zoom));
+  };
+  /** The control's own distance for a mouse, or the finger's where no object objects. */
+  const reaches = (zone: HitZone, distance: number) =>
+    distance <= hitTolerance(zone, "mouse") || (distance <= hitTolerance(zone, grip) && !objectKeeps());
+
   function startPan() {
     dragRef.current = { mode: "pan", last: { x: event.clientX, y: event.clientY } };
     capture(event);
+  }
+
+  /** What a press on an object selects: it, its group, or the selection it belongs to. */
+  function clickSelection(id: string): string[] {
+    const hitIds = expandGroups(widgets, [id]);
+    if (!event.shiftKey) return selectedIds.includes(id) ? [...selectedIds] : hitIds;
+    return hitIds.every((entry) => selectedIds.includes(entry))
+      ? selectedIds.filter((entry) => !hitIds.includes(entry))
+      : [...selectedIds, ...hitIds.filter((entry) => !selectedIds.includes(entry))];
   }
 
   function hitAtPoint() {
@@ -53,12 +75,11 @@ export function pointerDown(
       measureText: (text) => ({ width: measureText(text, frameLabelFont(settings.text.fontFamily)) }),
     });
     const hit = pick(widgets, world, isCardOfKanban) ?? labelFrame;
-    const connector = pickConnector(widgets, world, 8 / camera.zoom, widgetById, {
+    const connector = lineAt(env, world, camera.zoom, event.pointerType, hit, {
       max: settings.connectors.stubMax,
       ratio: settings.connectors.stubRatio,
-    });
-    const target = connector && (!hit || layerKey(connector) > layerKey(hit)) ? connector : hit;
-    return { hit, target };
+    }, (reach) => widgetById(connectorLabelAt(world, reach) ?? ""));
+    return { hit, target: connector ?? hit };
   }
 
   // Choosing several objects: a tap adds or removes one, a drag carries the chosen ones and
@@ -112,10 +133,16 @@ export function pointerDown(
     !readOnly && event.button === 0 && resizeMembers.some(scalesInBlock)
       ? rotationFrame(resizeMembers)
       : null;
+  // A tap has nothing to do with a handle, so where one lies over another object the tap
+  // is for that object.
+  const covers = finger === "tap" && bodyAt(env, world, selectedIds);
+  const chooses = Boolean(covers && !selectedIds.includes(covers.id));
+  const nearest = resizeFrame && !chooses && frameControlAt(resizeFrame, world, camera.zoom, resizeMembers.some(isRotatable));
+  const control = nearest && reaches(nearest.zone, nearest.distance) ? nearest.control : null;
   // The round handle outside the lower-right corner starts a rotation (ADR-323).
-  if (resizeFrame) {
+  if (resizeFrame && control === "rotate") {
     const turnableMembers = rotationMembers(resizeMembers, widgets);
-    if (turnableMembers.length && rotationHandleAt(resizeFrame, world, camera.zoom)) {
+    if (turnableMembers.length) {
       dragRef.current = {
         mode: "rotate",
         members: turnableMembers,
@@ -128,40 +155,32 @@ export function pointerDown(
       return;
     }
   }
-  if (resizeFrame) {
-    const hit = frameCornerAt(
-      resizeFrame,
-      world,
-      10 / camera.zoom,
-      HANDLE_GAP / camera.zoom,
-    );
-    if (hit) {
-      dragRef.current = {
-        mode: "resize",
-        id: resizeMembers[0]!.id,
-        ids: resizeMembers.map((widget) => widget.id),
-        corner: hit,
-        origin: resizeFrame.box,
-        // A single turned object keeps the corner opposite the handle in its own axes
-        // (ADR-271, T18); a block still scales in board axes.
-        ...(resizeMembers.length === 1 && rotationOf(resizeMembers[0]!) !== 0
-          ? { turned: resizeMembers[0]! }
-          : {}),
-        // A single picture keeps its shape whatever the modifiers say (ADR-249).
-        aspectLocked:
-          resizeMembers.length === 1 && kindOf(resizeMembers[0]!.type).aspectLocked === true,
-        // Captured once: during the drag every move scales the original boxes, never
-        // the preview it just painted.
-        members: resizeMembers.map((widget) => ({
-          id: widget.id,
-          box: boxOf(widget),
-          scalable: scalesInBlock(widget),
-          min: minimumSizeOf(widget.type),
-        })),
-      };
-      capture(event);
-      return;
-    }
+  if (resizeFrame && control && control !== "rotate") {
+    dragRef.current = {
+      mode: "resize",
+      id: resizeMembers[0]!.id,
+      ids: resizeMembers.map((widget) => widget.id),
+      corner: control,
+      origin: resizeFrame.box,
+      // A single turned object keeps the corner opposite the handle in its own axes
+      // (ADR-271, T18); a block still scales in board axes.
+      ...(resizeMembers.length === 1 && rotationOf(resizeMembers[0]!) !== 0
+        ? { turned: resizeMembers[0]! }
+        : {}),
+      // A single picture keeps its shape whatever the modifiers say (ADR-249).
+      aspectLocked:
+        resizeMembers.length === 1 && kindOf(resizeMembers[0]!.type).aspectLocked === true,
+      // Captured once: during the drag every move scales the original boxes, never
+      // the preview it just painted.
+      members: resizeMembers.map((widget) => ({
+        id: widget.id,
+        box: boxOf(widget),
+        scalable: scalesInBlock(widget),
+        min: minimumSizeOf(widget.type),
+      })),
+    };
+    capture(event);
+    return;
   }
 
   setTableHover(null);
@@ -261,12 +280,30 @@ export function pointerDown(
       ratio: settings.connectors.stubRatio,
     });
     if (path) {
-      const reached = (point: { x: number; y: number }) => {
+      const away = (point: { x: number; y: number }) => {
         const screen = worldToScreenPoint(point);
-        return Math.hypot(screen.x - event.clientX, screen.y - event.clientY) <= 12;
+        return Math.hypot(screen.x - event.clientX, screen.y - event.clientY);
       };
+      const exact = hitTolerance("lineHandle", "mouse");
+      const labelReach = hitTolerance("label", grip);
+      // A label hides the handle it stands on, the bend in the middle of the line as a rule:
+      // beside the label a finger means the label it sees. A mouse keeps both.
+      const handles = connectorHandles(path, soleLine)
+        .filter((handle) => !labelReach || !connectorLabelAt(handle.point, 0, soleLine.id));
+      const labelAway = soleLine.content?.trim() ? away(labelPoint(path, soleLine.labelAt)) : Infinity;
+      // Under the pointer the order decides; in the wider zone of a finger, the distance.
+      let grabbed = handles.filter((handle) => away(handle.point) <= exact);
+      let grabsLabel = labelAway <= exact;
+      if (!grabsLabel && !grabbed.length) {
+        const [closest] = [...handles].sort((a, b) => away(a.point) - away(b.point));
+        const distance = closest ? away(closest.point) : Infinity;
+        // From the edge of the label, not from its middle: a long one is reached at its ends.
+        const labelled = connectorLabelAt(world, Math.min(labelReach, distance) / camera.zoom, soleLine.id);
+        if (labelled) grabsLabel = !objectKeeps();
+        else if (closest && reaches("lineHandle", distance)) grabbed = [closest];
+      }
 
-      if (soleLine.content?.trim() && reached(labelPoint(path, soleLine.labelAt))) {
+      if (grabsLabel) {
         dragRef.current = {
           mode: "connector",
           id: soleLine.id,
@@ -278,8 +315,7 @@ export function pointerDown(
         return;
       }
 
-      for (const handle of connectorHandles(path, soleLine)) {
-        if (!reached(handle.point)) continue;
+      for (const handle of grabbed) {
         if (handle.kind === "end") {
           const end = handle.index === 0 ? "start" : "end";
           const other = end === "start" ? soleLine.end : soleLine.start;
@@ -344,10 +380,15 @@ export function pointerDown(
     !portsAreEdgePlus(anchorSource)
   ) {
     let nearest: { side: ConnectorSide; distance: number } | null = null;
+    // Next to another object only the dot itself is the port, or the invisible ring around
+    // it would take the presses meant for that object (ADR-365 §4).
+    const under = bodyAt(env, world, selectedIds);
+    const neighbour = under && under.id !== anchorSource.id ? under : null;
+    const reach = portReach(under?.id, anchorSource.id, event.pointerType, finger === "tap");
     for (const anchor of anchorsOf(anchorSource, ANCHOR_GAP / camera.zoom)) {
       const screen = worldToScreenPoint({ x: anchor.x, y: anchor.y });
       const distance = Math.hypot(screen.x - event.clientX, screen.y - event.clientY);
-      if (distance <= 14 && (!nearest || distance < nearest.distance)) {
+      if (distance <= reach && (!nearest || distance < nearest.distance)) {
         nearest = { side: anchor.side, distance };
       }
     }
@@ -358,6 +399,7 @@ export function pointerDown(
         x: event.clientX,
         y: event.clientY,
         moved: false,
+        ...(neighbour ? { select: clickSelection(neighbour.id) } : {}),
       };
       dragRef.current = {
         mode: "connect",
@@ -492,16 +534,8 @@ export function pointerDown(
   }
 
   if (hit) {
-    const additive = event.shiftKey;
-    const hitIds = expandGroups(widgets, [hit.id]);
-    const selection = additive
-      ? hitIds.every((id) => selectedIds.includes(id))
-        ? selectedIds.filter((id) => !hitIds.includes(id))
-        : [...selectedIds, ...hitIds.filter((id) => !selectedIds.includes(id))]
-      : selectedIds.includes(hit.id)
-        ? selectedIds
-        : hitIds;
-    onSelect([...selection]);
+    const selection = clickSelection(hit.id);
+    onSelect(selection);
     beginWidgetDrag(selection, world);
     capture(event);
     return;

@@ -1,10 +1,9 @@
 import { Button } from "@remo/ui";
 import { moveColumn, moveSwimlane, setLineFormat } from "@remo/doc";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   layoutKanban,
   screenToWorld,
-  visibleWorldRect,
   type KanbanLayout,
   kanbanContains,
   kanbanTitleAt,
@@ -41,7 +40,7 @@ import { KanbanTitleEditor, measureText } from "./KanbanTitleEditor";
 import { KanbanColumnMenus, useColumnTitleMenu } from "./KanbanColumnMenus";
 import { useTableCellMenu } from "./TableCellMenu";
 import { CanvasTableLayer } from "./CanvasTableLayer";
-import { placedWidget, type ContinuePreview } from "./canvasGeometry";
+import { type ContinuePreview } from "./canvasGeometry";
 import { useGestures } from "./useGestures";
 import type { CreationTool } from "./gestureTypes";
 import { ShapeDraftOverlay } from "./ShapeDraftOverlay";
@@ -80,6 +79,8 @@ import { MultiSelectBar } from "./object-panel/MultiSelectBar";
 import { menuTargetAt, useMultiSelecting } from "./multiSelect";
 import { useCoarsePointer } from "./useCoarsePointer";
 import { useLongPress } from "./useLongPress";
+import { useCentredEditor } from "./useCentredEditor";
+import { hitTolerance, lastPointer } from "./hitTolerance";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
 import { useI18n } from "./i18n";
 import { useEditorFormatting } from "./useEditorFormatting";
@@ -489,7 +490,7 @@ export function BoardCanvas({
       isCardOfKanban,
       resolve: widgetById,
       connector: {
-        tolerance: 8 / camera.zoom,
+        tolerance: hitTolerance("line", lastPointer()) / camera.zoom,
         stubMax: settings.connectors.stubMax,
         stubRatio: settings.connectors.stubRatio,
       },
@@ -503,35 +504,7 @@ export function BoardCanvas({
     });
   }, [camera, deltaOf, editingId, layouts, palette, settings, widgetById, widgets]);
 
-  /**
-   * Keep the note being edited on screen.
-   *
-   * A chain grown with Tab walks off the right edge after a few notes, and the editor
-   * would open outside the viewport. Centring the camera on the note keeps the flow
-   * going without the person having to pan.
-   */
-  const centredFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!editingId) return;
-    // Once per editing session: panning while a note is open must not snap back.
-    if (centredFor.current === editingId) return;
-    const stored = widgets.find((w) => w.id === editingId);
-    if (!stored) return;
-    // A kanban card's box is its placement, not its stored x/y: a new card is stored at
-    // (0, 0), and reading that panned the camera to the middle of the room (ADR-113).
-    const widget = placedWidget(stored, layouts);
-    const visible = visibleWorldRect(camera, viewport);
-    const margin = 40 / camera.zoom;
-    const left = widget.x - widget.width / 2;
-    const top = widget.y - widget.height / 2;
-    const inside =
-      left >= visible.x + margin &&
-      top >= visible.y + margin &&
-      left + widget.width <= visible.x + visible.width - margin &&
-      top + widget.height <= visible.y + visible.height - margin;
-    centredFor.current = editingId;
-    if (!inside) setCamera({ ...camera, x: widget.x, y: widget.y });
-  }, [camera, editingId, layouts, setCamera, viewport, widgets]);
+  useCentredEditor({ editingId, widgets, layouts, camera, viewport, setCamera });
 
   useCameraGestures(wrapRef, overlayRef, camera);
   useLongPress(wrapRef);
@@ -625,7 +598,7 @@ export function BoardCanvas({
         settings={settings}
         readOnly={Boolean(readOnly)}
         editing={Boolean(editingId)}
-        busy={edgeBusy}
+        busy={edgeBusy || Boolean(creationTool)}
         presenting={presenting}
         onPreview={setContinuePreview}
         onCreate={onCreateConnected}

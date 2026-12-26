@@ -96,6 +96,10 @@ export function pointerUp(env: GestureEnv) {
     // stands in it, the click describes the relation instead of stacking a duplicate
     // on top of it. A pair that already has a line is left alone (ADR-137).
     if (press && !press.moved) {
+      if (press.select) {
+        onSelect(press.select);
+        return;
+      }
       const source = widgetById(drag.fromId);
       if (source) {
         const decision = anchorSlotDecision(source, direction, widgets, layouts, {

@@ -1,0 +1,216 @@
+/*
+ * 44 px targets for a finger around a selected object (ADR-365 §7).
+ *
+ * One file and one condition, imported last: a mouse keeps every size, and a new target is
+ * added here instead of as an exception in its own stylesheet. Where the picture has to
+ * stay small, the target grows around it with a transparent `::after`.
+ */
+@media (pointer: coarse) {
+  /* Both sides beside each other: the sheet is lower than its 28 px rows were. */
+  .sticker-sheet {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sticker-sheet > .rm-btn {
+    --control-h: var(--space-11);
+    max-width: none;
+    padding-inline: var(--space-2);
+  }
+
+  .sticker-sheet > .rm-btn .rm-btn-label {
+    white-space: normal;
+    text-align: start;
+  }
+
+  .sticker-sheet > :is(.sticker-sheet-back, .sticker-sheet-controls) {
+    grid-column: 1 / -1;
+  }
+
+  .sticky-bar :is(.rm-btn, .rm-iconbtn).rm-compact:not(.rm-popover *, .rm-menu *) {
+    --control-h: var(--space-11);
+    --bar-button-width: var(--space-11);
+    min-width: var(--space-11);
+  }
+
+  .sticky-bar .sb-auto {
+    height: var(--space-11);
+  }
+
+  /* A value needs its own width: "2 px" does not fit a square. */
+  .sticky-bar .sb-width.rm-btn.rm-compact:not(.rm-popover *, .rm-menu *) {
+    --bar-button-width: auto;
+  }
+
+  .context-menu-item,
+  .context-menu-icon-row .rm-iconbtn,
+  .context-menu-back,
+  .context-menu-stepper .rm-iconbtn {
+    --control-h: var(--space-11);
+    min-width: var(--space-11);
+    min-height: var(--space-11);
+  }
+
+  /* Taller rows do not cover more of a small phone: there the menu scrolls, as it can
+     anywhere, and leaves canvas to tap past it. */
+  .context-menu {
+    max-height: min(100dvh - var(--space-4), max(480px, 100dvh - 160px));
+  }
+
+  .context-menu:has(.context-menu-inline-palette) {
+    width: min(344px, calc(100vw - var(--space-4)));
+  }
+
+  .context-menu-swatch-grid,
+  .context-menu-inline-palette .context-menu-swatch-grid,
+  .prop-swatches {
+    gap: var(--space-3);
+  }
+
+  .context-menu-swatch,
+  .prop-swatch {
+    position: relative;
+  }
+
+  .context-menu-swatch::after,
+  .prop-swatch::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--space-3) / -2 - 1px);
+  }
+
+  /* The whole panel, not a list of its parts: a new field here is a finger's size at once. */
+  .inspector :is(.rm-btn, .rm-iconbtn):not(.prop-swatch) {
+    --control-h: var(--space-11);
+  }
+
+  /* Only the ones with a sign or a letter: a word would be cut down to 44 px. */
+  .inspector :is(.rm-iconbtn, .properties-group .rm-btn):not(.prop-swatch) {
+    min-width: var(--space-11);
+  }
+
+  /* The field is the target, and its frame takes a line above and below it. */
+  .inspector .rm-input {
+    --control-h: calc(var(--space-11) + 2 * var(--panel-border-width));
+  }
+
+  .inspector :is(.rm-check, .rm-switch) {
+    align-items: center;
+    min-height: var(--space-11);
+  }
+
+  .inspector :is(.rm-disclosure > summary, .rm-segment, .section-axis-row, .section-fill-row) {
+    min-height: var(--space-11);
+  }
+
+  .inspector :is(.rm-number-step, .help-link.icon-link) {
+    width: var(--space-11);
+    height: var(--space-11);
+  }
+
+  /* As many 44 px steps as fit, so the swatches of a table never run out of a phone. */
+  .inspector .cw-grid {
+    grid-template-columns: repeat(auto-fill, var(--space-8));
+    gap: var(--space-3);
+  }
+
+  .inspector :is(.cw-body, .cw-extras) {
+    gap: var(--space-3);
+  }
+
+  .inspector .cw-swatch {
+    position: relative;
+    width: var(--space-8);
+    height: var(--space-8);
+  }
+
+  .inspector .cw-swatch::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--space-3) / -2);
+  }
+
+  /* A number with its two steps needs a line of its own where the panel is narrow. */
+  .inspector .deck-slide-size-row {
+    flex-wrap: wrap;
+  }
+
+  .inspector .deck-slide-size-row > * {
+    flex-basis: 240px;
+  }
+
+  .inspector .selection-row {
+    flex-wrap: wrap;
+  }
+
+  .canvas-hud .rm-zoom :is(.rm-iconbtn, .rm-zoom-value) {
+    --control-h: var(--space-11);
+    height: var(--space-11);
+  }
+
+  .canvas-hud .rm-zoom {
+    padding-block: 0;
+  }
+}
+
+/* The strip keeps its height: the room comes out of its padding. A phone has its own
+   strip, which wraps to a second row (`object-bars.css`). */
+@media (pointer: coarse) and (min-width: 641px) {
+  .sticky-bar:is(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar) {
+    width: auto;
+    max-width: calc(100vw - var(--space-4));
+    padding-block: 2px;
+  }
+
+  /* They are also wider than the width they were placed by, and beside the right edge the
+     end of the bar with its "⋯" would leave the screen. Widths as painted here. */
+  .sticky-bar {
+    --finger-bar-width: 0px;
+    left: min(var(--object-anchor-left), 100% - var(--finger-bar-width) - var(--space-2));
+  }
+
+  .sticky-bar:is(.shape-selection-bar, .connector-bar) {
+    --finger-bar-width: 337px;
+  }
+
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar, .sticker-sheet-controls) {
+    --finger-bar-width: 401px;
+  }
+}
+
+/* The plate that stands over the zoom panel here keeps its distance from it. */
+@media (pointer: coarse) and (max-width: 900px) {
+  .canvas-hint {
+    bottom: calc(var(--space-4) + var(--space-12) + var(--space-2));
+  }
+}
+
+/* These two are placed by the height they have with a mouse (`floatingTargets.ts`): a
+   taller one would cover the object it stands over. */
+@media (pointer: coarse) {
+  .image-selection-bar,
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .sticker-sheet-controls) {
+    padding-block: 0;
+  }
+}
+
+/* The bar of a selected text floats by its object. With 44 px buttons it is wider than a
+   phone, and in two rows it covers a short text: it takes the strip every other kind of
+   object has there (`object-bars.css`). The controls inside the sticker sheet are not a bar
+   of their own. */
+@media (pointer: coarse) and (max-width: 640px) {
+  .sticky-bar:not(.note-selection-bar, .shape-selection-bar, .connector-bar, .text-selection-bar, .arrange-bar, .image-selection-bar, .sticker-sheet-controls) {
+    left: calc(var(--toolbar-width) + 6px);
+    top: 14px;
+    max-width: min(264px, calc(100% - var(--toolbar-width) - var(--space-4)));
+    padding: calc(var(--space-5) / 4);
+    flex-wrap: wrap;
+  }
+}
+
+/* A phone has no width left beside the search row; the height alone still helps. */
+@media (pointer: coarse) and (max-width: 640px) {
+  .canvas-hud .rm-zoom .rm-iconbtn {
+    width: var(--control-compact);
+  }
+}

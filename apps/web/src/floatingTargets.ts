@@ -41,6 +41,7 @@ import type { ImageBarTarget } from "./object-panel/ImagePanel";
 import type { MoreBarTarget } from "./object-panel/MoreBar";
 import { BAR_GAP, BAR_ROOM, COMPACT_BAR_ROOM, HANDLE_GAP, barTop } from "./canvasGeometry";
 import { frameCorners, rotationFrame, rotationHandle, ROTATE_HIT_RADIUS } from "./rotationGeometry";
+import { hitTolerance } from "./hitTolerance";
 import { DEFAULT_FILL } from "./objectDefaults";
 import { areaAt, circleOverlapsArea, type ScreenArea } from "./selection-ui/placement";
 
@@ -150,8 +151,8 @@ export function edgeContinueTargets(widget: Widget, frame: Frame): EdgeContinueT
 /** Painted bar heights from object-bars.css: the note and shape bars, and the text bar. */
 const OBJECT_BAR_HEIGHT = 51;
 const TEXT_BAR_HEIGHT = 40;
-/** Hit radii of the handles, as the gestures test them (`rotationHandleAt`, `frameCornerAt`). */
-const CORNER_HIT = 10;
+/** Hit radii of the handles, as the gestures test them (`frameControlAt`). */
+const CORNER_HIT = hitTolerance("corner", "mouse");
 
 function squareAround(point: { x: number; y: number }, half: number): ScreenArea {
   return areaAt(point.x - half, point.y - half, half * 2, half * 2);

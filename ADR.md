@@ -13559,6 +13559,77 @@ checked against. Tests: `multiSelect.test.ts`, `boardMenu.test.ts`, `floatingTar
 `liveSelection.test.ts`. The test WebKit
 gets touches made by a script; a real iPad and iPhone are checked by hand.
 
+## ADR-365: A finger and a pen miss by more than a mouse, and the object keeps its middle (amends ADR-137, ADR-195, ADR-323, ADR-364 §9)
+
+**Status:** proposed (2026-12-25), accepted when the package is merged. UX audit package PKG-04: UX-020, 132, 133, 134, 141, 142, 145, 150, 151.
+
+**Context.** Every target on the canvas had one distance in pixels, chosen for a mouse: 8 px for
+a line, 10–14 px for handles and connector points, a 4 px half-strip for a table boundary. A
+finger misses by more. The 44 px «+» had the opposite fault: its invisible ring, and the
+invisible zone of a connector point, took presses meant for the object next to them. On touch
+the browser reports `pointerleave` after every tap, before its click, and the «+» read that as
+the end of the visit. Its card could be placed over the «+» itself, so one tap could both
+open and confirm it.
+
+**Decision.**
+1. **One table, by the pointer of the event.** `hitTolerance(zone, pointerType)` holds every
+   distance. The type comes from the event, not from a media query: one tablet has a finger, a
+   pen and a mouse at the same time. The mouse column is what it was. A double click and a menu
+   request do not always name their pointer; they use the one of the latest press.
+   This amends ADR-364 §9: a finger and a pen now reach a connector point from further away.
+
+   | Target, screen px | mouse | pen | finger |
+   |---|---|---|---|
+   | line | 8 | 12 | 22 |
+   | line label, from the edge of its chip | 0 | 12 | 22 |
+   | end, middle and label handle of a selected line | 12 | 16 | 22 |
+   | corner | 10 | 14 | 22 |
+   | rotation handle | 12 | 16 | 22 |
+   | connector point | 14 | 16 | 22 |
+   | table boundary, half-width | 4 | 8 | 22 |
+
+2. **The wider part gives way, the exact part does not.** Within the mouse's distance a handle
+   of the selection wins, as before. The part that only a finger or a pen has stops at the inner
+   half of any object under 88 px on the screen: a 24–48 px note can be moved and its neighbour
+   taken. The closest of a corner, the rotation handle and the handles of a line wins. A handle
+   can only be pulled, so a tap never uses the wider zone, and a tap on a corner or a rotation
+   handle that lies over another object chooses that object. A label hides the handle it stands
+   on, as a rule the bend in the middle of the line: beside the label a finger and a pen take
+   the label, and to bend the line there one moves the label away first, as with a mouse.
+3. **A line does not take a touch from an object.** Beyond 8 px it answers only over bare canvas
+   or inside a section of 88 px and more.
+4. **Next to another object only the visible mark is a connector control.** There a connector
+   point answers within its painted 6.5 px and only to a drag; a click chooses the object. The
+   ring of a «+» outside its 24 px disc passes a mouse or a pen press to the canvas, and so does
+   Shift with a click on the disc. For a finger the ring gives way to the middle of a small
+   object only. The section an object stands in is its ground, not a neighbour. An armed creation
+   tool hides the four «+». The object itself is its own, whatever its size: a connector point
+   stands 9 px outside it, and a finger or a pen that lands on the object moves it.
+5. **The «+» on touch: the first tap asks, the second acts, a drag draws a line.** Nothing is
+   read from `pointerleave` of a finger. A tap elsewhere puts the «+» down. The card stands
+   beside the 44 px button and never over it, on the side where it covers the panels least. A
+   press must begin on the card to confirm it. With a mouse the card opens after 200 ms and
+   closes 200 ms after the pointer leaves, so it does not appear on the way to something else.
+6. **A table boundary keeps its 8 px strip.** A finger or a pen that lands beside it and moves
+   across it takes the boundary; a tap in the same place is still for the header. The zone ends
+   at a quarter of the header, so its middle half stays its own. Outside the table only a
+   selected one answers. The merge bar lies above the strips.
+7. **44 px controls on a coarse pointer** live in one stylesheet, `touch-targets.css`: the
+   sticker sheet, the object menu, the object bars, the whole Properties panel for every kind of
+   object and the zoom buttons. The sheet puts both sides in one row and is no higher than it was. A swatch keeps
+   its 32 px picture and gets a 44 px target. On a phone the zoom buttons grow in height only.
+   There the bar of a selected text takes the strip at the top that other objects have, and the
+   object menu stays within 480 px on a low screen and scrolls, so canvas is left to tap past it.
+   A bar keeps the height it is placed by, and beside the right edge it moves in by its own width.
+
+**Consequences.** `handOver` passes a press, with the rest of its gesture, to the element it was
+meant for; the browser has already chosen the topmost one. Object lookups run on a press and
+when the pointer moves over a «+» or a connector point, not on every movement over the board.
+The object menu has taller rows and scrolls sooner. Tests: `hitTolerance.test.ts`,
+`e2e/touch-targets.spec.ts`, `e2e/touch-table.spec.ts`, `e2e/touch-controls.spec.ts`,
+`e2e/continue-neighbours.spec.ts`. The test WebKit gets touches made by a script, so Safari on
+iPad and iPhone is checked by hand.
+
 ## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)
 
 **Status:** proposed (2026-12-24), accepted when the change is merged. UX audit: UX-071, UX-077,

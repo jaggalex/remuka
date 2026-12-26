@@ -1,4 +1,14 @@
-import type { Page } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
+
+/** A test that also fails on an error of the page: a gesture can end right and still throw. */
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
+    await use(page);
+    expect(errors, "errors of the page").toEqual([]);
+  },
+});
 
 export interface Point {
   x: number;
@@ -143,6 +153,9 @@ export async function touch(page: Page, fingers: Finger[], lead?: Point): Promis
     await send("touchMove", moving.map((finger) => along(finger, step)));
     await page.waitForTimeout(8);
   }
+  // A finger that lifts on the move is a fling, and Chromium drops a tap that follows it at
+  // once, on an empty page too. So the finger comes to rest first.
+  await page.waitForTimeout(80);
   await send("touchEnd", []);
   await cdp.detach();
 }
@@ -152,6 +165,23 @@ export const pinch = (centre: Point, from: number, to: number): Finger[] => [
   { from: { x: centre.x - from / 2, y: centre.y }, to: { x: centre.x - to / 2, y: centre.y } },
   { from: { x: centre.x + from / 2, y: centre.y }, to: { x: centre.x + to / 2, y: centre.y } },
 ];
+
+/** This zoom, with the object left where it is on the screen. */
+export async function zoomTo(page: Page, id: string, zoom: number) {
+  const at = await screenOf(page, id);
+  const { camera } = await board(page);
+  await page.evaluate(({ at, ratio }) => {
+    const canvas = document.elementFromPoint(at.x, at.y)!;
+    // The wheel takes at most a quarter at a time.
+    const steps = Math.ceil(Math.abs(Math.log(ratio)) / 0.2);
+    for (let step = 0; step < steps; step += 1) {
+      canvas.dispatchEvent(new WheelEvent("wheel", {
+        ctrlKey: true, deltaY: -Math.log(ratio) / steps / 0.005, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true,
+      }));
+    }
+  }, { at, ratio: zoom / camera.zoom });
+  await expect.poll(async () => (await board(page)).camera.zoom).toBeCloseTo(zoom, 2);
+}
 
 /**
  * One finger that lands, stays for `ms` and lifts where it was. In WebKit the events are made

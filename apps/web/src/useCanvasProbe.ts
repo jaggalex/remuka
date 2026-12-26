@@ -156,6 +156,7 @@ export function useCanvasProbe({
         shapeKind: w.shapeKind ?? null,
         arrow: w.arrow ?? null,
         routing: w.routing ?? null,
+        labelAt: w.labelAt ?? null,
         start: w.start?.item ?? null,
         end: w.end?.item ?? null,
         text: textOf(w.id),

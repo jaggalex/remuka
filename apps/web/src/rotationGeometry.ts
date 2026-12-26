@@ -1,5 +1,7 @@
 import { boxOf } from "@remo/canvas";
+import { hitTolerance } from "./hitTolerance";
 import {
+  HANDLE_GAP,
   cornerPoints,
   resizedBox,
   type ResizeCorner,
@@ -26,7 +28,7 @@ import {
  * machine read this one frame, so the handle is drawn where it can be grabbed.
  */
 export const ROTATE_RADIUS = 5;
-export const ROTATE_HIT_RADIUS = 12;
+export const ROTATE_HIT_RADIUS = hitTolerance("rotate", "mouse");
 /** Offset from the corner along each local axis, in screen pixels (T322-2, A′). */
 const ROTATE_CORNER_OFFSET = 26;
 
@@ -109,26 +111,6 @@ export function frameCorners(
   }));
 }
 
-/** Corner under a world point, in the frame's axes. */
-export function frameCornerAt(
-  frame: RotationFrame,
-  world: Vec2,
-  tolerance: number,
-  gap = 0,
-): ResizeCorner | null {
-  const local = frameLocal(frame, world);
-  let best: ResizeCorner | null = null;
-  let bestDistance = Infinity;
-  for (const entry of cornerPoints(frame.box, gap)) {
-    const distance = Math.hypot(entry.x - local.x, entry.y - local.y);
-    if (distance <= tolerance && distance < bestDistance) {
-      best = entry.corner;
-      bestDistance = distance;
-    }
-  }
-  return best;
-}
-
 export interface RotationHandle {
   /** The circle's centre. */
   point: Vec2;
@@ -154,6 +136,21 @@ export function rotationHandleAt(
 ): boolean {
   const { point } = rotationHandle(frame, zoom);
   return Math.hypot(point.x - world.x, point.y - world.y) * zoom <= tolerance;
+}
+
+/** The corner or the rotation circle closest to a world point, and how far it is on the screen. */
+export function frameControlAt(
+  frame: RotationFrame,
+  world: Vec2,
+  zoom: number,
+  turns: boolean,
+): { control: ResizeCorner | "rotate"; zone: "corner" | "rotate"; distance: number } {
+  const away = (point: Vec2) => Math.hypot(point.x - world.x, point.y - world.y) * zoom;
+  const controls = frameCorners(frame, HANDLE_GAP / zoom).map((entry) => ({
+    control: entry.corner as ResizeCorner | "rotate", zone: "corner" as "corner" | "rotate", distance: away(entry),
+  }));
+  if (turns) controls.push({ control: "rotate", zone: "rotate", distance: away(rotationHandle(frame, zoom).point) });
+  return controls.reduce((best, entry) => (entry.distance < best.distance ? entry : best));
 }
 
 /**

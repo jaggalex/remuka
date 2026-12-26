@@ -3,6 +3,7 @@ import type { ResizeCorner } from "./canvasGeometry";
 import { onConnectRequest } from "./connectModeStore";
 import type { ConnectDraft, GestureDeps } from "./gestureTypes";
 import type { TableCellSelection } from "./tableCellSelection";
+import { PORT_DOT, bodyAt } from "./hitTolerance";
 import { connectorPath, isVisible, labelPoint, paintOrder, unionBox, visibleWorldRect } from "@remo/canvas";
 import type { AlignmentGuide, ConnectorHandle, ConnectorPath, SnapTarget } from "@remo/canvas";
 import type { WidgetPosition } from "@remo/doc";
@@ -191,6 +192,8 @@ export function useGestureEnv(deps: GestureDeps) {
     x: number;
     y: number;
     moved: boolean;
+    /** The selection a click makes instead: the dot lies on another object (ADR-365 §4). */
+    select?: string[];
   } | null>(null);
   /** Live marquee rectangle: state paints it, the ref commits the selection. */
   const marqueeRef = useRef<Rect | null>(null);
@@ -376,14 +379,16 @@ export function useGestureEnv(deps: GestureDeps) {
    * The chip is its own grab target: it can sit away from the line on purpose, so
    * "click the text to move the text" has to work without selecting the line first
    * (ADR-043). Measured with the same font the painter uses, because a hit area that
-   * does not match the chip is a hit area you have to guess at.
+   * does not match the chip is a hit area you have to guess at. `reach` is how far from
+   * the chip's centre a finger may land at least, in world units (ADR-365).
    */
   const connectorLabelAt = useCallback(
-    (world: { x: number; y: number }): string | null => {
+    /** `reach` is added to the painted chip on every side; `only` asks about one line. */
+    (world: { x: number; y: number }, reach = 0, only?: string): string | null => {
       const ctx = boardRef.current?.getContext("2d");
       if (!ctx) return null;
       for (const widget of [...paintOrder(widgets)].reverse()) {
-        if (widget.type !== "connector") continue;
+        if (widget.type !== "connector" || (only && widget.id !== only)) continue;
         const label = widget.content?.trim();
         if (!label) continue;
         const live = widgetById(widget.id) ?? widget;
@@ -399,8 +404,8 @@ export function useGestureEnv(deps: GestureDeps) {
         const width = ctx.measureText(label).width + size * 0.92;
         const height = size * 1.6;
         if (
-          Math.abs(world.x - at.x) <= width / 2 &&
-          Math.abs(world.y - at.y) <= height / 2
+          Math.abs(world.x - at.x) <= width / 2 + reach &&
+          Math.abs(world.y - at.y) <= height / 2 + reach
         ) {
           return widget.id;
         }
@@ -469,13 +474,18 @@ export function useGestureEnv(deps: GestureDeps) {
       const reach = 13 / camera.zoom;
       const gap = ANCHOR_GAP / camera.zoom;
       for (const anchor of anchorsOf(widget, gap)) {
-        if (Math.hypot(anchor.x - world.x, anchor.y - world.y) <= reach) {
-          return { id: widget.id, side: anchor.side };
+        const distance = Math.hypot(anchor.x - world.x, anchor.y - world.y);
+        if (distance > reach) continue;
+        // The port lights up only where a press would take it (ADR-365 §4).
+        if (distance * camera.zoom > PORT_DOT) {
+          const under = bodyAt({ widgets, layouts, isCardOfKanban, widgetById }, world, selectedIds);
+          if (under && under.id !== widget.id) continue;
         }
+        return { id: widget.id, side: anchor.side };
       }
       return null;
     },
-    [camera.zoom, selectedIds, widgetById],
+    [camera.zoom, isCardOfKanban, layouts, selectedIds, widgetById, widgets],
   );
 
 

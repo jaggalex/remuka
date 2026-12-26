@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Widget } from "@remo/model";
 import {
   angleAt,
-  frameCornerAt,
+  frameControlAt,
   frameCorners,
   framePoint,
   resizedTurnedBox,
@@ -38,9 +38,9 @@ describe("the selection frame of a turned object (T18)", () => {
     const gap = 7;
     const seLocal = { x: 80 + gap, y: 50 + gap };
     const seWorld = framePoint(frame, seLocal);
-    expect(frameCornerAt(frame, seWorld, 10, gap)).toBe("se");
+    expect(frameControlAt(frame, seWorld, 1, true)).toMatchObject({ control: "se", distance: expect.closeTo(0, 6) });
     // The axis-aligned corner of the un-turned box is not the handle any more.
-    expect(frameCornerAt(frame, { x: 300 + 80 + gap, y: 200 + 50 + gap }, 10, gap)).toBeNull();
+    expect(frameControlAt(frame, { x: 300 + 80 + gap, y: 200 + 50 + gap }, 1, false).distance).toBeGreaterThan(10);
   });
 
   it("uses the described box for a block", () => {
