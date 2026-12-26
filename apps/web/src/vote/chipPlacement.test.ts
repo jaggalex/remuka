@@ -15,6 +15,7 @@ import {
   type Box,
   type PlacedChip,
 } from "./chipPlacement";
+import { reachOf } from "./voteReach";
 
 /**
  * The counter's position is a rule, not a number that looked right once
@@ -135,6 +136,28 @@ describe("chip forms (ADR-235, ADR-366)", () => {
     expect(24 + Math.min(20, tall.above)).toBeGreaterThanOrEqual(43);
   });
 
+  it.each([["a mouse", mouse], ["a finger", finger]] as const)(
+    "can be voted for from 24 px on, by the number where the \"+\" has no room, with %s", (_name, shapes) => {
+      for (let side = 20; side <= 64; side += 0.5) {
+        const object = objectAt(300, 300, side, side);
+        const chip = place(object, { shapes })!;
+        expect(chip.form === "bare", `${side} px`).toBe(side < 24);
+        if (chip.form === "bare") continue;
+        const box = boxOf(chip, shapes);
+        expect(Math.min(box.width, box.height), `${side} px`).toBeGreaterThanOrEqual(24);
+        expect(inside(box, object), `${side} px`).toBe(true);
+      }
+    });
+
+  it("says how a vote is given: by the +, by the number, or only from closer", () => {
+    const at = (...sides: number[]) => sides.flatMap((side) => place(objectAt(300, 300, side, side)) ?? []);
+    expect(reachOf(at(22, 30, 59), true)).toBe("plus");
+    expect(reachOf(at(22, 30), true)).toBe("number");
+    expect(reachOf(at(22), true)).toBe("far");
+    expect(reachOf(at(12), true), "too small even for the number").toBe("far");
+    expect(reachOf([], false), "nothing of the session on the screen").toBe("plus");
+  });
+
   it("has the same form with and without my vote, and makes room for a long number", () => {
     const wide = chipShapes({ votes: 1234, running: true, touch: false, caption: "· yours" });
     expect(wide[0]!.width).toBeGreaterThan(mouse[0]!.width);
@@ -202,6 +225,19 @@ describe("a pile of notes (ADR-366 §5)", () => {
       }
     });
   }
+
+  it("from further away the number is the button of a note whose + has no room", () => {
+    for (const shapes of [mouse, finger]) {
+      for (const [zoom, step] of [[0.3, 40], [0.35, 40], [0.4, 24], [0.45, 24]] as const) {
+        const chips = pile(zoom, step, shapes);
+        chips.forEach(({ object, place: at, chip }, index) => {
+          expect(at && at.form !== "bare", `${zoom}, step ${step}`).toBe(true);
+          expect(inside(chip!, object), `${zoom}, step ${step}`).toBe(true);
+          for (const other of chips.slice(index + 1)) expect(intersects(chip!, other.chip!), `${zoom}, step ${step}`).toBe(false);
+        });
+      }
+    }
+  });
 
   it("a counter stands on the free strip of its own note as soon as the strip holds it", () => {
     for (const zoom of [0.6, 0.8, 1, 1.4]) {

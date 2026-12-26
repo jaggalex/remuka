@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { enableLink, openBoard, register, seedNote, seedObject } from "./helpers";
 import { surfaceViolations } from "./invariants";
-import { board, screenOf, test, touch } from "./touch-helpers";
+import { board, screenOf, test, touch, zoomTo } from "./touch-helpers";
 
 /**
  * The layers along the edges of a small or a touch screen (ADR-366): the rail, the zoom
@@ -503,6 +503,102 @@ test("a finger votes on a small object through the whole counter (UX-129)", asyn
   const box = (await chip.boundingBox())!;
   await page.touchscreen.tap(box.x + 6, box.y - 6);
   await expect(chip).toHaveClass(/mine/);
+});
+
+/** A room of `columns`×`rows` notes under a vote, seen whole: the button «Fit» was pressed. */
+async function overview(page: Page, columns: number, rows: number) {
+  await page.setViewportSize(PHONES[1]!);
+  const account = await register(page, "overview", { title: TITLE });
+  await openBoard(page, account.slug, { lang: "ru", template: "empty" });
+  const ids = await page.evaluate(([columns, rows]) => {
+    const { seedNote } = (window as unknown as { __remo: { seedNote: (input: object) => void } }).__remo;
+    return Array.from({ length: columns! * rows! }, (_, at) => {
+      const id = `note-${at + 1}`;
+      seedNote({ id, x: (at % columns!) * 200, y: Math.floor(at / columns!) * 200, width: 160, height: 160, text: `Идея ${at + 1}.` });
+      return id;
+    });
+  }, [columns, rows]);
+  await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved");
+  await expect.poll(async () => (await board(page)).widgets.length).toBe(ids.length);
+  await vote(page, account.boardId, ids);
+  await page.locator(".canvas-hud").getByRole("button", { name: "Вписать", exact: true }).tap();
+  await settled(page);
+  return ids;
+}
+
+const numberOf = (page: Page, note: number) =>
+  page.locator(".vote-chip").filter({ has: page.locator(`.vote-chip-button[aria-label*="Идея ${note}."]`) });
+
+for (const [columns, rows] of [[5, 6], [8, 6]] as const) {
+  test(`a room of ${columns}×${rows} notes seen whole on a phone takes votes (ADR-366 §5)`, async ({ page }) => {
+    const ids = await overview(page, columns, rows);
+    const targets = await page.locator(".vote-chip-button").evaluateAll((buttons) => buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      const drawn = button.parentElement!.querySelector(".vote-chip-count")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { small: Math.min(box.width, box.height) < 23.99, covered: !button.contains(hit), drawn: Math.max(drawn.width, drawn.height) };
+    }));
+    // The number under the zoom panel or the rail has no place to go.
+    expect(targets.length).toBeGreaterThanOrEqual(ids.length - 2);
+    expect(targets.filter((target) => target.small || target.covered || target.drawn > 20.5)).toEqual([]);
+    expect((await lostCounters(page, ids)).bad).toEqual([]);
+
+    const middle = async (note: number) => {
+      const box = (await numberOf(page, note).getByRole("button").boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const chip = numberOf(page, columns + 2);
+    const button = chip.getByRole("button");
+    const at = await middle(columns + 2);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(chip).toHaveClass(/mine/);
+    await expect(chip.locator(".vote-chip-count")).toHaveText("1");
+    await expect(button).toHaveAccessibleName(/^Вернуть голос/);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(chip).not.toHaveClass(/mine/);
+    await expect(chip.locator(".vote-chip-count")).toHaveText("0");
+    await expect(button).toHaveAccessibleName(/^Отдать голос/);
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(chip).toHaveClass(/mine/);
+    await page.keyboard.press("Space");
+    await expect(chip).not.toHaveClass(/mine/);
+
+    // A drag and a pinch that start on a number belong to the canvas.
+    const votes: string[] = [];
+    page.on("request", (request) => { if (/\/votes/.test(request.url())) votes.push(request.method()); });
+    const before = await board(page);
+    const dragged = (state: typeof before) => state.widgets.find((note) => note.id === ids[columns + 1])!.y;
+    await touch(page, [{ from: at, to: { x: at.x + 7, y: at.y + 80 } }]);
+    await expect.poll(async () => dragged(await board(page)), "the note under the number is carried").toBeGreaterThan(dragged(before) + 100);
+    const next = await middle(1);
+    await touch(page, [{ from: next, to: { x: next.x + 7, y: next.y } }, { from: { x: next.x + 60, y: next.y }, to: { x: next.x + 120, y: next.y } }]);
+    await expect.poll(async () => (await board(page)).camera.zoom).toBeGreaterThan(before.camera.zoom * 1.2);
+    await settled(page);
+    await expect(page.locator(".vote-chip.mine")).toHaveCount(0);
+    expect(votes).toEqual([]);
+  });
+}
+
+test("a room too large to vote for from afar says to come closer (ADR-366 §5)", async ({ page }) => {
+  const ids = await overview(page, 12, 8);
+  const line = page.locator(".vote-board-bar");
+  await expect(page.locator(".vote-chip-button")).toHaveCount(0);
+  await expect(line).toContainText("Приблизьте, чтобы голосовать");
+  await expect(line).toBeInViewport({ ratio: 1 });
+  expect(await collisions(page)).toEqual([]);
+  await line.tap();
+  const budget = page.locator(".facilitation-panel .rm-banner").first();
+  await expect(budget).toContainText("Приблизьте, чтобы голосовать");
+  await page.locator(".facilitation-panel").getByRole("button", { name: "Закрыть" }).tap();
+  await zoomTo(page, ids[40]!, 0.2);
+  await expect(line).toContainText("Голосование идёт");
+  await line.tap();
+  await expect(budget).toContainText("Нажмите на число на объекте");
+  await page.locator(".facilitation-panel").getByRole("button", { name: "Закрыть" }).tap();
+  await zoomTo(page, ids[40]!, 0.6);
+  await line.tap();
+  await expect(budget).toContainText("Нажмите «+» на объекте");
 });
 
 for (const screen of [PHONES[0]!, PHONES[2]!]) {

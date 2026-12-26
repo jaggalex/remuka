@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { openBoard, register, seedNote } from "./helpers";
 import { surfaceViolations } from "./invariants";
-import { board, screenOf, test } from "./touch-helpers";
+import { board, screenOf, test, zoomTo } from "./touch-helpers";
 
 /**
  * The same layers under a mouse (ADR-366): a window of 800 px takes the narrow layout, a wide
@@ -149,3 +149,39 @@ for (const touch of [false, true]) {
     });
   });
 }
+
+test("a mouse votes by the number of a note too small for the + (ADR-366 §5)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const account = await register(page, "small-note");
+  const ids: string[] = [];
+  for (const at of [1, 2]) ids.push(await seedNote(page, account.boardId, { x: at * 200, y: 0 }, { width: 160, height: 160 }, `Идея ${at}`));
+  await openBoard(page, account.slug, { lang: "ru", template: "empty" });
+  await expect.poll(async () => (await board(page)).widgets.length).toBe(2);
+  const made = await page.request.post(`/api/boards/${account.boardId}/vote-sessions`, {
+    data: { objectIds: ids, votesPerSubject: 1, minutes: 10, anonymous: true },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  await expect(page.locator(".vote-chip")).toHaveCount(2);
+  await zoomTo(page, ids[0]!, 0.2);
+  const [first, second] = [1, 2].map((at) => page.locator(`.vote-chip-button[aria-label*="Идея ${at}"]`));
+  await first!.click();
+  await expect(page.locator(".vote-chip.mine")).toHaveCount(1);
+  // The only vote is given: the other number says why it does not take one.
+  await expect(second!).toHaveAttribute("aria-disabled", "true");
+  await expect(second!).toHaveAttribute("title", "Свободных голосов не осталось");
+  await second!.click({ force: true });
+  await expect(page.locator(".vote-chip.mine")).toHaveCount(1);
+  await first!.click();
+  await expect(page.locator(".vote-chip.mine")).toHaveCount(0);
+
+  // A drag from the number moves the note under it, as from anywhere else on the note.
+  const from = await board(page);
+  const box = (await first!.boundingBox())!;
+  await page.mouse.move(box.x + 12, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 22, box.y + 14, { steps: 4 });
+  await page.mouse.move(box.x + 72, box.y + 62, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await board(page)).widgets.find((note) => note.id === ids[0])!.x).toBeGreaterThan(from.widgets.find((note) => note.id === ids[0])!.x + 150);
+  await expect(page.locator(".vote-chip.mine")).toHaveCount(0);
+});

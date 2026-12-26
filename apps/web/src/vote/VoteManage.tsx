@@ -5,7 +5,15 @@ import type { VoteSession } from "./voteTypes";
 import { useI18n } from "../i18n";
 import { boardObjectBounds } from "../boardObjectBounds";
 import { objectLabel } from "./voteLabels";
+import { useVoteReach, type VoteReach } from "./voteReach";
 import { barWidth, maxVotes, totalVotes, voteRows } from "./voteModel";
+
+/** Words for the way a vote is given at the zoom of the board (ADR-366 §5). */
+const BUDGET = {
+  plus: "facilitation.vote.myBudget",
+  number: "facilitation.vote.budgetNumber",
+  far: "facilitation.vote.budgetFar",
+} as const satisfies Record<VoteReach, string>;
 
 /**
  * Running a session (ТЗ §4.3, ADR-117).
@@ -43,6 +51,7 @@ export function VoteManage({
   onRevealSession: (ids: readonly string[]) => void;
 }) {
   const { t, count, typeName } = useI18n();
+  const reach = useVoteReach();
   const [confirmEnd, setConfirmEnd] = useState(false);
   const byId = useMemo(() => new Map(widgets.map(widget => [widget.id, widget])), [widgets]);
   const revealable = useMemo(() => {
@@ -100,7 +109,7 @@ export function VoteManage({
       </div>
 
       <Banner tone="info" icon="vote">
-        {t("facilitation.vote.myBudget", { left: session.remaining, total: session.votesPerSubject })}
+        {t(BUDGET[reach], { left: session.remaining, total: session.votesPerSubject })}
       </Banner>
       <Button className="vote-reveal-session" variant="secondary" disabled={revealable.size === 0}
         onClick={() => onRevealSession(session.objectIds)}>

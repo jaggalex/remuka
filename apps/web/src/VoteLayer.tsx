@@ -1,27 +1,28 @@
 import { useMemo } from "react";
 import type { Camera, KanbanLayout } from "@remo/canvas";
 import type { Widget } from "@remo/model";
-import { Button, Icon } from "@remo/ui";
 import type { VoteSession } from "./api";
 import { placementOfCard } from "./canvasGeometry";
 import { useI18n } from "./i18n";
-import { deletedUserName } from "./deletedUser";
 import { useNow } from "./useNow";
 import {
   CHIP_VIEWPORT_MARGIN,
   chipShapes,
   connectorLabelBoxes,
+  intersects,
   pinBox,
   placeChips,
   screenBox,
   votedObjects,
 } from "./vote/chipPlacement";
 import { useCommentPins } from "./commentPins";
-import { useCanvasEdges, useEdge } from "./edges/canvasEdges";
+import { useCanvasEdges } from "./edges/canvasEdges";
 import { useCoarsePointer } from "./useCoarsePointer";
+import { VoteBar } from "./vote/VoteBar";
 import { VoteChip } from "./vote/VoteChip";
 import { objectLabel } from "./vote/voteLabels";
 import { sameDeadline } from "./vote/voteModel";
+import { reachOf } from "./vote/voteReach";
 
 /**
  * Voting on the board itself (ADR-117).
@@ -129,7 +130,6 @@ export function VoteLayer({
   const touch = useCoarsePointer();
   const pins = useCommentPins();
   const { covers } = useCanvasEdges();
-  const edge = useEdge("plate");
 
   if (!session || !visible) return null;
 
@@ -164,55 +164,21 @@ export function VoteLayer({
     labels: labelWorld.map(onScreen),
     shapesOf: (id) => chipShapes({ votes: countFor(id), running, touch, caption }),
   });
+  const seen = [...voted.values()].some(({ box }) => intersects(onScreen(box), area));
+  // Coming closer gives nothing to a person without votes left.
+  const reach = running && session.remaining > 0 ? reachOf(places.values(), seen) : "plus";
 
   return (
     <>
-      <span ref={edge} data-edge="inside" className="vote-board-slot">
-      <Button
-        variant="secondary"
-        className={`vote-board-bar${running ? "" : " ended"}`}
-        onClick={onOpen}
-      >
-        <span className="vote-board-dot" aria-hidden="true" />
-        <strong>
-          {running ? t("facilitation.vote.barRunning") : t("facilitation.vote.boardEnded")}
-        </strong>
-        {running ? (
-          <>
-            {left !== null && <span className="vote-board-clock">{formatClock(left)}</span>}
-            {pinnedToTimer && (
-              <span className="vote-board-hint">{t("facilitation.vote.withTimer")}</span>
-            )}
-            {/* The mode without opening the panel: the start form promised it, the
-                results will show names (ADR-126). */}
-            {!session.anonymous && (
-              <span className="vote-board-hint">{t("facilitation.vote.openBar")}</span>
-            )}
-            <span>
-              {t("facilitation.vote.youHave", {
-                left: session.remaining,
-                total: session.votesPerSubject,
-              })}
-            </span>
-            {session.createdBy || session.createdByName ? (
-              <span className="vote-board-lead">
-                {session.createdBy && session.createdBy === meId
-                  ? t("facilitation.vote.youLead")
-                  : t("facilitation.vote.leadBy", {
-                      name: deletedUserName(session.createdByName, t("user.deleted")),
-                    })}
-              </span>
-            ) : null}
-          </>
-        ) : (
-          <span>{t("facilitation.vote.barUnpublished")}</span>
-        )}
-        <span className="vote-board-go">
-          {running ? t("facilitation.vote.manage") : t("facilitation.vote.results")}
-          <Icon name="chevron-right" size={14} />
-        </span>
-      </Button>
-      </span>
+      <VoteBar
+        session={session}
+        running={running}
+        left={left}
+        pinnedToTimer={pinnedToTimer}
+        meId={meId}
+        reach={reach}
+        onOpen={onOpen}
+      />
 
       {session.objectIds.map((id) => {
         const place = places.get(id);
@@ -236,11 +202,4 @@ export function VoteLayer({
       })}
     </>
   );
-}
-
-function formatClock(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }

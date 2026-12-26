@@ -44,9 +44,12 @@ export const FULL_CHIP_MIN = { width: 128, height: 64 } as const;
 /**
  * `full` — number, words, both buttons; `compact` — number and one button; `mini` — the
  * same under a finger, drawn small with a target that covers the whole counter; `count` —
- * the number alone.
+ * the number, which is the button itself while a session runs; `bare` — the number alone.
  */
-export type ChipForm = "full" | "compact" | "mini" | "count";
+export type ChipForm = "full" | "compact" | "mini" | "count" | "bare";
+
+/** The least target of a press; the number is drawn smaller in its middle. */
+const TARGET = 24;
 
 /** One form: its largest size in any state, and the object it needs. */
 export interface ChipShape {
@@ -75,9 +78,10 @@ export function chipShapes({ votes, running, touch, caption }: {
 }): ChipShape[] {
   const count = Math.max(16, Math.ceil(String(votes).length * DIGIT));
   const words = Math.ceil(caption.length * CAPTION_GLYPH);
-  const small = { form: "count" as const, width: count + 4, height: 20 };
+  const small = { form: "bare" as const, width: count + 4, height: 20 };
+  const number = { form: "count" as const, width: Math.max(TARGET, count + 4), height: TARGET };
   const fit = (shape: Omit<ChipShape, "least" | "button">): ChipShape =>
-    ({ ...shape, least: shape, button: running && shape.form !== "count" });
+    ({ ...shape, least: shape, button: running && shape.form !== "bare" });
   if (!running) {
     const width = count + words + 28;
     const height = touch ? 44 : 32;
@@ -96,8 +100,8 @@ export function chipShapes({ votes, running, touch, caption }: {
     button: true,
   };
   return touch
-    ? [full, fit({ form: "compact", width: count + 52, height: 44 }), fit({ form: "mini", width: count + 32, height: 24 }), fit(small)]
-    : [full, fit({ form: "compact", width: count + 32, height: 24 }), fit(small)];
+    ? [full, fit({ form: "compact", width: count + 52, height: 44 }), fit({ form: "mini", width: count + 32, height: 24 }), fit(number), fit(small)]
+    : [full, fit({ form: "compact", width: count + 32, height: 24 }), fit(number), fit(small)];
 }
 
 export interface PlacedChip {
@@ -184,8 +188,9 @@ function findPlace(
  *
  * Voting comes before a clear place. A form with a button looks for a place clear of what
  * lies above the object, close to its edge if need be; with none it covers as little of it
- * as it can. The number alone is left for an object too small for a button, or for one
- * whose only free place is beside a pin.
+ * as it can. With no room for the "+" beside the number, the number is the button. The bare
+ * number is left for an object smaller than a target, or for one whose only free place is
+ * beside a pin.
  */
 export function placeChip({ object, area, shapes, blocked, covered }: {
   /** The object's box on screen. */
@@ -200,11 +205,13 @@ export function placeChip({ object, area, shapes, blocked, covered }: {
 }): PlacedChip | null {
   const near = (box: Box) => intersects(box, object);
   const around = { hard: blocked.filter(near), soft: covered.filter(near) };
-  const voting = shapes.filter((shape) => shape.button);
+  const voting = shapes.some((shape) => shape.button);
+  const plus = shapes.filter(hasPlus);
+  const number = shapes.filter((shape) => shape.button && !hasPlus(shape));
   const rest = shapes.filter((shape) => !shape.button);
-  for (const forms of [voting, rest]) {
+  for (const forms of [plus, number, rest]) {
     // The number alone stands closer to the edge: beside a pin every pixel counts.
-    const inset = forms === rest && voting.length ? CHIP_INSET / 2 : CHIP_INSET;
+    const inset = voting && forms !== plus ? CHIP_INSET / 2 : CHIP_INSET;
     const insets = around.soft.length ? [inset, 0] : [inset];
     for (const at of insets) {
       for (const shape of forms) {
@@ -223,9 +230,15 @@ export function placeChip({ object, area, shapes, blocked, covered }: {
   return null;
 }
 
-/** How a pile shares its room: from the front or the back, in small forms, packed close. */
-const PILE_WAYS: readonly { back?: boolean; small?: boolean; close?: boolean }[] = [
+const hasPlus = (shape: ChipShape) => shape.button && shape.form !== "count";
+
+/**
+ * How a pile shares its room: from the front or the back, in small forms or with the number
+ * for a button, packed close.
+ */
+const PILE_WAYS: readonly { back?: boolean; small?: boolean; close?: boolean; number?: boolean }[] = [
   {}, { small: true }, { small: true, close: true }, { back: true, small: true },
+  { number: true }, { number: true, close: true }, { back: true, number: true },
 ];
 
 /**
@@ -254,19 +267,20 @@ export function placeChips({ voted, area, shapesOf, blocked, labels, onScreen, c
     piles.set(pile, [...(piles.get(pile) ?? []), member]);
   }
 
-  const share = (members: readonly Member[], { back, small, close }: (typeof PILE_WAYS)[number]) => {
-    const placed: { id: string; place: PlacedChip; box: Box; button: boolean }[] = [];
+  const share = (members: readonly Member[], { back, small, close, number }: (typeof PILE_WAYS)[number]) => {
+    const placed: { id: string; place: PlacedChip; box: Box; shape: ChipShape }[] = [];
     for (const { id, object, shapes, covered } of back ? [...members].reverse() : members) {
-      const least = shapes.filter((shape) => shape.button).at(-1);
-      const forms = small && least ? shapes.filter((shape) => shape === least || !shape.button) : shapes;
+      const least = shapes.filter(hasPlus).at(-1);
+      const forms = number || small ? shapes.filter((shape) => (small && shape === least) || !hasPlus(shape)) : shapes;
       const place = placeChip({
         object, area, shapes: forms,
         blocked: [...blocked, ...placed.map((chip) => chip.box)],
         covered: close ? [] : covered,
       });
       if (!place) continue;
-      const { width, height, button } = shapes.find((shape) => shape.form === place.form)!;
-      placed.push({ id, place, button, box: { x: place.right - width, y: place.bottom - height, width, height } });
+      const shape = shapes.find((entry) => entry.form === place.form)!;
+      const { width, height } = shape;
+      placed.push({ id, place, shape, box: { x: place.right - width, y: place.bottom - height, width, height } });
     }
     return placed;
   };
@@ -274,13 +288,17 @@ export function placeChips({ voted, area, shapesOf, blocked, labels, onScreen, c
   const places = new Map<string, PlacedChip>();
   for (const members of piles.values()) {
     let best = share(members, {});
-    const buttons = (placed: typeof best) => placed.filter((chip) => chip.button).length;
-    const wanted = members.filter(({ object, shapes }) => shapes.some(({ button, least }) =>
-      button && least.width <= object.width && least.height <= object.height)).length;
+    // Every object with a button first, then every button a "+".
+    const score = (placed: typeof best) =>
+      placed.reduce((sum, { shape }) => sum + (shape.button ? members.length + 1 : 0) + (hasPlus(shape) ? 1 : 0), 0);
+    const wanted = members.reduce((sum, { object, shapes }) => {
+      const fits = shapes.filter(({ least }) => least.width <= object.width && least.height <= object.height);
+      return sum + (fits.some((shape) => shape.button) ? members.length + 1 : 0) + (fits.some(hasPlus) ? 1 : 0);
+    }, 0);
     for (const way of members.length > 1 ? PILE_WAYS.slice(1) : []) {
-      if (buttons(best) >= wanted) break;
+      if (score(best) >= wanted) break;
       const other = share(members, way);
-      if (buttons(other) > buttons(best)) best = other;
+      if (score(other) > score(best)) best = other;
     }
     for (const { id, place, box } of best) {
       // A finger's target grows upwards, and stops at the counter that stands there.

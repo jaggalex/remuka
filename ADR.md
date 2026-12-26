@@ -13680,13 +13680,19 @@ canvas. A vote counter had a fixed size, left a small object and lay on a commen
    largest form with a button that fits is taken. It moves along the object's edge away from a
    comment pin and from what lies above the object, close to the edge if need be. With no clear
    place the smallest form with a button covers as little of the upper objects as it can. What
-   lies below is not in the way. The number alone is left when the button does not fit the object,
-   or when a pin takes its place. Counters never lie on each other: in a pile the front one is
-   placed first, and a pile too tight for that is shared in the way that leaves most buttons. An
-   object hidden whole under a note or a picture has no counter, which would read as the upper
-   one's. When no form fits, the counter waits for a closer zoom. What lies above is searched
-   once per change of the document, not per frame of the camera. The box of a rotated object is
-   its bounding box, as before.
+   lies below is not in the way. Where the `+` has no room beside the number (under 48 px for a
+   finger and a mouse alike), the number is the button: a press gives the vote and the next takes
+   it back. Its target is 24×24 px, whole on its object, while the drawn number keeps its 20 px,
+   and my vote is told by a filled plate. A drag that starts on the number is handed to the canvas
+   and a pinch takes it away, so neither gives a vote. The number alone is left on an object under
+   24 px, or when a pin takes the place of a target. If no object on the screen can take a vote,
+   the voting line and the panel say «Zoom in to vote», and where numbers are the buttons the
+   panel says so; the words change once the camera has rested for 300 ms. Counters never lie on
+   each other: in a pile the front one is placed first, and a pile too tight for that is shared in
+   the way that leaves most buttons, then most `+`. An object hidden whole under a note or a
+   picture has no counter, which would read as the upper one's. When no form fits, the counter
+   waits for a closer zoom. What lies above is searched once per change of the document, not per
+   frame of the camera. The box of a rotated object is its bounding box, as before.
 6. **The header shows the time of the running timer at any width**, to a guest and a reader too, and
    pressing it opens the panel. The room's name gives way first and keeps its arrow. On a phone
    voting still marks «Run» with a dot, because the voting line carries its own time.
@@ -13701,10 +13707,11 @@ sheet over the canvas with a drag handle: a second sheet beside the sticker's, a
 still under it.
 
 **Consequences.** ADR-323 stands: the sheet itself is unchanged. A counter may be missing on an
-object smaller than its number at a small scale, and in a dense pile below 50 % some notes keep
-only a number, or none. Tests: `edges/edgeLayout.test.ts`,
-`vote/chipPlacement.test.ts`, `e2e/narrow-layout.spec.ts`, `e2e/narrow-window.spec.ts`. The test browsers have no on-screen
-keyboard, and touches in WebKit are made by a script: a real phone is checked by hand.
+object smaller than its number at a small scale, and in a dense pile some notes keep only a
+number, or none. Coming closer brings the buttons back. Tests: `edges/edgeLayout.test.ts`,
+`vote/chipPlacement.test.ts`, `e2e/narrow-layout.spec.ts`, `e2e/narrow-window.spec.ts`. The test
+browsers have no on-screen keyboard, and touches in WebKit are made by a script: a real phone is
+checked by hand.
 
 ## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)
 

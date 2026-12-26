@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { IconButton } from "@remo/ui";
 import { useI18n } from "../i18n";
 import type { PlacedChip } from "./chipPlacement";
+import { useNumberPress } from "./useNumberPress";
 
 /** From the 24 px of the small counter to a 44 px target. */
 const MINI_LIFT = 20;
@@ -26,7 +27,8 @@ const MINI_LIFT = 20;
  * On an object too small on screen for the full counter, the compact form keeps the number
  * and one button — "+" to vote, or "−" on my own vote — and drops the words (ADR-235): a
  * counter must not hide what it counts, and voting from an overview must still work. On a
- * smaller one only the number is left (ADR-366 §5).
+ * smaller one the number is the button: a press gives my vote, the next takes it back; on an
+ * object smaller than a target only the number is left (ADR-366 §5).
  */
 export function VoteChip({
   id,
@@ -67,13 +69,31 @@ export function VoteChip({
           : "none";
   const full = place.form === "full";
   const compact = !full;
-  const buttons = running && place.form !== "count";
+  const number = running && place.form === "count";
+  const buttons = running && place.form !== "bare";
   /** Why the "+" cannot be used — the reason stays the same while a request is in flight. */
   const blocked = mine
     ? t("facilitation.vote.alreadyVoted")
     : remaining === 0
       ? t("facilitation.vote.noVotesLeft")
       : null;
+
+  /** A refused press keeps its reason in reach, and a drag that starts here still works. */
+  const refused = Boolean(blocked) && !(compact && mine);
+  const press = useNumberPress(() => {
+    if (!refused && !busy) (mine ? onWithdraw : onVote)(id);
+  });
+
+  const give = {
+    icon: "plus", size: "compact", className: "vote-chip-button plus",
+    label: t("facilitation.vote.voteOn", { name: label }),
+    title: blocked ?? t("facilitation.vote.vote"),
+  } as const;
+  const take = {
+    icon: "minus", size: "compact", className: "vote-chip-button minus",
+    label: t("facilitation.vote.withdrawOn", { name: label }),
+    title: t("facilitation.vote.withdraw"),
+  } as const;
 
   const aria = !running
     ? t("facilitation.vote.chipResult", { n: votes })
@@ -107,26 +127,15 @@ export function VoteChip({
           {t("facilitation.vote.total")}
         </span>
       )}
-      {buttons && mine && (
+      {buttons && mine && !compact && <IconButton key="minus" {...take} disabled={busy} onClick={() => onWithdraw(id)} />}
+      {/* One element in every form: a zoom under the finger or the focus must not lose it. */}
+      {buttons && (
         <IconButton
-          icon="minus"
-          className="vote-chip-button minus"
-          label={t("facilitation.vote.withdrawOn", { name: label })}
-          title={t("facilitation.vote.withdraw")}
-          size="compact"
-          disabled={busy}
-          onClick={() => onWithdraw(id)}
-        />
-      )}
-      {buttons && !(compact && mine) && (
-        <IconButton
-          icon="plus"
-          className="vote-chip-button plus"
-          label={t("facilitation.vote.voteOn", { name: label })}
-          title={blocked ?? t("facilitation.vote.vote")}
-          size="compact"
-          disabled={busy || Boolean(blocked)}
-          onClick={() => onVote(id)}
+          key="vote"
+          {...(compact && mine ? take : give)}
+          {...(number
+            ? { ...press, "aria-disabled": refused || undefined }
+            : { disabled: busy || refused, onClick: () => (compact && mine ? onWithdraw : onVote)(id) })}
         />
       )}
     </div>
