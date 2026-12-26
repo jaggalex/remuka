@@ -251,6 +251,44 @@ test("the zoom panel makes way for the sheet only after the tap has clicked", as
   expect(await waited()).toBeGreaterThanOrEqual(95);
 });
 
+for (const screen of [PHONES[0]!, TABLETS[0]!, TABLETS[1]!]) {
+  test(`a double tap opens a note where the zoom panel is about to stand at ${nameOf(screen)}`, async ({ page, browserName }) => {
+    const { ids } = await room(page, screen);
+    const hud = page.locator(".canvas-hud");
+    const middle = await screenOf(page, ids[0]!);
+    await page.touchscreen.tap(middle.x, middle.y);
+    await expect(page.locator(".sticker-sheet")).toBeAttached();
+    expect(await page.locator("[data-under-tap]").count(), "away from the finger it shows at once").toBe(0);
+    await settled(page);
+    const lifted = (await hud.boundingBox())!;
+    const sheet = (await page.locator(".sticker-sheet").boundingBox())!;
+    // Under the moved zoom panel, and under the sheet itself.
+    for (const place of [{ x: lifted.x + lifted.width / 2, y: lifted.y + lifted.height / 2 }, { x: sheet.x + sheet.width / 2, y: sheet.y + 20 }]) {
+      for (const gap of [80, 250]) {
+        await page.touchscreen.tap(screen.width - 20, 90);
+        await expect(page.locator(".sticker-sheet")).toHaveCount(0);
+        await page.waitForTimeout(500);
+        const at = await screenOf(page, ids[0]!);
+        // A phone WebKit has no wheel of its own.
+        await page.locator(".layer.overlay").evaluate((canvas, by) => canvas.dispatchEvent(new WheelEvent("wheel", {
+          deltaX: by.x, deltaY: by.y, clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true,
+        })), { x: at.x - place.x, y: at.y - place.y });
+        await page.waitForTimeout(200);
+        const zoom = (await board(page)).camera.zoom;
+        await page.touchscreen.tap(place.x, place.y);
+        await page.waitForTimeout(gap);
+        expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className, place), `${Math.round(place.y)} after ${gap} ms`).toContain("layer");
+        await page.touchscreen.tap(place.x, place.y);
+        // Two taps of a script are not a double tap for WebKit.
+        if (browserName === "chromium") await expect(page.locator(".inline-editor")).toBeVisible();
+        expect((await board(page)).camera.zoom).toBe(zoom);
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
+}
+
 /** Counters that leave their object or lie on a comment pin. */
 const lostCounters = (page: Page, ids: string[]) =>
   page.evaluate((wanted) => {

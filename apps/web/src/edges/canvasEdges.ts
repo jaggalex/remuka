@@ -121,6 +121,7 @@ function measure() {
     }
   }
 
+  stepAside();
   const next: CanvasEdges = {
     compact,
     panelOpen: compact && Boolean(panel),
@@ -133,6 +134,30 @@ function measure() {
   current = next;
   for (const listener of listeners) listener();
 }
+
+/** The second tap of a double tap comes within this time: iOS waits 350 ms, Android 300. */
+const DOUBLE_TAP_MS = 350;
+/** Where the canvas was last pressed, while a second tap may still come there. */
+let tapped: { x: number; y: number } | null = null;
+let forget = 0;
+
+/**
+ * A layer that has just come under the finger or the mouse stays unseen until a second tap is no longer
+ * expected: that tap belongs to the note. A layer anywhere else shows at once.
+ */
+function stepAside() {
+  for (const element of [...layers.values()].flatMap((set) => [...set])) {
+    const box = element.getBoundingClientRect();
+    const under = tapped && tapped.x >= box.left && tapped.x <= box.right && tapped.y >= box.top && tapped.y <= box.bottom;
+    if (under) element.dataset.underTap = "";
+    else delete element.dataset.underTap;
+  }
+}
+const noSecondTap = () => {
+  window.clearTimeout(forget);
+  tapped = null;
+  stepAside();
+};
 
 /** The click of a tap follows `pointerup` within this time; a drag never sends one. */
 const CLICK_MS = 100;
@@ -151,11 +176,17 @@ const schedule = () => {
  * is still down it would get the click of that same tap, so the layers wait for the click.
  */
 const hold = (event: PointerEvent) => {
+  if ((event.target as Element | null)?.closest?.(".layer")) {
+    window.clearTimeout(forget);
+    tapped = { x: event.clientX, y: event.clientY };
+  } else if (tapped) noSecondTap();
   if (event.pointerType === "mouse") return;
   window.clearTimeout(release);
   held = true;
 };
 const letGo = () => {
+  window.clearTimeout(forget);
+  if (tapped) forget = window.setTimeout(noSecondTap, DOUBLE_TAP_MS);
   if (!held) return;
   window.clearTimeout(release);
   release = window.setTimeout(clicked, CLICK_MS);
@@ -212,6 +243,7 @@ export function useEdgeSurface(ref: RefObject<HTMLElement | null>) {
       window.removeEventListener("click", clicked, true);
       window.clearTimeout(release);
       held = false;
+      noSecondTap();
       view?.removeEventListener("resize", schedule);
       view?.removeEventListener("scroll", schedule);
       if (surface === element) surface = null;
@@ -241,6 +273,7 @@ export function useEdge(kind: EdgeKind): (node: HTMLElement | null) => void {
     if (!element) return;
     known.current = element;
     set.add(element);
+    stepAside();
     watch(element);
   }, [kind]);
 }

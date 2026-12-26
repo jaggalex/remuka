@@ -7,6 +7,12 @@
  * layer keeps the place its own stylesheet gives it.
  */
 
+/* It has just come under the finger: the second tap of a double tap still belongs to the
+   object there, so the layer shows after it (`stepAside`). */
+[data-under-tap] {
+  visibility: hidden;
+}
+
 /* No transform: a flyout of the scrolling list is fixed to the window, not to the rail. */
 .workspace[data-edges] > .tool-rail {
   top: var(--edge-rail-top, var(--space-3));
