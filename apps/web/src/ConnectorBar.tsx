@@ -1,3 +1,4 @@
+import type { BarPlacement } from "./object-panel/barSpot";
 import { Button, Icon, IconButton, Popover, Segmented } from "@remo/ui";
 import { LINE_PRESETS, type ConnectorRouting, type LinePreset } from "@remo/model";
 import { usePopover } from "./usePopover";
@@ -10,7 +11,7 @@ import { PanelWindow } from "./object-panel/PanelWindow";
 export interface ConnectorBarTarget {
   id: string;
   /** Screen-space box of the line, so the bar can sit just above it. */
-  placement: { left: number; top: number };
+  placement: BarPlacement;
   routing: ConnectorRouting;
   strokeStyle: "normal" | "dashed" | "dotted";
   strokeWidth: number;

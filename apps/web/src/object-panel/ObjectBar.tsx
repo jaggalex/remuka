@@ -1,6 +1,7 @@
-import { Children, Fragment, forwardRef, isValidElement, type CSSProperties, type ReactNode } from "react";
+import { Children, Fragment, forwardRef, isValidElement, useCallback, type CSSProperties, type ReactNode } from "react";
 import type { BarContext, BarControlId } from "../selection-ui/barControls";
 import { barOrder } from "../selection-ui/menus";
+import { useClearOfObject, type BarPlacement } from "./barSpot";
 
 export function BarControl({ children }: { id: BarControlId; children: ReactNode }) {
   return <>{children}</>;
@@ -22,7 +23,7 @@ export function barContent(context: BarContext, children: ReactNode): ReactNode 
 
 export interface ObjectBarProps {
   /** Where the bar goes, already clamped to the canvas by `useFloatingBars`. */
-  placement: { left: number; top: number };
+  placement: BarPlacement;
   /** What this toolbar is, in words; the caller resolves the i18n key. */
   label: string;
   /** Extra surface class, so one bar can widen the shared frame (`connector-bar`). */
@@ -46,9 +47,15 @@ export const ObjectBar = forwardRef<HTMLDivElement, ObjectBarProps>(function Obj
   { placement, label, className, bar, children },
   ref,
 ) {
+  const clear = useClearOfObject(placement.about);
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    clear(node);
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+  }, [clear, ref]);
   return (
     <div
-      ref={ref}
+      ref={attach}
       className={className ? `sticky-bar ${className}` : "sticky-bar"}
       role="toolbar"
       aria-label={label}

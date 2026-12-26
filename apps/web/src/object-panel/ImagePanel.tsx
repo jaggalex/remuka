@@ -1,3 +1,4 @@
+import type { BarPlacement } from "./barSpot";
 import { useSelectedCommand } from "../selection-ui/commandExecution";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@remo/doc";
@@ -25,7 +26,7 @@ export interface ImageBarTarget {
   id: string;
   /** Screen box and placement, for the shared bar frame. */
   rect: { left: number; top: number; width: number; height: number };
-  placement: { left: number; top: number };
+  placement: BarPlacement;
   /** Centre in board units: the upload keeps the object where it is. */
   x: number;
   y: number;

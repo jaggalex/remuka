@@ -1,3 +1,4 @@
+import type { BarPlacement } from "./barSpot";
 import type { FrontVisual } from "@remo/model/front-visual";
 import type { SelectionCommandSurface } from "@remo/metrics";
 import type { LineFormat, ShapeKind, ShapePreset, StickySize, TextLine, TextMarks } from "@remo/model";
@@ -19,7 +20,7 @@ export interface StickyBarTarget {
   /** Screen-space box of the note. */
   rect: { left: number; top: number; width: number; height: number };
   /** Where the bar itself goes, already clamped to the canvas. */
-  placement: { left: number; top: number };
+  placement: BarPlacement;
   fillColor?: string;
   /** Explicit text colour; absent means it follows the fill. */
   textColor?: string;

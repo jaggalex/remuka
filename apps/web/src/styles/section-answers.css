@@ -173,6 +173,14 @@
   box-shadow: var(--shadow-bar);
 }
 
+/* Its sticker lies at the bottom edge: the sheet stands at the top (ADR-365 §7). */
+.sticker-sheet[data-raised] {
+  bottom: auto;
+  padding-bottom: var(--space-3);
+  border-bottom: var(--panel-border-width) solid var(--border-ink);
+  border-radius: var(--radius-lg);
+}
+
 .sticker-sheet .rm-btn {
   justify-content: flex-start;
   width: 100%;

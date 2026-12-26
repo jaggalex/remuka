@@ -39,6 +39,7 @@ import { GATHERABLE_TYPES } from "@remo/doc";
 import type { BoardSettings } from "./settings";
 import type { ImageBarTarget } from "./object-panel/ImagePanel";
 import type { MoreBarTarget } from "./object-panel/MoreBar";
+import type { BarSubject } from "./object-panel/barSpot";
 import { BAR_GAP, BAR_ROOM, COMPACT_BAR_ROOM, HANDLE_GAP, barTop } from "./canvasGeometry";
 import { frameCorners, rotationFrame, rotationHandle, ROTATE_HIT_RADIUS } from "./rotationGeometry";
 import { hitTolerance } from "./hitTolerance";
@@ -538,6 +539,54 @@ export function connectorBarTarget(args: {
   };
 }
 
+/** The world box of a selection. A line counts by its path, with its label. */
+function selectionBox(
+  selected: readonly Widget[],
+  settings: BoardSettings,
+  resolve: (id: string) => Widget | undefined,
+) {
+  return unionBox(selected.flatMap((widget) => {
+    if (widget.type !== "connector") return [rotatedBounds(widget)];
+    const path = connectorPath(widget, resolve, {
+      max: settings.connectors.stubMax,
+      ratio: settings.connectors.stubRatio,
+    });
+    if (!path) return [];
+    const label = widget.content?.trim();
+    const chip = label && labelMetrics(label, widget.style?.fontSize ?? 13, settings.text.fontFamily);
+    if (!chip) return [boundsOfPoints(pathPolyline(path))];
+    const at = labelPoint(path, widget.labelAt);
+    return [
+      boundsOfPoints(pathPolyline(path)),
+      { x: at.x - chip.width / 2, y: at.y - chip.height / 2, width: chip.width, height: chip.height },
+    ];
+  }));
+}
+
+/** What the bar of this selection must leave in sight (ADR-365 §7). */
+export function barSubject(args: {
+  selectedIds: readonly string[];
+  frame: Frame;
+  settings: BoardSettings;
+  resolve: (id: string) => Widget | undefined;
+}): BarSubject | undefined {
+  const { selectedIds, frame, settings, resolve } = args;
+  const { camera, viewport } = frame;
+  const selected = selectedIds.map(resolve).filter((widget): widget is Widget => Boolean(widget));
+  const box = selectionBox(selected, settings, resolve);
+  if (!box) return undefined;
+  return {
+    object: areaAt(
+      (box.x - camera.x) * camera.zoom + viewport.width / 2,
+      (box.y - camera.y) * camera.zoom + viewport.height / 2,
+      box.width * camera.zoom, box.height * camera.zoom,
+    ),
+    controls: selected.length === 1
+      ? selectionControlAreas(selected[0]!, frame, false)
+      : selectionHandleTargets(selected, frame).map(({ centre, radius }) => squareAround(centre, radius)),
+  };
+}
+
 /** `⋯`, «Select several» and a sticker's other side, 44 px each on a finger's screen. */
 const MORE_BAR_WIDTH = 156;
 
@@ -553,15 +602,7 @@ export function moreBarTarget(args: {
   const { selectedIds, frame, settings, resolve } = args;
   const selected = selectedIds.map(resolve).filter((widget): widget is Widget => Boolean(widget));
   const sole = selected.length === 1 ? selected[0]! : undefined;
-  const boxes = selected.flatMap((widget) => {
-    if (widget.type !== "connector") return [rotatedBounds(widget)];
-    const path = connectorPath(widget, resolve, {
-      max: settings.connectors.stubMax,
-      ratio: settings.connectors.stubRatio,
-    });
-    return path ? [boundsOfPoints(pathPolyline(path))] : [];
-  });
-  const box = unionBox(boxes);
+  const box = selectionBox(selected, settings, resolve);
   if (!box) return null;
   const { camera, viewport } = frame;
   const top = (box.y - camera.y) * camera.zoom + viewport.height / 2;
