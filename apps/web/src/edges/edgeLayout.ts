@@ -20,8 +20,8 @@ export interface EdgeParts {
   /** Natural size of the rail, with every tool shown. */
   rail: Size | null;
   hud: Size | null;
-  /** A sheet that stands on the bottom edge. */
-  sheet: { left: number; right: number; height: number } | null;
+  /** A sheet where it stands now: usually on the bottom edge, but it may step to the top. */
+  sheet: { left: number; right: number; top: number; height: number } | null;
   /** The voting line or the hint, as wide as one line of it wants to be. */
   plate: Size | null;
 }
@@ -43,7 +43,9 @@ export const LAYER_GAP = 8;
 /** History and two tools: with less than this the keyboard is ignored, not the rail. */
 const RAIL_LEAST = 200;
 
-export function edgeLayout({ surface, visible, rail, hud, sheet, plate }: EdgeParts): EdgeLayout {
+export function edgeLayout({ surface, visible, rail, hud, sheet: anySheet, plate }: EdgeParts): EdgeLayout {
+  // Only a sheet that reaches the bottom edge lifts what stands there.
+  const sheet = anySheet && anySheet.top + anySheet.height >= surface.height - LAYER_GAP ? anySheet : null;
   const sheetUnder = (left: number, right: number) =>
     sheet && sheet.left < right && sheet.right > left ? sheet.height : 0;
   const railRight = rail ? RAIL_EDGE + rail.width : 0;

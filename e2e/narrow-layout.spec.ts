@@ -278,6 +278,31 @@ test("turning the phone places the layers again", async ({ page }) => {
   }
 });
 
+test("the zoom panel comes down when the sheet moves to the top at the same size (UX-148)", async ({ page }) => {
+  const { ids: [id] } = await room(page, PHONES[1]!);
+  const bottom = async () => {
+    const box = (await page.locator(".canvas-hud").boundingBox())!;
+    return box.y + box.height;
+  };
+  const alone = await bottom();
+  await select(page, id!);
+  const sheet = page.locator(".sticker-sheet");
+  await expect(sheet).toBeVisible();
+  await expect.poll(bottom).toBeLessThan(alone - 40);
+  const lifted = await bottom();
+  await settled(page);
+  const size = await sheet.evaluate((element: HTMLElement) => {
+    const before = element.offsetHeight;
+    element.style.bottom = "auto";
+    element.style.top = "8px";
+    return { before, after: element.offsetHeight };
+  });
+  expect(size.after, "no resize to notice").toBe(size.before);
+  await expect.poll(bottom).toBeCloseTo(alone, 0);
+  await sheet.evaluate((element: HTMLElement) => { element.style.bottom = ""; element.style.top = ""; });
+  await expect.poll(bottom).toBeCloseTo(lifted, 0);
+});
+
 test("the zoom panel makes way for the sheet only after the tap has clicked", async ({ page }) => {
   // A click comes some milliseconds after the finger is up: a panel that moved under it by
   // then would take it. Here the page never hears of the click, as if it were still on its

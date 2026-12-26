@@ -43,6 +43,8 @@ const listeners = new Set<() => void>();
 let surface: HTMLElement | null = null;
 let current = nothing;
 let observer: ResizeObserver | null = null;
+/** A sheet that steps to the other edge keeps its size, and a `ResizeObserver` is silent. */
+let moves: MutationObserver | null = null;
 let frame = 0;
 
 const shown = (kind: EdgeKind) =>
@@ -102,7 +104,7 @@ function measure() {
     visible: visiblePart(box),
     rail: rail ? railSize(rail) : null,
     hud: hud ? { width: hud.offsetWidth, height: hud.offsetHeight } : null,
-    sheet: sheetBox ? { left: sheetBox.x, right: sheetBox.x + sheetBox.width, height: sheetBox.height } : null,
+    sheet: sheetBox ? { left: sheetBox.x, right: sheetBox.x + sheetBox.width, top: sheetBox.y, height: sheetBox.height } : null,
     plate: plate ? plateSize(plate) : null,
   });
 
@@ -275,5 +277,11 @@ export function useEdge(kind: EdgeKind): (node: HTMLElement | null) => void {
     set.add(element);
     stepAside();
     watch(element);
+    // Only the sheet: the register itself writes the style of a plate while it measures.
+    if (kind === "sheet") {
+      moves ??= new MutationObserver(schedule);
+      moves.disconnect();
+      for (const sheet of set) moves.observe(sheet, { attributes: true, attributeFilter: ["style", "class"] });
+    }
   }, [kind]);
 }

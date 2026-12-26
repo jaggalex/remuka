@@ -13653,7 +13653,7 @@ canvas. A vote counter had a fixed size, left a small object and lay on a commen
    `edges/canvasEdges.ts` (`useEdge`). The pure `edgeLayout` gets their sizes, the canvas and its
    part above an on-screen keyboard, and answers where the rail, the zoom panel and the plate
    stand and which rectangle of the canvas stays free. The sheet is at the bottom, the zoom panel
-   above it, the plate beside or above that. The counters, «Fit» and a new object read the same
+   above it (a sheet that is measured at another edge lifts nothing), the plate beside or above that. The counters, «Fit» and a new object read the same
    answer. It works on a window up to 900 px or with a coarse pointer. A wider window with a
    mouse keeps its layout: no variable is written there. The `+` of an object goes
    under the rail and over the zoom panel, where a finger can still press it. A page enlarged by the browser is not mistaken for a keyboard.
