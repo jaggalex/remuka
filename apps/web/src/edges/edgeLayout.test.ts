@@ -47,7 +47,7 @@ function rectangles(input: EdgeParts): Record<string, Rectangle> {
 describe("the edges of the canvas", () => {
   for (const [name, width, height, hud] of SCREENS) {
     const sheetWidth = Math.min(560, width);
-    const sheet = { left: (width - sheetWidth) / 2, right: (width + sheetWidth) / 2, top: height - 150, height: 150 };
+    const sheet = { left: (width - sheetWidth) / 2, right: (width + sheetWidth) / 2, top: height - 167, height: 167 };
     const plate = { width: 420, height: 34 };
     const cases: Record<string, Partial<EdgeParts>> = { "nothing open": {}, "a sheet": { sheet }, "a vote": { plate }, "both": { sheet, plate } };
     for (const [open, more] of Object.entries(cases)) {
@@ -72,12 +72,12 @@ describe("the edges of the canvas", () => {
 
   it.each(SCREENS)("counts a sheet as the bottom edge only while it stands there at %s", (_name, width, height, hud) => {
     const at = (top: number) => edgeLayout(parts(width, height, hud, {
-      sheet: { left: 0, right: width, top, height: 120 }, plate: { width: 420, height: 34 },
+      sheet: { left: 0, right: width, top, height: 167 }, plate: { width: 420, height: 34 },
     }));
     const without = edgeLayout(parts(width, height, hud, { plate: { width: 420, height: 34 } }));
     expect(at(8), "at the top").toEqual(without);
-    expect(at(height - 120).hud.bottom, "at the bottom").toBe(HUD_EDGE + 120);
-    expect(at(height - 120.4).hud.bottom, "a part of a pixel off").toBe(HUD_EDGE + 120);
+    expect(at(height - 167).hud.bottom, "at the bottom").toBe(HUD_EDGE + 167);
+    expect(at(height - 167.4).hud.bottom, "a part of a pixel off").toBe(HUD_EDGE + 167);
   });
 
   it("scrolls the rail over the zoom panel on a low phone, and beside it on a lying one", () => {
