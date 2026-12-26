@@ -153,6 +153,9 @@ export async function touch(page: Page, fingers: Finger[], lead?: Point): Promis
     await send("touchMove", moving.map((finger) => along(finger, step)));
     await page.waitForTimeout(8);
   }
+  // A finger that lifts on the move is a fling, and Chromium drops a tap that follows it at
+  // once, on an empty page too. So the finger comes to rest first.
+  await page.waitForTimeout(80);
   await send("touchEnd", []);
   await cdp.detach();
 }
