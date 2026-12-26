@@ -643,7 +643,10 @@ for (const screen of [PHONES[0]!, PHONES[2]!, TABLETS[1]!]) {
     await guest.getByLabel("Имя").fill("Анастасия");
     await guest.getByRole("button", { name: "Войти в комнату" }).tap();
     for (const [who, view, lang] of [["leader", page, "ru"], ["leader", page, "en"], ["guest", guest, "ru"], ["guest", guest, "en"]] as const) {
+      // The account keeps the language of its first page, whatever the address says.
+      if (who === "leader") expect((await view.request.patch("/api/auth/preferences", { data: { lang } })).ok()).toBe(true);
       await view.goto(`/r/${slug}?lang=${lang}`);
+      await expect(view.locator("html")).toHaveAttribute("lang", lang);
       const chip = view.locator(".topbar .session-chip").first();
       await expect(chip, `${who} ${lang}`).toHaveText(/^1[45]:\d\d$/, { timeout: 20_000 });
       await expect(chip).toBeInViewport({ ratio: 1 });

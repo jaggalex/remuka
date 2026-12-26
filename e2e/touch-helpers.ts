@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from "@playwright/test";
+import { openBoard, register } from "./helpers";
 
 /** A test that also fails on an error of the page: a gesture can end right and still throw. */
 export const test = base.extend({
@@ -226,4 +227,106 @@ export async function rowsOutOfReach(page: Page): Promise<string[]> {
     }
     return bad;
   });
+}
+
+/** The longest a case and one action in it may take. */
+const CASE_MS = 45_000;
+const ACTION_MS = 15_000;
+
+const KEY = () => ({ "Idempotency-Key": `case-${Date.now()}-${Math.random()}` });
+const commanded = (page: Page, boardId: string, command: string, input: Record<string, unknown>) =>
+  page.request.post(`/api/boards/${boardId}/commands`, { headers: KEY(), data: { command, input } });
+
+/** The room as it was before the first case: no menu, no panel, no selection, no object. */
+async function emptied(page: Page, boardId: string) {
+  const open = page.locator(".context-menu, .rm-menu, .inline-editor");
+  for (let step = 0; step < 4 && (await open.count()); step += 1) await page.keyboard.press("Escape");
+  await expect(open).toHaveCount(0);
+  const panel = page.locator("aside.inspector");
+  if (await panel.isVisible()) {
+    await panel.locator(".inspector-head button").last().tap();
+    await expect(panel).toBeHidden();
+  }
+  await expect.poll(async () => {
+    const { widgets } = await board(page);
+    for (const { id } of widgets) {
+      if ((await commanded(page, boardId, "board.item.delete", { id })).ok()) continue;
+      // A locked one, or one that went with its container.
+      await commanded(page, boardId, "board.item.update", { id, patch: { locked: false } });
+      await commanded(page, boardId, "board.item.delete", { id });
+    }
+    return (await board(page)).widgets.length;
+  }, { intervals: [50, 100, 200] }).toBe(0);
+  await expect.poll(async () => (await board(page)).selectedIds).toEqual([]);
+}
+
+/**
+ * Cases that differ in one word, in one room: opening a room costs more than most of them.
+ *
+ * Every case is a step with its own name, and starts with an empty room; another language
+ * gets another account. A failed one is noted
+ * with its screenshot, the next gets a new room, and the test fails at the end with all of
+ * them, so one failure never hides another.
+ */
+export async function eachCase<T>(
+  page: Page,
+  room: { tag: string; lang?: (one: T) => "ru" | "en" },
+  cases: readonly T[],
+  name: (one: T) => string,
+  run: (one: T, boardId: string) => Promise<void>,
+): Promise<void> {
+  const info = base.info();
+  info.setTimeout(CASE_MS * (cases.length + 1));
+  // Without a limit of its own, one missing button would take the time of all the cases.
+  page.setDefaultTimeout(ACTION_MS);
+  let owner = "";
+  const errors: string[] = [];
+  const listen = (error: Error) => errors.push(error.message);
+  page.on("pageerror", listen);
+  const failed: string[] = [];
+  let boardId = "";
+  let spoken = "";
+  for (const one of cases) {
+    errors.length = 0;
+    const lang = room.lang?.(one) ?? "ru";
+    if (lang !== spoken) owner = boardId = "";
+    spoken = lang;
+    try {
+      await base.step(name(one), async () => {
+        const reused = boardId && (await emptied(page, boardId).then(() => true, () => false));
+        // The account keeps the language of its first page.
+        owner ||= (await register(page, room.tag)).orgId;
+        if (!reused) {
+          const made = await page.request.post(`/api/orgs/${owner}/boards`, { data: { title: room.tag } });
+          expect(made.ok(), await made.text()).toBeTruthy();
+          const { board: next } = (await made.json()) as { board: { id: string; slug: string } };
+          await openBoard(page, next.slug, { lang, template: "empty" });
+          boardId = next.id;
+        }
+        await run(one, boardId);
+        expect(errors, "errors of the page").toEqual([]);
+      }, { timeout: CASE_MS });
+    } catch (error) {
+      boardId = "";
+      failed.push(`— ${name(one)}: ${(error as Error).message}`);
+      await info.attach(`${name(one)}.png`, { body: await page.screenshot(), contentType: "image/png" }).catch(() => {});
+    }
+  }
+  page.off("pageerror", listen);
+  if (failed.length) throw new Error(`${failed.length} of ${cases.length} cases failed\n\n${failed.join("\n\n")}`);
+}
+
+/** The camera and the layers stand where they stood 60 ms ago. */
+export async function rested(page: Page) {
+  let before = "";
+  await expect.poll(async () => {
+    const now = await page.evaluate(() => {
+      const { camera } = (window as unknown as { __remo: Probe }).__remo;
+      const layers = document.querySelectorAll(".layer.overlay, .tool-rail-panel, .canvas-hud, .sticky-bar, .sticker-sheet, .context-menu, aside.inspector");
+      return JSON.stringify([camera, ...[...layers].map((layer) => layer.getBoundingClientRect())]);
+    });
+    const same = now === before;
+    before = now;
+    return same;
+  }, { intervals: [60] }).toBe(true);
 }

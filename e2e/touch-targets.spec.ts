@@ -20,23 +20,34 @@ const lines = (page: Page): Promise<Line[]> => page.evaluate(() =>
   (window as unknown as { __remo: { widgets: Line[] } }).__remo.widgets.filter((entry) => entry.type === "connector")
     .map(({ id, type, start, end }) => ({ id, type, start, end })));
 
-type Seed = { x: number; y: number; width?: number; height?: number; type?: string };
+type Seed = { x: number; y: number; width?: number; height?: number; type?: string; content?: string };
 
-/** A fitted room with these objects and an empty local history. */
-async function room(page: Page, screen: { width: number; height: number }, seeds: Seed[]) {
+/** A fitted room with these objects, with a line from the first to the second if asked, and an empty local history. */
+async function room(page: Page, screen: { width: number; height: number }, seeds: Seed[], line?: { routing?: string; content?: string }) {
   await page.setViewportSize(screen);
   const account = await register(page, "touch-targets");
   const ids: string[] = [];
   for (const seed of seeds) {
     ids.push(await seedObject(page, account.boardId, { type: "shape", width: 200, height: 200, content: "", ...seed }));
   }
-  const reopen = async (count: number) => {
-    await openBoard(page, account.slug, { lang: "ru" });
-    await expect.poll(async () => (await board(page)).widgets.length).toBe(count);
-    await page.waitForTimeout(400);
-  };
-  await reopen(seeds.length);
-  return { ids, account, reopen };
+  let lineId = "";
+  if (line) {
+    lineId = await seedConnector(page, account.boardId, ids[0]!, ids[1]!);
+    for (const [command, input] of [
+      ["board.connector.update", line.routing && { id: lineId, routing: line.routing }],
+      ["board.item.update", line.content && { id: lineId, patch: { content: line.content } }],
+    ] as const) {
+      if (!input) continue;
+      const response = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+        headers: { "Idempotency-Key": `${command}-${lineId}` }, data: { command, input },
+      });
+      expect(response.ok(), await response.text()).toBeTruthy();
+    }
+  }
+  await openBoard(page, account.slug, { lang: "ru" });
+  await expect.poll(async () => (await board(page)).widgets.length).toBe(seeds.length + (line ? 1 : 0));
+  await page.waitForTimeout(400);
+  return { ids, line: lineId };
 }
 
 /** Out from under the tool rail, which takes a fifth of a phone's width, and from the bottom panel. */
@@ -76,11 +87,9 @@ for (const screen of SCREENS) {
   const name = `${screen.width}×${screen.height}`;
 
   test(`a line and its end are taken from beside them at ${name} (UX-133)`, async ({ page }) => {
-    const { ids: [a, b, d], account, reopen } = await room(page, screen, [
+    const { ids: [a, b, d], line } = await room(page, screen, [
       { x: -300, y: 0 }, { x: 300, y: 0 }, { x: 0, y: 420 },
-    ]);
-    const line = await seedConnector(page, account.boardId, a!, b!);
-    await reopen(4);
+    ], {});
     const from = await screenOf(page, a!);
     const to = await screenOf(page, b!);
     const { zoom } = (await board(page)).camera;
@@ -238,18 +247,7 @@ for (const zoom of [0.4, 1]) {
 
 for (const routing of ["elbow", "straight", "curved"]) {
   test(`the label of a line is taken 20 px from its edge on every side, not the bend: ${routing} (UX-133)`, async ({ page }) => {
-    const { ids: [a, b], account, reopen } = await room(page, TABLET, [{ x: -300, y: 0 }, { x: 300, y: 60 }]);
-    const line = await seedConnector(page, account.boardId, a!, b!);
-    for (const [command, input] of [
-      ["board.connector.update", { id: line, routing }],
-      ["board.item.update", { id: line, patch: { content: "согласовать" } }],
-    ] as const) {
-      const response = await page.request.post(`/api/boards/${account.boardId}/commands`, {
-        headers: { "Idempotency-Key": `${command}-${line}` }, data: { command, input },
-      });
-      expect(response.ok(), await response.text()).toBeTruthy();
-    }
-    await reopen(3);
+    const { ids: [a, b], line } = await room(page, TABLET, [{ x: -300, y: 0 }, { x: 300, y: 60 }], { routing, content: "согласовать" });
     const shape = () => page.evaluate((id) => {
       const remo = (window as unknown as { __remo: {
         widgets: { id: string; labelAt: unknown }[]; connectorPath: (id: string) => unknown;
@@ -275,7 +273,7 @@ for (const routing of ["elbow", "straight", "curved"]) {
       await touch(page, [{ from: start, to: { x: start.x + 60, y: start.y + 10 } }]);
       await expect.poll(async () => (await shape()).labelAt, `from ${Math.round(dx)}, ${Math.round(dy)}`).not.toBeNull();
       expect((await shape()).path, "the line keeps its form").toEqual(before.path);
-      await takeBack(page);
+      await page.keyboard.press("ControlOrMeta+z");
       await expect.poll(async () => (await shape()).labelAt).toBeNull();
     }
   });
