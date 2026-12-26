@@ -229,7 +229,7 @@
 .rm-dialog-body { padding: var(--space-4) var(--dialog-padding); overflow: auto; display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; flex: 1 1 auto; }
 .rm-dialog-body > *, .rm-field > *, .rm-input { flex-shrink: 0; }
 .rm-dialog-notice { flex: none; display: flex; flex-direction: column; gap: var(--space-2); max-height: 40dvh; overflow: auto; }
-.rm-dialog-notice:not(:empty) { padding: 0 var(--dialog-padding) var(--space-4); }
+.rm-dialog-notice:not(:empty) { padding: var(--space-2) var(--dialog-padding) var(--space-4); }
 .rm-dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--dialog-padding) var(--dialog-padding); border-top: 1px solid var(--border-subtle); }
 .rm-dialog-foot > .rm-foot-start { margin-right: auto; }
 

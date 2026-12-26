@@ -141,6 +141,15 @@
     border-top: var(--panel-border-width) solid var(--border-ink);
   }
 
+  /* Half a screen shows the ways in, not the picture and the words: a finger scrolls by a card. */
+  .app:not(.no-inspector):has(> .workspace[data-edges]) > .empty-board {
+    padding-bottom: calc(var(--space-12) + var(--space-4));
+  }
+
+  .app:not(.no-inspector) > .empty-board :is(.empty-artwork, .empty-heading:has(+ .empty-cards) p) {
+    display: none;
+  }
+
   /* The panel names the object and has the same commands; half a screen has no room for both. */
   .app:not(.no-inspector) .canvas-wrap > :is(.sticker-sheet, .section-answers-sheet, .selection-badge) {
     display: none;

@@ -231,6 +231,7 @@ for (const screen of [...SCREENS, { width: 640, height: 360 }]) {
     expect(await panelTrouble(page)).toEqual([]);
     // The first way in stays in reach on what is left of the canvas.
     const first = page.locator(".empty-card").first();
+    await expect(first).toBeInViewport({ ratio: 0.2 });
     await first.scrollIntoViewIfNeeded();
     await first.tap({ trial: true });
 
