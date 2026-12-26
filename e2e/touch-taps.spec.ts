@@ -58,8 +58,11 @@ for (const screen of [{ width: 844, height: 390 }, { width: 667, height: 375 }])
         Boolean(document.elementFromPoint(at.x, at.y)?.closest(selector)), { at: places[0]!, selector });
       expect(under, "the control did come under the finger").toBe(true);
       if (selector === ".edge-continue") return;
-      // A tap meant for the control still works.
-      await page.locator(selector).tap();
+      // A press meant for the control still works: by a key at once, or by the next tap.
+      if (selector.includes("Стиль")) {
+        await page.locator(selector).focus();
+        await page.keyboard.press("Enter");
+      } else await page.locator(selector).tap();
       await expect.poll(() => pressed(page)).not.toEqual({ objects: 1, open: 0, line: false });
     });
   });
