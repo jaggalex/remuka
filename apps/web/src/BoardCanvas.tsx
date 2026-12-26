@@ -515,7 +515,7 @@ export function BoardCanvas({
     setCamera,
     viewport,
     widgets,
-    selectedIds,
+    selectedIds, editingId,
     widgetById,
     fitKey, synced, fitObjectsRef, canvasRef: wrapRef,
     connectors: settings.connectors,

@@ -479,6 +479,27 @@ for (const screen of [PHONES[0]!, PHONES[2]!, TABLETS[1]!]) {
   });
 }
 
+test("the text controls leave the note in sight while properties are open (ADR-366 §3)", async ({ page }) => {
+  const { ids } = await room(page, PHONES[0]!, 2);
+  await select(page, ids[0]!);
+  await page.keyboard.press("Alt+Enter");
+  await expect(page.locator("aside.inspector")).toBeVisible();
+  await settled(page);
+  await page.keyboard.press("Enter");
+  const editor = page.locator(".inline-editor");
+  await expect(editor).toBeVisible();
+  await settled(page);
+  const [note, bar] = [(await editor.boundingBox())!, (await page.locator(".sticky-bar").first().boundingBox())!];
+  expect(note.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(await editor.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return Boolean(hit && (element.contains(hit) || hit.contains(element)));
+  })).toBe(true);
+  await page.keyboard.type("Новый текст");
+  await expect(editor).toContainText("Новый текст");
+});
+
 /** Texts of an element over time, with a mark when the element cannot be seen. */
 const watchSeen = (page: Page, selector: string) =>
   page.evaluate((wanted) => {

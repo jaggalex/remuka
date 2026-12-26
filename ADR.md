@@ -13658,7 +13658,9 @@ canvas. A vote counter had a fixed size, left a small object and lay on a commen
    mouse keeps its layout: no variable is written there. The `+` of an object belongs to the
    canvas and goes under a panel. A page enlarged by the browser is not mistaken for a keyboard.
    Nothing moves while a finger is down, nor before its click: a panel that arrives under the
-   finger would take the tap meant for the object.
+   finger would take the tap meant for the object. A layer that then comes under the last press
+   on the canvas stays unseen for 350 ms, because the second tap of a double tap belongs to the
+   object there. A layer anywhere else shows at once.
 2. **The rail scrolls its tools, never undo and redo.** When it does not fit, the list above the
    last separator scrolls and a shade shows there is more. Its flyouts are placed against the window.
    With a keyboard open the rail ends above it, if at least 200 px remain.
@@ -13667,19 +13669,29 @@ canvas. A vote counter had a fixed size, left a small object and lay on a commen
    that the zoom panel still fits beside it. The canvas gets smaller, so the rail with undo stays, and the camera moves only when
    the selected object would be covered. The sticker sheet and the selection plate step aside
    while the panel is open: they say the same. The menus of the header open over the panel.
+   The start of an empty room keeps to the canvas and scrolls there. When the text controls are
+   pinned to the top of a phone's canvas, the camera puts the note being written below them.
+   In a window over 900 px whose canvas is narrower, the sheet stands to the right of the rail.
 4. **A new object without a point of its own** appears in the free rectangle and, while something
    stands there, a step aside. A point given by a tap is not corrected.
-5. **A counter is inside its object or not drawn.** The largest form that fits is taken: with the
-   button, the small one, the number only. It moves along the object's edge away from a comment
-   pin and from an object above it. When no form fits, the counter waits for a closer zoom; the
-   vote itself stays in the panel. Neighbours are searched once per change of the document, not
-   per frame of the camera. The box of a rotated object is its bounding box, as before.
+5. **A counter is inside its object or not drawn, and voting comes before a clear place.** The
+   largest form with a button that fits is taken. It moves along the object's edge away from a
+   comment pin and from what lies above the object, close to the edge if need be. With no clear
+   place the smallest form with a button covers as little of the upper objects as it can. What
+   lies below is not in the way. The number alone is left when the button does not fit the object,
+   or when a pin takes its place. Counters never lie on each other: in a pile the front one is
+   placed first, and a pile too tight for that is shared in the way that leaves most buttons. An
+   object hidden whole under a note or a picture has no counter, which would read as the upper
+   one's. When no form fits, the counter waits for a closer zoom. What lies above is searched
+   once per change of the document, not per frame of the camera. The box of a rotated object is
+   its bounding box, as before.
 6. **The header shows the time of the running timer at any width**, to a guest and a reader too, and
    pressing it opens the panel. The room's name gives way first and keeps its arrow. On a phone
    voting still marks «Run» with a dot, because the voting line carries its own time.
 7. **The action of a long dialog stands in its foot.** «New room» and «Take it with you» use the
    `footer` of `Dialog`, which does not scroll. A dialog is measured in `dvh`, so the browser's
-   own bar does not cover the foot.
+   own bar does not cover the foot. The answer to that action, an error or a progress, stands
+   above the foot (`notice`), outside the scroll and in a live region.
 
 **Rejected.** More offsets and z-index per screen: that is how the overlaps appeared. A rail that
 folds into «More»: undo and the tools would move under the finger with every turn. A properties
@@ -13687,7 +13699,8 @@ sheet over the canvas with a drag handle: a second sheet beside the sticker's, a
 still under it.
 
 **Consequences.** ADR-323 stands: the sheet itself is unchanged. A counter may be missing on an
-object smaller than its number at a small scale. Tests: `edges/edgeLayout.test.ts`,
+object smaller than its number at a small scale, and in a dense pile below 50 % some notes keep
+only a number, or none. Tests: `edges/edgeLayout.test.ts`,
 `vote/chipPlacement.test.ts`, `e2e/narrow-layout.spec.ts`, `e2e/narrow-window.spec.ts`. The test browsers have no on-screen
 keyboard, and touches in WebKit are made by a script: a real phone is checked by hand.
 
