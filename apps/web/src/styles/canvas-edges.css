@@ -67,8 +67,14 @@
   bottom: var(--edge-hud-bottom, var(--space-4));
 }
 
-/* The "+" of an object belongs to the canvas: beside a panel it goes under it. */
-.workspace[data-edges] .edge-continue-layer { z-index: var(--z-canvas-overlay); }
+/* The "+" of an object goes under the rail, whose undo it would cover, and over the zoom
+   panel: that one is at hand again without a selection, the "+" has no other place. */
+.workspace[data-edges] .edge-continue-layer { z-index: calc(var(--z-bar) - 1); }
+.workspace[data-edges] .canvas-hud { z-index: calc(var(--z-bar) - 2); }
+
+/* What a scroll or the focus brings into a low panel stands clear of its edge, with the
+   ring of a 44 px target around it. */
+.workspace[data-edges] > .inspector .inspector-body { scroll-padding-block: var(--space-2); }
 
 .workspace[data-edges] :is(.vote-board-bar, .canvas-hint) {
   left: var(--edge-plate-left, var(--space-4));

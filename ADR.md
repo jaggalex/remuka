@@ -13655,8 +13655,8 @@ canvas. A vote counter had a fixed size, left a small object and lay on a commen
    stand and which rectangle of the canvas stays free. The sheet is at the bottom, the zoom panel
    above it, the plate beside or above that. The counters, «Fit» and a new object read the same
    answer. It works on a window up to 900 px or with a coarse pointer. A wider window with a
-   mouse keeps its layout: no variable is written there. The `+` of an object belongs to the
-   canvas and goes under a panel. A page enlarged by the browser is not mistaken for a keyboard.
+   mouse keeps its layout: no variable is written there. The `+` of an object goes
+   under the rail and over the zoom panel, where a finger can still press it. A page enlarged by the browser is not mistaken for a keyboard.
    Nothing moves while a finger is down, nor before its click: a panel that arrives under the
    finger would take the tap meant for the object. A layer that then comes under the last press
    on the canvas stays unseen for 350 ms, because the second tap of a double tap belongs to the
