@@ -465,5 +465,9 @@ export const ruWork = {
   "comments.tabResolved": "Решённые · {count}",
   "comments.about": "к стикеру «{anchor}»",
   "comments.replyHint": "Ответить… @ — позвать",
+  "select.many": "Выбрать несколько",
+  "select.manyBar": "Выбор нескольких объектов",
+  "select.done": "Готово",
+  "menu.wholeKanban": "Весь канбан…",
 };
 

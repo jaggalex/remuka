@@ -28,6 +28,7 @@ import { cardTargetFor } from "./cardTarget";
 import { rememberedStickerFill } from "./toolDefaults";
 import { setSectionView } from "./sectionView";
 import type { TranslationKey } from "./i18n";
+import { stopMultiSelect } from "./multiSelect";
 import type { BoardSettings } from "./settings";
 import { cameraStore } from "./cameraStore";
 
@@ -41,7 +42,7 @@ export function useBoardCreation({
   selectedIds,
   kanbanStates,
   settings,
-  setSelectedIds,
+  setSelectedIds: select,
   startEditing,
   t,
   lang,
@@ -60,6 +61,11 @@ export function useBoardCreation({
 }) {
   /** Cascade counter so consecutive additions do not land on one point. */
   const placedCount = useRef(0);
+  /** A new object is chosen alone, so choosing several is over (ADR-364 §4). */
+  const setSelectedIds = useCallback((ids: string[]) => {
+    stopMultiSelect();
+    select(ids);
+  }, [select]);
 
   const onAddCard = useCallback(
     (kanbanId: string, columnId: string, swimlaneId: string) => {

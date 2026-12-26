@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { TableLayout } from "@remo/model";
-import { tableCellRangeIds } from "./tableCellSelection";
+import type { TableLayout, Widget } from "@remo/model";
+import { cellsWithMenu } from "./tableCellPoint";
+import { setTableCellSelection, tableCellRangeIds } from "./tableCellSelection";
 
 const layout: TableLayout = {
   kind: "table",
@@ -34,5 +35,19 @@ describe("table cell range (ADR-204)", () => {
     expect(
       tableCellRangeIds(layout, { rowId: "missing", columnId: "c1" }, { rowId: "r2", columnId: "c2" }),
     ).toEqual([]);
+  });
+});
+
+describe("the menu of the chosen cells (ADR-364 §2)", () => {
+  it("is for a person who can change the table; anyone else gets the table's own menu", () => {
+    const table = { id: "t", type: "frame", layout } as unknown as Widget;
+    const chosen = { frameId: "t", anchor: { rowId: "r1", columnId: "c1" }, focus: { rowId: "r1", columnId: "c1" } };
+    expect(cellsWithMenu([table], false)).toBeNull();
+    setTableCellSelection(chosen);
+    expect(cellsWithMenu([table], false)).toEqual(chosen);
+    expect(cellsWithMenu([table], true)).toBeNull();
+    expect(cellsWithMenu([{ ...table, locked: true }], false)).toBeNull();
+    expect(cellsWithMenu([], false)).toBeNull();
+    setTableCellSelection(null);
   });
 });

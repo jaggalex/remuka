@@ -3,6 +3,8 @@
   "$comment": "Composition and order of every object menu (ADR-322 §5, spec/selection-ui-build.md B). Edited by the owner; checked by menus.test.ts. A string is a registry command id, \"@name\" opens a submenu below, {\"icons\": [...]} is one row of icon buttons, {\"pair\": [a, b]} is two commands on one row.",
   "auxiliaryBars": {
     "textEditor": ["text.bold", "text.italic", "text.strike", "text.bullet", "text.checklist", "text.link", "more"],
+    "stickerControls": ["colour", "text.size", "text.bold", "text.checklist", "connect", "sticky.peek", "more"],
+    "touchEntry": ["sticky.peek", "select.many", "more"],
     "stickerSheet": ["section.back", "sticky.front", "sticky.back", "sticky.visual", "more"]
   },
   "submenus": {
@@ -94,11 +96,13 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
           "editText",
+          "sticky.peek",
           "colour",
           "@textStyle",
           "@rotate",
@@ -124,7 +128,8 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
@@ -155,7 +160,8 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
@@ -184,7 +190,8 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
@@ -213,7 +220,8 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
@@ -240,7 +248,8 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
@@ -269,7 +278,8 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
@@ -297,10 +307,13 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
+          "kanban.column.add",
+          "kanban.lane.add",
           "shadow",
           "@order",
           "lock",
@@ -322,11 +335,13 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
           "editText",
+          "kanban.card.color",
           "@text",
           "@order",
           "@style",
@@ -349,7 +364,8 @@
           "icons": [
             "copy",
             "cut",
-            "duplicate"
+            "duplicate",
+            "select.many"
           ]
         },
         [
@@ -379,7 +395,8 @@
             "copy",
             "cut",
             "duplicate",
-            "copyLink"
+            "copyLink",
+            "select.many"
           ]
         },
         [
@@ -508,21 +525,6 @@
         ]
       ]
     },
-    "kanban.card": {
-      "scope": "kanban.card",
-      "menu": [
-        [
-          "kanban.card.copy",
-          "kanban.card.duplicate"
-        ],
-        [
-          "kanban.card.color"
-        ],
-        [
-          "kanban.card.delete"
-        ]
-      ]
-    },
     "kanban.cell": {
       "scope": "kanban.cell",
       "menu": [
@@ -531,16 +533,8 @@
         ],
         [
           "kanban.column.add",
-          "kanban.lane.add"
-        ]
-      ]
-    },
-    "kanban.body": {
-      "scope": "kanban.body",
-      "menu": [
-        [
-          "kanban.column.add",
-          "kanban.lane.add"
+          "kanban.lane.add",
+          "kanban.menu"
         ]
       ]
     }

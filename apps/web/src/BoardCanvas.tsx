@@ -66,7 +66,7 @@ import { useDeckPaint } from "./deckPaint";
 import { canvasCursor } from "./cursorIcons";
 
 export { isEditable };
-import { contextTargetAt, type ContextTarget } from "./canvasTargets";
+import type { ContextTarget } from "./canvasTargets";
 import { KanbanAddCardLayer } from "./KanbanAddCardLayer";
 import { editorTargetFor } from "./editorTarget";
 import { ConnectorBar, type ConnectorBarActions } from "./ConnectorBar";
@@ -74,6 +74,12 @@ import { StickyLayer } from "./StickyLayer";
 import type { StickyBarActions } from "./StickyBar";
 import { SectionAnswersLayer } from "./SectionAnswersLayer";
 import { EdgeContinueLayer } from "./EdgeContinueLayer";
+import { ResizeLimitTag } from "./ResizeLimitTag";
+import { MoreBar } from "./object-panel/MoreBar";
+import { MultiSelectBar } from "./object-panel/MultiSelectBar";
+import { menuTargetAt, useMultiSelecting } from "./multiSelect";
+import { useCoarsePointer } from "./useCoarsePointer";
+import { useLongPress } from "./useLongPress";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
 import { useI18n } from "./i18n";
 import { useEditorFormatting } from "./useEditorFormatting";
@@ -288,7 +294,7 @@ export function BoardCanvas({
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const viewport = useViewportSize(wrapRef);
-  const cellMenu = useTableCellMenu(widgets, camera, viewport, selectedIds);
+  const cellMenu = useTableCellMenu(widgets, camera, viewport, selectedIds, readOnly);
   /** One layout per kanban, shared by painting and hit-testing. */
   const layouts = useMemo(() => {
     const map = new Map<string, KanbanLayout>();
@@ -421,6 +427,9 @@ export function BoardCanvas({
   } = gestures;
   /* ------------------------------------------------------------- painting -- */
   const visibleSelection = useVisibleSelection(selectedIds);
+  const choosing = useMultiSelecting();
+  const touched = useCoarsePointer() && !readOnly && !choosing && visibleSelection.length === 1
+    ? widgetById(visibleSelection[0]!) : undefined;
   const [hidden, setHidden] = useState<ReadonlySet<string> | null>(null);
   const painted = useMemo(() => hidden?.size ? widgets.filter(w => !hidden.has(w.id)) : widgets, [hidden, widgets]);
   const { paintStats, cursorView, palette } = useCanvasPainting({
@@ -443,6 +452,7 @@ export function BoardCanvas({
     presenting,
     deck: useDeckPaint(board),
     continuePreview,
+    anchorsOf: touched && !touched.locked ? touched.id : null,
     t,
   });
 
@@ -471,7 +481,7 @@ export function BoardCanvas({
   const resolveContextTarget = (
     event: React.MouseEvent<HTMLCanvasElement>,
   ): ContextTarget =>
-    contextTargetAt({
+    menuTargetAt({
       world: toWorld(event),
       widgets,
       layouts,
@@ -524,6 +534,7 @@ export function BoardCanvas({
   }, [camera, editingId, layouts, setCamera, viewport, widgets]);
 
   useCameraGestures(wrapRef, overlayRef, camera);
+  useLongPress(wrapRef);
   const { fit, zoomBy } = useBoardCameraFit({
     camera,
     setCamera,
@@ -552,15 +563,16 @@ export function BoardCanvas({
   const edgeSource = visibleSelection.length === 1 ? widgetById(visibleSelection[0]!) : undefined;
   const gatherPreview = useGatherPreview();
   const edgeBusy =
-    gestures.dragIds.length > 0 || (edgeSource ? gestures.preview.has(edgeSource.id) : false);
+    choosing || gestures.dragIds.length > 0 || (edgeSource ? gestures.preview.has(edgeSource.id) : false);
 
   // Selection bars hide through a move, resize or turn (ADR-323).
-  const { stickyBar, arrangeBar, connectorBar, imageBar } = useFloatingBars({
+  const { stickyBar, arrangeBar, connectorBar, imageBar, moreBar } = useFloatingBars({
     camera,
     viewport,
     settings,
     selectedIds: visibleSelection,
-    hidden: readOnly || gestures.dragIds.length > 0 || gestures.preview.size > 0 ||
+    readOnly,
+    hidden: choosing || gestures.dragIds.length > 0 || gestures.preview.size > 0 ||
       gestures.rotationDraft !== null || gestures.dragPreview !== null,
     noteMarks,
     editingId,
@@ -591,29 +603,14 @@ export function BoardCanvas({
           rightClick(() => cellMenu.openForTarget(target, point.x, point.y) || onContextMenu(target, point));
         }}
       />
-      <CanvasHud
-        camera={camera}
-        worldCursor={worldCursor}
-        onFit={fit}
-        onZoom={zoomBy}
-      />
+      <CanvasHud camera={camera} worldCursor={worldCursor} onFit={fit} onZoom={zoomBy} />
       {/* An empty room shows its start, not tips about objects it does not have. */}
       <CanvasHint suggestSeries={suggestSeries} allowed={hintAllowed && widgets.length > 0}
         selected={visibleSelection.map(widgetById)} camera={camera} viewport={viewport} />
-      {resizeLimit && cursor && (
-        <div
-          className={`canvas-limit${cursor.x > viewport.width - 220 ? " canvas-limit--flip" : ""}`}
-          aria-hidden="true"
-          style={{ left: cursor.x, top: cursor.y }}
-        >
-          {t("canvas.resize.limitPx", {
-            size: Math.round(Math.min(resizeLimit.width, resizeLimit.height)),
-          })}
-        </div>
-      )}
+      <ResizeLimitTag limit={resizeLimit} cursor={cursor} viewport={viewport} />
       <BoardSelectionBadge
         widgets={widgets}
-        selectedIds={presenting ? [] : visibleSelection}
+        selectedIds={presenting || choosing ? [] : visibleSelection}
         groupNames={groupNames}
         tags={tags}
         resizeLimit={resizeLimit}
@@ -765,10 +762,11 @@ export function BoardCanvas({
       />
       <SectionAnswersLayer widgets={widgets} answersVisible={answersVisible} canFacilitate={canFacilitate}
         connected={connected} camera={camera} viewport={viewport} selectedIds={selectedIds} presenting={presenting} synced={synced} onGoToSection={onGoToSection} resolve={widgetById} />
-      <ArrangeBar
-        target={presenting ? null : arrangeBar}
-        actions={arrangeActions}
-      />
+      <ArrangeBar target={presenting ? null : arrangeBar} actions={arrangeActions} />
+      <MoreBar target={presenting || presentationOpen ? null : moreBar} readOnly={readOnly}
+        onPeek={stickyActions.peek} openMenu={stickyActions.openMenu} />
+      <MultiSelectBar count={visibleSelection.length}
+        blocked={readOnly || presenting || Boolean(editingId) || Boolean(creationTool)} />
       <GatherPreview
         on={gatherPreview}
         widgets={widgets}
@@ -787,7 +785,7 @@ export function BoardCanvas({
           if (id) onEdit(id);
         }}
       />
-      {!readOnly && selectedKanbanId && selectedKanban && (
+      {!readOnly && !choosing && selectedKanbanId && selectedKanban && (
         <div className="kanban-bar">
           <Button size="compact" onClick={() => onAddColumn(selectedKanbanId)}>
             {t("inspector.addColumn")}

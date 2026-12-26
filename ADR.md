@@ -13498,6 +13498,67 @@ sees the names as before, also while the link is on.
 **Consequences.** ADR-126 stands for everybody else. The name of the person who leads the vote
 stays visible to guests, like the name on an invitation. Tests: `apps/sync/vote-api.test.mjs`.
 
+## ADR-364: One object menu for a finger, a card and a whole kanban (amends ADR-036, ADR-320, ADR-321, ADR-324, ADR-360)
+
+**Status:** proposed (2026-12-24), accepted when the package is merged. UX audit package PKG-03: UX-061, 062, 107, 108, 125, 126, 144, 147, 149, 153.
+
+**Context.** ADR-321 gives `⋯` and the right button one menu, but a finger has no right button,
+and `⋯` stood only on bars that write. A frame, a table, a kanban, a card, a locked object and
+everything a reader selects had no bar, so on a tablet they had no menu. iOS sends no
+`contextmenu` for a long touch. Shift, Space and hover had no counterpart either. On any device
+a kanban card and a whole kanban had two different menus, by the pointer and by the keyboard, and
+the arrange bar vanished for objects inside a section and for one selected group.
+
+**Decision.**
+1. **A long touch is `contextmenu`.** After 500 ms without 8 px of travel `useLongPress` sends that
+   event to the thing under the finger or the pen, so the handler of the right button answers.
+   There is no menu for touch. When something answered, the target gets `pointercancel`, a late
+   system `contextmenu` is dropped and lifting the finger is neither a press, which would take the
+   focus from the menu, nor a click.
+2. **A selection without a bar of its own gets `⋯`** where the main pointer is a finger
+   (`MoreBar`, `auxiliaryBars.touchEntry` in `menus.json`), with «Select several» and, for a
+   two-sided sticker, «Flip just for me» — the peek of ADR-325, also a row of the sticker's menu.
+   It decides nothing about rights: a reader's rows are those ADR-321 leaves, and neither a reader
+   nor a locked sticker gets the editing sheet. The menu of chosen table cells only writes, so a
+   reader and a locked table get the table's menu there, by pointer and by Shift+F10.
+3. **A finger that starts on a chosen table cell stretches the range** from its first cell. On any
+   other cell it moves the board, as ADR-360 says. A cancelled touch gives the range back.
+4. **«Select several» is a mode of one person.** A tap adds an object, a group, a card, a line or a
+   whole kanban, or takes it out; a drag from a chosen object carries them all; a drag from
+   anywhere else moves the board. A small bar says how many are chosen and ends the mode; so do Escape,
+   an empty selection, any tool or new object, an editor and a presentation. A long touch on
+   another object adds it and opens the menu of all the chosen ones: the menu never costs a
+   person what they have gathered. The command is shown on a touch screen only. Shift and the
+   marquee are unchanged.
+5. **A card and a whole kanban are objects.** The right button opens for them the menu that
+   Shift+F10 opens. The card's colour with «Same as the column» and the kanban's «Add column» and
+   «Add swimlane» moved into those menus. Deleting a card by the right button now asks first, as
+   the Delete key and the object menu always did; it used to delete at once. `kanban.card` and
+   `kanban.body` are gone from `menus.json`. A cell keeps its own menu and gains «Whole kanban…», because a kanban may have no
+   free place of its own. In a locked kanban a card's menu writes nothing.
+6. **An open menu stays about what it was opened on.** Another person's edit does not redraw it,
+   and it closes when that person removes its object, column, lane or cell. When only some of
+   the chosen objects are removed, it opens again in its place for those that are left. An
+   object that is gone is not selected (`liveSelection.ts`): bars, counters, menus and commands
+   read one list of living ids, and undoing the deletion selects the object again. The menu is placed
+   again when the screen turns. A tap past it on the board only closes it; a mouse press goes on.
+7. **What a chosen container carries is not a thing of its own.** Only such objects are left out
+   of Align; objects chosen inside a section are arranged like any others. An object in a table
+   cell stands where the cell puts it: the bar is there, Align is off. One selected group has the
+   bar too, for Ungroup.
+8. **The narrow screen's sticker sheet ends with the wide screen's bar** instead of one «More»
+   button, so no control is lost with the width.
+9. **Connector points of the selected object stay in sight** on a touch screen: hover, which shows
+   them to a mouse, does not exist there. Their hit radius is unchanged.
+
+**Consequences.** ADR-360 stands except for a chosen cell (§3). A command may now say `visible` for
+the very selection; `applies` still answers for the kind of object and is what `menus.json` is
+checked against. Tests: `multiSelect.test.ts`, `boardMenu.test.ts`, `floatingTargets.test.ts`,
+`arrange.test.ts`, `e2e/touch-menus.spec.ts`, `e2e/touch-selection.spec.ts`,
+`e2e/touch-kinds.spec.ts`, `e2e/object-menu-entries.spec.ts`, `e2e/live-selection.spec.ts`,
+`liveSelection.test.ts`. The test WebKit
+gets touches made by a script; a real iPad and iPhone are checked by hand.
+
 ## ADR-367: One answer to "can this run, and why not" (amends ADR-040, ADR-080, ADR-127, ADR-322, ADR-327)
 
 **Status:** proposed (2026-12-24), accepted when the change is merged. UX audit: UX-071, UX-077,

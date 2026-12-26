@@ -5,6 +5,7 @@ import type { RailFlyout, RailTool } from "./ToolRail";
 import { cardTargetFor } from "./cardTarget";
 import { actedOnHint, countHint } from "./hintCatalog";
 import { useI18n } from "./i18n";
+import { stopMultiSelect } from "./multiSelect";
 import { noteFillChoices } from "./object-panel/palette";
 import { requestImagePicker } from "./imageIntake";
 import { armedShapeKind, useArmedTool } from "./useArmedTool";
@@ -144,6 +145,8 @@ export function useBoardTools({
 
   const run = (tool: RailTool, fill?: string) => {
     disarm();
+    // Any tool ends it, those that act at once like those that wait for a tap (ADR-364 §4).
+    stopMultiSelect();
     switch (tool) {
       case "select":
         setSelectedIds([]);

@@ -6,16 +6,12 @@ import {
   addSwimlane,
   deleteColumn,
   deleteSwimlane,
-  deleteWidgets,
   moveColumn,
   moveSwimlane,
-  setCardFill,
   type BoardDocument,
 } from "@remo/doc";
 import { openKanbanTitleEdit } from "./kanbanTitleEditStore";
 import {
-  FILL_LEVELS,
-  cardFillFor,
   type ColorLevel,
   type KanbanState,
   type Widget,
@@ -28,7 +24,7 @@ import { lockLine } from "./commandRefusal";
 import { KANBAN_COMMANDS } from "./commandsKanban";
 import { menuContextFor, menuGroups } from "./selection-ui/menuRows";
 import { partGroups } from "./selection-ui/menus";
-import { AXIS_COMMANDS, type AxisTarget } from "./commandsAxis";
+import { AXIS_COMMANDS } from "./commandsAxis";
 import type { TranslationKey } from "./i18n";
 
 export interface BoardMenuResult {
@@ -134,6 +130,7 @@ export function buildBoardMenu({
   duplicateIds,
   pasteSelection,
   addCard,
+  openWhole,
   confirmAxisDelete,
   count,
   t,
@@ -150,6 +147,8 @@ export function buildBoardMenu({
   pasteSelection: (at?: { x: number; y: number }) => Promise<void>;
   /** A new card in one cell, selected and in its editor (ADR-324 §4); the app owns both. */
   addCard?: (kanbanId: string, columnId: string, swimlaneId: string) => void;
+  /** Open the menu of the whole kanban where this menu stands (ADR-364 §5). */
+  openWhole?: (kanbanId: string) => void;
   confirmAxisDelete?: (request: AxisDeleteConfirmation) => void;
   /** Russian's three counted forms: "1 объект / 3 объекта" (ADR-265 §2). */
   count?: (key: "objects", n: number) => string;
@@ -168,12 +167,12 @@ export function buildBoardMenu({
     return locked && !writeBlocked ? (lockLine([locked], commandContext, t) ?? undefined) : undefined;
   };
 
-  if (target.kind === "column" || target.kind === "swimlane" || target.kind === "card") {
+  if (target.kind === "column" || target.kind === "swimlane") {
     const state = kanbanStates[target.kanbanId];
     if (!state) return result;
     const id = target.kanbanId;
     const canWrite = !writeBlocked && !board.readWidget(id)?.locked;
-    const note = partNote([id, ...(target.kind === "card" ? [target.cardId] : [])]);
+    const note = partNote([id]);
     type Binding = Pick<MenuItem, "action" | "grid" | "disabled" | "shortcut" | "submenu" | "visibleLabel">;
     const bindings: Record<string, Binding> = {};
     let requiresDeleteConfirmation = false;
@@ -231,7 +230,7 @@ export function buildBoardMenu({
       bindings["axis.moveBack"] = {disabled: index === 0, action: () => moveColumn(board, id, column.id, index - 1)};
       bindings["axis.moveForward"] = {disabled: index === state.columns.length - 1, action: () => moveColumn(board, id, column.id, index + 1)};
       bindDelete("column", column, state.columns.length, () => deleteColumn(board, id, column.id));
-    } else if (target.kind === "swimlane") {
+    } else {
       const index = state.swimlanes.findIndex(lane => lane.id === target.swimlaneId);
       const lane = state.swimlanes[index];
       if (!lane) return result;
@@ -242,34 +241,19 @@ export function buildBoardMenu({
       bindings["axis.moveBack"] = {disabled: index === 0, action: () => moveSwimlane(board, id, lane.id, index - 1)};
       bindings["axis.moveForward"] = {disabled: index === state.swimlanes.length - 1, action: () => moveSwimlane(board, id, lane.id, index + 1)};
       bindDelete("lane", lane, state.swimlanes.length, () => deleteSwimlane(board, id, lane.id));
-    } else {
-      title = t("menu.card");
-      const card = target.cardId;
-      result.select = [card];
-      result.point = { x, y };
-      const accent = state.columns.find(column => column.id === state.cards[card]?.columnId)?.accent;
-      const widget = board.readWidget(card);
-      const own = widget?.style?.fillColor;
-      bindings["kanban.card.copy"] = {shortcut: "⌘C", action: () => void copyIds([card])};
-      bindings["kanban.card.duplicate"] = {shortcut: "⌘D", action: () => duplicateIds([card])};
-      bindings["kanban.card.color"] = paletteRow({title: "menu.cardColour", levels: FILL_LEVELS, current: own ?? cardFillFor(accent),
-        pick: color => executePartCommand(board, "kanban.card", "kanban.card.color", () => setCardFill(board, card, color)),
-        reset: {label: t("menu.likeColumn"), active: !own, pick: () => executePartCommand(board, "kanban.card", "kanban.card.color", () => setCardFill(board, card, null))}, t});
-      bindings["kanban.card.color"].disabled = Boolean(widget?.locked);
-      bindings["kanban.card.delete"] = {disabled: Boolean(widget?.locked), shortcut: "Del", action: () => deleteWidgets(board, [card])};
     }
     // The rows and their order come from `menus.json` (T322 C4); a column or a lane reads
-    // like a table axis (ADR-324 §1), a card keeps its own short list.
-    const part = target.kind === "column" ? "kanban.column" : target.kind === "swimlane" ? "kanban.lane" : "kanban.card";
+    // like a table axis (ADR-324 §1).
+    const part = target.kind === "column" ? "kanban.column" : "kanban.lane";
     const describe = (commandId: string) => {
       const axis = AXIS_COMMANDS.find(command => command.id === commandId);
       if (axis) {
-        const words = part === "kanban.card" ? undefined : axis.label[part as AxisTarget];
-        const visible = part === "kanban.card" ? undefined : axis.visibleLabel?.[part as AxisTarget];
+        const words = axis.label[part];
+        const visible = axis.visibleLabel?.[part];
         return words ? { label: words, icon: axis.icon, danger: axis.group === "danger", visible } : null;
       }
-      const card = KANBAN_COMMANDS.find(command => command.id === commandId);
-      return card ? { label: card.label, icon: card.icon, danger: card.group === "danger", visible: undefined } : null;
+      const own = KANBAN_COMMANDS.find(command => command.id === commandId);
+      return own ? { label: own.label, icon: own.icon, danger: false, visible: undefined } : null;
     };
     const rowFor = (commandId: string): MenuItem | null => {
       const binding = bindings[commandId];
@@ -279,7 +263,7 @@ export function buildBoardMenu({
         action: binding.action ? () => executePartCommand(board, part, commandId, binding.action!) : undefined,
         label: t(words.label) + (commandId === "axis.delete" && requiresDeleteConfirmation ? "…" : ""),
         visibleLabel: words.visible ? t(words.visible) : binding.visibleLabel, danger: words.danger,
-        disabled: binding.disabled || (!canWrite && commandId !== "kanban.card.copy") };
+        disabled: binding.disabled || !canWrite };
     };
     const groups = partGroups(part).map(group => group.flatMap((entry): MenuItem[] => {
       if (typeof entry === "string") {
@@ -293,33 +277,35 @@ export function buildBoardMenu({
     return result;
   }
 
-  if (target.kind === "kanban" || target.kind === "cell") {
+  if (target.kind === "cell") {
     const kanbanId = target.kanbanId;
     const canWrite = !writeBlocked && !board.readWidget(kanbanId)?.locked;
     const state = kanbanStates[kanbanId];
-    const column = target.kind === "cell" ? state?.columns.find((entry) => entry.id === target.columnId) : undefined;
-    const lane = target.kind === "cell" ? state?.swimlanes.find((entry) => entry.id === target.swimlaneId) : undefined;
-    if (target.kind === "cell" && (!column || !lane)) return result;
-    const actions: Record<string, { action: () => void; disabled?: boolean }> = {
+    const column = state?.columns.find((entry) => entry.id === target.columnId);
+    const lane = state?.swimlanes.find((entry) => entry.id === target.swimlaneId);
+    if (!column || !lane) return result;
+    const actions: Record<string, { action: () => void; disabled?: boolean; reads?: boolean }> = {
       "kanban.column.add": { action: () => addColumn(board, kanbanId, t("menu.newColumn")) },
       "kanban.lane.add": { action: () => addSwimlane(board, kanbanId, t("menu.newSwimlane")) },
-      "kanban.card.add": { action: () => column && lane && addCard?.(kanbanId, column.id, lane.id), disabled: !addCard },
+      "kanban.card.add": { action: () => addCard?.(kanbanId, column.id, lane.id), disabled: !addCard },
+      // The whole kanban is an object: its menu is the one Shift+F10 opens (ADR-364 §5).
+      "kanban.menu": { action: () => openWhole?.(kanbanId), disabled: !openWhole, reads: true },
     };
     // Rows and order from `menus.json` (T322 C4): a cell offers a card, then the whole kanban's rows.
-    const part = target.kind === "cell" ? "kanban.cell" : "kanban.body";
+    const part = "kanban.cell";
     const groups = partGroups(part).map((group) =>
       group.flatMap((entry): MenuItem[] => {
         const id = typeof entry === "string" ? entry : entry[0];
         const command = KANBAN_COMMANDS.find((candidate) => candidate.id === id);
         const bound = actions[id];
         if (!command || !bound) return [];
-        return [{ commandId: id, label: t(command.label), icon: command.icon, disabled: Boolean(bound.disabled) || !canWrite, action: () => executePartCommand(board, part, id, bound.action) }];
+        return [{ commandId: id, label: t(command.label), icon: command.icon, disabled: Boolean(bound.disabled) || (!canWrite && !bound.reads), action: () => executePartCommand(board, part, id, bound.action) }];
       }),
     );
     menu({
       x,
       y,
-      title: target.kind === "cell" && column && lane ? t("menu.cell", { column: column.title, lane: lane.title }) : t("menu.kanban"),
+      title: t("menu.cell", { column: column.title, lane: lane.title }),
       note: partNote([kanbanId]),
       groups: groups.filter((rows) => rows.length),
     });
@@ -351,6 +337,15 @@ export function buildBoardMenu({
       t,
       readOnly: writeBlocked ? reads : undefined,
     });
+    // A locked kanban keeps its cards as they are, whichever way their menu was opened.
+    const kanbanNote = partNote(widgets.flatMap((widget) => (widget.type === "card" && widget.parentId ? [widget.parentId] : [])));
+    if (kanbanNote) {
+      for (const row of groups.flat().flatMap((item) => [item, ...(item.iconRow ?? [])])) {
+        if (row.iconRow || (row.commandId && (commandById(row.commandId)?.needs === "read" || row.commandId === "search.open"))) continue;
+        row.disabled = true;
+        row.reason = kanbanNote;
+      }
+    }
     menu({
       x,
       y,
@@ -362,7 +357,7 @@ export function buildBoardMenu({
           : count
             ? count("objects", target.ids.length)
             : t("menu.objects", { count: target.ids.length }),
-      note: writeBlocked ? undefined : (lockLine(widgets, commandContext, t) ?? undefined),
+      note: writeBlocked ? undefined : (kanbanNote ?? lockLine(widgets, commandContext, t) ?? undefined),
       groups,
     });
     return result;

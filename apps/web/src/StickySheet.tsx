@@ -2,13 +2,15 @@ import { StickerVisualButton } from "./StickerVisualButton";
 import { Button } from "@remo/ui";
 import { useI18n } from "./i18n";
 import { barContent, BarControl } from "./object-panel/ObjectBar";
+import { StickyPanel } from "./object-panel/StickyPanel";
 import type { StickyBarActions, StickyBarTarget } from "./object-panel/stickyTypes";
 
 /**
  * The sticker panel on a narrow screen (ADR-320, the design's M04/M05).
  *
  * A bottom sheet, not the floating bar: the two sides are named in full, the way back to
- * the section stays reachable, and the same object menu opens from More.
+ * the section stays reachable. The last row is the wide screen's own bar, so no control is
+ * lost with the width (ADR-364 §8).
  */
 export function StickySheet({
   target,
@@ -20,7 +22,7 @@ export function StickySheet({
   backTo: { name: string; onClick: () => void } | null;
 }) {
   const { t } = useI18n();
-  if (!target) return null;
+  if (!target?.editable) return null;
   return (
     <div className="sticker-sheet" role="toolbar" aria-label={t("sticky.properties")}>
       {barContent("stickerSheet", <>
@@ -50,16 +52,7 @@ export function StickySheet({
           <StickerVisualButton key={target.id} target={target} actions={actions} mobile />
         </BarControl>
         <BarControl id="more">
-          <Button
-            variant="ghost"
-            size="compact"
-            icon="more"
-            data-object-menu=""
-            aria-haspopup="menu"
-            onClick={(event) => actions.openMenu(event.currentTarget)}
-          >
-            {t("inspector.moreActions")}
-          </Button>
+          <StickyPanel target={target} actions={actions} editing={false} sheet />
         </BarControl>
       </>)}
     </div>

@@ -20,6 +20,7 @@ import {
   toggleNoteMark,
   type BoardDocument,
 } from "@remo/doc";
+import { togglePeek } from "./peekStore";
 import type { BarBlock } from "./textFormatBar";
 import type { StickyBarActions } from "./object-panel/stickyTypes";
 
@@ -113,6 +114,7 @@ export function useStickyActions({
         if (id) setEditingId(id, "front");
       }),
       connect: () => run("connect", connectSelection),
+      peek: () => void togglePeek(board.snapshot().widgets, selectedIds),
       canConnect,
       openMenu,
       openProperties: () => run("properties", openProperties),

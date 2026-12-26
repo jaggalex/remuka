@@ -1,4 +1,4 @@
-import { bounds, kindOf, type Widget } from "@remo/model";
+import { bounds, carriedBySelection, kindOf, type Widget } from "@remo/model";
 import type { BoardDocument } from "./board";
 import { moveWidgets, type WidgetPosition } from "./widgets";
 
@@ -22,7 +22,7 @@ export type AlignEdge = "left" | "centerX" | "right" | "top" | "middle" | "botto
 export type DistributeAxis = "horizontal" | "vertical";
 
 interface ArrangeUnit {
-  /** Roots only: a child moves with its container. */
+  /** Without what a chosen container carries. */
   ids: string[];
   box: { x: number; y: number; width: number; height: number };
 }
@@ -31,16 +31,19 @@ interface ArrangeUnit {
  * The things an arrange command may move, one entry per group.
  *
  * Cards are placed by their kanban matrix and connectors are derived from their
- * endpoints, so neither has a free position to arrange; children follow their
- * container through `moveWidgets`, which is why only roots become units.
+ * endpoints, so neither has a free position to arrange, and an object in a table cell
+ * stands where the cell puts it. A child whose container is selected too follows it through
+ * `moveWidgets`; a child chosen without its container is a unit like any other (ADR-364 §7).
  */
 function arrangeUnits(board: BoardDocument, ids: readonly string[]): ArrangeUnit[] {
   const units = new Map<string, Widget[]>();
+  const selected = new Set(ids);
+  const resolve = (id: string) => board.readWidget(id) ?? undefined;
   for (const id of ids) {
-    const widget = board.readWidget(id);
-    if (!widget) continue;
+    const widget = resolve(id);
+    if (!widget || widget.type === "card" || widget.cell) continue;
     if (!kindOf(widget.type).movable) continue;
-    if (widget.parentId) continue;
+    if (carriedBySelection(widget, selected, resolve)) continue;
     const key = widget.groupId ?? widget.id;
     const members = units.get(key) ?? [];
     members.push(widget);

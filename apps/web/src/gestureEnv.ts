@@ -2,6 +2,7 @@ import { ANCHOR_GAP, anchorsOf, placementOfCard } from "./canvasGeometry";
 import type { ResizeCorner } from "./canvasGeometry";
 import { onConnectRequest } from "./connectModeStore";
 import type { ConnectDraft, GestureDeps } from "./gestureTypes";
+import type { TableCellSelection } from "./tableCellSelection";
 import { connectorPath, isVisible, labelPoint, paintOrder, unionBox, visibleWorldRect } from "@remo/canvas";
 import type { AlignmentGuide, ConnectorHandle, ConnectorPath, SnapTarget } from "@remo/canvas";
 import type { WidgetPosition } from "@remo/doc";
@@ -38,6 +39,8 @@ type DragState =
       startScreen: { x: number; y: number };
       additive: boolean;
     }
+  /** A finger stretches a range of table cells; `before` comes back if it is cancelled. */
+  | { mode: "cellRange"; before: TableCellSelection }
   | {
       mode: "marquee";
       start: { x: number; y: number };

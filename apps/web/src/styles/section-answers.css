@@ -182,6 +182,26 @@
   color: var(--text-secondary);
 }
 
+/* The wide screen's bar as the last row of the sheet (ADR-364 §8). */
+.sticker-sheet .sticker-sheet-controls {
+  position: static;
+  transform: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.sticker-sheet .sticker-sheet-controls .rm-btn {
+  width: auto;
+}
+
 /* The side tag above an open editor: front, private back, or the answer already
    visible to the room. Polite, so a flip while typing is heard once (ADR-320). */
 .editor-side-tag {

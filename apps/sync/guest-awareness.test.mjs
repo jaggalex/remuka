@@ -173,7 +173,8 @@ it("tells a following guest that the host stopped, and shows the view no more", 
   owner.set("camera", { x: 900, y: 900, zoom: 1 });
   await wait(40);
   expect(guest.others()).toEqual([{ user: { name: "Olga", sessionKey: "key-Olga" }, stopFollowersAt: stop }]);
-  expect(guest.wire).not.toContain("900");
+  // The key as well as the number: a timestamp on the wire can hold the same digits.
+  expect(guest.wire).not.toContain('"x":900');
 
   guest.set("followTo", null);
   await wait(40);

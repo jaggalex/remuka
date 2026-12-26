@@ -19,7 +19,7 @@ See [“A section’s answers”](/help/en/facilitation.answers).
 
 ## Looking at one answer
 
-- Select one two-sided sticker and press **Space**: you see its back side while the other stickers stay on the confirmed side.
+- Select one two-sided sticker and press **Space**: you see its back side while the other stickers stay on the confirmed side. **Flip just for me** in the sticker’s menu does the same, and on a tablet or a phone so does the eye button on its bar.
 - The selection badge says **“Visible only to you”**. This is a personal view: other people, export, the cover and the room’s saved side do not change.
 - **Space** again or **Escape** brings the question back. The view also ends when the selection changes, an editor opens, or the confirmed side changes.
 

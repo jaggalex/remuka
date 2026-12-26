@@ -54,3 +54,22 @@ export function soleSelectedGroup(
   if (members.length !== selected.size) return null;
   return members.every((widget) => selected.has(widget.id)) ? groupId : null;
 }
+
+/**
+ * The object's own section — or a section around that one — is in the selection too, so the
+ * object travels with it and is not a thing to arrange by itself (ADR-364 §7).
+ */
+export function carriedBySelection(
+  widget: Pick<Widget, "parentId">,
+  ids: ReadonlySet<string>,
+  resolve: (id: string) => Pick<Widget, "parentId"> | undefined,
+): boolean {
+  const seen = new Set<string>();
+  let parentId = widget.parentId;
+  while (parentId && !seen.has(parentId)) {
+    if (ids.has(parentId)) return true;
+    seen.add(parentId);
+    parentId = resolve(parentId)?.parentId ?? null;
+  }
+  return false;
+}

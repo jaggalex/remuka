@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { GestureEnv } from "./gestureEnv";
+import { multiSelecting } from "./multiSelect";
 import { pointerDown } from "./gesturePointerDown";
 import { pointerMove } from "./gesturePointerMove";
 import { pointerCancel, pointerUp } from "./gesturePointerUp";
@@ -30,7 +31,9 @@ export function createTouchPress(machine: {
 
   return (env: GestureEnv): Pick<Gestures, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "dropTouch"> => ({
     onPointerDown: (event) => {
-      waiting = event.pointerType === "touch" ? event : null;
+      // While several objects are being chosen, a mouse and a pen are read like a finger too:
+      // the same press adds an object or carries the chosen ones (ADR-364 §4).
+      waiting = event.pointerType === "touch" || (multiSelecting() && event.button === 0) ? event : null;
       selection = null;
       if (!waiting) machine.down(env, event);
     },

@@ -7,6 +7,7 @@ import {
 } from "./canvasGeometry";
 import type { NoteDirection } from "@remo/doc";
 import type { GestureEnv } from "./gestureEnv";
+import { setTableCellSelection } from "./tableCellSelection";
 import { axisDropSlot, cardDropSlot, cellAt, facingSideOf, pickInRect, placementsInRect } from "@remo/canvas";
 import type { ConnectorPatch } from "@remo/doc";
 
@@ -256,6 +257,7 @@ export function pointerCancel(env: GestureEnv, event: React.PointerEvent<HTMLEle
   const drag = env.dragRef.current;
   if (!drag) return;
   env.dragRef.current = null;
+  if (drag.mode === "cellRange") setTableCellSelection(drag.before);
   if (drag.mode === "connect" || drag.mode === "reattach") {
     env.anchorPressRef.current = null;
     env.connectDraftRef.current = null;

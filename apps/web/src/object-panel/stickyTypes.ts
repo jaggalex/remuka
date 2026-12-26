@@ -95,6 +95,8 @@ export interface StickyBarActions {
   /** Join the two selected objects; the same command the header and the keys run. */
   connect: () => void;
   /** Two connectable objects are selected right now. */
+  /** See the other side of a two-sided sticker; nobody else notices (ADR-325). */
+  peek: () => void;
   canConnect: boolean;
   /** Open the inline editor on the selected object. */
   edit: (surface?: SelectionCommandSurface) => void;

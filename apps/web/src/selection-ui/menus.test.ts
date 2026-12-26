@@ -66,7 +66,7 @@ const SUBJECTS: Record<string, MenuSubject> = {
 };
 
 const AXES: AxisTarget[] = ["table.column", "table.row", "kanban.column", "kanban.lane"];
-const KANBAN_PARTS = ["kanban.card", "kanban.cell", "kanban.body"] as const;
+const KANBAN_PARTS = ["kanban.cell"] as const;
 
 const registryIds = (context: string) => reachableIds(MENUS, context).filter((id) => id !== "search.open");
 
@@ -134,7 +134,7 @@ describe("a part's menu", () => {
       ["kanban.column.color", "kanban.column.wip"],
       ["axis.delete"],
     ]);
-    expect(partGroups("kanban.cell")).toEqual([["kanban.card.add"], ["kanban.column.add", "kanban.lane.add"]]);
+    expect(partGroups("kanban.cell")).toEqual([["kanban.card.add"], ["kanban.column.add", "kanban.lane.add", "kanban.menu"]]);
     expect(partGroups("nope")).toEqual([]);
   });
 });

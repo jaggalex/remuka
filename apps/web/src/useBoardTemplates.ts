@@ -13,6 +13,7 @@ import {
 } from "@remo/model";
 import type { Access } from "./api";
 import { useI18n } from "./i18n";
+import { stopMultiSelect } from "./multiSelect";
 
 type TemplatesFile = { locale?: string; templates: Record<string, NormalizedTemplate> };
 
@@ -184,6 +185,8 @@ export function useBoardTemplates({
       const locale = templates.locale === "ru" ? "ru" : "en";
       const model = toBoard(key, template);
       insertTemplate(board, model, kanbanStatesFor(key, model, locale));
+      // New objects end «Select several», as a single new one does (ADR-364 §4).
+      stopMultiSelect();
       // Frame the new content: it was placed beside what was already there.
       reframe();
     },

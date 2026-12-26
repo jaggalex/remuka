@@ -34,4 +34,5 @@ export const ruFlip = {
   "quiz.previous": "Предыдущая карточка",
   "quiz.answerShown": "Ответ показан",
   "quiz.empty": "В разделе нет двусторонних стикеров — квиз не с чего начать",
+  "sticky.peek": "Перевернуть для себя",
 };

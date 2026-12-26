@@ -42,6 +42,7 @@ import { useSharedTimer } from "./useSharedTimer";
 import { cameraStore } from "./cameraStore";
 import { PASTE_FRAGMENT_EVENT } from "./textFormatEvents";
 import { useNotice } from "./useNotice";
+import { useLiveSelection } from "./liveSelection";
 import { api } from "./api";
 import { DEFAULT_SETTINGS, loadSettings, type BoardSettings } from "./settings";
 
@@ -57,7 +58,7 @@ import { DEFAULT_SETTINGS, loadSettings, type BoardSettings } from "./settings";
  */
 export function useBoardAppState() {
   const { t, count, typeName, lang, setLang } = useI18n();
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [chosenIds, setSelectedIds] = useState<string[]>([]);
   const [focusedWaypoint, setFocusedWaypoint] = useState<{
     connectorId: string;
     waypointId: string;
@@ -109,8 +110,7 @@ export function useBoardAppState() {
     boardTitle,
     boardSlug,
     boardVersionOrigin,
-    authOpen,
-    setAuthOpen,
+    authOpen, setAuthOpen,
     canShare,
     canExport,
     canBackup,
@@ -123,6 +123,7 @@ export function useBoardAppState() {
   } = useBoardAccess();
   const board = useRoomDocument(roomId, access, me?.id ?? null);
   const { widgets, kanbanStates, title, groupNames, tags, allowBringEveryone, answersVisible } = useBoard(board);
+  const selectedIds = useLiveSelection(chosenIds, widgets);
   const { renameSelf, forgetAccountName } = useCursorIdentity({ accountName: me?.name, setIdentity });
   const { openBoard, copyObjectLink, revealWidget } = useBoardNavigation({
     widgets,
@@ -606,7 +607,7 @@ export function useBoardAppState() {
     const point = box ? { x: box.left, y: box.bottom + 6 } : (at as { x: number; y: number });
     openMenu({ kind: "selection", ids: selectedIds }, { ...point, world: { x: 0, y: 0 } }, box ? (at as HTMLElement) : undefined);
   };
-  useObjectMenuKey({ selectedIds, openRef: openObjectMenuRef });
+  useObjectMenuKey({ selectedIds, widgets, readOnly: writeBlocked, openRef: openObjectMenuRef });
 
   /** The shared timer's deadline while it runs; a pinned voting session ends with it. */
   const voteTimerEndsAt =

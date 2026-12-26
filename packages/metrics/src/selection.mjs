@@ -16,7 +16,7 @@ const COMMAND_IDS = new Set([
   "kanban.card.copy", "kanban.card.duplicate", "kanban.card.color", "kanban.card.delete",
   "table.cell.merge", "table.cell.split", "table.cell.insertAbove", "table.cell.insertBelow",
   "table.cell.insertLeft", "table.cell.insertRight", "table.cell.duplicateRow",
-  "table.cell.duplicateColumn",
+  "table.cell.duplicateColumn", "sticky.peek", "select.many", "kanban.menu",
 ]);
 const OBJECT_TYPES = new Set([
   "canvas", "mixed", "sticky_note", "shape", "text", "connector", "image", "frame", "table",

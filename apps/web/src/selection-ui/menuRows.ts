@@ -37,6 +37,7 @@ export function menuContextFor(widgets: readonly Widget[], file: MenusFile = MEN
 
 /** One registry command as a menu row (ADR-050, ADR-267 §3). */
 export function commandRow(command: Command, context: CommandContext, t: T): MenuItem | null {
+  if (command.visible && !command.visible(context)) return null;
   const grid = command.grid?.(context) ?? null;
   if (command.grid && !grid) return null;
   const refusal = commandRefusal(command, context);

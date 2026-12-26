@@ -7,6 +7,8 @@ export const BAR_CONTROLS = {
   image: ["image.description", "image.replace", "image.open", "more"],
   multi: ["selection.types", "shape.kind", "selection.align", "tidy", "selection.group", "colour", "more"],
   textEditor: ["text.bold", "text.italic", "text.strike", "text.bullet", "text.checklist", "text.link", "more"],
+  stickerControls: ["colour", "text.size", "text.bold", "text.checklist", "connect", "sticky.peek", "more"],
+  touchEntry: ["sticky.peek", "select.many", "more"],
   stickerSheet: ["section.back", "sticky.front", "sticky.back", "sticky.visual", "more"],
 } as const;
 
