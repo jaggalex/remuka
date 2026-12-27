@@ -28,7 +28,7 @@ function envWith(widgets: Widget[], selectedIds: string[]) {
     worldToScreenPoint: (point: { x: number; y: number }) => point,
     widgetById: (id: string) => widgets.find((widget) => widget.id === id),
     isCardOfKanban: () => false, connectorLabelAt: () => null,
-    connectPendingRef: { current: null },
+    connectPendingRef: { current: null }, togglePressRef: { current: null },
     onSelect: vi.fn(), beginWidgetDrag: vi.fn(), setCursor: vi.fn(), publishCursor: vi.fn(),
     connectDraftRef: { current: null }, marqueeRef: { current: null }, setMarquee: vi.fn(), setConnectPending: vi.fn(),
     setConnectDraft: vi.fn(), setRotationHover: vi.fn(), setTableHover: vi.fn(), setTableRefused: vi.fn(),

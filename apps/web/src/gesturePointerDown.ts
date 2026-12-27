@@ -6,7 +6,8 @@ import {
   rotationMembers,
 } from "./rotationGeometry";
 import { sideFacing } from "./connectModeStore";
-import { bodyAt, hitTolerance, lineAt, middleOfSmall, portReach, type HitZone } from "./hitTolerance";
+import { addsToSelection } from "./additivePress";
+import { bodyAt, hitTolerance, lineUnder, middleOfSmall, portReach, type HitZone } from "./hitTolerance";
 import type { GestureEnv } from "./gestureEnv";
 import type { ConnectDraft } from "./gestureTypes";
 import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, localBoxOf, pick, placementAt, resolvedEndSide, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
@@ -39,9 +40,11 @@ export function pointerDown(
   event: React.PointerEvent<HTMLElement>,
   finger?: "tap" | "drag",
 ) {
-  const { anchorPressRef, beginWidgetDrag, camera, cardPreviewRef, connectDraftRef, connectPendingRef, connectorLabelAt, dragRef, isCardOfKanban, layouts, marqueeRef, onConnect, onSelect, onToggleCheck, readOnly, selectedIds, setConnectDraft, setConnectPending, setDragPreview, setMarquee, setRotationHover, setTableHover, setTableRefused, settings, creationTool, toWorld, widgetById, widgets, worldToScreenPoint } = env;
+  const { anchorPressRef, beginWidgetDrag, camera, cardPreviewRef, connectDraftRef, connectPendingRef, connectorLabelAt, dragRef, isCardOfKanban, layouts, marqueeRef, onConnect, onSelect, onToggleCheck, readOnly, selectedIds, setConnectDraft, setConnectPending, setDragPreview, setMarquee, setRotationHover, setTableHover, setTableRefused, settings, creationTool, togglePressRef, toWorld, widgetById, widgets, worldToScreenPoint } = env;
   const world = toWorld(event);
   setRotationHover(false);
+  togglePressRef.current = null;
+  const adds = addsToSelection(event);
   const fingerPans = finger === "drag" && !event.shiftKey;
 
   // A handle only drags, so a tap beside one is meant for what lies under it: the wider zone
@@ -64,10 +67,22 @@ export function pointerDown(
   /** What a press on an object selects: it, its group, or the selection it belongs to. */
   function clickSelection(id: string): string[] {
     const hitIds = expandGroups(widgets, [id]);
-    if (!event.shiftKey) return selectedIds.includes(id) ? [...selectedIds] : hitIds;
-    return hitIds.every((entry) => selectedIds.includes(entry))
-      ? selectedIds.filter((entry) => !hitIds.includes(entry))
-      : [...selectedIds, ...hitIds.filter((entry) => !selectedIds.includes(entry))];
+    if (event.shiftKey) return toggled(selectedIds, hitIds);
+    return selectedIds.includes(id) ? [...selectedIds] : hitIds;
+  }
+
+  /**
+   * Choose `ids`, or at the release of a click with Shift, Ctrl or ⌘ add `clicked` to the
+   * selection or take it out (ADR-372). `pulls`: the press may turn out to be a drag of `ids`.
+   */
+  function choose(ids: string[], pulls: boolean, clicked = ids) {
+    if (!adds) return onSelect(ids);
+    togglePressRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      next: clicked.length ? toggled(selectedIds, clicked) : [...selectedIds],
+      drag: pulls ? ids : null,
+    };
   }
 
   function hitAtPoint() {
@@ -75,11 +90,19 @@ export function pointerDown(
       measureText: (text) => ({ width: measureText(text, frameLabelFont(settings.text.fontFamily)) }),
     });
     const hit = pick(widgets, world, isCardOfKanban) ?? labelFrame;
-    const connector = lineAt(env, world, camera.zoom, event.pointerType, hit, {
-      max: settings.connectors.stubMax,
-      ratio: settings.connectors.stubRatio,
-    }, (reach) => widgetById(connectorLabelAt(world, reach) ?? ""));
-    return { hit, target: connector ?? hit };
+    return { hit, target: lineUnder(env, world, event.pointerType, hit) ?? hit };
+  }
+
+  /**
+   * The object a click here is about, whatever control of the selection lies over it. The
+   * section or the kanban around that control is only the ground it stands on.
+   */
+  function clickedIds(): string[] {
+    const { target } = hitAtPoint();
+    if (target?.type === "connector") return [target.id];
+    const body = bodyAt(env, world, selectedIds);
+    if (!body || body.type === "frame" || body.type === "kanban") return [];
+    return isCardOfKanban(body) ? [body.id] : expandGroups(widgets, [body.id]);
   }
 
   // Choosing several objects: a tap adds or removes one, a drag carries the chosen ones and
@@ -250,7 +273,7 @@ export function pointerDown(
   const labelOwner = readOnly ? null : connectorLabelAt(world);
   if (labelOwner) {
     const widget = widgetById(labelOwner);
-    onSelect([labelOwner]);
+    choose([labelOwner], !widget?.locked);
     if (widget && !widget.locked) {
       const path = connectorPath(widget, widgetById, {
         max: settings.connectors.stubMax,
@@ -303,7 +326,11 @@ export function pointerDown(
         else if (closest && reaches("lineHandle", distance)) grabbed = [closest];
       }
 
+      // With Shift, Ctrl or ⌘ a click on a handle is about what lies there; a drag still pulls it.
+      const about = adds && (grabsLabel || grabbed.length) ? clickedIds() : [];
+      const clicked = about.length ? about : [soleLine.id];
       if (grabsLabel) {
+        if (adds) choose([soleLine.id], true, clicked);
         dragRef.current = {
           mode: "connector",
           id: soleLine.id,
@@ -342,7 +369,7 @@ export function pointerDown(
           };
           connectDraftRef.current = draft;
           setConnectDraft(draft);
-          onSelect([soleLine.id]);
+          choose([soleLine.id], true, clicked);
           capture(event);
           return;
         }
@@ -362,7 +389,7 @@ export function pointerDown(
           ...(handle.kind === "midpoint" ? { segment: handle.index } : {}),
         };
         // The handle is on the line: selecting the line here keeps its bar open.
-        onSelect([soleLine.id]);
+        choose([soleLine.id], true, clicked);
         capture(event);
         return;
       }
@@ -393,13 +420,15 @@ export function pointerDown(
       }
     }
     if (nearest) {
+      const clicked = adds ? clickedIds() : [];
+      const select = clicked.length ? toggled(selectedIds, clicked) : neighbour && clickSelection(neighbour.id);
       anchorPressRef.current = {
         fromId: anchorSource.id,
         side: nearest.side,
         x: event.clientX,
         y: event.clientY,
         moved: false,
-        ...(neighbour ? { select: clickSelection(neighbour.id) } : {}),
+        ...(select ? { select } : {}),
       };
       dragRef.current = {
         mode: "connect",
@@ -464,7 +493,7 @@ export function pointerDown(
   if (fingerPans && (readOnly || !target || target.type === "connector")) return startPan();
 
   if (target?.type === "connector") {
-    onSelect([target.id]);
+    choose([target.id], false);
     // Nothing to drag: the line's geometry is derived from its two endpoints.
     beginWidgetDrag([], world);
     capture(event);
@@ -474,7 +503,7 @@ export function pointerDown(
   if (readOnly) {
     const layout = hit && layouts.get(hit.id);
     const card = layout ? placementAt(layout, world) : null;
-    onSelect(card ? [card.cardId] : hit ? expandGroups(widgets, [hit.id]) : []);
+    choose(card ? [card.cardId] : hit ? expandGroups(widgets, [hit.id]) : [], false);
     return;
   }
   if (hit && layouts.has(hit.id)) {
@@ -482,7 +511,7 @@ export function pointerDown(
     const placement = placementAt(layout, world);
 
     if (placement) {
-      onSelect([placement.cardId]);
+      choose([placement.cardId], true);
       dragRef.current = {
         mode: "card",
         kanbanId: hit.id,
@@ -525,8 +554,8 @@ export function pointerDown(
     }
 
     if (fingerPans) return startPan();
-    if (!event.shiftKey) onSelect([]);
-    dragRef.current = { mode: "marquee", start: world, additive: event.shiftKey, hostId: hit.id };
+    if (!adds) onSelect([]);
+    dragRef.current = { mode: "marquee", start: world, additive: adds, hostId: hit.id };
     marqueeRef.current = { x: world.x, y: world.y, width: 0, height: 0 };
     setMarquee(marqueeRef.current);
     capture(event);
@@ -535,14 +564,16 @@ export function pointerDown(
 
   if (hit) {
     const selection = clickSelection(hit.id);
-    onSelect(selection);
+    // Ctrl and ⌘ also turn the magnet off, so with them only the release tells a click.
+    if (event.shiftKey) onSelect(selection);
+    else choose(selection, true, expandGroups(widgets, [hit.id]));
     beginWidgetDrag(selection, world);
     capture(event);
     return;
   }
 
-  if (!event.shiftKey) onSelect([]);
-  dragRef.current = { mode: "marquee", start: world, additive: event.shiftKey };
+  if (!adds) onSelect([]);
+  dragRef.current = { mode: "marquee", start: world, additive: adds };
   marqueeRef.current = { x: world.x, y: world.y, width: 0, height: 0 };
   setMarquee(marqueeRef.current);
   capture(event);

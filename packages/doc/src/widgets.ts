@@ -11,6 +11,7 @@ import {
 import type { BoardDocument } from "./board";
 import { connectorsTo } from "./connectors";
 import { cardsOf } from "./kanbanState";
+import { stamped } from "./stamp";
 import { seedTextField } from "./text";
 import { childrenByParent, descendantIds, descendants } from "./tree";
 import { growFramesAround } from "./frameGrowth";
@@ -28,15 +29,9 @@ import { growFramesAround } from "./frameGrowth";
 
 export function createWidget(board: BoardDocument, widget: Widget): void {
   board.transact(() => {
-    // Stamped once, at creation: the person's name lives in their browser, so the
-    // document records who was there at the time rather than asking later (ADR-046).
-    const stamped: Widget = {
-      ...widget,
-      ...(board.author && !widget.createdBy ? { createdBy: board.author } : {}),
-      ...(widget.createdAt ? {} : { createdAt: Date.now() }),
-    };
-    insertNewWidget(board.widgets, stamped);
-    seedTextField(board, stamped, stamped.title ?? stamped.content ?? "");
+    const created = stamped(board, widget);
+    insertNewWidget(board.widgets, created);
+    seedTextField(board, created, created.title ?? created.content ?? "");
   });
 }
 

@@ -10,6 +10,9 @@ import {
 } from "./connectors";
 import { BoardDocument } from "./board";
 import { createWidget, deleteWidgets } from "./widgets";
+import { copyFragment, pasteFragment } from "./clipboard";
+import { addCard, createKanban } from "./kanbanOps";
+import { createConnectedNote } from "./notes";
 
 const note = (id: string, x: number, y: number) => ({
   id,
@@ -105,5 +108,48 @@ describe("ADR-077 connector commands", () => {
     board.undoOnce();
     expect(board.widgets.has("a")).toBe(true);
     expect(board.widgets.get("c")!.start).toEqual({ item: "a" });
+  });
+});
+
+describe("who made it and when (ADR-046, ADR-372)", () => {
+  const stamp = (board: BoardDocument, id: string) => {
+    const { createdBy, createdAt } = board.readWidget(id)!;
+    return { createdBy, dated: Math.abs(Date.now() - (createdAt ?? 0)) < 60_000 };
+  };
+
+  it("stamps a line, a line with its copy, and a card, like any other object", () => {
+    const board = boardWith();
+    board.author = "Ada";
+    createConnector(board, "c", "a", "b");
+    createConnectedNote(board, "a", "up", { note: "n", connector: "nc" });
+    createKanban(board, "k", { x: 0, y: 2000 }, {
+      columns: [{ id: "col", title: "To do" }], swimlanes: [{ id: "lane", title: "" }], cards: {},
+    } as unknown as Parameters<typeof createKanban>[3]);
+    addCard(board, "k", "card", { ...note("card", 0, 0), type: "card", parentId: "k" }, "col", "lane");
+    for (const id of ["c", "n", "nc", "card"]) {
+      expect(stamp(board, id), id).toEqual({ createdBy: "Ada", dated: true });
+    }
+  });
+
+  it("keeps the first author: neither an edit nor a copy rewrites the stamp, an old line stays unknown", () => {
+    const board = boardWith();
+    board.author = "Ada";
+    createConnector(board, "c", "a", "b");
+    const { createdBy: _by, createdAt: _at, ...old } = board.readWidget("c")!;
+    const made = board.readWidget("c")!;
+    board.author = "Bob";
+    setConnectorRouting(board, ["c"], "straight");
+    reattachConnectorEnd(board, "c", "end", "b", "left");
+    expect(board.readWidget("c")).toMatchObject({ createdBy: "Ada", createdAt: made.createdAt });
+
+    // A copy carries the stamp of its original, as a copied sticker does.
+    pasteFragment(board, copyFragment(board, ["a", "b", "c"])!);
+    const copy = board.readWidgets().find((widget) => widget.type === "connector" && widget.id !== "c")!;
+    expect(copy).toMatchObject({ createdBy: "Ada", createdAt: made.createdAt });
+
+    board.widgets.set("c", old);
+    setConnectorRouting(board, ["c"], "curved");
+    expect(board.readWidget("c")!.createdBy).toBeUndefined();
+    expect(board.readWidget("c")!.createdAt).toBeUndefined();
   });
 });

@@ -6,6 +6,7 @@ import {
   type Widget,
 } from "@remo/model";
 import type { BoardDocument } from "./board";
+import { stamped } from "./stamp";
 import { LOCAL_ORIGIN } from "./origins";
 
 /**
@@ -54,11 +55,7 @@ export function createTimer(
     },
   };
   board.transact(() => {
-    insertNewWidget(board.widgets, {
-      ...widget,
-      ...(board.author && !widget.createdBy ? { createdBy: board.author } : {}),
-      createdAt: Date.now(),
-    });
+    insertNewWidget(board.widgets, stamped(board, widget));
   }, LOCAL_ORIGIN);
 }
 

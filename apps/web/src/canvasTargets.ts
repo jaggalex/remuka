@@ -1,8 +1,6 @@
 import {
   kanbanContains,
-  layerKey,
   pick,
-  pickConnector,
   placementAt,
   type KanbanLayout,
 } from "@remo/canvas";
@@ -29,10 +27,8 @@ export interface ContextTargetArgs {
   layouts: Map<string, KanbanLayout>;
   selectedIds: readonly string[];
   isCardOfKanban: (widget: Widget) => boolean;
-  /** Resolves a widget, including cards to their cell. */
-  resolve: (id: string) => Widget | undefined;
-  /** Hit tolerance and elbow stubs, so the answer matches what the line looks like. */
-  connector: { tolerance: number; stubMax?: number; stubRatio?: number };
+  /** The line that answers at this point over that object, as for a left click (`lineUnder`). */
+  lineAt: (hit: Widget | null) => Widget | null;
 }
 
 /**
@@ -54,11 +50,18 @@ function selectionFor(args: ContextTargetArgs, widget: Widget): string[] {
 }
 
 export function contextTargetAt(args: ContextTargetArgs): ContextTarget {
-  const { world, widgets, layouts, isCardOfKanban, resolve } = args;
+  const { world, widgets, layouts, isCardOfKanban } = args;
 
   // Whatever is painted on top wins: a note dropped onto a kanban is above it, so its
   // own menu must open instead of the board's.
   const topmost = pick(widgets, world, isCardOfKanban);
+  // A line is painted over the section or the kanban it crosses, so it is asked first: the
+  // right button takes what the left one takes (ADR-372).
+  const line = args.lineAt(topmost);
+  if (line) {
+    const kept = args.selectedIds.length > 1 && args.selectedIds.includes(line.id);
+    return { kind: "selection", ids: kept ? [...args.selectedIds] : [line.id] };
+  }
   if (topmost && topmost.type !== "kanban") {
     return { kind: "selection", ids: selectionFor(args, topmost) };
   }
@@ -112,21 +115,6 @@ export function contextTargetAt(args: ContextTargetArgs): ContextTarget {
     return whole;
   }
 
-  const hit = pick(widgets, world, isCardOfKanban);
-  const connector = pickConnector(
-    widgets,
-    world,
-    args.connector.tolerance,
-    resolve,
-    { max: args.connector.stubMax, ratio: args.connector.stubRatio },
-  );
-  if (connector && (!hit || layerKey(connector) > layerKey(hit))) {
-    const inSelection = args.selectedIds.includes(connector.id);
-    return {
-      kind: "selection",
-      ids: inSelection && args.selectedIds.length > 1 ? [...args.selectedIds] : [connector.id],
-    };
-  }
-  if (hit) return { kind: "selection", ids: selectionFor(args, hit) };
+  if (topmost) return { kind: "selection", ids: selectionFor(args, topmost) };
   return { kind: "selection", ids: [...args.selectedIds] };
 }

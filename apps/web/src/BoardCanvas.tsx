@@ -80,7 +80,6 @@ import { menuTargetAt, useMultiSelecting } from "./multiSelect";
 import { useCoarsePointer } from "./useCoarsePointer";
 import { useLongPress } from "./useLongPress";
 import { useCentredEditor } from "./useCentredEditor";
-import { hitTolerance, lastPointer } from "./hitTolerance";
 import { ArrangeBar, type ArrangeBarActions } from "./ArrangeBar";
 import { useEdgeSurface } from "./edges/canvasEdges";
 import { useI18n } from "./i18n";
@@ -490,12 +489,7 @@ export function BoardCanvas({
       layouts,
       selectedIds,
       isCardOfKanban,
-      resolve: widgetById,
-      connector: {
-        tolerance: hitTolerance("line", lastPointer()) / camera.zoom,
-        stubMax: settings.connectors.stubMax,
-        stubRatio: settings.connectors.stubRatio,
-      },
+      lineAt: (hit) => gestures.lineAt(toWorld(event), hit),
     });
 
   const editorTarget = useMemo(() => {

@@ -9,7 +9,7 @@ const press = (x: number, y: number, pointerType = "touch") =>
 
 function setup() {
   const machine = { down: vi.fn(), move: vi.fn(), up: vi.fn(), cancel: vi.fn() };
-  const env = { selectedIds: ["before"], onSelect: vi.fn() };
+  const env = { selectedIds: ["before"], onSelect: vi.fn(), togglePressRef: { current: null } };
   return { machine, env, touch: createTouchPress(machine)(env as unknown as GestureEnv) };
 }
 
@@ -75,7 +75,7 @@ function emptyBoard(readOnly = false) {
   const env = {
     camera, cameraNow: () => camera, readOnly, widgets: [], layouts: new Map(), selectedIds: [], creationTool: null,
     settings: { connectors: { stubMax: 1, stubRatio: 1 }, text: { fontFamily: "sans" } },
-    dragRef: { current: null }, marqueeRef: { current: null }, connectPendingRef: { current: null },
+    dragRef: { current: null }, marqueeRef: { current: null }, connectPendingRef: { current: null }, togglePressRef: { current: null },
     connectorLabelAt: () => null, isCardOfKanban: () => false, widgetById: () => undefined,
     toWorld: () => ({ x: 0, y: 0 }), setRotationHover: vi.fn(), setTableHover: vi.fn(), setTableRefused: vi.fn(),
     setCursor: vi.fn(), publishCursor: vi.fn(), ...calls,

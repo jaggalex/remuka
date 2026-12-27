@@ -15,6 +15,7 @@ import {
   type Widget,
 } from "@remo/model";
 import type { BoardDocument } from "./board";
+import { stamped } from "./stamp";
 
 /**
  * Connectors: creation, routing, waypoints and the questions asked about them.
@@ -74,7 +75,7 @@ export function createConnector(
 
     const arrow =
       options.arrow ?? (from.type === "shape" || to.type === "shape" ? "end" : "none");
-    insertNewWidget(board.widgets, {
+    insertNewWidget(board.widgets, stamped(board, {
       id,
       type: "connector",
       parentId: null,
@@ -102,7 +103,7 @@ export function createConnector(
         strokeWidth: options.strokeWidth ?? DEFAULT_LINE_PRESET.width,
         ...(options.strokeStyle ? { strokeStyle: options.strokeStyle } : {}),
       },
-    });
+    }));
     created = id;
   });
 

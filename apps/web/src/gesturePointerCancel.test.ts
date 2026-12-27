@@ -6,7 +6,7 @@ function columnGesture(moved: boolean) {
   const drag = { mode: "kanbanAxis", kind: "column", kanbanId: "board", id: "a", from: 0,
     start: { x: 40, y: 10 }, last: { x: moved ? 180 : 40, y: 10 }, moved };
   const env = {
-    dragRef: { current: drag }, anchorPressRef: { current: null }, connectDraftRef: { current: null },
+    dragRef: { current: drag }, anchorPressRef: { current: null }, togglePressRef: { current: null }, connectDraftRef: { current: null },
     cardPreviewRef: { current: null }, marqueeRef: { current: null }, dragDeltaRef: { current: null },
     layouts: new Map([["board", { columns: [
       { id: "a", left: 0, width: 100, centerX: 50 }, { id: "b", left: 100, width: 100, centerX: 150 },

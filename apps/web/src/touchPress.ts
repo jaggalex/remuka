@@ -65,6 +65,8 @@ export function createTouchPress(machine: {
     },
     dropTouch: () => {
       waiting = null;
+      // Control-click on a Mac: the press opened a menu, so its release chooses nothing.
+      env.togglePressRef.current = null;
     },
   });
 }

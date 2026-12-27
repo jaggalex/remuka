@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { contextTargetAt, type ContextTarget, type ContextTargetArgs } from "./canvasTargets";
 import type { GestureEnv } from "./gestureEnv";
+import { lineUnder } from "./hitTolerance";
 
 /**
  * Choosing several objects without Shift (ADR-364 §4).
@@ -34,18 +35,14 @@ export function useMultiSelecting(): boolean {
 
 /** What a tap at this point chooses: an object with its group, a card, a line or a whole kanban. */
 export function objectIdsAt(env: GestureEnv, event: { clientX: number; clientY: number }): string[] {
+  const world = env.toWorld(event as Parameters<GestureEnv["toWorld"]>[0]);
   return objectIds({
-    world: env.toWorld(event as Parameters<GestureEnv["toWorld"]>[0]),
+    world,
     widgets: env.widgets,
     layouts: env.layouts,
     selectedIds: [],
     isCardOfKanban: env.isCardOfKanban,
-    resolve: env.widgetById,
-    connector: {
-      tolerance: 8 / env.camera.zoom,
-      stubMax: env.settings.connectors.stubMax,
-      stubRatio: env.settings.connectors.stubRatio,
-    },
+    lineAt: (hit) => lineUnder(env, world, "mouse", hit),
   });
 }
 

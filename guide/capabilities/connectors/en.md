@@ -17,7 +17,7 @@ A connector remembers objects, not coordinates: when its ends move, the line is 
 
 The ends can be a sticky note, a shape, text, an image, a sticker and a kanban card. A frame and a kanban cannot be ends.
 
-When both ends of a connector fall inside a marquee selection, the line joins the selection and moves with the set. A line with one end outside the selection is not added.
+When both ends of a connector fall inside a marquee selection, the line joins the selection and moves with the set. A line with one end outside the selection is not added. A click with `Shift`, `⌘` or `Ctrl` adds one connector or one object to the selection; another click takes it out.
 
 ## Routing and shape
 

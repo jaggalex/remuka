@@ -20,6 +20,7 @@ import {
   swimlanesOf,
   writeKanbanState,
 } from "./kanbanState";
+import { stamped } from "./stamp";
 import { seedTextField } from "./text";
 import { growFramesAround } from "./frameGrowth";
 
@@ -104,7 +105,7 @@ export function addCard(
     const swimlanes = swimlanesOf(kanban).toArray();
     if (!columns.some((column) => column.get("id") === columnId) ||
         !swimlanes.some((lane) => lane.get("id") === swimlaneId)) return;
-    insertNewWidget(board.widgets, widget);
+    insertNewWidget(board.widgets, stamped(board, widget));
     seedTextField(board, widget, widget.title ?? widget.content ?? "");
 
     const cell = cellOrders(kanban, columnId, swimlaneId, cardId);

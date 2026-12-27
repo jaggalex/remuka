@@ -113,6 +113,29 @@ export function bodyAt(board: Board, world: Vec2, selected: readonly string[]): 
   return found;
 }
 
+/** What `lineUnder` reads of the gesture machine. */
+export interface LineBoard extends Board {
+  camera: { zoom: number };
+  readOnly?: boolean;
+  settings: { connectors: { stubMax: number; stubRatio: number } };
+  connectorLabelAt: (world: Vec2, reach?: number) => string | null;
+}
+
+/**
+ * The connector that answers at this point, for the left and the right button alike
+ * (ADR-372). `hit` is the object there; a line painted under it gives way.
+ *
+ * An editor takes the label of a line first, because it can be pulled on its own.
+ */
+export function lineUnder(board: LineBoard, world: Vec2, pointerType: string, hit: Widget | null): Widget | null {
+  const labelled = (reach: number) => board.widgetById(board.connectorLabelAt(world, reach) ?? "");
+  const label = board.readOnly ? undefined : labelled(0);
+  return label ?? lineAt(board, world, board.camera.zoom, pointerType, hit, {
+    max: board.settings.connectors.stubMax,
+    ratio: board.settings.connectors.stubRatio,
+  }, labelled);
+}
+
 /**
  * The connector a press at this point selects.
  *

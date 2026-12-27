@@ -1,6 +1,7 @@
 import type { GestureEnv } from "./gestureEnv";
 import { useGestureEnv } from "./gestureEnv";
 import { useTouchPress } from "./touchPress";
+import { lastPointer, lineUnder } from "./hitTolerance";
 import { doubleClick } from "./gestureDoubleClick";
 import type { GestureDeps, Gestures } from "./gestureTypes";
 import { useQuietWhileGesturing } from "./quietChrome";
@@ -48,6 +49,8 @@ export function useGestures(deps: GestureDeps): Gestures {
     connectDraft: env.connectDraft,
     hoverAnchor: env.hoverAnchor,
     resolve: env.widgetById,
+    // A menu request does not always name its pointer; the latest press does.
+    lineAt: (world, hit) => lineUnder(env, world, lastPointer(), hit),
     clearHover: () => {
       env.setHoverId(null);
       env.setHoverAnchor(null);

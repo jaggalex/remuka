@@ -13,6 +13,7 @@ import {
 } from "@remo/model";
 import type { BoardDocument } from "./board";
 import { routingFromShape, type ConnectorOptions } from "./connectors";
+import { stamped } from "./stamp";
 import { holdsText, linesOf, seedTextField, setLineFormat, setWidgetDelta } from "./text";
 import { createWidget, frameContaining } from "./widgets";
 
@@ -230,7 +231,7 @@ export function createConnectedNote(
       ...(type === "shape" ? { shapeKind: source.shapeKind ?? "rectangle" } : {}),
       style: { ...source.style },
     };
-    insertNewWidget(board.widgets, note);
+    insertNewWidget(board.widgets, stamped(board, note));
     seedTextField(board, note, "");
 
     const connector: Widget = {
@@ -252,7 +253,7 @@ export function createConnectedNote(
         ...(connectorStyle.strokeStyle ? { strokeStyle: connectorStyle.strokeStyle } : {}),
       },
     };
-    insertNewWidget(board.widgets, connector);
+    insertNewWidget(board.widgets, stamped(board, connector));
     created = note.id;
   });
 

@@ -10,6 +10,7 @@ import {
   type AnchorSlotDecision,
   type ContinuePreview,
 } from "./canvasGeometry";
+import { addsToSelection } from "./additivePress";
 import { edgeContinueTargets, type EdgeContinueTarget, type Frame } from "./floatingTargets";
 import { continueCardAt } from "./continueCard";
 import { useCanvasEdges } from "./edges/canvasEdges";
@@ -265,7 +266,7 @@ export function EdgeContinueLayer({
     const at = { x: event.clientX - rect.left, y: event.clientY - rect.top };
     const onDisc = Math.hypot(at.x - target.left - PLUS / 2, at.y - target.top - PLUS / 2) <= DISC;
     const finger = event.pointerType === "touch";
-    if (onDisc && !event.shiftKey) return false;
+    if (onDisc && !addsToSelection(event)) return false;
     const world = {
       x: camera.x + (at.x - viewport.width / 2) / camera.zoom,
       y: camera.y + (at.y - viewport.height / 2) / camera.zoom,

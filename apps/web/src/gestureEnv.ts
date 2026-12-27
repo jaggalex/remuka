@@ -1,3 +1,4 @@
+import type { TogglePress } from "./additivePress";
 import { ANCHOR_GAP, anchorsOf, placementOfCard } from "./canvasGeometry";
 import type { ResizeCorner } from "./canvasGeometry";
 import { onConnectRequest } from "./connectModeStore";
@@ -195,6 +196,8 @@ export function useGestureEnv(deps: GestureDeps) {
     /** The selection a click makes instead: the dot lies on another object (ADR-365 §4). */
     select?: string[];
   } | null>(null);
+  /** A click with Shift, Ctrl or ⌘ that waits for its release (ADR-372). */
+  const togglePressRef = useRef<TogglePress | null>(null);
   /** Live marquee rectangle: state paints it, the ref commits the selection. */
   const marqueeRef = useRef<Rect | null>(null);
   /** Live drag offset: the preview paints it, the ref commits the move on drop. */
@@ -587,6 +590,7 @@ export function useGestureEnv(deps: GestureDeps) {
     cardPreviewRef,
     connectDraftRef,
     anchorPressRef,
+    togglePressRef,
     marqueeRef,
     dragDeltaRef,
     cursor,
