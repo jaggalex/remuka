@@ -105,6 +105,8 @@ export class PostgresStore {
     this.metrics = metrics;
     this.pool = null;
     this.rooms = new Map();
+    /** docName → how many of its documents are still being filled (ADR-369). */
+    this.loadingRooms = new Map();
     /** docName → organisation, so a room's timers run with a tenant setting (ADR-178). */
     this.roomTenants = new Map();
     /** Set by the sync service to acknowledge clients after a successful flush. */
@@ -116,6 +118,7 @@ export class PostgresStore {
   }
 
   hasPendingWrites(docName) {
+    if (this.loadingRooms.has(docName)) return true;
     const room = this.rooms.get(docName);
     return Boolean(
       room && (room.pendingUpdates.length > 0 || room.writing || room.logWriting),

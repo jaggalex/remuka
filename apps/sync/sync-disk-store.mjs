@@ -7,6 +7,7 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { applyStored } from "./early-edits.mjs";
 import { Y } from "./y.mjs";
 
 export function createDiskStore({ dataDir, metrics, roomCount }) {
@@ -36,7 +37,8 @@ export function createDiskStore({ dataDir, metrics, roomCount }) {
           await writeFile(fileFor(docName), Y.encodeStateAsUpdate(ydoc));
           state.written = writingVersion;
           metrics.inc("remo_store_writes_total");
-          if (state.dirty === writingVersion) diskStore.onPersisted?.(docName);
+          // A replaced document says nothing about the one that loads in its place.
+          if (state.dirty === writingVersion && diskWrites.get(docName) === state) diskStore.onPersisted?.(docName);
         } catch (error) {
           metrics.inc("remo_store_write_errors_total");
           console.error(`[sync] failed to persist ${docName}:`, error.message);
@@ -60,7 +62,7 @@ export function createDiskStore({ dataDir, metrics, roomCount }) {
     },
     hasPendingWrites(docName) {
       const state = diskWrites.get(docName);
-      return Boolean(state && (state.dirty > state.written || state.writing));
+      return Boolean(state && (state.loading || state.dirty > state.written || state.writing));
     },
     async health() {
       return { ok: true, store: "disk", dataDir };
@@ -73,18 +75,24 @@ export function createDiskStore({ dataDir, metrics, roomCount }) {
       return fn();
     },
     async bindState(docName, ydoc) {
+      // Unsaved from the first moment: an edit may arrive before the file is read (ADR-369).
+      const state = { dirty: 0, written: 0, writing: false, loading: true };
+      diskWrites.set(docName, state);
+      const stored = [];
       try {
-        const data = await readFile(fileFor(docName));
-        Y.applyUpdate(ydoc, new Uint8Array(data));
+        stored.push(new Uint8Array(await readFile(fileFor(docName))));
         console.log(`[sync] loaded ${docName}`);
       } catch (error) {
-        if (error.code !== "ENOENT") throw error;
+        if (error.code !== "ENOENT") {
+          if (diskWrites.get(docName) === state) diskWrites.delete(docName);
+          throw error;
+        }
         console.log(`[sync] new room ${docName}`);
       }
 
-      const state = { dirty: 0, written: 0, writing: false };
-      diskWrites.set(docName, state);
       const schedule = makeWriter(docName, ydoc, state);
+      const early = applyStored(ydoc, stored);
+      state.loading = false;
       ydoc.on("update", () => {
         state.dirty += 1;
         schedule();
@@ -96,6 +104,10 @@ export function createDiskStore({ dataDir, metrics, roomCount }) {
           /* best effort on shutdown */
         }
       });
+      if (early) {
+        state.dirty = state.written + 1;
+        schedule();
+      } else if (diskWrites.get(docName) === state) diskStore.onPersisted?.(docName);
     },
     async writeState(docName, ydoc) {
       try {
