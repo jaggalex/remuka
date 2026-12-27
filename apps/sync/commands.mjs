@@ -706,7 +706,7 @@ export function commandNames() {
  * The database attests file scope and which objects a grant created. The
  * command receives those facts and checks the live document before mutation.
  */
-export async function authorizeCommand({ name, input, store, boardId, actor }) {
+export async function authorizeCommand({ name, input, store, boardId, actor, uploadedFileId = null }) {
   if (name === "board.external.update") {
     if (actor?.type !== "external_agent") throw new CommandError("FORBIDDEN", "room agent grant required", 403);
     const { objects } = COMMANDS[name].validate(input);
@@ -720,7 +720,10 @@ export async function authorizeCommand({ name, input, store, boardId, actor }) {
   const allowed =
     file &&
     file.status === "ready" &&
-    (file.board_id === boardId || (await store.fileUsedInBoard?.(fileId, boardId)) === true);
+    // The upload route vouches for bytes this caller has just sent (ADR-371); `input` cannot.
+    (file.id === uploadedFileId ||
+      file.board_id === boardId ||
+      (await store.fileUsedInBoard?.(fileId, boardId)) === true);
   if (!allowed) {
     // A missing file, a file in another organisation and a file from another room answer
     // the same: confirming that a guessed id exists would be the leak §4.3 avoids.

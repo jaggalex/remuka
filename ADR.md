@@ -13823,3 +13823,37 @@ timing tests would become unstable.
 machine is unchanged and still runs everything. A test checks that the jobs together cover every
 part. Two jobs use a few more runner minutes for the installation. Tests:
 `scripts/workflows.test.mjs`.
+
+## ADR-371: Sending the bytes is the right to show them in this room (amends ADR-249)
+
+**Context.** One organisation stores the same bytes once (ADR-249), and the row remembers the
+room of the first upload. The command that creates the picture accepted a file only when it was
+uploaded to this room or already used in it. So the second room of an organisation refused a
+picture its editor had just uploaded, with `404 FILE_NOT_FOUND`, and a retry could not help. The
+same happened after the first room was deleted for good. Reading had a gap of its own: the read
+check follows the projection, which is written a second or more after the document, and a browser
+that got `404` asks again only after half a minute.
+
+**Decision.**
+
+- **The upload route vouches for the file it has just stored.** It passes the id of the row that
+  came out of this request's bytes to its own command, and the command accepts that id. The
+  statement is an argument inside the server: it lives for one command, is written nowhere, and no
+  field of an HTTP, MCP or websocket request can set it.
+- **Knowing an id still opens nothing.** A command that names a file of another room or another
+  organisation answers `404`, as before. An upload opens the file in the room it was sent to, not
+  in the room that had it first.
+- **An open room also answers "is this file used here" from its document.** The projection remains
+  the answer for a closed room and for the collector.
+- **Reuse restarts the grace period.** Storing the same bytes again clears `unreferenced_since`, so
+  the collector cannot take a file between the upload and the next projection.
+
+**Rejected.** A stored list of rooms per file: the object in the room already says it, and a stored
+grant would outlive the picture. A second row per room: the storage quota would count the same
+bytes twice.
+
+**Consequences.** No schema change. The picture in the second room does not depend on the first: a
+deleted first room leaves it in place, because the collector asks about every room. The first
+upload's file name stays with the row, so the original downloaded in the second room carries that
+name; the same was already true inside one room and after a backup import. Tests:
+`apps/sync/files-reuse.db.test.mjs`, `e2e/images.spec.ts`.
