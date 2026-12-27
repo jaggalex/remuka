@@ -270,7 +270,7 @@ export function usePresentation({
   const startQuiz = useCallback(
     (frameId: string) => {
       if (!canFacilitate) {
-        setNotice(t("presentation.forbidden"));
+        setNotice(t("quiz.forbidden"));
         return;
       }
       const cards = quizSteps(board, frameId);

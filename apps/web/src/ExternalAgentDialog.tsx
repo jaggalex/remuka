@@ -4,19 +4,12 @@ import { Banner, Button, Dialog, Input, Textarea } from "@remo/ui";
 import skillUrl from "../../../skills/remuka-mcp/SKILL.md?url";
 import { ApiError, call } from "./apiCall";
 import { writeClipboard } from "./clipboard";
+import { grantsInForce, revokeRoomGrant, roomGrantsPath, type RoomGrant } from "./externalAgentGrants";
 import { useI18n } from "./i18n";
 import {
   ExternalAgentPermissionFields,
-  type ExternalAgentMode,
   validExternalAgentDuration,
 } from "./ExternalAgentPermissionFields";
-
-interface RoomGrant {
-  id: string;
-  mode: ExternalAgentMode | "tour_draft" | "tour_source";
-  expiresAt: string;
-  revokedAt: string | null;
-}
 
 export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
   boardId: string;
@@ -24,7 +17,7 @@ export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
   onSeePlans: () => void;
 }) {
   const { t, lang } = useI18n();
-  const route = `/boards/${encodeURIComponent(boardId)}/external-agent-grants`;
+  const route = roomGrantsPath(boardId);
   const [grants, setGrants] = useState<RoomGrant[] | null>(null);
   const [canIssue, setCanIssue] = useState(false);
   const [requiresUpgrade, setRequiresUpgrade] = useState(false);
@@ -89,13 +82,13 @@ export function ExternalAgentDialog({ boardId, onClose, onSeePlans }: {
     setCopyFailed(false);
   });
   const revoke = (id: string) => change(id, async () => {
-    await call(`${route}/${encodeURIComponent(id)}`, { method: "DELETE" });
+    await revokeRoomGrant(boardId, id);
     setGrants((current) => current?.filter((grant) => grant.id !== id) ?? []);
     if (issued?.id === id) setIssued(null);
   });
 
   const validDuration = validExternalAgentDuration(duration);
-  const visibleGrants = grants?.filter((grant) => !grant.revokedAt && Date.parse(grant.expiresAt) > Date.now());
+  const visibleGrants = grants && grantsInForce(grants);
   const formatDate = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
 
   return (

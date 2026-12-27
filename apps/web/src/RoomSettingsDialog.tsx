@@ -3,6 +3,8 @@ import { Banner, Button, ConfirmDialog, Dialog, Input, Switch } from "@remo/ui";
 import { api, ApiError } from "./api";
 import { useI18n } from "./i18n";
 import { roomLink } from "./identity";
+import { rememberRoomForTab } from "./roomReturn";
+import { RoomExternalAgent } from "./RoomExternalAgent";
 
 const sectionStyle: CSSProperties = { display: "grid", gap: "var(--space-2)" };
 const sectionTitleStyle: CSSProperties = {
@@ -16,7 +18,6 @@ const rowStyle: CSSProperties = {
   flexWrap: "wrap",
   gap: "var(--space-2)",
 };
-const agentActionsStyle: CSSProperties = { display: "flex", flexWrap: "wrap", gap: "var(--space-2)" };
 
 /**
  * Room-level settings (ADR-333).
@@ -35,9 +36,7 @@ export function RoomSettingsDialog({
   canManage,
   onToggleVersions,
   onOpenVersions,
-  agentSummary,
   onConfigureAgent,
-  onDisableAgent,
   onAddressChanged,
   onClose,
   busy = false,
@@ -51,10 +50,7 @@ export function RoomSettingsDialog({
   canManage: boolean;
   onToggleVersions: (enabled: boolean) => void;
   onOpenVersions: () => void;
-  /** A connected agent's name and scope, or `null` when none is connected. */
-  agentSummary: string | null;
   onConfigureAgent: () => void;
-  onDisableAgent: () => void;
   /** Re-read the room after the address changed, so links use the new name. */
   onAddressChanged: () => void;
   onClose: () => void;
@@ -89,6 +85,7 @@ export function RoomSettingsDialog({
     try {
       const result = await api.changeAddress(boardId, draft.trim().toLowerCase());
       setShownSlug(result.address.slug);
+      rememberRoomForTab(result.address.slug);
       setEditingAddress(false);
       setConfirming(false);
       onAddressChanged();
@@ -268,30 +265,7 @@ export function RoomSettingsDialog({
         <h3 id="room-settings-agent" style={sectionTitleStyle}>
           {t("roomSettings.agent")}
         </h3>
-        <p
-          style={{
-            margin: 0,
-            font: "var(--type-body)",
-            color: agentSummary ? "var(--text-primary)" : "var(--text-secondary)",
-          }}
-        >
-          {agentSummary ?? t("roomSettings.agentNone")}
-        </p>
-        <p className="muted" style={{ margin: 0 }}>
-          {t("roomSettings.agentHint")}
-        </p>
-        {canManage && (
-          <div style={agentActionsStyle}>
-            <Button variant="secondary" size="compact" disabled={busy} onClick={onConfigureAgent}>
-              {t("roomSettings.configure")}
-            </Button>
-            {agentSummary && (
-              <Button variant="ghost-danger" size="compact" disabled={busy} onClick={onDisableAgent}>
-                {t("roomSettings.disable")}
-              </Button>
-            )}
-          </div>
-        )}
+        <RoomExternalAgent boardId={boardId} canManage={canManage} busy={busy} onConfigure={onConfigureAgent} />
       </section>
 
       <hr className="rm-sep" style={{ margin: 0 }} />

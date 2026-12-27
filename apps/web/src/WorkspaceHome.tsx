@@ -29,6 +29,8 @@ import type { DeletionSchedule } from "./accountDeletionApi";
 import { AccountMenu } from "./topbar/AccountMenu";
 import { InterfaceToggles } from "./topbar/InterfaceToggles";
 import { loadIdentity, roomLink, type Identity } from "./identity";
+import { copyTitle } from "./copyTitle";
+import { rememberRoomForTab } from "./roomReturn";
 import { clearMailParams, showForgot, type MailLinks } from "./mailLinks";
 import { useBoardAccess } from "./useBoardAccess";
 import { useAccountPreferences } from "./useAccountPreferences";
@@ -126,6 +128,9 @@ export function WorkspaceHome({
 
   const news = useHomeNews(me?.id, activeOrg?.id);
   const [choosingRoom, setChoosingRoom] = useState(false);
+
+  // From here «Вернуться к комнате» has no room to lead to (ADR-375).
+  useEffect(() => rememberRoomForTab(null), []);
 
   // The address always names the organisation on screen. A missing or stale `org` is
   // replaced without a history entry: it is a repair, not a navigation step.
@@ -280,7 +285,7 @@ export function WorkspaceHome({
 
   const duplicateBoard = async (board: BoardTile) => {
     try {
-      const copy = await api.duplicateBoard(board.id);
+      const copy = await api.duplicateBoard(board.id, copyTitle(board.title, t));
       openBoard(copy.board);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t("home.failed"));

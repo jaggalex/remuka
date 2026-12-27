@@ -325,6 +325,20 @@ const REGISTERED_CHROME_COMMANDS: readonly ChromeCommand[] = [
     run: (ctx) => ctx.run("run.presentation"),
   },
   {
+    id: "run.quiz",
+    title: "quiz.start",
+    icon: "sticky-back",
+    synonyms: { ru: ["квиз", "викторина", "вопросы"], en: ["quiz", "trivia", "questions"] },
+    intent: "run",
+    surfaces: ["header", "palette"],
+    // An empty room still shows the row: it says what a quiz is made of (ADR-375).
+    available: (ctx) =>
+      ctx.can.facilitate !== true
+        ? { reason: "quiz.forbidden" }
+        : ctx.can.quizCards === true ? true : { reason: "quiz.needCards" },
+    run: (ctx) => ctx.run("run.quiz"),
+  },
+  {
     id: "run.follow",
     title: "facilitation.follow.row",
     icon: "eye",

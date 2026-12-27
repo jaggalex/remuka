@@ -50,6 +50,8 @@ describe("the storage registry (ADR-255 §2)", () => {
         "remo.legal.upcoming.*",
         "remo.moveBanner.dismissed",
         "remo.motion",
+        "remo.room.handoff",
+        "remo.room.return",
         "remo.session",
         "remo.settings",
         "remo.theme",

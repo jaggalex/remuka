@@ -6,6 +6,7 @@ import { ThemeSwitch } from "../ThemeSwitch";
 import { ConsentLink } from "../ConsentProvider";
 import { SupportEntryButton } from "../SupportPanel";
 import { ABOUT, aboutLabel } from "../about";
+import { roomReturnHref, takeRoomHandoff } from "../roomReturn";
 import generated from "./generated.json";
 import { withDocsOrigin } from "./helpDocs";
 import type { HelpLocale, HelpTopicId } from "./topics.generated";
@@ -62,6 +63,7 @@ export function HelpPage() {
   const { t, lang: appLang, setLang, productName, docsOrigin } = useI18n();
   const [{lang, topicId, group}, setRoute] = useState(() => parsePath(appLang));
   const [query, setQuery] = useState("");
+  const [room] = useState(takeRoomHandoff);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -119,7 +121,7 @@ export function HelpPage() {
         <a className="help-brand" href="/" aria-label={brandName({ locale: lang, productName })}>
           <BrandMark size={28} />
         </a>
-        <a className="help-back" href="/">{t("help.back")}</a>
+        <a className="help-back" href={roomReturnHref(room)}>{t("help.back")}</a>
         <ThemeSwitch />
         {/* The help centre is public; support is not. The entry asks the session before it
             draws anything (ADR-250 §2.4). */}

@@ -33,6 +33,8 @@ import { useHeaderMenu } from "./topbar/useHeaderMenu";
 import { SessionsDialog } from "./SessionsDialog";
 import { REACTIONS, reactionCommandId, reactionOf } from "./reactions";
 import { requestPresentStart } from "./deck/presentStart";
+import { requestQuizStart } from "./quizStart";
+import type { QuizEntry } from "./quizEntry";
 
 const inviteCommand = CHROME_COMMANDS.find(command => command.id === "invite.open")!;
 
@@ -89,6 +91,8 @@ export interface BoardTopbarProps {
   versionOrigin?: { versionName: string; savedAt: string } | null;
   canDelete: boolean;
   canFacilitate: boolean;
+  /** The section «Квиз» runs over; null when no section has two-sided notes (ADR-375). */
+  quiz: QuizEntry | null;
   /** The number of slides in the deck: the run row starts or explains. */
   slideCount: number;
   canAskAgents: boolean;
@@ -287,6 +291,10 @@ export function BoardTopbar(props: BoardTopbarProps) {
       if (slideCount > 0) requestPresentStart();
       else if (canFacilitate) setPresentOpen(true);
     },
+    "run.quiz": () => {
+      close();
+      if (props.quiz) requestQuizStart(props.quiz.frameId);
+    },
     "run.follow": () => {
       close();
       setFollowOpen(true);
@@ -329,6 +337,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
       externalAgent: props.canConnectExternalAgent,
       facilitate: canFacilitate,
       deckSlides: slideCount > 0,
+      quizCards: props.quiz !== null,
       agents: agentVisible,
       askAgents: canAskAgents,
       apps: canUseApps,
@@ -428,6 +437,9 @@ export function BoardTopbar(props: BoardTopbarProps) {
   const runCommands = menuCommands(["run"], ctx);
   // The run row's second line names the deck it will start (ADR-337 amendment).
   const runItems = menuItemsFrom(runCommands, ctx, t).map((item) => {
+    if ("commandId" in item && item.commandId === "run.quiz" && !item.disabled && props.quiz) {
+      return { ...item, hint: props.quiz.title ? t("quiz.runHint", { name: props.quiz.title }) : t("section.title.placeholder") };
+    }
     if (!("commandId" in item) || item.commandId !== "run.presentation") return item;
     return {
       ...item,
@@ -451,6 +463,10 @@ export function BoardTopbar(props: BoardTopbarProps) {
           error={versionsError}
           currentUserId={me?.id ?? null}
           canCreateRoom={props.canManage && Boolean(versionList?.canCreateRoom)}
+          onOpenSettings={props.canManage ? () => {
+            setVersionsOpen(false);
+            actions["room.roomSettings"]!();
+          } : undefined}
           onRetry={() => void loadVersions()}
           onSave={(name) => void saveVersion(name)}
           onOpen={(version) => window.location.assign(versionLink(boardSlug ?? "", version.id) + `&lang=${lang}`)}
@@ -475,12 +491,7 @@ export function BoardTopbar(props: BoardTopbarProps) {
             setRoomSettingsOpen(false);
             openVersions();
           }}
-          agentSummary={props.canConnectExternalAgent ? t("roomSettings.agentConnected") : null}
           onConfigureAgent={() => {
-            setRoomSettingsOpen(false);
-            setExternalAgentRoom(boardId);
-          }}
-          onDisableAgent={() => {
             setRoomSettingsOpen(false);
             setExternalAgentRoom(boardId);
           }}

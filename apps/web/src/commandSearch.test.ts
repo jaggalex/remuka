@@ -24,6 +24,7 @@ import {
   type ChromeContext,
   type CommandContext,
 } from "./commands";
+import { interpolate } from "./i18n";
 
 /**
  * The command search (ADR-266 §1.2, T7).
@@ -204,6 +205,31 @@ describe("ranking", () => {
     expect(matchRank("скачать pdf", "Экспорт в PDF", { ...synonyms, ru: ["скачать"], en: [] })).toBe(
       RANK_SYNONYM,
     );
+  });
+
+  it("puts the whole title first, whatever the registry order (ADR-375, UX-171)", () => {
+    const row = (title: string) => ({ title, synonyms: { ru: [], en: [] } });
+    const order = (query: string, titles: string[]) => rankSearchRows(query, titles.map(row), (r) => r).map((r) => r.title);
+    expect(order("версии", ["Версии комнаты", "Версии…"])).toEqual(["Версии…", "Версии комнаты"]);
+    expect(order(" ТЁМНАЯ  тема", ["Темная тема холста", "Тёмная тема"])[0]).toBe("Тёмная тема");
+    expect(order("верс", ["Версии комнаты", "Версии…"])).toEqual(["Версии комнаты", "Версии…"]);
+  });
+
+  it("finds every command first by its own title", () => {
+    const rows = buildSearchRows(objectContext(), allAllowed);
+    const plain = (text: string) => text.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    for (const files of [
+      import.meta.glob<Record<string, Record<string, string>>>("./i18n/ru-*.ts", { eager: true }),
+      import.meta.glob<Record<string, Record<string, string>>>("./i18n/en-*.ts", { eager: true }),
+    ]) {
+      const table = Object.assign({}, ...Object.values(files).flatMap((file) => Object.values(file))) as Record<string, string>;
+      const titleOf = (row: SearchRow) =>
+        searchRowTitle(row, ((key, vars) => interpolate(table[key] ?? key, vars)) as Parameters<typeof searchRowTitle>[1]);
+      for (const row of rows.filter((one) => plain(titleOf(one)))) {
+        const [first] = rankSearchRows(titleOf(row), rows, (one) => ({ title: titleOf(one), synonyms: one.synonyms }));
+        expect(plain(titleOf(first!)), row.id).toBe(plain(titleOf(row)));
+      }
+    }
   });
 
   it("keeps registry order inside one rank", () => {

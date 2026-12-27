@@ -83,6 +83,7 @@ export const CHROME_CONTROLS = Object.freeze([
   { id: "run.timer", where: "menu" },
   { id: "run.vote", where: "menu" },
   { id: "run.presentation", where: "menu" },
+  { id: "run.quiz", where: "menu" },
   { id: "run.follow", where: "menu" },
   { id: "agent.open", where: "menu" },
   { id: "agent.ask", where: "menu" },

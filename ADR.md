@@ -13967,6 +13967,56 @@ The lists themselves stay different; one set of colours for every place is a sep
 has to be chosen again. Tests: `colorLevels.test.ts`, `colorWindowData.test.ts`,
 `packages/doc/src/clipboard.test.ts`, `e2e/true-colours.spec.ts`.
 
+## ADR-375: A way out of a room leads back to it, and a status says what is true (amends ADR-081, ADR-266, ADR-326, ADR-333)
+
+**Status:** proposed (2026-12-27), accepted when the change is merged. UX audit: UX-009, UX-014,
+UX-031, UX-033, UX-038, UX-074, UX-075, UX-121, UX-122, UX-171.
+
+**Context.** Help replaced the room in its tab, and "Back to the room" led to the home. The agent
+settings left the room without a way back and without a word about the external agent. The room
+settings said "Connected" about an external agent to everybody who was able to connect one, and
+"Disconnect" opened the window that issues access. Other places named a thing without a way to
+reach it, or named it by an internal id.
+
+**Decision.**
+
+- **Help from a room opens in a new tab.** The link carries `?from=<id>`, a random id that means
+  something only in this browser: `remo.room.handoff` maps it to the room's address. The address
+  is not in the help URL, because that URL is shared, and a room with a public link opens by its
+  address alone. The link sends no `Referer` and gives no `opener`. The help tab reads the id once,
+  deletes the record, removes the id from the URL and keeps the address for its own life in
+  `remo.room.return` (`sessionStorage`). With `noopener` a new tab has no other private channel,
+  so one short-lived record is the least there is. A link that was offered and never opened leaves
+  its record; five are kept at most.
+- **The way back is built, not followed.** What is stored is an address of a room (`[a-z0-9-]`),
+  checked on reading; the link is `roomLink(address)`. No stored or shared value can lead to
+  another site. An id this browser does not know leads to the home, as before.
+- A room writes its own address to `remo.room.return`, and the home clears it. The agent settings
+  read the same record: they show one link back and, beside it, the external agent of that room.
+  Whoever may not manage it reads who may.
+- **The external agent's status is the list of grants in force**, read from the server when the
+  room settings open. "Disconnect" revokes every one of them with the route that revokes one, and
+  the section then shows what the server answers. A failed read is an error with a retry, never a
+  status.
+- **Quiz is a command** (`run.quiz`) of Run and ⌘K. It quizzes the selected section, or the
+  section of the selected object, or the first section with two-sided notes in reading order, and
+  the row names that section. Without such notes the row stays and says that they are needed.
+- The window of versions that are off opens the room settings for a manager and names the owner
+  and the co-owners to everybody else.
+- An object in a list is its name, its text, the name or description of its picture, the two ends
+  of a line, or its kind; objects that would read the same are numbered. An internal id is never
+  shown.
+- The client names the copy of a room in the language of the interface and sends the name as
+  `title`. The server checks it like any room name; without `title` it answers as before.
+- In ⌘K a title that equals the query comes before a title that starts with it.
+- A button that is busy in the export window keeps focus (`aria-disabled`, the rule of ADR-320 §5),
+  and a button that disappears hands focus to the one that takes its place.
+
+**Consequences.** Help opened with the middle button or from the browser's menu leads back too.
+A cleared storage or another browser leads to the home. "Back to the room" opens the room in the
+help tab, so the room can be open in two tabs. Tests: `roomReturn.test.ts`, `objectNames.test.ts`,
+`quizEntry.test.ts`, `commandSearch.test.ts`, `iam-api.test.mjs`, `e2e/room-ways.spec.ts`.
+
 ## ADR-377: A discussion can be reopened and says what it is about, and a vote has no more votes than objects (amends ADR-074, ADR-104, ADR-105, ADR-119)
 
 **Status:** proposed (2026-12-27), accepted when the change is merged. UX audit: UX-114, UX-115,

@@ -119,3 +119,7 @@
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
+
+/* On a phone the action goes under the text instead of squeezing it (ADR-375). */
+.version-off .rm-banner { flex-wrap: wrap; }
+.version-off .rm-banner-text { flex-basis: 200px; }

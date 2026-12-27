@@ -58,6 +58,8 @@ export interface BoardInspectorProps {
   commandContext: CommandContext;
   widgets: Widget[];
   board: BoardDocument;
+  /** The name in the header: a room made through the API has none in its document. */
+  roomTitle: string;
   setWidgetPositions: (
     board: BoardDocument,
     positions: { id: string; x: number; y: number }[],
@@ -96,7 +98,7 @@ function InspectorBody(props: BoardInspectorProps) {
   const { t, typeName, statusName } = useI18n();
   const {
     toggleInspector, selectedIds, setSelectedIds, writeBlocked,
-    commandContext, widgets, board, setWidgetPositions,
+    commandContext, widgets, board, roomTitle, setWidgetPositions,
     selectionLocked, counts, kanbanStates,
     status, visiblePresence, onOpenObject, stickyActions, settings, editingId, onGather, onOpenDeck,
   } = props;
@@ -156,7 +158,7 @@ function InspectorBody(props: BoardInspectorProps) {
     : null;
   const heading =
     subject === "room"
-      ? board.title || t("board.untitled")
+      ? roomTitle || t("board.untitled")
       : deckSlide
         ? deckSlide.widget.type === "frame"
           ? t("tool.frame")

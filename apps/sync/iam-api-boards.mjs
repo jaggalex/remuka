@@ -12,6 +12,7 @@ import {
 } from "./billing-guard.mjs";
 import { hashQueue } from "./hash-queue.mjs";
 import { validateAddress } from "./room-address.mjs";
+import { ROOM_TITLE_MAX, nameProblem } from "./iam-api-versions.mjs";
 import { emitMetric } from "./metrics-events.mjs";
 import {
   accessForBoard,
@@ -689,7 +690,14 @@ export async function handleBoardRoutes(ctx) {
       // A copy is a new active room in the same organisation (§2.4).
       const roomProblem = await roomLimit(store, board.org_id);
       if (roomProblem) return planLimitResponse(response, roomProblem), true;
-      const title = `${board.title || "Untitled"} (copy)`;
+      // The name is in the person's language, so the client sends it (ADR-375). Without one
+      // — an integration, an older tab — the copy is named as it always was.
+      const body = await readBody(request);
+      if (body === null) return fail(response, 400, "BAD_REQUEST", "invalid JSON"), true;
+      const named = body?.title !== undefined;
+      const problem = named ? nameProblem(body.title, ROOM_TITLE_MAX) : null;
+      if (problem) return fail(response, 422, "BAD_INPUT", problem), true;
+      const title = named ? String(body.title).trim() : `${board.title || "Untitled"} (copy)`;
       const newId = boardIdFor(title);
       const copy = await store.duplicateBoard({
         sourceId: boardId,

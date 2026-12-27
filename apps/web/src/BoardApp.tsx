@@ -1,5 +1,6 @@
 import { TourAccess, useRoomTours } from "./tours/TourAccess";
 import { FacilitationPanel } from "./FacilitationPanel";
+import { quizEntry } from "./quizEntry";
 import { presentationSlides, setAllowBringEveryone, setWidgetPositions } from "@remo/doc";
 import { onDeckNotes } from "./deck/noteRequest";
 import { useEffect, useRef, useState } from "react";
@@ -492,6 +493,7 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
         canDelete={Boolean(access?.capabilities.includes("board.delete"))}
         canFacilitate={canFacilitate}
         slideCount={slideCount}
+        quiz={quizEntry(widgets, selectedIds)}
         canAskAgents={canAskAgents}
         canUseApps={Boolean(boardOrgId)}
         setSettingsOpen={setSettingsOpen}
@@ -686,6 +688,7 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
         commandContext={commandContext}
         widgets={widgets}
         board={board}
+        roomTitle={title || boardTitle || ""}
         setWidgetPositions={setWidgetPositions}
         selectionLocked={selectionLocked}
         counts={counts}

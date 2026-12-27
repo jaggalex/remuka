@@ -6,6 +6,7 @@ import { authCapabilities, resendVerification } from "../apiMail";
 import { useSupportSurface } from "../SupportPanel";
 import { useI18n, type Lang } from "../i18n";
 import { docsHref } from "../docsLinks";
+import { openHelp } from "../roomReturn";
 import { useConsent } from "../ConsentProvider";
 import { aboutLabel } from "../about";
 import { useMenuFocus } from "../useMenuFocus";
@@ -164,7 +165,7 @@ export function AccountMenu({
     "account.motion.calm": () => setCalm(!calm),
     "account.lang.ru": () => setLang("ru"),
     "account.lang.en": () => setLang("en"),
-    "account.help": () => window.location.assign(`/help/${lang}`),
+    "account.help": () => openHelp(`/help/${lang}`),
     "help.resetHints": () => resetHints(),
     "account.sessions": onSessions,
     "account.security": () => setSecurityOpen(true),

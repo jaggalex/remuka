@@ -1421,6 +1421,20 @@ suite("organisation screens", () => {
     expect((await editor("DELETE", `/boards/${boardId}/grants/org/${orgId}`)).status).toBe(403);
   });
 
+  it("names a copy as the client asks, within the limits of a room name (ADR-375)", async () => {
+    const { owner, boardId, editor } = await boardWithEditors("ct");
+    const copy = (who, body) => who("POST", `/boards/${boardId}/duplicate`, body);
+
+    const named = await copy(owner, { title: "  План (копия) " });
+    expect(named.status).toBe(200);
+    expect(named.body.board.title).toBe("План (копия)");
+    expect((await copy(owner, {})).body.board.title).toMatch(/ \(copy\)$/);
+    for (const title of ["", "   ", null, "я".repeat(121)]) {
+      expect((await copy(owner, { title })).status, String(title)).toBe(422);
+    }
+    expect((await copy(editor, { title: "Чужая копия" })).status).toBe(403);
+  });
+
   it("reserves copying a board and replacing its discussion for a manager", async () => {
     const { owner, boardId, editor, guest } = await boardWithEditors("cp");
 

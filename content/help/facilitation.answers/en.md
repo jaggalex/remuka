@@ -20,7 +20,7 @@ With one action a facilitator shows the answers of every two-sided sticker in a 
 
 The facilitator walks the section’s two-sided stickers one by one: the room sees the question, then the answer, then the next card.
 
-1. Select one section and choose **Quiz** on the section bar.
+1. Select one section and choose **Quiz** on the section bar. **Run → Quiz** and “Quiz” in the command search `⌘K` do the same; with nothing selected the quiz takes the first section with two-sided stickers, and the menu row names it.
 2. `Space` reveals the answer. A second `Space` moves to the next card.
 3. `→` and `↓` go to the next card, `←` and `↑` to the previous one. `Esc` ends the quiz.
 

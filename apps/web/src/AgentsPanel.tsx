@@ -6,6 +6,7 @@ import { useI18n, type TranslationKey } from "./i18n";
 import { skillDescriptionKey } from "./skillText";
 import { AiCredentials } from "./AiCredentials";
 import { AiJournal } from "./AiJournal";
+import { RoomReturnBar } from "./RoomReturnBar";
 import "./styles/organisation-agents.css";
 
 /**
@@ -34,6 +35,7 @@ export function AgentsPanel({ orgId, isOrgAdmin, canReadJournal, meId, orgName, 
   const journal = canReadJournal && <AiJournal orgId={orgId} />;
   return (
     <section className="org-ai-settings" aria-label={t("agents.orgTitle")}>
+      <RoomReturnBar orgSlug={slug ?? null} />
       <header className="org-ai-heading">
         <details>
           <summary>{orgName} › {t("org.title")}</summary>

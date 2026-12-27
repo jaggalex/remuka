@@ -265,7 +265,7 @@ export function useBoardAppState() {
     me,
     setMe,
     orgs,
-    boardOrgId: boardOrgId ?? null,
+    boardOrgId: boardOrgId ?? null, title: title || boardTitle || "",
     vote,
     timerWidget,
     timerPhase: currentTimerPhase,
