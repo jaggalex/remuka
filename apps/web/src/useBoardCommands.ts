@@ -354,11 +354,10 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     [board],
   );
 
-  /** Say what a copy could not take, so its absence is not a surprise (ADR-373). */
+  /** Say what a copy could not take; a whole copy takes the last such notice down (ADR-373). */
   const noteSkipped = useCallback(
     (ids: readonly string[]) => {
-      const text = copyNotice(copyScope(board, ids).left, board.readWidgets(), ids, deps);
-      if (text) deps.notice?.(text);
+      deps.notice?.(copyNotice(copyScope(board, ids).left, board.readWidgets(), ids, deps));
     },
     [board, deps.notice, deps.t, deps.lang],
   );
@@ -387,9 +386,8 @@ export function useBoardCommands(deps: BoardCommandDeps) {
   const cutIds = useCallback(
     async (ids: string[]) => {
       if (!(await toClipboard(ids))) return;
-      const text = cutNotice(cutWidgets(board, ids), deps);
+      deps.notice?.(cutNotice(cutWidgets(board, ids), deps));
       setSelectedIds([]);
-      if (text) deps.notice?.(text);
     },
     [board, toClipboard, deps.notice, deps.t, deps.lang],
   );

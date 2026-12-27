@@ -149,7 +149,7 @@ const LOST = /1 connector is deleted and is not on the clipboard.*⌘Z brings it
 const SKIPPED = "1 connector is not copied";
 
 test("a cut that deletes a line says so, selected or not, and the timer's reason is kept (UX-089)", async ({ page }) => {
-  const { line, a, middle } = await joined(page, "cut-line");
+  const { line, a, b, middle } = await joined(page, "cut-line");
   const timer = await startTimer(page);
   // The line is outside the selection: it dies with its note all the same.
   await page.keyboard.press("Escape");
@@ -157,6 +157,17 @@ test("a cut that deletes a line says so, selected or not, and the timer's reason
   await page.keyboard.press("ControlOrMeta+x");
   await expect(notice(page)).toHaveText(LOST);
   expect(await total(page, "connector")).toBe(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => total(page, "connector")).toBe(1);
+  // The sentence is about the last action only: an undo and the next whole copy take it down.
+  await expect(notice(page)).toHaveCount(0, { timeout: 1500 });
+  await pick(page, a, "note-a");
+  await page.keyboard.press("ControlOrMeta+x");
+  await expect(notice(page)).toHaveText(LOST);
+  await pick(page, b, "note-b");
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(notice(page)).toHaveCount(0, { timeout: 1500 });
+  await page.keyboard.press("ControlOrMeta+z");
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => total(page, "connector")).toBe(1);
 

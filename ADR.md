@@ -13884,7 +13884,8 @@ behind. Copying, cutting, duplicating and the notices all read it.
 - A line that loses one of its objects to a cut is deleted with it, selected or not, because a line
   cannot live without an object. The clipboard does not hold it, so a notice says how many such
   lines went and that ⌘Z brings them back. One undo restores the whole cut.
-- Every reason is said: a timer and a line in one selection give one notice with both.
+- Every reason is said: a timer and a line in one selection give one notice with both. The next
+  copy, cut, duplicate, undo or redo takes the notice down, because it is about the last action.
 - Where a person may not change the room, ⌘X and ⌘D answer with that and not with the rule above.
 - A paste skips a timer that a tab with an older build put on the clipboard.
 
