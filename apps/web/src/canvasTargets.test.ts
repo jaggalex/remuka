@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Widget } from "@remo/model";
 import type { KanbanLayout } from "@remo/canvas";
 import { contextTargetAt } from "./canvasTargets";
+import { lineAt } from "./hitTolerance";
 
 /**
  * What a right-click acts on.
@@ -29,8 +30,10 @@ const args = (widgets: Widget[], selectedIds: string[], point: { x: number; y: n
   layouts: new Map(),
   selectedIds,
   isCardOfKanban: () => false,
-  resolve: (id: string) => widgets.find((widget) => widget.id === id),
-  connector: { tolerance: 8 },
+  lineAt: (hit: Widget | null) => lineAt({
+    widgets, layouts: new Map(), isCardOfKanban: () => false,
+    widgetById: (id) => widgets.find((widget) => widget.id === id),
+  }, point, 1, "mouse", hit, {}),
 });
 
 describe("a right-click", () => {
@@ -87,6 +90,20 @@ describe("a right-click", () => {
     ];
     const target = contextTargetAt(args(widgets, ["a", "b", "line"], { x: 110, y: 0 }));
     expect(target).toEqual({ kind: "selection", ids: ["a", "b", "line"] });
+  });
+
+  it("takes the line that crosses a section, and what covers the line where something does (ADR-372)", () => {
+    const line: Widget = {
+      id: "line", type: "connector", parentId: null, x: 200, y: 0, width: 400, height: 0,
+      start: { item: "a", side: "right" }, end: { item: "b", side: "left" }, routing: "straight",
+    };
+    const section = note("frame", 200, 0, { type: "frame", width: 900, height: 400 });
+    const widgets = [section, note("a", 0, 0, { parentId: "frame" }), note("b", 400, 0, { parentId: "frame" }), line];
+    expect(contextTargetAt(args(widgets, [], { x: 200, y: 0 }))).toEqual({ kind: "selection", ids: ["line"] });
+    expect(contextTargetAt(args(widgets, ["line"], { x: 200, y: 0 }))).toEqual({ kind: "selection", ids: ["line"] });
+    expect(contextTargetAt(args(widgets, [], { x: 200, y: 60 }))).toEqual({ kind: "selection", ids: ["frame"] });
+    const covered = [...widgets, note("over", 200, 0)];
+    expect(contextTargetAt(args(covered, [], { x: 200, y: 0 }))).toEqual({ kind: "selection", ids: ["over"] });
   });
 });
 

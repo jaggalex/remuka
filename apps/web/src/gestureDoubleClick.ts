@@ -50,23 +50,27 @@ export function doubleClick(env: GestureEnv, event: React.MouseEvent<HTMLElement
   if (hit && layouts.has(hit.id)) {
     const layout = layouts.get(hit.id)!;
     const placement = placementAt(layout, world);
+    // Two clicks with Shift, Ctrl or ⌘ cancel each other out, so the choice is made here (ADR-372).
     if (placement) {
+      onSelect([placement.cardId]);
       if (widgetById(placement.cardId)?.locked) onLockedEdit(placement.cardId);
       else onEdit(placement.cardId);
       return;
     }
+    const title = hit.locked ? null : kanbanTitleAt(layout, world, measureText, settings.text.fontFamily, camera.zoom);
+    const inHeader = world.y < layout.top + layout.headerHeight;
+    if (title || inHeader) onSelect(expandGroups(widgets, [hit.id]));
     // A locked kanban takes no new title and no new card (ADR-107).
     if (hit.locked) {
       onLockedEdit(hit.id);
       return;
     }
     // A column's or a lane's title opens its field on the kanban (ADR-244).
-    const title = kanbanTitleAt(layout, world, measureText, settings.text.fontFamily, camera.zoom);
     if (title) {
       openKanbanTitleEdit({ kanbanId: hit.id, kind: title.kind, id: title.id });
       return;
     }
-    if (world.y < layout.top + layout.headerHeight) return;
+    if (inHeader) return;
     const cell = cellAt(layout, world);
     if (cell) onAddCard(hit.id, cell.columnId, cell.swimlaneId);
     return;

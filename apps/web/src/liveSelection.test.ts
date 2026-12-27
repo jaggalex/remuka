@@ -21,7 +21,7 @@ describe("a menu while several objects are being chosen (ADR-364 §4)", () => {
   const widgets = [box("a", 0), box("b", 200), box("c", 400, { groupId: "g" }), box("d", 600, { groupId: "g" })];
   const at = (x: number): ContextTargetArgs => ({
     world: { x, y: 0 }, widgets, layouts: new Map(), selectedIds: ["a", "b"], isCardOfKanban: () => false,
-    resolve: (id) => widgets.find((widget) => widget.id === id), connector: { tolerance: 8 },
+    lineAt: () => null,
   });
 
   it("adds the object with its group; without the mode it replaces the selection", () => {

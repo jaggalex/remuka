@@ -144,6 +144,8 @@ export interface Gestures {
   hoverAnchor: { id: string; side: ConnectorSide } | null;
   /** A widget as it looks right now: the stored one, a card's cell, plus the preview. */
   resolve: (id: string) => Widget | undefined;
+  /** The line a press at this point takes, over the object that lies there. */
+  lineAt: (world: Vec2, hit: Widget | null) => Widget | null;
   /** Drop the hover ring and the highlighted anchor (the pointer left the canvas). */
   clearHover: () => void;
   onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;

@@ -13,6 +13,12 @@ import type { ConnectorPatch } from "@remo/doc";
 
 export function pointerUp(env: GestureEnv) {
   const { anchorPressRef, camera, cardPreviewRef, clearPreview, connectDraftRef, dragDeltaRef, dragRef, isCardOfKanban, layouts, marqueeRef, onAddWaypoint, onConnect, onCreateConnected, onConnectorPatch, onLimit, onMoveCard, onMoveKanbanAxis, onMoveMany, onMoveToCell, onMoveWaypoint, onReattachEnd, onResizeMany, onRotateMany, onSelect, setResizeLimit, previewLive, selectedIds, setConnectDraft, setGuides, setRotationDraft, setShapeDraft, setTableHover, setTableRefused, settings, creationTool, widgetById, widgets } = env;
+  const toggle = env.togglePressRef.current;
+  if (toggle) {
+    dropGesture(env);
+    onSelect(toggle.next);
+    return;
+  }
   const drag = dragRef.current;
   dragRef.current = null;
 
@@ -258,6 +264,20 @@ function clearDragPreview(env: GestureEnv) {
 export function pointerCancel(env: GestureEnv, event: React.PointerEvent<HTMLElement>) {
   const target = event.target as Element;
   if (target.hasPointerCapture?.(event.pointerId)) target.releasePointerCapture(event.pointerId);
+  dropGesture(env);
+}
+
+/**
+ * Escape in the middle of a press that waits for its release to choose something: the press
+ * is over, and the selection stays the one Escape leaves (ADR-372 §2). A drag goes on.
+ */
+export function dropWaitingClick(env: GestureEnv) {
+  const press = env.anchorPressRef.current;
+  if (env.togglePressRef.current || (press?.select && !press.moved)) dropGesture(env);
+}
+
+function dropGesture(env: GestureEnv) {
+  env.togglePressRef.current = null;
   const drag = env.dragRef.current;
   if (!drag) return;
   env.dragRef.current = null;

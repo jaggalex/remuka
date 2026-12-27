@@ -1,3 +1,4 @@
+import { isDrag } from "./additivePress";
 import {
   connectTargetAt,
   hoveredCell,
@@ -44,6 +45,14 @@ export function pointerMove(env: GestureEnv, event: React.PointerEvent<HTMLEleme
   setCursor({ x: event.clientX, y: event.clientY });
   const world = toWorld(event);
   publishCursor(world);
+
+  // A click that adds to the selection has not become a drag yet (ADR-372).
+  const toggle = env.togglePressRef.current;
+  if (toggle && drag) {
+    if (!toggle.drag || !isDrag(toggle, event)) return;
+    env.togglePressRef.current = null;
+    env.onSelect(toggle.drag);
+  }
 
   if (!drag) {
     // The round handle is chrome above the object: hovering it asks for the rotation
