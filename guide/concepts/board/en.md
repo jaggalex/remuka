@@ -16,7 +16,7 @@ A sticky note, text, shape and frame resize with the corner handles. In a sticky
 
 ## Layers and order
 
-Objects lie in layers: kanban and frames below, sticky notes and shapes above, text on top of everything. The order is set by type, not by what you dragged last. That is why a label does not end up under a sticky note by accident.
+Objects lie in layers: a new one appears on top of the others, and a free frame appears under what it surrounds. Dragging does not change the order; the commands in the **Order** menu do. How they work is in [frames and kanban](/guide/concepts/frames).
 
 ## Coordinates and camera
 

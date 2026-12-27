@@ -11,7 +11,8 @@ import {
   topZ,
   deleteWidgets,
   moveWidgets,
-  reorderWidgets,
+  reorderWidgets as reorder,
+  type LayerMove,
   setFillColor,
   setLocked,
   setTextColor,
@@ -38,6 +39,10 @@ function boardWith(...widgets: Widget[]): BoardDocument {
   for (const widget of widgets) createWidget(board, widget);
   return board;
 }
+
+/** These objects all lie at one point, so each covers every other. */
+const reorderWidgets = (board: BoardDocument, ids: string[], move: LayerMove) =>
+  reorder(board, ids, move, () => true);
 
 const order = (board: BoardDocument) =>
   paintOrder([...board.widgets.values()]).map((widget) => widget.id);

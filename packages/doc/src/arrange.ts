@@ -168,3 +168,33 @@ export function distributeWidgets(
  * Contents are removed with their container: a frame takes its stickies, a kanban
  * takes its cards, and each card's placement goes with it.
  */
+
+/* ---------------------------------------------------------------- nudging --- */
+
+/** How far one «Nudge» goes, in board units. */
+export const NUDGE_STEP = 40;
+
+/**
+ * What a nudge moves: the selected objects that have a place of their own.
+ *
+ * A line follows its ends and a card stands in its cell, so neither is here. An object whose
+ * container is selected too travels with it.
+ */
+export function nudgeable(widgets: readonly Widget[], ids: readonly string[]): Widget[] {
+  const selected = new Set(ids);
+  const byId = new Map(widgets.map((widget) => [widget.id, widget]));
+  return widgets.filter(
+    (widget) =>
+      selected.has(widget.id) &&
+      kindOf(widget.type).movable &&
+      !carriedBySelection(widget, selected, (id) => byId.get(id)),
+  );
+}
+
+/** Move the selection to the right in one undo step; sections answer as they do to a drop. */
+export function nudgeWidgets(board: BoardDocument, ids: readonly string[]): void {
+  moveWidgets(
+    board,
+    nudgeable(board.readWidgets(), ids).map((widget) => ({ id: widget.id, x: widget.x + NUDGE_STEP, y: widget.y })),
+  );
+}

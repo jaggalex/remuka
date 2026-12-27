@@ -497,4 +497,9 @@ export const enWork = {
   "properties.textAutoHint.shape": "Auto fits the text to the shape — {size} px now.",
   "properties.textAutoHint.text": "Auto fits the text to its box — {size} px now.",
   "properties.textOwnHint": "Size set by hand: {size} px. Auto will fit it again.",
+  "layers.card": "The kanban sets the order of its cards",
+  "layers.top": "Already on top: nothing covers the selection",
+  "layers.bottom": "Already at the bottom: only the canvas or its frame is underneath",
+  "nudge.line": "A connector moves with its objects",
+  "nudge.card": "The kanban sets the place of a card",
 };

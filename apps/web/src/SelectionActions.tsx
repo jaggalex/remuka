@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { BoardDocument } from "@remo/doc";
 import type { Widget } from "@remo/model";
 import { IconButton, Tooltip, type IconName, type MenuItem } from "@remo/ui";
 import { commandById, commandRefusal, runCommand,
@@ -29,19 +28,13 @@ export function SelectionActions({
   widgets,
   selectedIds,
   setSelectedIds,
-  board,
-  setWidgetPositions,
   selectionLocked,
-  writeBlocked,
 }: {
   commandContext: CommandContext;
   widgets: Widget[];
   selectedIds: string[];
   setSelectedIds: (ids: string[]) => void;
-  board: BoardDocument;
-  setWidgetPositions: (board: BoardDocument, positions: { id: string; x: number; y: number }[]) => void;
   selectionLocked: boolean;
-  writeBlocked: boolean;
 }) {
   const { t } = useI18n();
   /** The «⋯» button while its menu is open. */
@@ -85,6 +78,10 @@ export function SelectionActions({
   const info = run("info");
   const editText = run("editText");
   const connect = run("connect");
+  const nudge = run("nudge");
+  /** Cards alone have no layers, so the rows are not there at all (ADR-378). */
+  const layered = commandById("forward")?.visible?.(commandContext) ?? true;
+  const layers = layered && MORE_LAYERS.map(run).filter((item): item is NonNullable<typeof item> => item !== null);
   const shadow = commandById("shadow");
   const selectedWidget = selectedIds.length === 1 ? widgets.find((widget) => widget.id === selectedIds[0]) : null;
   // The single shape already has this control at the top of properties.
@@ -94,8 +91,7 @@ export function SelectionActions({
     ...(connect
       ? [{ ...connect, hint: connect.hint ?? t(selectedIds.length === 2 ? "inspector.connectTitle" : "connect.fromOne") }]
       : []),
-    { separator: true },
-    ...MORE_LAYERS.map(run).filter((item): item is NonNullable<typeof item> => item !== null),
+    ...(layers ? [{ separator: true as const }, ...layers] : []),
     ...(shadow && shadowValues
       ? [
           { separator: true as const },
@@ -109,16 +105,7 @@ export function SelectionActions({
         ]
       : []),
     { separator: true },
-    {
-      label: t("inspector.nudge"),
-      disabled: writeBlocked,
-      onSelect: () => {
-        const positions = widgets
-          .filter((w) => selectedIds.includes(w.id) && !w.parentId)
-          .map((w) => ({ id: w.id, x: w.x + 40, y: w.y }));
-        setWidgetPositions(board, positions);
-      },
-    },
+    ...(nudge ? [nudge] : []),
     ...(info ? [{ ...info, hint: info.hint ?? t("inspector.infoTitle"), icon: "info" as const }] : []),
     { label: t("inspector.clear"), onSelect: () => setSelectedIds([]) },
   ];
@@ -133,7 +120,7 @@ export function SelectionActions({
         {CLIPBOARD.map((entry) => commandButton(entry))}
         <span className="selection-sep" aria-hidden="true" />
         {commandButton(grouping)}
-        {commandButton(["forward", "layer-up"])}
+        {layered && commandButton(["forward", "layer-up"])}
         {lock && commandButton([lock.id, selectionLocked ? "lock" : "unlock"], { selected: selectionLocked })}
         <span className="selection-push">{commandButton(["delete", "trash"])}</span>
         <span className="selection-more">

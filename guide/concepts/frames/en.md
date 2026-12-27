@@ -44,7 +44,13 @@ That is why a card:
 
 ## Layers
 
-Frames and kanbans lie below sticky notes and shapes, text is on top of everything. The order is set by the object type, not by what you dragged last: that way a caption does not end up accidentally under a sticky note.
+A new object appears on top of the others, and a free frame appears under the sticky notes it surrounds. The commands in the **Order** menu change the order:
+
+- **Bring forward** and **Send backward** take an object past the nearest one it overlaps. With nothing to pass, the command is off and says why.
+- **Bring to front** and **Send to back** move an object all the way. An object in a frame or a kanban never goes below the background it lies on.
+- A frame goes up together with its contents and goes down alone, so its objects stay visible.
+
+If an object ended up under the background of its own frame, select the frame and choose **Send to back**: the object is on top again. Cards have no layers; the cell sets their order.
 
 ## Where to go next
 

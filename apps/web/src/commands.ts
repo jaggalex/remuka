@@ -83,6 +83,12 @@ export interface CommandContext {
 export interface Shortcut {
   /** `event.key`, lower-cased. Several keys mean "either". */
   key: string | readonly string[];
+  /**
+   * `event.code`: the key is found by its place, not by what it types (ADR-378). «]» types
+   * «}» with Shift and «ъ» in the Russian layout. `key` still names it in a menu, and
+   * answers for an event that carries no place.
+   */
+  code?: string;
   /** ⌘ on macOS, Ctrl elsewhere. */
   mod?: boolean;
   shift?: boolean;
@@ -501,9 +507,10 @@ export function shortcutRefusal(event: KeyChord, ctx: CommandContext): Translati
   return command ? commandRefusal(command, ctx) : null;
 }
 
-type KeyChord = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey"> & { altKey?: boolean };
+type KeyChord = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey"> & { altKey?: boolean; code?: string };
 
-function commandsOnKey(event: KeyChord): Command[] {
+/** Every command of this key press, whether or not it can run. */
+export function commandsOnKey(event: KeyChord): Command[] {
   const key = event.key.toLowerCase();
   const mod = event.metaKey || event.ctrlKey;
   return COMMANDS.filter(({ shortcut }) => {
@@ -511,6 +518,7 @@ function commandsOnKey(event: KeyChord): Command[] {
     if (Boolean(shortcut.mod) !== mod) return false;
     if (Boolean(shortcut.shift) !== event.shiftKey) return false;
     if (Boolean(shortcut.alt) !== Boolean(event.altKey)) return false;
+    if (shortcut.code && event.code) return shortcut.code === event.code;
     return typeof shortcut.key === "string" ? shortcut.key === key : shortcut.key.includes(key);
   });
 }

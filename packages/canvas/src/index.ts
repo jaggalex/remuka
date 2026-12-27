@@ -16,6 +16,7 @@ export * from "./labelLayout";
 export { LabelLayoutCache } from "./labelLayoutCache";
 export * from "./layout";
 export * from "./lockBadge";
+export * from "./overlap";
 export * from "./palette";
 export * from "./render";
 export * from "./scale";

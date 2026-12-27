@@ -9,7 +9,8 @@ import {
 } from "./tableCellSelection";
 import { isEditable } from "./BoardCanvas";
 import { copyRefusal, lockLine, selectedWidgets } from "./commandRefusal";
-import { commandForShortcut, shortcutRefusal, runCommand, runCommandAction, type CommandContext } from "./commands";
+import { isLayerCommand } from "./commandsLayers";
+import { commandForShortcut, commandRefusal, commandsOnKey, shortcutRefusal, runCommand, runCommandAction, type CommandContext } from "./commands";
 import { openCommandSearch } from "./commandSearchStore";
 import { clearPeek, currentPeek, togglePeek } from "./peekStore";
 import type { RailTool } from "./ToolRail";
@@ -335,6 +336,17 @@ useEffect(() => {
     if (!command && uncopied && shortcutRefusal(event, commandContext) === uncopied) {
       event.preventDefault();
       if (!event.repeat && commandContext.t) commandContext.notice?.(commandContext.t(uncopied));
+      return;
+    }
+
+    // ⌘[ is also «Back» in a browser: with a selection the key stays in the room. A step with
+    // nothing to pass says so; cards have no layers, and the key says nothing (ADR-378).
+    const layerCommand = selectedIds.length ? commandsOnKey(event).find(({ id }) => isLayerCommand(id)) : undefined;
+    if (layerCommand) {
+      event.preventDefault();
+      const reason = commandRefusal(layerCommand, commandContext);
+      const offered = layerCommand.visible?.(commandContext) ?? true;
+      if (!event.repeat && offered && reason && commandContext.t) commandContext.notice?.(commandContext.t(reason));
       return;
     }
 

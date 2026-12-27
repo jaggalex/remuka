@@ -343,7 +343,6 @@
           "editText",
           "kanban.card.color",
           "@text",
-          "@order",
           "@style",
           "lock",
           "properties"

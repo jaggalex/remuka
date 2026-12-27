@@ -30,14 +30,14 @@ import { reactionOf } from "./reactions";
  * context menu, the keyboard handler and the right panel.
  */
 
-function boardWith(types: WidgetType[]): BoardDocument {
+function boardWith(types: WidgetType[], step = 220): BoardDocument {
   const board = new BoardDocument();
   types.forEach((type, index) => {
     const widget: Widget = {
       id: `w${index}`,
       type,
       parentId: null,
-      x: index * 220,
+      x: index * step,
       y: 0,
       width: 100,
       height: 100,
@@ -215,7 +215,8 @@ describe("the command list", () => {
   });
 
   it("moves a selection one layer and stops at the end", () => {
-    const board = boardWith(["shape", "sticky_note"]);
+    // A step passes an object that covers the selected one (ADR-378), so they overlap.
+    const board = boardWith(["shape", "sticky_note"], 50);
     const ctx = contextFor(board, ["w0"]);
     const order = () => paintOrder([...board.widgets.values()]).map((widget) => widget.id);
 
@@ -264,12 +265,15 @@ describe("shortcuts", () => {
   it("maps the platform keys to the same commands the menu shows", () => {
     const board = boardWith(["sticky_note", "sticky_note"]);
     const ctx = contextFor(board);
+    // A layer step needs an object that covers the selected one (ADR-378).
+    const pile = boardWith(["sticky_note", "sticky_note", "sticky_note"], 50);
+    const middle = contextFor(pile, ["w1"]);
     expect(commandForShortcut(key("c", { mod: true }), ctx)?.id).toBe("copy");
     expect(commandForShortcut(key("x", { mod: true }), ctx)?.id).toBe("cut");
     expect(commandForShortcut(key("d", { mod: true }), ctx)?.id).toBe("duplicate");
-    expect(commandForShortcut(key("]", { mod: true }), ctx)?.id).toBe("forward");
+    expect(commandForShortcut(key("]", { mod: true }), middle)?.id).toBe("forward");
     expect(commandForShortcut(key("]", { mod: true, shift: true }), ctx)?.id).toBe("front");
-    expect(commandForShortcut(key("[", { mod: true }), ctx)?.id).toBe("backward");
+    expect(commandForShortcut(key("[", { mod: true }), middle)?.id).toBe("backward");
     expect(commandForShortcut(key("[", { mod: true, shift: true }), ctx)?.id).toBe("back");
     expect(commandForShortcut(key("l", { mod: true, shift: true }), ctx)?.id).toBe("lock");
     expect(commandForShortcut(key("g", { mod: true }), ctx)?.id).toBe("group");
