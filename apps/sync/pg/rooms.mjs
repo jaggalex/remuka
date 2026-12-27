@@ -7,6 +7,7 @@
 import { Y } from "../y.mjs";
 import { diffRows, projectBoard } from "../project.mjs";
 import { currentTenant } from "../tenant.mjs";
+import { applyStored } from "../early-edits.mjs";
 import { queueRoomProjection } from "./room-projection-recovery.mjs";
 import { readStoredProjection, writeProjectionChanges } from "./room-projection.mjs";
 
@@ -67,9 +68,32 @@ withRoomLock(docName, run) {
 /**
  * Bind the room a socket will edit. The socket's document owns the room; a concurrent
  * HTTP load waits for this one instead of building a rival (ADR-148).
+ *
+ * The room counts as unsaved from the first moment: an edit may already be in the document,
+ * and it is acknowledged only from the log (ADR-369).
  */
 async bindState(docName, ydoc) {
-  await this.loadRoom(docName, ydoc);
+  this.loadingRooms.set(docName, (this.loadingRooms.get(docName) ?? 0) + 1);
+  try {
+    await this.loadRoom(docName, ydoc);
+  } finally {
+    const left = this.loadingRooms.get(docName) - 1;
+    if (left) this.loadingRooms.set(docName, left);
+    else this.loadingRooms.delete(docName);
+  }
+  // Without an early edit no flush will come to answer those who asked meanwhile.
+  if (!this.hasPendingWrites(docName)) this.reportPersisted(docName);
+},
+
+/** Tell the sockets of a room that what they sent is in the log. */
+reportPersisted(docName) {
+  // A flush of the previous document says nothing about the one still loading.
+  if (this.loadingRooms.has(docName)) return;
+  try {
+    this.onPersisted?.(docName);
+  } catch (error) {
+    this.log.error(`[sync] persistence listener failed for ${docName}:`, error.message);
+  }
 },
 
 /**
@@ -94,29 +118,37 @@ async loadRoom(docName, provided = null) {
     // HTTP and workers can open a room before its first socket. Use their verified
     // tenant for the detached load and keep it for the room's subsequent timers.
     const orgId = currentTenant()?.orgId;
-    const revision = await this.loadRoomState(docName, ydoc, orgId);
+    const state = await this.withRoomTenant(docName, () => this.readRoomInTenant(docName), orgId);
     if (orgId) this.noteRoomTenant(docName, orgId);
-    this.attachRoom(docName, ydoc, revision);
+    // No await from here on: an edit between the two calls would be seen by neither.
+    const early = applyStored(ydoc, state.stored);
+    this.attachRoom(docName, ydoc, state.revision);
+    if (early) {
+      const room = this.rooms.get(docName);
+      room.pendingUpdates.push(Buffer.from(early));
+      this.scheduleLogFlush(room);
+    }
     return ydoc;
   });
 },
 
-/** Read the snapshot and the log as one consistent state into a fresh document. */
-async loadRoomState(docName, ydoc, orgId) {
-  return this.withRoomTenant(docName, () => this.loadRoomStateInTenant(docName, ydoc), orgId);
+/** Read the snapshot and the log into a fresh document, inside the room's tenant context. */
+async loadRoomStateInTenant(docName, ydoc) {
+  const state = await this.readRoomInTenant(docName);
+  for (const update of state.stored) Y.applyUpdate(ydoc, update);
+  return state.revision;
 },
 
-/** The body of `loadRoomState`, already inside the room's tenant context. */
-async loadRoomStateInTenant(docName, ydoc) {
+/** The stored updates of a room, the snapshot first, and the revision they stand at. */
+async readRoomInTenant(docName) {
   const state = await this.readRoomStateInTenant(docName);
   if (!state) {
     // Unknown rooms must never become ownerless shells (ADR-174).
     throw new Error(`room ${docName} does not exist`);
   }
-  if (state.snapshot?.length) Y.applyUpdate(ydoc, state.snapshot);
-  for (const update of state.updates) Y.applyUpdate(ydoc, update);
+  const stored = state.snapshot?.length ? [state.snapshot, ...state.updates] : state.updates;
   this.log.log(`[sync] loaded ${docName} (snapshot${state.snapshot?.length ? "" : ": none"}, ${state.updates.length} updates)`);
-  return BigInt(state.room_revision);
+  return { stored, revision: BigInt(state.room_revision) };
 },
 
 async readRoomStateInTenant(docName) {
@@ -288,11 +320,7 @@ async flushLogInTenant(room) {
   // Another flush may have drained the queue while the compaction check awaited SQL.
   // Only that flush can acknowledge the batch it still holds.
   if (room.logWriting) return;
-  try {
-    this.onPersisted?.(room.docName);
-  } catch (error) {
-    this.log.error(`[sync] persistence listener failed for ${room.docName}:`, error.message);
-  }
+  this.reportPersisted(room.docName);
 },
 
 beginWrite(room, what) {

@@ -13779,3 +13779,27 @@ is already loaded is not delayed.
 **Consequences.** "Saved" in the client means the content has arrived. A socket keeps the document
 it joined instead of asking for it by name, so a late message cannot create an empty copy of a
 room. Tests: `apps/sync/sync-websocket.test.mjs`.
+
+## ADR-369: An edit made while the room loads is saved like any other (amends ADR-084, ADR-368)
+
+**Context.** ADR-368 applies an edit at once even when the room is still loading. The store began
+to listen to the document only after the load, so such an edit never entered the log: it stayed in
+memory until the last person left. The store also answered "nothing is waiting", and the client was
+told "saved" about 70 ms after the edit. A failed load or a restart lost an edit that had been
+acknowledged. The window is usually milliseconds; a slow database makes it seconds.
+
+**Decision.** A room counts as unsaved from the moment a socket's document starts to load. The
+store reads the stored state first, then in one step takes what the document already holds, applies
+the stored state and starts to listen. What the store does not have yet goes to the log as an
+ordinary batch, and the acknowledgement follows that batch. Without such an edit, those who asked
+are answered when the load ends. A flush of the previous document of the same room acknowledges
+nothing while the next one loads. After a failed load nothing is acknowledged; the client keeps the
+edit and sends it again.
+
+Only the news is written: a client that comes back sends its whole document, and a room is not
+copied into the log for that. An edit of an object that has not arrived yet counts as well,
+although Yjs reports no event for it. The store without a database follows the same rule.
+
+**Consequences.** "Saved" can appear later than before in a room that loads slowly, and it is true.
+A loaded room behaves as before. Tests: `apps/sync/early-edits.test.mjs`,
+`apps/sync/early-edits.db.test.mjs`.
