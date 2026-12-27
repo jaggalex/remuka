@@ -157,16 +157,29 @@ export function copyFragment(board: BoardDocument, ids: string[]): BoardFragment
   };
 }
 
+/** What a cut did to the objects its copy does not hold (ADR-373). */
+export interface CutRemainder {
+  /** Selected or contained, and still on the board: a timer, a line away from the cut. */
+  stayed: Widget[];
+  /** Lines deleted with one of their objects while the other stayed; no copy has them. */
+  lost: Widget[];
+}
+
 /**
  * Take a selection off the board after it was copied (ADR-373).
  *
- * Only what the copy holds is removed: a timer and a line without both ends stay where
- * they are, even when their section or group goes. One undo step. Returns what stayed.
+ * A timer and a line whose objects both stay are kept, even when their section or group
+ * goes. A line that loses one object dies with it, selected or not, as after any deletion,
+ * and is reported: the copy does not hold it. One undo step.
  */
-export function cutWidgets(board: BoardDocument, ids: string[]): Widget[] {
-  const { left } = copyScope(board, ids);
+export function cutWidgets(board: BoardDocument, ids: string[]): CutRemainder {
+  const { ids: copied, left } = copyScope(board, ids);
+  const lines = board.readWidgets().filter((widget) => widget.type === "connector" && !copied.has(widget.id));
   deleteWidgets(board, ids, { keep: left.map((widget) => widget.id) });
-  return left.filter((widget) => board.widgets.has(widget.id));
+  return {
+    stayed: left.filter((widget) => board.widgets.has(widget.id)),
+    lost: lines.filter((widget) => !board.widgets.has(widget.id)),
+  };
 }
 
 export interface PasteOptions {

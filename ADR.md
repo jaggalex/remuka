@@ -13877,9 +13877,15 @@ behind. Copying, cutting, duplicating and the notices all read it.
 - When nothing is left to copy, Copy, Cut and Duplicate are unavailable for one reason
   (`copyRefusal`, ADR-367) on the menu, the panel, the search and the keys. The clipboard keeps
   what it had.
-- When something is left, it is copied, and a notice says that the timer was not.
-- Cut removes what it copied and nothing else. A line whose other object stays is kept, and so is
-  the timer; a timer inside a cut frame moves to the frame's parent. One undo brings all back.
+- When something is left, it is copied, and a notice says that the timer was not. A selected line
+  that was not copied is named as well. A line outside the selection is not: it stays in place.
+- Cut leaves the timer in the room; a timer inside a cut frame moves to the frame's parent. A
+  selected line stays when neither of its objects is cut.
+- A line that loses one of its objects to a cut is deleted with it, selected or not, because a line
+  cannot live without an object. The clipboard does not hold it, so a notice says how many such
+  lines went and that ⌘Z brings them back. One undo restores the whole cut.
+- Every reason is said: a timer and a line in one selection give one notice with both.
+- Where a person may not change the room, ⌘X and ⌘D answer with that and not with the rule above.
 - A paste skips a timer that a tab with an older build put on the clipboard.
 
 A copy of a whole room, a version and a backup are not a copy of a selection: they hold the timer.

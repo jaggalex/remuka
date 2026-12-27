@@ -159,7 +159,7 @@ const STRINGS: Record<Lang, Record<Key, string>> = { en, ru };
  * way to say "1 объект / 3 объекта / 11 объектов" without a special case at every
  * call site.
  */
-type CountKey =
+export type CountKey =
   | "objects"
   /** For a phrase that takes the dative: "Голосование по 6 объектам". */
   | "objectsDative"
@@ -184,7 +184,11 @@ type CountKey =
   /** Deck PDF pages, one per slide: "1 страница / 3 страницы". */
   | "pages"
   /** Rooms on the team home: "4 комнаты" (mockup App-Home). */
-  | "rooms";
+  | "rooms"
+  /** Lines a copy, a cut or a duplicate could not take (ADR-373). */
+  | "linesSkipped"
+  | "linesStayed"
+  | "linesLost";
 
 const COUNTS: Record<Lang, Record<CountKey, [string, string, string]>> = {
   en: {
@@ -203,6 +207,21 @@ const COUNTS: Record<Lang, Record<CountKey, [string, string, string]>> = {
     dsMembers: ["{n} member", "{n} members", "{n} members"],
     dsVotes: ["{n} vote", "{n} votes", "{n} votes"],
     dsReplies: ["{n} reply", "{n} replies", "{n} replies"],
+    linesSkipped: [
+      "{n} connector is not copied: it is copied only with both of its objects",
+      "{n} connectors are not copied: they are copied only with both of their objects",
+      "{n} connectors are not copied: they are copied only with both of their objects",
+    ],
+    linesStayed: [
+      "{n} connector stays: it is cut only with both of its objects",
+      "{n} connectors stay: they are cut only with both of their objects",
+      "{n} connectors stay: they are cut only with both of their objects",
+    ],
+    linesLost: [
+      "{n} connector is deleted and is not on the clipboard: only one of its objects was cut. ⌘Z brings it back",
+      "{n} connectors are deleted and are not on the clipboard: only one object of each was cut. ⌘Z brings them back",
+      "{n} connectors are deleted and are not on the clipboard: only one object of each was cut. ⌘Z brings them back",
+    ],
     followers: ["{n} follower", "{n} followers", "{n} followers"],
     images: ["{n} image", "{n} images", "{n} images"],
     slides: ["{n} slide", "{n} slides", "{n} slides"],
@@ -225,6 +244,21 @@ const COUNTS: Record<Lang, Record<CountKey, [string, string, string]>> = {
     dsMembers: ["{n} участник", "{n} участника", "{n} участников"],
     dsVotes: ["{n} голос", "{n} голоса", "{n} голосов"],
     dsReplies: ["{n} ответ", "{n} ответа", "{n} ответов"],
+    linesSkipped: [
+      "{n} связь не скопирована: связь копируется только вместе с обоими объектами",
+      "{n} связи не скопированы: связь копируется только вместе с обоими объектами",
+      "{n} связей не скопировано: связь копируется только вместе с обоими объектами",
+    ],
+    linesStayed: [
+      "{n} связь осталась: связь вырезается только вместе с обоими объектами",
+      "{n} связи остались: связь вырезается только вместе с обоими объектами",
+      "{n} связей осталось: связь вырезается только вместе с обоими объектами",
+    ],
+    linesLost: [
+      "{n} связь удалена и не попала в буфер: вырезан только один её объект. Вернуть можно через ⌘Z",
+      "{n} связи удалены и не попали в буфер: у каждой вырезан только один объект. Вернуть можно через ⌘Z",
+      "{n} связей удалено, в буфер они не попали: у каждой вырезан только один объект. Вернуть можно через ⌘Z",
+    ],
     followers: ["{n} подписчик", "{n} подписчика", "{n} подписчиков"],
     images: ["{n} изображение", "{n} изображения", "{n} изображений"],
     slides: ["{n} слайд", "{n} слайда", "{n} слайдов"],
@@ -355,6 +389,11 @@ type DsKey<K extends string> = K extends ProductRoleKey ? never : `ds.${K}`;
 void (en satisfies Record<DsKey<UiKey> | ProductRoleKey, string>);
 
 const UI_COUNTS: Record<UiCountKey, CountKey> = { object: "objects", member: "dsMembers", vote: "dsVotes", reply: "dsReplies" };
+
+/** A counted phrase in the form its number takes. */
+export function countText(lang: Lang, key: CountKey, n: number): string {
+  return interpolate(COUNTS[lang][key][pluralForm(lang, n)], { n });
+}
 
 /** Fill `{name}` placeholders. Exported so a test proves the real text, not a copy. */
 export function interpolate(template: string, vars?: Record<string, string | number>): string {
@@ -525,7 +564,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           product: brandName({ locale: lang, productName }),
           ...vars,
         }),
-      count: (key, n) => interpolate(COUNTS[lang][key][pluralForm(lang, n)], { n }),
+      count: (key, n) => countText(lang, key, n),
       typeName: (type) => TYPE_NAMES[lang][type] ?? type,
       typeCount: (type, n) => {
         const forms = TYPE_COUNTS[lang][type] ?? TYPE_COUNTS[lang].unsupported!;

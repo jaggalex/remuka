@@ -3,6 +3,9 @@
 /* The canvas context menu (ADR-267 §3): paper, an ink outline, a hard 3 px shadow and
    a title that names what was right-clicked. Rows are 36 px — higher than the chrome
    menu's — because this one is read while pointing at an object. */
+/* The menu itself takes focus only from a press on something that cannot. */
+.context-menu:focus { outline: none; }
+
 .context-menu {
   position: fixed;
   z-index: var(--z-popover);

@@ -47,6 +47,7 @@ import {
   type WidgetRect,
   transformSelection,
 } from "@remo/doc";
+import { copyNotice, cutNotice } from "./copyNotice";
 import {
   backTextKey,
   chosenInk,
@@ -353,38 +354,44 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     [board],
   );
 
-  /** Say that a timer did not go with the rest, so a copy without it is not a surprise. */
+  /** Say what a copy could not take, so its absence is not a surprise (ADR-373). */
   const noteSkipped = useCallback(
-    (left: readonly Widget[]) => {
-      if (left.some((widget) => kindOf(widget.type).single)) deps.notice?.(deps.t("copy.timerSkipped"));
+    (ids: readonly string[]) => {
+      const text = copyNotice(copyScope(board, ids).left, board.readWidgets(), ids, deps);
+      if (text) deps.notice?.(text);
     },
-    [deps.notice, deps.t],
+    [board, deps.notice, deps.t, deps.lang],
   );
 
-  /** Copy these ids: groups expand and frame contents come along. */
-  const copyIds = useCallback(
+  /** Put these ids on the clipboard: groups expand and frame contents come along. */
+  const toClipboard = useCallback(
     async (ids: string[]): Promise<boolean> => {
-      if (!ids.length) return false;
-      const fragment = copyFragment(board, ids);
+      const fragment = ids.length ? copyFragment(board, ids) : null;
       if (!fragment) return false;
       clipboardFragment.current = fragment;
       await writeClipboard(encodeFragment(fragment));
-      noteSkipped(copyScope(board, ids).left);
       return true;
     },
-    [board, noteSkipped],
+    [board],
+  );
+
+  const copyIds = useCallback(
+    async (ids: string[]): Promise<boolean> => {
+      if (!(await toClipboard(ids))) return false;
+      noteSkipped(ids);
+      return true;
+    },
+    [toClipboard, noteSkipped],
   );
 
   const cutIds = useCallback(
     async (ids: string[]) => {
-      if (!(await copyIds(ids))) return;
-      const stayed = cutWidgets(board, ids);
+      if (!(await toClipboard(ids))) return;
+      const text = cutNotice(cutWidgets(board, ids), deps);
       setSelectedIds([]);
-      if (!stayed.length) return;
-      const timer = stayed.some((widget) => kindOf(widget.type).single);
-      deps.notice?.(deps.t(timer ? "copy.timerStays" : "copy.lineStays"));
+      if (text) deps.notice?.(text);
     },
-    [board, copyIds, deps.notice, deps.t],
+    [board, toClipboard, deps.notice, deps.t, deps.lang],
   );
 
   /**
@@ -444,7 +451,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       if (!fragment) return;
       const roots = pasteFragment(board, fragment, { offset: { x: 32, y: 32 } });
       if (roots.length) setSelectedIds(roots);
-      noteSkipped(copyScope(board, ids).left);
+      noteSkipped(ids);
     },
     [board, noteSkipped],
   );

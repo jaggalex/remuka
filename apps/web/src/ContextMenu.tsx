@@ -480,6 +480,9 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
           visibility: placement ? undefined : "hidden",
         }}
         role="menu"
+        // A press on a disabled icon or on the title keeps focus in the menu, so Escape and
+        // the arrows still work.
+        tabIndex={-1}
         aria-label={state.title}
         aria-describedby={state.note ? noteId : undefined}
         data-has-child={gridItem ? "" : undefined}
@@ -529,6 +532,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
             visibility: gridPlacement ? undefined : "hidden",
           }}
           role="menu"
+          tabIndex={-1}
           aria-label={gridItem.grid.title}
           onKeyDown={onGridKey}
         >

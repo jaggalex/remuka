@@ -449,7 +449,7 @@ describe("what a copy leaves behind (ADR-373)", () => {
     const board = room();
     for (const alone of [["line"], ["timer"], ["line", "timer"]]) {
       expect(copyFragment(board, alone), alone.join()).toBeNull();
-      expect(cutWidgets(board, alone).map((widget) => widget.id).sort()).toEqual([...alone].sort());
+      expect(cutWidgets(board, alone).stayed.map((widget) => widget.id).sort()).toEqual([...alone].sort());
     }
     expect(ids(board)).toEqual(["a", "b", "c", "line", "timer"]);
   });
@@ -464,11 +464,24 @@ describe("what a copy leaves behind (ADR-373)", () => {
 
   it("cuts only what the copy holds: the timer and a foreign line stay", () => {
     const board = room();
-    expect(cutWidgets(board, ["c", "timer", "line"]).map((widget) => widget.id).sort()).toEqual(["line", "timer"]);
+    const { stayed, lost } = cutWidgets(board, ["c", "timer", "line"]);
+    expect(stayed.map((widget) => widget.id).sort()).toEqual(["line", "timer"]);
+    expect(lost).toEqual([]);
     expect(ids(board)).toEqual(["a", "b", "line", "timer"]);
-    // A line dies with its note, as after any deletion.
-    expect(cutWidgets(board, ["a", "line"])).toEqual([]);
-    expect(ids(board)).toEqual(["b", "timer"]);
+  });
+
+  it("reports a line that dies with one of its notes, selected or not", () => {
+    for (const cut of [["a", "line"], ["a"]]) {
+      const board = room();
+      expect(copyScope(board, cut).ids).toEqual(new Set(["a"]));
+      const { stayed, lost } = cutWidgets(board, cut);
+      expect([stayed, lost.map((widget) => widget.id)], cut.join()).toEqual([[], ["line"]]);
+      expect(ids(board)).toEqual(["b", "c", "timer"]);
+      board.undoOnce();
+      expect(ids(board)).toEqual(["a", "b", "c", "line", "timer"]);
+    }
+    // With both notes the copy holds the line, so nothing is lost.
+    expect(cutWidgets(room(), ["a", "b"])).toEqual({ stayed: [], lost: [] });
   });
 
   it("copies a section without the timer inside, and a cut puts the timer on the canvas", () => {
@@ -480,7 +493,7 @@ describe("what a copy leaves behind (ADR-373)", () => {
     expect(fragment.widgets.map((widget) => widget.id).sort()).toEqual(["c", "f"]);
 
     const before = board.readWidget("timer")!;
-    expect(cutWidgets(board, ["f"]).map((widget) => widget.id)).toEqual(["timer"]);
+    expect(cutWidgets(board, ["f"]).stayed.map((widget) => widget.id)).toEqual(["timer"]);
     expect(board.readWidget("timer")).toEqual({ ...before, parentId: null });
     expect(ids(board)).toEqual(["a", "b", "line", "timer"]);
     board.undoOnce();

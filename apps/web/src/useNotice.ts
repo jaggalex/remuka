@@ -19,7 +19,9 @@ export function useNotice(milliseconds = 4000) {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), milliseconds);
+    // Two reasons in one notice take longer to read than a short line.
+    const long = typeof notice === "string" ? Math.min(notice.length * 60, 12_000) : 0;
+    const timer = window.setTimeout(() => setNotice(null), Math.max(milliseconds, long));
     return () => window.clearTimeout(timer);
   }, [notice, milliseconds]);
 

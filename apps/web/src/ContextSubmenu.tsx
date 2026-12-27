@@ -138,6 +138,7 @@ export function ContextSubmenu({
         visibility: placement ? undefined : "hidden",
       }}
       role="menu"
+      tabIndex={-1}
       aria-label={item.label}
       data-has-child={open ? "" : undefined}
       onKeyDown={onKey}
