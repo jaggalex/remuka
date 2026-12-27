@@ -559,6 +559,7 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
       <div className="workspace">
         <ToolRail
           {...rail}
+          moreBlocked={writeBlocked && !(readOnly && canComment)}
           more={railMore}
           deckOpen={presentOpen}
           deckVisible={canFacilitate || slideCount > 0 || tours.canEdit || tours.publisher.manage || tours.tours.length > 0}

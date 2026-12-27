@@ -8,7 +8,7 @@ New objects appear on top of existing ones. Draw a free frame around notes or sh
 
 - The chosen tool sits on a yellow marker chip with an ink outline. Clicking the active tool, or the marker in its corner, opens its variants: the colour of a new note, the shape kind, the connector type. The choice is remembered in this browser: the next object is the same.
 - To close the sticky note palette, press `Esc`, click its arrow again or click outside. Pressing `Esc` returns focus to the arrow.
-- **More** opens card, table, kanban, comment and templates — the same five rows `⌘K` finds. A comment asks for a point on the canvas at once.
+- **More** opens card, table, kanban, comment and templates — the same five rows `⌘K` finds. A comment asks for a point on the canvas at once. If you may only comment, it is the one row that works.
 - The shape bar has seven buttons: fill, border, width, shape kind, text, connect and **⋯**. Choose **Shadow** in the shape’s **⋯** menu. A sticky note’s bar offers colour, text size, bold, checklist, connect, the back side and **⋯**. Add links while editing the text.
 - Comments, properties and the agent share one panel. Opening comments closes properties; `Esc` closes the panel.
 - **Edit text** is in the properties panel and in `⌘K`; a double-click on an object does the same.

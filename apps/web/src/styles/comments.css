@@ -228,6 +228,11 @@
   filter: brightness(1.04);
 }
 
+/* The way back is quieter than the green «Решить»: the thread is already settled. */
+.comment-reopen {
+  align-self: flex-end;
+}
+
 .comments-empty {
   margin: var(--space-5) var(--space-1);
   color: var(--text-secondary);

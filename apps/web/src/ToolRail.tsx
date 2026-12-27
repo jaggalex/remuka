@@ -56,6 +56,7 @@ const ROUTINGS: ReadonlyArray<{ value: ConnectorRouting; key: TranslationKey; ic
  */
 export function ToolRail({
   writeBlocked,
+  moreBlocked,
   blockedHint,
   canComment,
   flyout,
@@ -88,6 +89,8 @@ export function ToolRail({
   onDeck,
 }: {
   writeBlocked: boolean;
+  /** «More» has nothing for this person; a commenter still finds «Comment» there (ADR-377 §4). */
+  moreBlocked: boolean;
   /** Why creation is off (view-only or the offline queue): the tooltip says it. */
   blockedHint: string;
   canComment: boolean;
@@ -438,7 +441,8 @@ export function ToolRail({
           {tool({
             icon: "more",
             label: "tool.more",
-            disabled: writeBlocked,
+            disabled: moreBlocked,
+            className: "tool-rail-more",
             expanded: flyout === "more",
             onClick: () => onFlyout(flyout === "more" ? null : "more"),
           })}
@@ -447,7 +451,11 @@ export function ToolRail({
               title={t("tool.more")}
               width={240}
               side="right"
-              onClose={() => onFlyout(null)}
+              onClose={() => {
+                // Escape or the cross: the focus was in the list, which is about to go.
+                onFlyout(null);
+                rail.current?.querySelector<HTMLElement>(".tool-rail-more")?.focus({ preventScroll: true });
+              }}
             >
               <div className="tool-more-list" role="menu" aria-label={t("tool.more")}>
                 {more.map((item) => (

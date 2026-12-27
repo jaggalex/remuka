@@ -13,7 +13,7 @@ Participants spread a limited number of votes across the chosen objects right in
 1. Start the shared timer if the vote should follow a common clock: it then ends with the timer.
 2. Select the objects to vote on.
 3. Open Run ▾ and choose Voting.
-4. On the New session tab set the votes per person, the duration and anonymity. When the room timer runs, the "With the timer" option is available and shows the time left.
+4. On the New session tab set the votes per person, the duration and anonymity. One object takes one vote from a person, so there are no more votes than selected objects. When the room timer runs, the "With the timer" option is available and shows the time left.
 5. Click Start voting.
 
 ## How to vote
@@ -44,3 +44,4 @@ Participants spread a limited number of votes across the chosen objects right in
 - **"Session closed".** The time is up or the facilitator ended it.
 - **"A session is already open".** End the current one first.
 - **An object has no counter.** It was not in the session's snapshot: objects added later do not take part.
+- **There are fewer votes than before.** An object was deleted during the vote, so nobody can vote for it any more. A vote already given to it stays in the results.

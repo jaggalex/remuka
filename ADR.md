@@ -13966,3 +13966,47 @@ The lists themselves stay different; one set of colours for every place is a sep
 **Consequences.** No stored value changes. A Graphite chosen before this change is still Auto and
 has to be chosen again. Tests: `colorLevels.test.ts`, `colorWindowData.test.ts`,
 `packages/doc/src/clipboard.test.ts`, `e2e/true-colours.spec.ts`.
+
+## ADR-377: A discussion can be reopened and says what it is about, and a vote has no more votes than objects (amends ADR-074, ADR-104, ADR-105, ADR-119)
+
+**Status:** proposed (2026-12-27), accepted when the change is merged. UX audit: UX-114, UX-115,
+UX-116, UX-117, UX-119.
+
+**Context.** The server could reopen a discussion, but no button asked for it: a question resolved
+by mistake left the list for good unless somebody wrote a new reply. Every discussion was captioned
+as one on a sticky note, also those on a frame, on a point and on a deleted object. The unread count
+compared an account id with a `user:<id>` subject, so a person's own comment was always new to them.
+A commenter had «More» on the rail switched off, although «Comment» is in it. A vote could be
+started with eleven votes for three objects, although one object takes one vote from a person.
+
+**Decision.**
+
+1. **Reopen.** A resolved discussion has «Reopen» on the Resolved tab. It is the command that
+   resolves, `PATCH {resolved}`, with the other target: the same right (`board.comment`), an audit
+   row of its own (`comment.reopened`), the same nudge to everyone in the room. A reply still
+   reopens too. The thread leaves the tab it was on; a keyboard focus goes to that tab.
+2. **Quota.** One object takes one vote from a person, and several votes for one object are not
+   added. So the quota is never above the number of objects.
+   - The window lowers the number with the selection and says why it stops. It remembers the choice:
+     selecting the objects again brings it back. With nothing selected the steppers wait.
+   - The server lowers a higher number to the number of objects and answers with the number it
+     applied. It does not refuse: the extra votes could never be spent, so a client that sends them
+     starts the same vote. A number outside 1–100 is still `BAD_QUOTA`. The API is the only
+     way to start a vote; agents and MCP have none.
+   - A session stored before this rule is read through the same cap. It stays open, its votes stay.
+   - An object deleted during a vote has no counter, so the room does not promise a vote for it. A
+     vote already given to it is spent and stays in the results, as before. The session keeps the
+     list it started with, so undoing the deletion brings the object and its vote back.
+3. **Caption.** The panel, the pin, the composer and the placement hint use one phrase
+   (`commentPlace`): the kind of the object and its first words, a point on the canvas, or a deleted
+   object. An object without words is named by its kind alone, never by an id. What kind a deleted
+   object was is not stored.
+4. **«More» for a commenter.** The rail opens «More» to a person who may comment but not edit.
+   «Comment» works there; the other rows say why they do not. A viewer and a visitor of a
+   public link still have it off, and so does an editor whose edits are stopped.
+5. **Unread.** An author and a reader are compared as one kind of subject. Nothing is migrated:
+   the count is a query, so old comments read correctly at once. A comment restored from a backup
+   has no author account and stays unread until its thread is opened.
+
+**Consequences.** Tests: `iam-api.test.mjs`, `vote-api.test.mjs`, `commentPlace.test.ts`,
+`voteModel.test.ts`, `e2e/comments.spec.ts`, `e2e/facilitation.spec.ts`.

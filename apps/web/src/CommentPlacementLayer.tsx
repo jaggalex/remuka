@@ -3,6 +3,7 @@ import { type KanbanLayout } from "@remo/canvas";
 import type { Camera } from "@remo/canvas";
 import type { Widget } from "@remo/model";
 import { anchorAt, fromClient } from "./commentGeometry";
+import { commentPlace } from "./commentPlace";
 import type { CommentAnchor } from "./commentsApi";
 import { Icon } from "@remo/ui";
 import { useI18n } from "./i18n";
@@ -51,8 +52,7 @@ export function CommentPlacementLayer({
     const world = fromClient(clientX, clientY, camera);
     if (!world) return null;
     const anchor = anchorAt(world, widgets, layouts);
-    const hit = anchor.kind === "widget" ? widgets.find(w => w.id === anchor.widgetId) : null;
-    return { anchor, screen: { x: clientX, y: clientY }, label: hit?.title || hit?.content || hit?.type || t("comments.point") };
+    return { anchor, screen: { x: clientX, y: clientY }, label: t("comments.anchor", { place: commentPlace(anchor, widgets, t) }) };
   };
 
   return (

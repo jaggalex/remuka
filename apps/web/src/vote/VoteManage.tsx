@@ -6,7 +6,7 @@ import { useI18n } from "../i18n";
 import { boardObjectBounds } from "../boardObjectBounds";
 import { objectLabel } from "./voteLabels";
 import { useVoteReach, type VoteReach } from "./voteReach";
-import { barWidth, maxVotes, totalVotes, voteRows } from "./voteModel";
+import { barWidth, maxVotes, totalVotes, voteBudget, voteRows } from "./voteModel";
 
 /** Words for the way a vote is given at the zoom of the board (ADR-366 §5). */
 const BUDGET = {
@@ -60,6 +60,7 @@ export function VoteManage({
     return new Set(session.objectIds.filter(id => boardObjectBounds([id], key => byId.get(key), {})));
   }, [byId, session.objectIds]);
   const rows = voteRows(session);
+  const budget = voteBudget(session, (id) => byId.has(id));
   const peak = maxVotes(rows);
   const label = (id: string) =>
     objectLabel(id, byId.get(id), {
@@ -109,7 +110,7 @@ export function VoteManage({
       </div>
 
       <Banner tone="info" icon="vote">
-        {t(BUDGET[reach], { left: session.remaining, total: session.votesPerSubject })}
+        {t(BUDGET[reach], { left: budget.left, total: budget.total })}
       </Banner>
       <Button className="vote-reveal-session" variant="secondary" disabled={revealable.size === 0}
         onClick={() => onRevealSession(session.objectIds)}>

@@ -10,6 +10,7 @@ import {
   zoomInTo,
   objectCount,
 } from "./helpers";
+import { screenOf } from "./touch-helpers";
 
 test("the shared timer counts down, pauses and resumes", async ({ page }) => {
   await freshBoard(page, "timer");
@@ -192,7 +193,8 @@ test("votes are cast on the object itself and stop when the session ends", async
   await chip.getByRole("button", { name: /Vote for/ }).click();
   await expect(chip.locator(".vote-chip-count")).toHaveText("1");
   await expect(chip).toHaveClass(/mine/);
-  await expect(page.locator(".vote-board-bar")).toContainText("you have 1 of 2");
+  // One object takes one vote, so a quota of two for it is one (ADR-377).
+  await expect(page.locator(".vote-board-bar")).toContainText("you have 0 of 1");
 
   // The same chip takes the vote back.
   await chip.getByRole("button", { name: /Take back/ }).click();
@@ -206,6 +208,60 @@ test("votes are cast on the object itself and stop when the session ends", async
   // Fitted, the compact counter is the number alone; its name still says it is the total.
   await expect(page.locator(".vote-chip")).toHaveAttribute("aria-label", "Final vote count: 0");
   await expect(page.locator(".vote-board-bar")).toContainText("Voting is over");
+});
+
+test("the quota ends at the number of objects, in the window and in the room (UX-119)", async ({ page }) => {
+  const account = await freshBoard(page, "vote-quota", { template: "empty" });
+  const ids = [];
+  for (let n = 0; n < 3; n++) {
+    ids.push(await seedNote(page, account.boardId, { x: 230 * n - 230, y: 0 }, undefined, `Option ${n}`));
+  }
+  await expect.poll(() => objectCount(page, "sticky_note")).toBe(3);
+  const panel = page.getByRole("dialog", { name: "Voting session" });
+  const more = panel.getByRole("button", { name: "More votes" });
+  const value = panel.locator(".vote-stepper-value");
+  const openVoting = async () => {
+    await openFacilitation(page);
+    await page.getByRole("menuitem", { name: /Voting/ }).click();
+  };
+
+  // Nothing is selected yet: there is nothing to count the votes against.
+  await openVoting();
+  await expect(more).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  const pick = async (id: string, key?: "Shift") => {
+    const at = await screenOf(page, id);
+    if (key) await page.keyboard.down(key);
+    await page.mouse.click(at.x, at.y);
+    if (key) await page.keyboard.up(key);
+  };
+  await pick(ids[0]!);
+  await pick(ids[1]!, "Shift");
+  await pick(ids[2]!, "Shift");
+  await openVoting();
+  await expect(value).toHaveText("3");
+  await expect(more).toBeDisabled();
+  await expect(panel).toContainText("no more votes than objects");
+
+  // Fewer objects after the number was chosen, then more of them again.
+  await pick(ids[0]!, "Shift");
+  await expect(value).toHaveText("2");
+  await pick(ids[0]!, "Shift");
+  await expect(value).toHaveText("3");
+
+  await panel.getByRole("button", { name: "Start voting" }).click();
+  const bar = page.locator(".vote-board-bar");
+  await expect(bar).toContainText("you have 3 of 3");
+
+  // An object deleted during the vote has no "+": nobody is promised a vote for it.
+  const removed = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+    headers: { "Idempotency-Key": `quota-${account.boardId}` },
+    data: { command: "board.item.delete", input: { id: ids[1] } },
+  });
+  expect(removed.ok(), await removed.text()).toBeTruthy();
+  await expect(bar).toContainText("you have 2 of 2");
+  await expect(panel).toContainText("You have 2 of 2 votes left");
 });
 
 test("a session stops offering votes the moment its deadline passes", async ({ page }) => {

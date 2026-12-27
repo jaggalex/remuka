@@ -1,13 +1,13 @@
 import { formatRemaining } from "@remo/model";
 import { Button, ChoiceCard, IconButton, Segmented } from "@remo/ui";
 import { useI18n } from "../i18n";
-import type { VoteDuration } from "./voteModel";
+import { quotaLimit, type VoteDuration } from "./voteModel";
 
 /**
  * Starting a session (ТЗ §4.3, ADR-074).
  *
  * Two decisions carry consequences, so they are not a number field and a checkbox:
- * the quota is a stepper and anonymity is two cards that say what each choice means.
+ * the quota is a stepper that ends at the number of objects (ADR-377 §2) and anonymity is two cards that say what each choice means.
  * The duration is a segment; «С таймером» exists only while the board timer runs, and
  * then it is the one clock the session follows (ADR-117).
  */
@@ -37,6 +37,7 @@ export function VoteStart({
   onStart: () => void;
 }) {
   const { t, count } = useI18n();
+  const limit = quotaLimit(selectedCount);
   const timerLabel =
     timerLeft !== null
       ? `${t("facilitation.vote.timerOption")} · ${formatRemaining(timerLeft)}`
@@ -60,7 +61,7 @@ export function VoteStart({
             icon="minus"
             label={t("facilitation.vote.quotaLess")}
             size="compact"
-            disabled={busy || quota <= 1}
+            disabled={busy || selectedCount === 0 || quota <= 1}
             onClick={() => onQuota(Math.max(1, quota - 1))}
           />
           <span className="vote-stepper-value" aria-live="polite">
@@ -70,10 +71,13 @@ export function VoteStart({
             icon="plus"
             label={t("facilitation.vote.quotaMore")}
             size="compact"
-            disabled={busy || quota >= 100}
-            onClick={() => onQuota(Math.min(100, quota + 1))}
+            disabled={busy || selectedCount === 0 || quota >= limit}
+            onClick={() => onQuota(Math.min(limit, quota + 1))}
           />
         </div>
+        {selectedCount > 0 && quota >= limit && (
+          <p className="vote-hint">{t("facilitation.vote.quotaLimit")}</p>
+        )}
       </div>
 
       <div className="vote-field">

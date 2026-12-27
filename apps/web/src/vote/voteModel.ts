@@ -115,6 +115,31 @@ export function sameDeadline(a: string | null, b: string | null, toleranceMs = 1
   return Math.abs(left - right) <= toleranceMs;
 }
 
+const MAX_QUOTA = 100;
+
+/** One object takes one vote from a person, so the quota ends at the number of objects (ADR-377 §2). */
+export function quotaLimit(objects: number): number {
+  return Math.min(MAX_QUOTA, Math.max(1, objects));
+}
+
+/**
+ * What a person can still spend in the room as it is now (ADR-377 §2).
+ *
+ * The server counts over the objects the session started with. An object deleted since
+ * then has no "+", so a vote for it is not promised; a vote already given to it is spent.
+ * With none of the objects here — a room that is still loading — the server's numbers stand.
+ */
+export function voteBudget(
+  session: VoteSession,
+  exists: (objectId: string) => boolean,
+): { left: number; total: number } {
+  const here = session.objectIds.filter(exists);
+  if (!here.length) return { left: session.remaining, total: session.votesPerSubject };
+  const open = here.filter((id) => !session.myObjectIds.includes(id)).length;
+  const left = Math.min(session.remaining, open);
+  return { left, total: Math.min(session.votesPerSubject, session.myVotes + left) };
+}
+
 /** The duration choices on the start screen; "timer" follows the board's clock. */
 export type VoteDuration = "timer" | "5" | "10" | "15";
 
