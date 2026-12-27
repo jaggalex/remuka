@@ -1,7 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { IconButton } from "@remo/ui";
 import { useI18n } from "../i18n";
-import { chipPlacement, voteChipForm, type Box } from "./chipPlacement";
+import type { PlacedChip } from "./chipPlacement";
+import { useNumberPress } from "./useNumberPress";
+
+/** From the 24 px of the small counter to a 44 px target. */
+const MINI_LIFT = 20;
 
 /**
  * One counter on one object (ADR-119 §4.3, §10.3, ADR-117).
@@ -16,17 +20,19 @@ import { chipPlacement, voteChipForm, type Box } from "./chipPlacement";
  * group's name ("Голосов за объект: 5. Ваш голос: 1"), while the buttons name the object
  * they act on.
  *
- * The size is measured before paint and the position comes from `chipPlacement`, so the
- * chip never covers a connector's label or a neighbour, never leaves the canvas, and the
- * object under it never moves.
+ * `placeChip` gives the form and the bottom-right corner, so the chip never leaves its
+ * object, never covers a connector's label, a neighbour or a comment pin, and the object
+ * under it never moves. It hangs from that corner: a longer number grows to the left.
  *
  * On an object too small on screen for the full counter, the compact form keeps the number
- * and one 24 px button — "+" to vote, or "−" on my own vote — and drops the words (ADR-235):
- * a counter must not hide what it counts, and voting from an overview must still work.
+ * and one button — "+" to vote, or "−" on my own vote — and drops the words (ADR-235): a
+ * counter must not hide what it counts, and voting from an overview must still work. On a
+ * smaller one the number is the button: a press gives my vote, the next takes it back; on an
+ * object smaller than a target only the number is left (ADR-366 §5).
  */
 export function VoteChip({
   id,
-  object,
+  place,
   votes,
   mine,
   running,
@@ -34,14 +40,12 @@ export function VoteChip({
   busy,
   label,
   viewport,
-  obstacles,
-  leftInset,
   onVote,
   onWithdraw,
 }: {
   id: string;
-  /** The object's box on screen. */
-  object: Box;
+  /** The form and the corner `placeChip` chose for this frame. */
+  place: PlacedChip;
   votes: number;
   mine: boolean;
   running: boolean;
@@ -50,36 +54,10 @@ export function VoteChip({
   /** The object's name, for the buttons and the tooltips. */
   label: string;
   viewport: { width: number; height: number };
-  obstacles: readonly Box[];
-  /** Strip kept free on the left for the floating rail (S5b). */
-  leftInset?: number;
   onVote: (id: string) => void;
   onWithdraw: (id: string) => void;
 }) {
   const { t } = useI18n();
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const read = () => {
-      // Fractional on purpose: `offsetWidth` rounds, and a half pixel shows up as a
-      // 7.5 px gap from the object's corner instead of the 8 px the rule asks for.
-      const box = node.getBoundingClientRect();
-      const width = box.width;
-      const height = box.height;
-      setSize((current) =>
-        current.width === width && current.height === height ? current : { width, height },
-      );
-    };
-    read();
-    // The chip's width depends on its words and on the language; a vote changes both.
-    const observer = new ResizeObserver(read);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
   const state = !running
     ? "ended"
     : mine
@@ -89,15 +67,33 @@ export function VoteChip({
         : votes > 0
           ? "others"
           : "none";
-  const compact = voteChipForm(object) === "compact";
-  const place = chipPlacement({ object, chip: size, viewport, obstacles, leftInset });
-  const measured = size.width > 0;
+  const full = place.form === "full";
+  const compact = !full;
+  const number = running && place.form === "count";
+  const buttons = running && place.form !== "bare";
   /** Why the "+" cannot be used — the reason stays the same while a request is in flight. */
   const blocked = mine
     ? t("facilitation.vote.alreadyVoted")
     : remaining === 0
       ? t("facilitation.vote.noVotesLeft")
       : null;
+
+  /** A refused press keeps its reason in reach, and a drag that starts here still works. */
+  const refused = Boolean(blocked) && !(compact && mine);
+  const press = useNumberPress(() => {
+    if (!refused && !busy) (mine ? onWithdraw : onVote)(id);
+  });
+
+  const give = {
+    icon: "plus", size: "compact", className: "vote-chip-button plus",
+    label: t("facilitation.vote.voteOn", { name: label }),
+    title: blocked ?? t("facilitation.vote.vote"),
+  } as const;
+  const take = {
+    icon: "minus", size: "compact", className: "vote-chip-button minus",
+    label: t("facilitation.vote.withdrawOn", { name: label }),
+    title: t("facilitation.vote.withdraw"),
+  } as const;
 
   const aria = !running
     ? t("facilitation.vote.chipResult", { n: votes })
@@ -107,11 +103,15 @@ export function VoteChip({
 
   return (
     <div
-      ref={ref}
       role="group"
       aria-label={aria}
-      className={`vote-chip ${state}${compact ? " compact" : ""}`}
-      style={{ left: place.left, top: place.top, visibility: measured ? undefined : "hidden" }}
+      className={`vote-chip ${state}${compact ? " compact" : ""}${compact && place.form !== "compact" ? ` ${place.form}` : ""}`}
+      style={{
+        right: viewport.width - place.right,
+        bottom: viewport.height - place.bottom,
+        // How far a finger's target may grow over the counter and stay on the object.
+        "--vote-chip-lift": `${Math.max(0, Math.min(MINI_LIFT, place.above))}px`,
+      } as CSSProperties}
     >
       {/* The key changes with the count, so the "click" animation replays on every new vote (ADR-265). */}
       <span key={votes} className="vote-chip-count" aria-hidden="true">
@@ -127,26 +127,15 @@ export function VoteChip({
           {t("facilitation.vote.total")}
         </span>
       )}
-      {running && mine && (
+      {buttons && mine && !compact && <IconButton key="minus" {...take} disabled={busy} onClick={() => onWithdraw(id)} />}
+      {/* One element in every form: a zoom under the finger or the focus must not lose it. */}
+      {buttons && (
         <IconButton
-          icon="minus"
-          className="vote-chip-button minus"
-          label={t("facilitation.vote.withdrawOn", { name: label })}
-          title={t("facilitation.vote.withdraw")}
-          size="compact"
-          disabled={busy}
-          onClick={() => onWithdraw(id)}
-        />
-      )}
-      {running && !(compact && mine) && (
-        <IconButton
-          icon="plus"
-          className="vote-chip-button plus"
-          label={t("facilitation.vote.voteOn", { name: label })}
-          title={blocked ?? t("facilitation.vote.vote")}
-          size="compact"
-          disabled={busy || Boolean(blocked)}
-          onClick={() => onVote(id)}
+          key="vote"
+          {...(compact && mine ? take : give)}
+          {...(number
+            ? { ...press, "aria-disabled": refused || undefined }
+            : { disabled: busy || refused, onClick: () => (compact && mine ? onWithdraw : onVote)(id) })}
         />
       )}
     </div>

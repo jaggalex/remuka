@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Button, Icon } from "@remo/ui";
 import type { Widget } from "@remo/model";
+import { useEdge } from "./edges/canvasEdges";
 import { useI18n } from "./i18n";
 import { ObjectBar } from "./object-panel/ObjectBar";
 import { requestQuizStart } from "./quizStart";
@@ -42,6 +43,7 @@ export function SectionAnswersBar({
   onRetry,
 }: SectionAnswersBarProps) {
   const { t, typeCount } = useI18n();
+  const edge = useEdge("sheet");
   const hintId = useId();
   const showPeekHint = count > 0 && !shown;
   const name = frame.title?.trim() || t("section.title.placeholder");
@@ -126,6 +128,7 @@ export function SectionAnswersBar({
   if (mobile) {
     return (
       <div
+        ref={edge}
         className="section-answers-sheet"
         role="toolbar"
         aria-label={`${t("section.title")}: ${name}`}

@@ -1,16 +1,28 @@
 import { useMemo } from "react";
 import type { Camera, KanbanLayout } from "@remo/canvas";
 import type { Widget } from "@remo/model";
-import { Button, Icon } from "@remo/ui";
 import type { VoteSession } from "./api";
 import { placementOfCard } from "./canvasGeometry";
 import { useI18n } from "./i18n";
-import { deletedUserName } from "./deletedUser";
 import { useNow } from "./useNow";
-import { connectorLabelBoxes, objectBoxes, screenBox, type Box } from "./vote/chipPlacement";
+import {
+  CHIP_VIEWPORT_MARGIN,
+  chipShapes,
+  connectorLabelBoxes,
+  intersects,
+  pinBox,
+  placeChips,
+  screenBox,
+  votedObjects,
+} from "./vote/chipPlacement";
+import { useCommentPins } from "./commentPins";
+import { useCanvasEdges } from "./edges/canvasEdges";
+import { useCoarsePointer } from "./useCoarsePointer";
+import { VoteBar } from "./vote/VoteBar";
 import { VoteChip } from "./vote/VoteChip";
 import { objectLabel } from "./vote/voteLabels";
 import { sameDeadline } from "./vote/voteModel";
+import { reachOf } from "./vote/voteReach";
 
 /**
  * Voting on the board itself (ADR-117).
@@ -109,18 +121,15 @@ export function VoteLayer({
     [visible, widgets, resolve, labels.stubMax, labels.stubRatio, labels.fontFamily],
   );
 
-  /**
-   * What the chips stand on, once per frame: every object's plate and every connector
-   * label, both in screen pixels. A chip never covers either (spec §10.3). Without a
-   * session nothing is measured, so an idle board pays nothing for this layer.
-   */
-  const { plates, labelPlates } = useMemo(
-    () => ({
-      plates: visible ? objectBoxes(widgets, resolve, camera, viewport) : [],
-      labelPlates: labelWorld.map((box) => screenBox(box, camera, viewport)),
-    }),
-    [visible, widgets, resolve, camera, viewport, labelWorld],
+  /** The voted objects and what overlaps them: counted on a change of the document only. */
+  const objectIds = session?.objectIds;
+  const voted = useMemo(
+    () => (visible && objectIds ? votedObjects(objectIds, widgets, resolve) : new Map()) as ReturnType<typeof votedObjects>,
+    [visible, objectIds, widgets, resolve],
   );
+  const touch = useCoarsePointer();
+  const pins = useCommentPins();
+  const { covers } = useCanvasEdges();
 
   if (!session || !visible) return null;
 
@@ -133,79 +142,59 @@ export function VoteLayer({
       unnamed: (tail) => t("facilitation.vote.unnamed", { name: tail }),
     });
 
-  /** An object that left the canvas has no counter to show; a half-visible one keeps it. */
-  const onCanvas = (box: Box) =>
-    box.x < viewport.width && box.x + box.width > 0 && box.y < viewport.height && box.y + box.height > 0;
+  const canvas = { x: 0, y: 0, ...viewport };
+  /** Where a counter can be seen and pressed: not under the rail, not on the very edge. */
+  const area = {
+    x: railReserve,
+    y: CHIP_VIEWPORT_MARGIN,
+    width: viewport.width - railReserve - CHIP_VIEWPORT_MARGIN,
+    height: viewport.height - 2 * CHIP_VIEWPORT_MARGIN,
+  };
+  const onScreen = (box: Parameters<typeof screenBox>[0]) => screenBox(box, camera, viewport);
+  const blocked = [
+    ...covers,
+    ...pins.map((pin) => {
+      const at = onScreen({ ...pin, width: 0, height: 0 });
+      return pinBox(at);
+    }),
+  ];
+  const caption = running ? t("facilitation.vote.chipMine") : t("facilitation.vote.total");
+  const places = placeChips({
+    voted, area, blocked, onScreen, canvas,
+    labels: labelWorld.map(onScreen),
+    shapesOf: (id) => chipShapes({ votes: countFor(id), running, touch, caption }),
+  });
+  const seen = [...voted.values()].some(({ box }) => intersects(onScreen(box), area));
+  // Coming closer gives nothing to a person without votes left.
+  const reach = running && session.remaining > 0 ? reachOf(places.values(), seen) : "plus";
 
   return (
     <>
-      <Button
-        variant="secondary"
-        className={`vote-board-bar${running ? "" : " ended"}`}
-        onClick={onOpen}
-      >
-        <span className="vote-board-dot" aria-hidden="true" />
-        <strong>
-          {running ? t("facilitation.vote.barRunning") : t("facilitation.vote.boardEnded")}
-        </strong>
-        {running ? (
-          <>
-            {left !== null && <span className="vote-board-clock">{formatClock(left)}</span>}
-            {pinnedToTimer && (
-              <span className="vote-board-hint">{t("facilitation.vote.withTimer")}</span>
-            )}
-            {/* The mode without opening the panel: the start form promised it, the
-                results will show names (ADR-126). */}
-            {!session.anonymous && (
-              <span className="vote-board-hint">{t("facilitation.vote.openBar")}</span>
-            )}
-            <span>
-              {t("facilitation.vote.youHave", {
-                left: session.remaining,
-                total: session.votesPerSubject,
-              })}
-            </span>
-            {session.createdBy || session.createdByName ? (
-              <span className="vote-board-lead">
-                {session.createdBy && session.createdBy === meId
-                  ? t("facilitation.vote.youLead")
-                  : t("facilitation.vote.leadBy", {
-                      name: deletedUserName(session.createdByName, t("user.deleted")),
-                    })}
-              </span>
-            ) : null}
-          </>
-        ) : (
-          <span>{t("facilitation.vote.barUnpublished")}</span>
-        )}
-        <span className="vote-board-go">
-          {running ? t("facilitation.vote.manage") : t("facilitation.vote.results")}
-          <Icon name="chevron-right" size={14} />
-        </span>
-      </Button>
+      <VoteBar
+        session={session}
+        running={running}
+        left={left}
+        pinnedToTimer={pinnedToTimer}
+        meId={meId}
+        reach={reach}
+        onOpen={onOpen}
+      />
 
       {session.objectIds.map((id) => {
-        const widget = byId.get(id);
-        const plate = plates.find((row) => row.id === id);
-        if (!widget || !plate || !onCanvas(plate.box)) return null;
-        const obstacles = [
-          ...labelPlates,
-          ...plates.filter((row) => row.id !== id).map((row) => row.box),
-        ];
+        const place = places.get(id);
+        if (!place) return null;
         return (
           <VoteChip
             key={id}
             id={id}
-            object={plate.box}
+            place={place}
             votes={countFor(id)}
             mine={running && session.myObjectIds.includes(id)}
             running={running}
             remaining={session.remaining}
             busy={busy}
-            label={labelFor(widget, id)}
+            label={labelFor(byId.get(id), id)}
             viewport={viewport}
-            obstacles={obstacles}
-            leftInset={railReserve}
             onVote={onVote}
             onWithdraw={onWithdraw}
           />
@@ -213,11 +202,4 @@ export function VoteLayer({
       })}
     </>
   );
-}
-
-function formatClock(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }

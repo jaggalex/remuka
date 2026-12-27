@@ -430,4 +430,14 @@ describe("the edge continue targets (ADR-195)", () => {
       top: 278,
     });
   });
+
+  it("steps a covered \"+\" to its object, at most to its edge (ADR-366)", () => {
+    const at = (covers: Parameters<typeof edgeContinueTargets>[2]) =>
+      edgeContinueTargets(note("n", 0, 0), frame, covers).find((target) => target.direction === "down")!;
+    const free = at([]);
+    const panel = (top: number) => [{ left: 0, right: 1000, top, bottom: top + 44 }];
+    expect(at(panel(free.top + 44)), "beside it").toEqual(free);
+    expect(at(panel(free.top + 30)), "clear of the panel").toMatchObject({ left: free.left, top: free.top - 14 });
+    expect(at(panel(free.top)), "the panel is on the object: nowhere to step").toEqual(free);
+  });
 });

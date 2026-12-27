@@ -122,7 +122,7 @@
   line-height: 1.45;
   color: var(--text-instruction);
 }
-.export-sheet .rm-dialog-body { padding-top: var(--space-5); padding-bottom: var(--dialog-padding); }
+.export-sheet .rm-dialog-body { padding-block: var(--space-5); }
 .export-dialog { width: 100%; gap: var(--space-5); }
 .export-section { display: flex; flex-direction: column; gap: calc(var(--space-2) + 2px); }
 .export-comments { margin-top: var(--space-1); gap: calc(var(--space-2) + 2px); }
@@ -305,8 +305,14 @@
 }
 html[data-motion="calm"] .export-progress::before { animation: none; }
 .export-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
-.export-dialog > .export-actions .rm-btn { min-height: var(--space-12); padding-inline: var(--space-5); font: var(--type-subtitle); font-weight: 600; }
-.export-dialog > .export-actions .rm-btn-primary { padding-inline: var(--space-6); font: var(--type-action-emphasis); box-shadow: var(--shadow-card); }
+.export-sheet .rm-dialog-foot { flex-wrap: wrap; gap: var(--space-3); }
+.export-sheet .rm-dialog-foot .rm-btn { min-height: var(--space-12); padding-inline: var(--space-5); font: var(--type-subtitle); font-weight: 600; }
+.export-sheet .rm-dialog-foot .rm-btn-primary { padding-inline: var(--space-6); font: var(--type-action-emphasis); box-shadow: var(--shadow-card); }
+/* Both buttons in one row on a phone: the form above them needs the height (ADR-366 §7). */
+@media (max-width: 900px) {
+  .export-sheet .rm-dialog-foot { gap: var(--space-2); padding-block: var(--space-3); }
+  .export-sheet .rm-dialog-foot .rm-btn { min-height: var(--space-11); padding-inline: var(--space-4); font: var(--type-label); }
+}
 .export-format-check { display: none; }
 
 /* ADR-313. The published PNG dialog has a light desktop frame. Restore stays available below it. */
@@ -320,7 +326,7 @@ html[data-motion="calm"] .export-progress::before { animation: none; }
     & .rm-dialog-head > button { flex-basis: var(--control-compact); height: var(--control-compact); }
     & .rm-dialog-title { font: var(--type-title); letter-spacing: -.02em; }
     & .rm-dialog-desc { margin: var(--space-1) var(--dialog-padding) 0; font: var(--type-body); }
-    & .rm-dialog-body { padding: var(--space-4) var(--dialog-padding) var(--dialog-padding); }
+    & .rm-dialog-body { padding: var(--space-4) var(--dialog-padding); }
 
     & .export-dialog, & .export-section { gap: var(--space-3); }
     & .export-section h3 { font: var(--type-palette-title); }
@@ -377,20 +383,15 @@ html[data-motion="calm"] .export-progress::before { animation: none; }
     }
     & .export-comments .rm-check-hint { font: var(--type-caption); }
 
-    & .export-dialog > .export-actions {
-      margin: var(--space-1) calc(0px - var(--dialog-padding)) 0;
-      padding: var(--space-4) var(--dialog-padding) 0;
-      gap: var(--space-2);
-      border-top: thin solid var(--border-subtle);
-    }
-    & .export-dialog > .export-actions .rm-btn {
+    & .rm-dialog-foot { gap: var(--space-2); border-top: thin solid var(--border-subtle); }
+    & .rm-dialog-foot .rm-btn {
       height: var(--control-default);
       min-height: var(--control-default);
       padding-inline: var(--control-padding-x);
       font: var(--type-label);
     }
-    & .export-dialog > .export-actions .rm-btn-primary { font: var(--type-palette-title); }
-    & .export-dialog > .export-actions .rm-btn-primary:active { box-shadow: none; }
+    & .rm-dialog-foot .rm-btn-primary { font: var(--type-palette-title); }
+    & .rm-dialog-foot .rm-btn-primary:active { box-shadow: none; }
   }
 }
 
@@ -426,7 +427,7 @@ html[data-motion="calm"] .export-progress::before { animation: none; }
   opacity: 1;
   cursor: wait;
 }
-.export-dialog:has(.export-status.running) > .export-actions .rm-btn-primary:disabled {
+.export-sheet:has(.export-status.running) .rm-dialog-foot .rm-btn-primary:disabled {
   background: var(--accent-cta);
   border-color: var(--border-ink);
   color: var(--text-on-cta);
@@ -734,25 +735,26 @@ html[data-motion="calm"] .export-progress::before { animation: none; }
   color: var(--text-instruction);
 }
 
-.export-sheet-deck .export-dialog > .export-actions {
+.export-sheet-deck .rm-dialog-foot {
   /* Figma's ready/no-slides foot is 69 px: 17 px above the 32 px buttons. */
-  padding: calc(var(--space-4) + 1px) 0 var(--space-5);
+  padding-block: calc(var(--space-4) + 1px) var(--space-5);
   gap: var(--space-2);
+  border-top: 0;
 }
 
 /* The progress Dialog is 298 px in Figma; its shorter body owns the 16 px foot. */
-.export-sheet-deck-progress .export-dialog > .export-actions {
+.export-sheet-deck-progress .rm-dialog-foot {
   padding-top: var(--space-4);
 }
 
-.export-sheet-deck .export-dialog > .export-actions .rm-btn {
+.export-sheet-deck .rm-dialog-foot .rm-btn {
   height: var(--control-default);
   min-height: var(--control-default);
   padding-inline: var(--control-padding-x);
   font: var(--type-label);
 }
 
-.export-sheet-deck .export-dialog > .export-actions .rm-btn-primary {
+.export-sheet-deck .rm-dialog-foot .rm-btn-primary {
   font: var(--type-label);
   box-shadow: none;
 }

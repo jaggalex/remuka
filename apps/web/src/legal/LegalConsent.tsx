@@ -147,7 +147,7 @@ export function LegalConsentView({
       {!error && documents.some((document) => !checked[document.doc]) && (
         <p className="legal-consent-note">{t("legal.consent.requiredHint")}</p>
       )}
-      {error && <p className="auth-error legal-consent-error">{error}</p>}
+      {error && <p className="auth-error legal-consent-error" role="alert">{error}</p>}
     </div>
   );
 }

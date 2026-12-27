@@ -85,7 +85,7 @@ test("the cardboard level is saved, reaches the second participant and lands in 
   // band two board units right of the shape. Only a cardboard cast reaches there.
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await dialog.getByRole("radio", { name: /^Selection/ }).click();
   const downloaded = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download PNG", exact: true }).click();

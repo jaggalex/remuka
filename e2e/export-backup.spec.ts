@@ -27,7 +27,7 @@ test("offers the only frame without selecting it or changing the default export 
   await openBoard(page, room.slug, { template: "empty" });
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   // A card can fit the window while a label paints across its neighbour.
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -73,12 +73,12 @@ test("exports a PNG and downloads and restores a backup with a Cyrillic filename
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
   await page.locator(".export-dialog .export-scopes .export-choice", { hasText: "Whole room" }).click();
   const downloadPromise = page.waitForEvent("download");
-  await page.locator(".export-dialog").getByRole("button", { name: "Download PNG", exact: true }).click();
+  await page.locator(".export-sheet").getByRole("button", { name: "Download PNG", exact: true }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.png$/);
   await expect(page.locator(".export-status.done")).toBeVisible({ timeout: 20_000 });
 
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await dialog.getByRole("radio", { name: /Room backup/ }).click();
   const [backup] = await Promise.all([
     page.waitForEvent("download"),
@@ -138,7 +138,7 @@ test("a room backup restores the rotation angle (T18)", async ({ page }) => {
 
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await dialog.getByRole("radio", { name: /Room backup/ }).click();
   const [backup] = await Promise.all([
     page.waitForEvent("download"),
@@ -217,7 +217,7 @@ test("exports a selection with the line between the selected objects", async ({ 
   await expect(page.locator(".export-dialog .export-note")).toContainText("3 objects");
 
   const downloadPromise = page.waitForEvent("download");
-  await page.locator(".export-dialog").getByRole("button", { name: "Download PDF", exact: true }).click();
+  await page.locator(".export-sheet").getByRole("button", { name: "Download PDF", exact: true }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.pdf$/);
   await expect(page.locator(".export-status.done")).toBeVisible({ timeout: 20_000 });
@@ -236,7 +236,7 @@ test("exports a PNG with comment pins and the legend", async ({ page }) => {
   await expect(page.locator(".export-comments input")).not.toBeChecked();
   await page.locator(".export-comments input").check();
   const downloadPromise = page.waitForEvent("download");
-  await page.locator(".export-dialog").getByRole("button", { name: "Download PNG", exact: true }).click();
+  await page.locator(".export-sheet").getByRole("button", { name: "Download PNG", exact: true }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.png$/);
   await expect(page.locator(".export-status.done")).toBeVisible({ timeout: 20_000 });
@@ -301,14 +301,14 @@ test("exports a table grid and carries its layout in the backup", async ({ page 
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
   await page.locator(".export-dialog .export-scopes .export-choice", { hasText: "Whole room" }).click();
   const pngPromise = page.waitForEvent("download");
-  await page.locator(".export-dialog").getByRole("button", { name: "Download PNG", exact: true }).click();
+  await page.locator(".export-sheet").getByRole("button", { name: "Download PNG", exact: true }).click();
   const png = await pngPromise;
   expect(png.suggestedFilename()).toMatch(/\.png$/);
   const pngBytes = await readFile(await png.path());
   expect(pngBytes.length).toBeGreaterThan(1000);
   await expect(page.locator(".export-status.done")).toBeVisible({ timeout: 20_000 });
 
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await dialog.getByRole("radio", { name: /Room backup/ }).click();
   const [backup] = await Promise.all([
     page.waitForEvent("download"),

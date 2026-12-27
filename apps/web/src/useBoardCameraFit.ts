@@ -4,9 +4,15 @@ import { rotatedBounds, type Rect, type Widget } from "@remo/model";
 import { fitTidyPreview } from "./proposalStore";
 import { boardObjectBounds } from "./boardObjectBounds";
 import { cameraStore } from "./cameraStore";
+import { canvasEdges, useCanvasEdges } from "./edges/canvasEdges";
+import { cameraShowing } from "./edges/freeSpot";
 import type { BoardSettings } from "./settings";
 
 export type FitObjects = (ids: readonly string[]) => boolean;
+
+/** Up to this width the bar of a selection is pinned to the top (`object-bars.css`). */
+const PINNED_BAR_WIDTH = 640;
+const EDITOR_GAP = 12;
 
 /** The camera is centred on the full canvas; move the fitted content into its exposed area. */
 function fitUnobstructed(bounds: Rect, viewport: Rect, left: number, bottom: number): Camera {
@@ -35,6 +41,7 @@ export function useBoardCameraFit({
   canvasRef,
   widgets,
   selectedIds,
+  editingId,
   widgetById,
   fitKey,
   synced,
@@ -47,6 +54,7 @@ export function useBoardCameraFit({
   canvasRef: RefObject<HTMLDivElement | null>;
   widgets: Widget[];
   selectedIds: readonly string[];
+  editingId: string | null;
   widgetById: (id: string) => Widget | undefined;
   fitKey: string;
   synced: boolean;
@@ -62,7 +70,9 @@ export function useBoardCameraFit({
       const rail = canvas.parentElement?.querySelector(".tool-rail-panel")?.getBoundingClientRect();
       const hud = canvas.querySelector(".canvas-hud")?.getBoundingClientRect();
       const left = rail?.width ? Math.max(0, rail.right - box.left) : 0;
-      const bottom = hud?.height ? Math.max(0, box.bottom - hud.top) : 0;
+      const edges = canvasEdges.get();
+      const bottom = edges.compact ? edges.surface.height - edges.layout.free.bottom
+        : hud?.height ? Math.max(0, box.bottom - hud.top) : 0;
       setCamera(fitUnobstructed(target, surface, left, bottom));
     } else {
       setCamera(fitToBounds(target, surface));
@@ -78,6 +88,43 @@ export function useBoardCameraFit({
     const boxes = ids.map(widgetById).filter((widget): widget is Widget => Boolean(widget)).map(rotatedBounds);
     frameBounds(unionBox(boxes), avoidControls);
   }, [frameBounds, selectedIds, widgetById, widgets]);
+
+  // Properties take half of a small screen: the object they change stays in the other half,
+  // at the zoom the person chose (ADR-366 §3).
+  const { panelOpen, surface: { width, height } } = useCanvasEdges();
+  const chosen = useRef(selectedIds);
+  chosen.current = selectedIds;
+  useEffect(() => {
+    if (!panelOpen) return;
+    const boxes = chosen.current.map(widgetById).filter((widget): widget is Widget => Boolean(widget));
+    const bounds = unionBox(boxes.map(rotatedBounds));
+    const { surface, layout } = canvasEdges.get();
+    const next = bounds && cameraShowing(bounds, cameraStore.get(), surface, layout.free);
+    if (next) setCamera(next);
+    // Only when the panel opens or the screen turns: choosing or moving an object keeps the view.
+  }, [panelOpen, width, height]);
+
+  // On a phone the text controls are pinned to the top of the canvas (object-bars.css), and in
+  // the half that properties leave they would lie on the very text being written.
+  useEffect(() => {
+    if (!panelOpen || !editingId || width > PINNED_BAR_WIDTH) return;
+    const frame = requestAnimationFrame(() => {
+      const canvas = canvasRef.current;
+      const bar = canvas?.querySelector(".sticky-bar")?.getBoundingClientRect();
+      const widget = widgetById(editingId);
+      if (!canvas || !bar?.height || !widget) return;
+      const { surface, layout } = canvasEdges.get();
+      const top = bar.bottom - canvas.getBoundingClientRect().top + EDITOR_GAP;
+      const bounds = rotatedBounds(widget);
+      const camera = cameraStore.get();
+      // A note taller than what is left keeps its first lines in sight.
+      const bottom = Math.max(layout.free.bottom, top + bounds.height * camera.zoom);
+      const next = cameraShowing(bounds, camera, surface, { ...layout.free, top, bottom });
+      if (next) setCamera(next);
+    });
+    return () => cancelAnimationFrame(frame);
+    // Once per editing: a pan while the text is open must not snap back.
+  }, [panelOpen, editingId, width, height]);
 
   /** Zoom around the middle of the canvas, for the two HUD buttons. */
   const zoomBy = useCallback(

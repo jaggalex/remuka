@@ -321,8 +321,8 @@ test("the counter sits inside its object, never moves the board and names my vot
   expect((await chip.boundingBox())!.height).toBe(24);
   await expect(chip.getByRole("button", { name: /Vote for/ })).toBeVisible();
 
-  // Zoomed in, the note has room for the full counter.
-  await zoomInTo(page, 0.85);
+  // Zoomed in, the note has room for the full counter with both words (ADR-366 §5).
+  await zoomInTo(page, 1);
   await expect(chip).not.toHaveClass(/compact/);
 
   // §10.3: the same 8 px inside the object's bottom-right, in the object's own frame.
@@ -441,9 +441,10 @@ test("a touch screen gets a 44 px target and keeps the counter a compact pill", 
   await openBoard(tablet, account.slug, { user: "Alice" });
   const ids = await tablet.evaluate(() =>
     (
-      window as unknown as { __remo: { widgets: Array<{ id: string; type: string }> } }
+      window as unknown as { __remo: { widgets: Array<{ id: string; type: string; title?: string }> } }
     ).__remo.widgets
-      .filter((widget) => widget.type === "card")
+      // The card nearest the middle: it is still on the screen when the room is zoomed in.
+      .filter((widget) => widget.type === "card" && widget.title === "Run the retrospective")
       .slice(0, 1)
       .map((widget) => widget.id),
   );
@@ -454,6 +455,10 @@ test("a touch screen gets a 44 px target and keeps the counter a compact pill", 
 
   const chip = tablet.locator(".vote-chip").first();
   await expect(chip).toBeVisible({ timeout: 10_000 });
+  // A card of 88×25 px has no room for 44 px: the counter stays inside it (ADR-366 §5).
+  expect((await chip.boundingBox())!.height).toBeLessThanOrEqual(24);
+  await zoomInTo(tablet, 0.7);
+  await expect.poll(async () => (await chip.boundingBox())!.height).toBe(44);
   const sizes = await chip.evaluate((element) => {
     const button = element.querySelector<HTMLElement>(".vote-chip-button")!;
     const pill = element.getBoundingClientRect();

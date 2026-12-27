@@ -76,18 +76,23 @@ function token(name: string, fallback: number): number {
  * reserve is the inspector, measured from the element and only while it is painted — a
  * closed inspector must not keep its width as a margin, and the number is never guessed
  * (the panel was 264 px when ADR-127 was written and the store is not the place for it).
- * The top reserve is the header, so a window pushed up never hides under it.
+ * An inspector as wide as the screen is reserved below instead. The top reserve is the
+ * header, so a window pushed up never hides under it.
  */
 export function panelWindowBounds(viewport: { width: number; height: number }): WindowBounds {
   const rail = token("--toolbar-width", 48) + RAIL_GAP;
   const top = token("--topbar-height", 52) + WINDOW_EDGE;
 
   let right = viewport.width - WINDOW_EDGE;
+  let bottom = viewport.height - WINDOW_EDGE;
   if (typeof document !== "undefined") {
     const inspector = document.querySelector<HTMLElement>(".inspector");
     // `display: none` (the folded inspector) has no client rects, so it reserves nothing.
     if (inspector && inspector.getClientRects().length > 0) {
-      right = Math.min(right, inspector.getBoundingClientRect().left - WINDOW_EDGE);
+      const box = inspector.getBoundingClientRect();
+      // On a narrow screen the inspector is the lower half of the room (ADR-366 §3).
+      if (box.left <= WINDOW_EDGE) bottom = Math.min(bottom, box.top - WINDOW_EDGE);
+      else right = Math.min(right, box.left - WINDOW_EDGE);
     }
   }
 
@@ -95,8 +100,25 @@ export function panelWindowBounds(viewport: { width: number; height: number }): 
     left: rail,
     top,
     right: Math.max(rail + 1, right),
-    bottom: viewport.height - WINDOW_EDGE,
+    bottom: Math.max(top + 1, bottom),
   };
+}
+
+/**
+ * The room of a flyout of the rail: the window under the header. While a selection bar runs
+ * across the same place, the flyout takes the row below it, so both stay usable.
+ */
+export function railFlyoutBounds(
+  viewport: { width: number; height: number },
+  rect: WindowRect,
+): WindowBounds {
+  const bottom = viewport.height - WINDOW_EDGE;
+  let top = token("--topbar-height", 52) + WINDOW_EDGE;
+  const bar = document.querySelector(".canvas-wrap .sticky-bar")?.getBoundingClientRect();
+  const covered = bar && bar.left < rect.left + rect.width && bar.right > rect.left &&
+    bar.top < rect.top + rect.height && bar.bottom > rect.top;
+  if (covered && bottom - bar.bottom - WINDOW_EDGE >= bar.height * 3) top = bar.bottom + WINDOW_EDGE;
+  return { left: Math.min(rect.left, viewport.width - WINDOW_EDGE), top, right: viewport.width - WINDOW_EDGE, bottom };
 }
 
 /** The room a header menu has: the whole window below the line it hangs from. */

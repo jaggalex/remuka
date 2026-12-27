@@ -1,5 +1,7 @@
+import { useCallback } from "react";
 import { StickerVisualButton } from "./StickerVisualButton";
 import { Button } from "@remo/ui";
+import { useEdge } from "./edges/canvasEdges";
 import { useI18n } from "./i18n";
 import { barContent, BarControl } from "./object-panel/ObjectBar";
 import { useClearOfObject } from "./object-panel/barSpot";
@@ -23,10 +25,16 @@ export function StickySheet({
   backTo: { name: string; onClick: () => void } | null;
 }) {
   const { t } = useI18n();
+  const edge = useEdge("sheet");
   const clear = useClearOfObject(target?.placement.about, true);
+  // One element, two readers: the edges of the canvas and the place of the sheet itself.
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    edge(node);
+    clear(node);
+  }, [clear, edge]);
   if (!target?.editable) return null;
   return (
-    <div ref={clear} className="sticker-sheet" role="toolbar" aria-label={t("sticky.properties")}>
+    <div ref={attach} className="sticker-sheet" role="toolbar" aria-label={t("sticky.properties")}>
       {barContent("stickerSheet", <>
         {backTo && (
           <BarControl id="section.back">

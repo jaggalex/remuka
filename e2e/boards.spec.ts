@@ -19,9 +19,9 @@ test("creates a board from the board list and opens the chosen template", async 
 
   await goAllRooms(page);
   await page.getByRole("button", { name: "New room" }).click();
-  await page.locator(".new-board-dialog input").first().fill("M0 launch");
-  await page.locator(".new-board-dialog").getByRole("radio", { name: /kanban/i }).check();
-  await page.locator(".new-board-dialog").getByRole("button", { name: "Create room" }).click();
+  await page.locator(".new-room-sheet input").first().fill("M0 launch");
+  await page.locator(".new-room-sheet").getByRole("radio", { name: /kanban/i }).check();
+  await page.locator(".new-room-sheet").getByRole("button", { name: "Create room" }).click();
 
   await expect(page).toHaveURL(/\/r\/m0-launch/);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
@@ -72,12 +72,12 @@ test("an empty board stays empty and a rename reaches the board list", async ({ 
 
   await goAllRooms(page);
   await page.getByRole("button", { name: "New room" }).click();
-  await page.locator(".new-board-dialog input").first().fill("Empty launch");
+  await page.locator(".new-room-sheet input").first().fill("Empty launch");
   // "Empty room" is the default card; there is no example list to choose from.
   await expect(
-    page.locator(".new-board-dialog").getByRole("radio", { name: /Empty room/ }),
+    page.locator(".new-room-sheet").getByRole("radio", { name: /Empty room/ }),
   ).toBeChecked();
-  await page.locator(".new-board-dialog").getByRole("button", { name: "Create room" }).click();
+  await page.locator(".new-room-sheet").getByRole("button", { name: "Create room" }).click();
 
   await expect(page).toHaveURL(/\/r\/empty-launch/);
   await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
@@ -168,7 +168,7 @@ test("switches the organisation and leaves the previous board", async ({ page })
   // A board in that organisation, so the filter has something to switch between.
   await organisation.getByRole("link", { name: "All rooms" }).click();
   await page.locator("header").getByRole("button", { name: "New room", exact: true }).click();
-  const create = page.locator(".new-board-dialog");
+  const create = page.locator(".new-room-sheet");
   await create.locator("input").first().fill("Second org board");
   await create.locator("summary").click();
   await create.getByLabel("Organisation").selectOption({ label: "Second team" });

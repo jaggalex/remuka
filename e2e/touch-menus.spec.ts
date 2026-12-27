@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { enableLink, openBoard, register, seedConnector, seedNote, seedObject } from "./helpers";
-import { bareCanvas, board, hold, rowsOutOfReach, screenOf, type Point } from "./touch-helpers";
+import { bareCanvas, board, eachCase, hold, rested, rowsOutOfReach, screenOf, type Point } from "./touch-helpers";
 
 /** The way into an object's menu, and choosing objects, under a finger (ADR-364, PKG-03). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -151,9 +151,12 @@ for (const screen of SCREENS) {
   test.describe(size, () => {
     test.beforeEach(async ({ page }) => page.setViewportSize(screen));
 
-    for (const [kind, seed, title] of KINDS) {
-      test(`${kind}: «⋯» and a long touch open one menu (UX-125)`, async ({ page }) => {
-        const target = await room(page, seed);
+    test("every kind of object: «⋯» and a long touch open one menu (UX-125)", async ({ page }) => {
+      await eachCase(page, { tag: "touch-menus" }, KINDS, ([kind]) => `${kind}, ${size}`, async ([, seed, title], boardId) => {
+        const target = await seed(page, boardId);
+        await expect.poll(async () => (await board(page)).widgets.some((widget) => widget.id === target.id)).toBe(true);
+        await page.locator(".canvas-hud").getByRole("button", { name: "Вписать", exact: true }).tap();
+        await rested(page);
         const at = await grip(page, target);
         await tap(page, at);
         await expect.poll(() => selected(page)).toEqual([target.id]);
@@ -172,7 +175,7 @@ for (const screen of SCREENS) {
         await page.waitForTimeout(400);
         await expect(menu, "lifting the finger leaves the menu open").toBeVisible();
       });
-    }
+    });
 
     test("a reader has the menu and the other side of a sticker (UX-147)", async ({ page }) => {
       const target = await room(page, async (owner, boardId) => ({

@@ -198,6 +198,7 @@ export function LegalDocumentsPage({ inline = false }: { inline?: boolean }) {
           title={t("legal.withdraw.title")}
           size="sm"
           onClose={() => setConfirm(null)}
+          notice={error && <p className="auth-error" role="alert">{error}</p>}
           footer={
             <>
               <Button variant="secondary" onClick={() => setConfirm(null)}>
@@ -220,7 +221,6 @@ export function LegalDocumentsPage({ inline = false }: { inline?: boolean }) {
           }
         >
           <p>{t("legal.withdraw.body")}</p>
-          {error && <p className="auth-error">{error}</p>}
           <p className="legal-page-note">
             <Link href={confirmDocument.url} target="_blank" rel="noreferrer">
               {documentLabel(t, confirmDocument.doc)}

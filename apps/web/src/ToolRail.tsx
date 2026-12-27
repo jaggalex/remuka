@@ -6,6 +6,8 @@ import { useI18n, type TranslationKey } from "./i18n";
 import { useChromeQuiet } from "./quietChrome";
 import type { NoteFillChoice } from "./object-panel/palette";
 import { ShapeKindList } from "./object-panel/ShapeKindPicker";
+import { railFlyoutBounds, useSurfaceClamp } from "./object-panel/windowClamp";
+import { useEdge } from "./edges/canvasEdges";
 
 /** A rail tool. Select is not a creation tool; it only drops the selection. */
 export type RailTool =
@@ -133,6 +135,7 @@ export function ToolRail({
   const { t } = useI18n();
   const quiet = useChromeQuiet();
   const rail = useRef<HTMLDivElement | null>(null);
+  const edge = useEdge("rail");
   const stickyDisclosure = useRef<HTMLButtonElement | null>(null);
   const pendingClick = useRef<number | undefined>(undefined);
   const cancelClick = () => {
@@ -140,6 +143,10 @@ export function ToolRail({
     pendingClick.current = undefined;
   };
   useEffect(() => cancelClick, []);
+  useSurfaceClamp(
+    () => rail.current?.querySelector<HTMLElement>(".tool-rail-item > .rm-popover") ?? null,
+    railFlyoutBounds,
+  );
 
   useEffect(() => {
     if (!flyout) return;
@@ -246,7 +253,8 @@ export function ToolRail({
       aria-label={t("tool.rail")}
       ref={rail}
     >
-      <div className="tool-rail-panel">
+      <div className="tool-rail-panel" ref={edge}>
+        <div className="tool-rail-tools">
         {tool({
           icon: "cursor",
           label: "tool.select",
@@ -479,6 +487,7 @@ export function ToolRail({
             })}
           </>
         )}
+        </div>
 
         <Separator />
 

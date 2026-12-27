@@ -1,0 +1,195 @@
+/*
+ * The layers along the edges of a small or a touch canvas (ADR-366).
+ *
+ * `edges/canvasEdges.ts` measures the rail, the zoom panel, the bottom sheet and the plate
+ * of a vote or a hint, and hands every one its place in `--edge-*`. This file only applies
+ * them. Without `data-edges` — a wide window with a mouse — nothing here matches, and each
+ * layer keeps the place its own stylesheet gives it.
+ */
+
+/* It has just come under the finger: the second tap of a double tap still belongs to the
+   object there, so the layer shows after it (`stepAside`). */
+[data-under-tap] {
+  visibility: hidden;
+}
+
+/* No transform: a flyout of the scrolling list is fixed to the window, not to the rail. */
+.workspace[data-edges] > .tool-rail {
+  top: var(--edge-rail-top, var(--space-3));
+  transform: none;
+}
+
+.workspace[data-edges] .tool-rail-panel {
+  box-sizing: border-box;
+  max-height: var(--edge-rail-height, 100%);
+}
+
+/* The tools give way first; undo and redo stay on the screen under them (UX-143). */
+.workspace[data-edges="scroll"] .tool-rail-tools {
+  min-height: 0;
+  /* Room for the selected tool's outline and for the lock badge outside its corner. */
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  /* A shade on the edge where the list goes on; the paper that hides it scrolls with the
+     tools, so it lies on the shade only at the very end. */
+  --rail-shade: rgb(from var(--border-ink) r g b / 25%);
+  background:
+    linear-gradient(var(--bg-panel) 40%, transparent) top / 100% var(--space-6) no-repeat local,
+    linear-gradient(transparent, var(--bg-panel) 60%) bottom / 100% var(--space-6) no-repeat local,
+    linear-gradient(var(--rail-shade), transparent) top / 100% var(--space-2) no-repeat scroll,
+    linear-gradient(transparent, var(--rail-shade)) bottom / 100% var(--space-2) no-repeat scroll;
+}
+
+.workspace[data-edges="scroll"] .tool-rail-tools > * {
+  flex: none;
+}
+
+/* What opens out of the list must not be cut by it: fixed to the window beside the rail,
+   level with its own button (a fixed box with no `top` stays where it would have stood). */
+.workspace[data-edges="scroll"] .tool-rail-tools .tool-rail-item > .rm-popover,
+.workspace[data-edges="scroll"] .tool-rail-tools .rm-tooltip-right {
+  position: fixed;
+  left: calc(var(--space-3) + var(--toolbar-width) + var(--space-2));
+  top: auto;
+}
+
+.workspace[data-edges="scroll"] .tool-rail-tools .rm-tooltip-right {
+  margin-top: var(--space-2);
+  transform: none;
+}
+
+.workspace[data-edges] .canvas-hud {
+  left: var(--edge-hud-left, var(--space-4));
+  bottom: var(--edge-hud-bottom, var(--space-4));
+}
+
+/* The "+" of an object belongs to the canvas and never takes a panel's tap. One that would
+   lie under the zoom panel or a sheet steps to its object (`edgeContinueTargets`). */
+.workspace[data-edges] .edge-continue-layer { z-index: var(--z-canvas-overlay); }
+
+/* What a scroll or the focus brings into a low panel stands clear of its edge, with the
+   ring of a 44 px target around it. */
+.workspace[data-edges] > .inspector .inspector-body { scroll-padding-block: var(--space-2); }
+
+.workspace[data-edges] :is(.vote-board-bar, .canvas-hint) {
+  left: var(--edge-plate-left, var(--space-4));
+  bottom: var(--edge-plate-bottom, var(--space-4));
+}
+
+/* Above the zoom panel the voting line may be narrower than its sentence. */
+.workspace[data-edges] .vote-board-bar {
+  max-width: calc(100% - var(--edge-plate-left, var(--space-4)) - var(--space-4));
+  white-space: normal;
+  text-align: start;
+  border-radius: var(--radius-xl);
+}
+
+.workspace[data-edges] .vote-board-bar .rm-btn-label {
+  flex-wrap: wrap;
+  white-space: normal;
+  row-gap: 0;
+}
+
+@media (pointer: coarse) {
+  /* A shortcut for a keyboard that is not there takes the width the panel needs. */
+  .canvas-search-key {
+    display: none;
+  }
+}
+
+/* From 390 px the row of a two-sided sticker is one row: its air gives way, not its targets. */
+@media (pointer: coarse) and (min-width: 390px) {
+  .workspace[data-edges] .sticker-sheet .sticker-sheet-controls {
+    column-gap: 0;
+  }
+
+  .workspace[data-edges] .sticker-sheet .sticker-sheet-controls .sb-divider {
+    margin-inline: 0;
+  }
+}
+
+/* The start of an empty room is laid out over the whole room; with the properties open it
+   keeps to the canvas and scrolls there, so the panel stays readable and takes its taps. */
+.app:not(.no-inspector):has(> .workspace[data-edges]) > .empty-board {
+  inset: var(--topbar-height) var(--panel-beside, var(--inspector-width)) var(--panel-below, 0px) calc(var(--toolbar-width) + var(--space-3));
+  justify-content: safe center;
+  width: auto;
+  max-height: none;
+  transform: none;
+  overflow-y: auto;
+}
+
+/* A sheet beside the properties of a wide window: right of the rail, whose undo it would
+   cover from the middle of so narrow a canvas. */
+.workspace:not([data-edges]) :is(.sticker-sheet, .section-answers-sheet) {
+  left: calc(var(--space-3) + var(--toolbar-width) + var(--space-2));
+  width: min(560px, calc(100% - var(--space-3) - var(--toolbar-width) - var(--space-4)));
+  transform: none;
+}
+
+/*
+ * Properties on a small screen (ADR-366 §3): the lower half of the room, or a column on the
+ * right when the screen is lying down. The canvas keeps the rest, with the object, the rail
+ * and undo in it, and header menus open over the panel as on a wide screen (UX-146, UX-138).
+ */
+@media (max-width: 900px) {
+  .app {
+    --panel-beside: 0px;
+    --panel-below: calc((100% - var(--topbar-height)) / 2);
+  }
+
+  .workspace {
+    flex-direction: column;
+  }
+
+  .workspace > .canvas-wrap {
+    min-height: 0;
+  }
+
+  .workspace > .inspector {
+    flex: 0 0 50%;
+    width: 100%;
+    border-left: 0;
+    border-top: var(--panel-border-width) solid var(--border-ink);
+  }
+
+  /* Half a screen shows the ways in, not the picture and the words: a finger scrolls by a card. */
+  .app:not(.no-inspector):has(> .workspace[data-edges]) > .empty-board {
+    padding-bottom: calc(var(--space-12) + var(--space-4));
+  }
+
+  .app:not(.no-inspector) > .empty-board :is(.empty-artwork, .empty-heading:has(+ .empty-cards) p) {
+    display: none;
+  }
+
+  /* The panel names the object and has the same commands; half a screen has no room for both. */
+  .app:not(.no-inspector) .canvas-wrap > :is(.sticker-sheet, .section-answers-sheet, .selection-badge) {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) and (min-width: 560px) and (orientation: landscape) {
+  .workspace {
+    flex-direction: row;
+  }
+
+  .app {
+    --panel-beside: clamp(260px, 100% - 408px, 340px);
+    --panel-below: 0px;
+  }
+
+  .workspace > .inspector {
+    flex: 0 0 var(--panel-beside);
+    border-top: 0;
+    border-left: var(--panel-border-width) solid var(--border-ink);
+  }
+
+  /* The column may be narrower than one row of the text controls. */
+  .workspace > .inspector .properties-row {
+    flex-wrap: wrap;
+  }
+}

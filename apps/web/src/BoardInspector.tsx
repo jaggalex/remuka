@@ -17,6 +17,7 @@ import { CardFilterPanel } from "./CardFilterPanel";
 import { Button, Checkbox, Disclosure, DangerZone, Icon, IconButton, Select } from "@remo/ui";
 import { HelpLink } from "./help/HelpLink";
 
+import { useEdge } from "./edges/canvasEdges";
 import { useI18n } from "./i18n";
 import {
   GroupNameField,
@@ -99,6 +100,7 @@ function InspectorBody(props: BoardInspectorProps) {
     selectionLocked, counts, kanbanStates,
     status, visiblePresence, onOpenObject, stickyActions, settings, editingId, onGather, onOpenDeck,
   } = props;
+  const edge = useEdge("panel");
   const groupId = soleSelectedGroup(widgets, selectedIds);
   const selectedWidget =
     selectedIds.length === 1 ? widgets.find((widget) => widget.id === selectedIds[0]) : undefined;
@@ -223,6 +225,7 @@ function InspectorBody(props: BoardInspectorProps) {
 
   return (
         <aside
+          ref={edge}
           className={card ? "inspector card-fields" : deckSlide ? "inspector deck-slide-inspector" : "inspector"}
           aria-label={t("inspector.overview")}
           onKeyDown={(event) => {

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { openBoard, register, seedConnector, seedObject } from "./helpers";
-import { board, screenOf, test, touch, zoomTo, type Point } from "./touch-helpers";
+import { board, eachCase, rested, screenOf, test, touch, zoomTo, type Point } from "./touch-helpers";
 
 /** 44 px controls around a selected object on a touch screen (ADR-365 §7, UX-145). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -29,27 +29,25 @@ async function select(page: Page, screen: { width: number; height: number }, typ
   return id;
 }
 
-/** Controls a finger misses 21 px above, below, left or right of the middle. */
+/** Controls a finger misses 21 px above, below, left or right of the middle; each is scrolled to. */
 async function small(targets: Locator, across = true) {
   await expect(targets.first()).toBeVisible();
-  const found: string[] = [];
-  for (const target of await targets.all()) {
-    if (!(await target.isVisible())) continue;
-    await target.scrollIntoViewIfNeeded();
-    const missed = await target.evaluate((node, across) => {
-      const area = node.getBoundingClientRect();
-      const x = area.left + area.width / 2;
-      const y = area.top + area.height / 2;
-      const steps = across ? [[0, -21], [0, 21], [-21, 0], [21, 0]] : [[0, -21], [0, 21]];
-      const misses = steps.filter(([dx, dy]) => {
-        const hit = document.elementFromPoint(x + dx!, y + dy!);
-        return !hit || !(node === hit || node.contains(hit));
-      });
-      return misses.length ? `${node.getAttribute("aria-label") ?? node.textContent}: ${area.width}×${area.height}` : null;
-    }, across);
-    if (missed) found.push(missed);
-  }
-  return found;
+  // It waits for the box to stand still: a menu slides in.
+  await targets.first().scrollIntoViewIfNeeded();
+  return targets.evaluateAll((nodes, across) => nodes.flatMap((node) => {
+    if (!node.getClientRects().length || getComputedStyle(node).visibility !== "visible") return [];
+    (node as Element & { scrollIntoViewIfNeeded(): void }).scrollIntoViewIfNeeded();
+    const area = node.getBoundingClientRect();
+    if (!area.width || !area.height) return [];
+    const x = area.left + area.width / 2;
+    const y = area.top + area.height / 2;
+    const steps = across ? [[0, -21], [0, 21], [-21, 0], [21, 0]] : [[0, -21], [0, 21]];
+    const missed = steps.some(([dx, dy]) => {
+      const hit = document.elementFromPoint(x + dx!, y + dy!);
+      return !hit || !(node === hit || node.contains(hit));
+    });
+    return missed ? [`${node.getAttribute("aria-label") ?? node.textContent}: ${area.width}×${area.height}`] : [];
+  }), across);
 }
 
 for (const screen of SCREENS) {
@@ -82,43 +80,62 @@ for (const screen of SCREENS) {
   });
 }
 
+/** Bring an object to the middle of the canvas: a case leaves the view where it ended. */
+async function centred(page: Page, id: string) {
+  const at = await screenOf(page, id);
+  const area = (await page.locator(".layer.overlay").boundingBox())!;
+  await pan(page, { x: area.x + area.width / 2 - at.x, y: area.y + area.height / 2 - at.y });
+  await rested(page);
+}
+
 for (const screen of [SCREENS[0]!, SCREENS[5]!]) {
-  for (const type of ["shape", "text"]) test(`the bar of a ${type} takes a finger and keeps its words at ${screen.width}×${screen.height} (UX-145)`, async ({ page }) => {
-    const id = await select(page, screen, type);
-    const bar = page.locator(".sticky-bar");
-    const area = (await bar.boundingBox())!;
-    expect(area.x + area.width).toBeLessThanOrEqual(screen.width);
-    const object = await screenOf(page, id);
-    expect(object.x > area.x && object.x < area.x + area.width && object.y > area.y && object.y < area.y + area.height, "the bar covers the object").toBe(false);
-    expect(await small(bar.getByRole("button"))).toEqual([]);
-    const cut = await bar.locator(".rm-btn-label").evaluateAll((labels) =>
-      labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent));
-    expect(cut).toEqual([]);
+  test(`the bar of a shape and a text takes a finger and keeps its words at ${screen.width}×${screen.height} (UX-145)`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await eachCase(page, { tag: "touch-controls" }, ["shape", "text"], (type) => `the bar of a ${type}`, async (type, boardId) => {
+      const id = await seedObject(page, boardId, { type, x: 0, y: 0, width: 200, height: 200, content: "Повестка" });
+      await expect.poll(async () => (await board(page)).widgets.length).toBe(1);
+      await centred(page, id);
+      const at = await screenOf(page, id);
+      await page.touchscreen.tap(at.x, at.y);
+      await expect.poll(async () => (await board(page)).selectedIds).toEqual([id]);
+      const bar = page.locator(".sticky-bar");
+      const area = (await bar.boundingBox())!;
+      expect(area.x + area.width).toBeLessThanOrEqual(screen.width);
+      const object = await screenOf(page, id);
+      expect(object.x > area.x && object.x < area.x + area.width && object.y > area.y && object.y < area.y + area.height, "the bar covers the object").toBe(false);
+      expect(await small(bar.getByRole("button"))).toEqual([]);
+      const cut = await bar.locator(".rm-btn-label").evaluateAll((labels) =>
+        labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent));
+      expect(cut).toEqual([]);
+    });
   });
 }
 
-for (const type of ["shape", "text", "line"]) {
-  test(`the bar of a ${type} at the right edge stays on the screen (UX-145)`, async ({ page }) => {
-    await page.setViewportSize(SCREENS[2]!);
-    const account = await register(page, "touch-controls");
-    const seed = (x: number) => seedObject(page, account.boardId, {
+test("the bar of a shape, a text and a line at the right edge stays on the screen (UX-145)", async ({ page }) => {
+  const screen = SCREENS[2]!;
+  await page.setViewportSize(screen);
+  await eachCase(page, { tag: "touch-controls" }, ["shape", "text", "line"], (type) => `the bar of a ${type}`, async (type, boardId) => {
+    const seed = (x: number) => seedObject(page, boardId, {
       type: type === "text" ? "text" : "shape", x, y: 0, width: 120, height: 60, content: "Да",
     });
     await seed(-900);
     const from = await seed(-60);
     const to = await seed(120);
-    if (type === "line") await seedConnector(page, account.boardId, from, to);
-    await openBoard(page, account.slug, { lang: "ru" });
+    if (type === "line") await seedConnector(page, boardId, from, to);
     await expect.poll(async () => (await board(page)).widgets.length).toBe(type === "line" ? 4 : 3);
-    await page.waitForTimeout(400);
+    // A room is opened whole: the last one stands at its right edge.
+    await page.reload();
+    await expect.poll(async () => (await board(page).catch(() => null))?.widgets.length).toBe(type === "line" ? 4 : 3);
+    await rested(page);
     const start = await screenOf(page, from);
     const at = await screenOf(page, to);
+    expect(at.x).toBeGreaterThan(screen.width * 0.8);
     await page.touchscreen.tap(type === "line" ? (start.x + at.x) / 2 : at.x, at.y);
     const area = (await page.locator(".sticky-bar").boundingBox())!;
     expect(area.x).toBeGreaterThanOrEqual(0);
-    expect(area.x + area.width).toBeLessThanOrEqual(SCREENS[2]!.width);
+    expect(area.x + area.width).toBeLessThanOrEqual(screen.width);
   });
-}
+});
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -137,10 +154,9 @@ const cardOf = (page: Page, id: string) => page.evaluate((id) => {
   };
 }, id);
 
-/** A room with one object of the kind, chosen, and its Properties open. */
-async function properties(page: Page, kind: (typeof KINDS)[number]) {
-  const account = await register(page, "touch-controls");
-  const add = (input: Record<string, unknown>) => seedObject(page, account.boardId, { x: 0, y: 0, width: 160, height: 160, ...input });
+/** One object of the kind in an empty room, chosen, and its Properties open. */
+async function properties(page: Page, boardId: string, kind: (typeof KINDS)[number]) {
+  const add = (input: Record<string, unknown>) => seedObject(page, boardId, { x: 0, y: 0, width: 160, height: 160, ...input });
   if (kind === "note") await add({ type: "sticky_note", content: "Повестка" });
   if (kind === "shape") await add({ type: "shape" });
   if (kind === "text") await add({ type: "text", width: 240, height: 60, content: "Повестка" });
@@ -152,8 +168,8 @@ async function properties(page: Page, kind: (typeof KINDS)[number]) {
   if (kind === "line") {
     const from = await add({ type: "sticky_note", x: -240 });
     const to = await add({ type: "sticky_note", x: 240 });
-    const line = await seedConnector(page, account.boardId, from, to);
-    const named = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+    const line = await seedConnector(page, boardId, from, to);
+    const named = await page.request.post(`/api/boards/${boardId}/commands`, {
       headers: { "Idempotency-Key": `label-${line}` },
       data: { command: "board.item.update", input: { id: line, patch: { content: "Да" } } },
     });
@@ -162,7 +178,6 @@ async function properties(page: Page, kind: (typeof KINDS)[number]) {
   // The rail puts an object where a wide screen has room for it.
   const screen = page.viewportSize()!;
   await page.setViewportSize(SCREENS[0]!);
-  await openBoard(page, account.slug, { lang: "ru", template: "empty" });
   const rail = page.locator(".tool-rail");
   if (kind === "image") {
     const chooser = page.waitForEvent("filechooser");
@@ -179,17 +194,19 @@ async function properties(page: Page, kind: (typeof KINDS)[number]) {
   const type = { note: "sticky_note", several: "sticky_note", line: "connector", table: "frame" }[kind as string] ?? kind;
   const ids = async () => (await board(page)).widgets.filter((entry) => entry.type === type).map((entry) => entry.id);
   await expect.poll(async () => (await ids()).length).toBeGreaterThan(0);
-  await page.waitForTimeout(400);
+  await rested(page);
   await page.setViewportSize(screen);
   if (kind === "kanban") {
     // A new one is chosen already, and on a phone its own part lies under the rail.
     await expect.poll(async () => (await board(page)).selectedIds).toEqual(await ids());
   } else {
-    await openBoard(page, account.slug, { lang: "ru" });
-    await expect.poll(async () => (await ids()).length).toBeGreaterThan(0);
-    await page.waitForTimeout(400);
+    // What was put from the rail is chosen or open for typing: the tap below chooses.
+    for (let step = 0; step < 3 && (await board(page)).selectedIds.length; step += 1) await page.keyboard.press("Escape");
+    await expect.poll(async () => (await board(page)).selectedIds).toEqual([]);
     const [id] = await ids();
-    await zoomTo(page, id!, 0.5);
+    await centred(page, kind === "card" ? (await board(page)).widgets.find((entry) => entry.type === "kanban")!.id : id!);
+    await zoomTo(page, kind === "card" ? (await board(page)).widgets.find((entry) => entry.type === "kanban")!.id : id!, 0.5);
+    await rested(page);
     // A card stands where its kanban puts it.
     const at = kind === "card" ? await cardOf(page, id!) : await screenOf(page, id!);
     await page.touchscreen.tap(at.x, at.y);
@@ -203,12 +220,12 @@ async function properties(page: Page, kind: (typeof KINDS)[number]) {
     await expect.poll(async () => (await board(page)).selectedIds.length).toBe(2);
     await page.getByRole("button", { name: "Готово", exact: true }).tap();
   }
-  await page.waitForTimeout(400);
+  await rested(page);
   await page.locator("[data-object-menu]").first().tap();
   await page.getByRole("menuitem", { name: /^Свойства/ }).tap();
   const panel = page.locator(".inspector");
   await expect(panel).toBeVisible();
-  await page.waitForTimeout(400);
+  await rested(page);
   return panel;
 }
 
@@ -220,10 +237,10 @@ const unfold = async (panel: Locator) => {
 };
 
 for (const screen of [SCREENS[0]!, SCREENS[5]!]) {
-  for (const kind of KINDS) {
-    test(`every control in the properties of a ${kind} takes a finger at ${screen.width}×${screen.height} (UX-145)`, async ({ page }) => {
+  test(`every control in the properties of every kind takes a finger at ${screen.width}×${screen.height} (UX-145)`, async ({ page }) => {
+    await eachCase(page, { tag: "touch-controls" }, KINDS, (kind) => `the properties of a ${kind} at ${screen.width}×${screen.height}`, async (kind, boardId) => {
       await page.setViewportSize(screen);
-      const panel = await properties(page, kind);
+      const panel = await properties(page, boardId, kind);
       await unfold(panel);
       if (kind === "note") {
         // A tag and a link bring rows of their own.
@@ -258,7 +275,7 @@ for (const screen of [SCREENS[0]!, SCREENS[5]!]) {
       expect(wide, "nothing scrolls sideways").toEqual([]);
       expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     });
-  }
+  });
 }
 
 const BARS = [
@@ -308,9 +325,10 @@ async function placed(page: Page, boardId: string, kind: BarKind): Promise<strin
 /** The kinds no command creates: an uploaded picture, and what comes with a file. */
 async function made(page: Page, boardId: string, kind: "image" | "stamp" | "card", lang: Lang): Promise<string[]> {
   if (kind !== "image") {
-    await page.evaluate((type) => (window as unknown as { __remo: { seedNote: (input: object) => void } }).__remo
-      .seedNote({ id: "bar-object", type, x: 0, y: 0, width: 200, height: 128 }), kind);
-    return ["bar-object"];
+    const id = `bar-${kind}`;
+    await page.evaluate(({ id, type }) => (window as unknown as { __remo: { seedNote: (input: object) => void } }).__remo
+      .seedNote({ id, type, x: 0, y: 0, width: 200, height: 128 }), { id, type: kind });
+    return [id];
   }
   const chooser = page.waitForEvent("filechooser");
   await page.locator(".tool-rail").getByRole("button", { name: WORDS[lang].image }).tap();
@@ -383,22 +401,26 @@ interface Screen {
   height: number;
 }
 
-/** A small object of the kind, chosen on this screen, and the places it can be moved to. */
-async function chosen(page: Page, kind: BarKind, screen: Screen, lang: Lang = "ru") {
-  await page.setViewportSize(SCREENS[0]!);
-  const account = await register(page, "touch-controls");
+/** A small object of the kind in an empty room, chosen on this screen, and the places it can be moved to. */
+async function chosen(page: Page, boardId: string, kind: BarKind, screen: Screen, lang: Lang = "ru") {
   const own = kind === "image" || kind === "stamp" || kind === "card";
-  let ids = own ? [] : await placed(page, account.boardId, kind);
-  await openBoard(page, account.slug, { lang, template: "empty" });
-  if (own) ids = await made(page, account.boardId, kind, lang);
-  else await expect.poll(async () => (await board(page)).widgets.length).toBeGreaterThan(0);
-  if (kind === "table") await tabled(page, ids[0]!, lang);
-  await page.waitForTimeout(600);
+  // The rail and the layout of a table have room for a finger on the large screen.
+  if (kind === "image" || kind === "table") await page.setViewportSize(SCREENS[0]!);
+  const ids = own ? await made(page, boardId, kind, lang) : await placed(page, boardId, kind);
+  await expect.poll(async () => {
+    const { widgets } = await board(page);
+    return ids.every((id) => widgets.some((entry) => entry.id === id && Math.round(entry.x) === (pair(kind) ? Math.round(entry.x) : 0)));
+  }).toBe(true);
+  if (kind === "table") {
+    await centred(page, ids[0]!);
+    await tabled(page, ids[0]!, lang);
+  }
   await page.setViewportSize(screen);
-  await openBoard(page, account.slug, { lang });
-  await expect.poll(async () => (await board(page)).widgets.length).toBeGreaterThan(0);
-  await page.waitForTimeout(400);
+  for (let step = 0; step < 3 && (await board(page)).selectedIds.length; step += 1) await page.keyboard.press("Escape");
+  await expect.poll(async () => (await board(page)).selectedIds).toEqual([]);
+  await centred(page, ids[0]!);
   await zoomTo(page, ids[0]!, 0.5);
+  await rested(page);
 
   const first = await covered(page, ids);
   const rail = (await page.locator(".tool-rail").boundingBox())!;
@@ -437,9 +459,9 @@ async function chosen(page: Page, kind: BarKind, screen: Screen, lang: Lang = "r
 }
 
 for (const screen of [SCREENS[5]!, SCREENS[3]!]) {
-  for (const kind of BARS) {
-    test(`the bar of a small ${kind} leaves it in sight and under the finger at ${screen.width}×${screen.height} (UX-134)`, async ({ page }) => {
-      const { ids, go, spots } = await chosen(page, kind, screen);
+  test(`the bar of a small object of every kind leaves it in sight and under the finger at ${screen.width}×${screen.height} (UX-134)`, async ({ page }) => {
+    await eachCase(page, { tag: "touch-controls" }, BARS, (kind) => `the bar of a small ${kind} at ${screen.width}×${screen.height}`, async (kind, boardId) => {
+      const { ids, go, spots } = await chosen(page, boardId, kind, screen);
       const hidden: string[] = [];
       for (const [name, spot] of Object.entries(spots)) {
         await go(spot);
@@ -461,11 +483,13 @@ for (const screen of [SCREENS[5]!, SCREENS[3]!]) {
       // One more row while the object stays chosen: another language, another button.
       await go(spots.middle);
       const { open } = await covered(page, ids);
-      await page.addStyleTag({ content: ".image-selection-bar { min-height: 150px; }" });
+      const taller = await page.addStyleTag({ content: ".image-selection-bar { min-height: 150px; }" });
       await page.waitForTimeout(150);
-      expect([open, (await covered(page, ids)).open]).toEqual([1, 1]);
+      const later = (await covered(page, ids)).open;
+      await taller.evaluate((style) => (style as HTMLElement).remove());
+      expect([open, later]).toEqual([1, 1]);
     });
-  }
+  });
 }
 
 /** Buttons of the bar that leave the screen, or that a finger misses 21 px from their middle. */
@@ -482,10 +506,10 @@ const outOfReach = (page: Page) => page.evaluate(() =>
         ? [] : [`${button.getAttribute("aria-label") ?? button.textContent}: ${Math.round(area.left)}–${Math.round(area.right)}`];
     }));
 
-for (const lang of ["ru", "en"] as const) {
-  for (const screen of [{ width: 320, height: 640 }, SCREENS[5]!, { width: 375, height: 667 }]) {
-    test(`the sheet of a two-sided sticker keeps every button on the screen at ${screen.width}×${screen.height}, ${lang} (UX-145)`, async ({ page }) => {
-      const { ids } = await chosen(page, "note", screen, lang);
+for (const screen of [{ width: 320, height: 640 }, SCREENS[5]!, { width: 375, height: 667 }]) {
+  test(`the sheet of a two-sided sticker keeps every button on the screen at ${screen.width}×${screen.height} in both languages (UX-145)`, async ({ page }) => {
+    await eachCase(page, { tag: "touch-controls", lang: (lang: Lang) => lang }, ["ru", "en"] as const, (lang) => `the sheet at ${screen.width}×${screen.height}, ${lang}`, async (lang, boardId) => {
+      const { ids } = await chosen(page, boardId, "note", screen, lang);
       const sheet = page.locator(".sticker-sheet");
       await sheet.getByRole("button", { name: WORDS[lang].back }).tap();
       await page.keyboard.type("2");
@@ -499,19 +523,24 @@ for (const lang of ["ru", "en"] as const) {
       await page.waitForTimeout(300);
       expect(await outOfReach(page)).toEqual([]);
     });
-  }
+  });
+}
 
-  const low = SCREENS[4]!;
-  for (const [kind, screen] of [
-    ...BARS.map((kind) => [kind, low] as const), ["mixed", low] as const, ["mixed", SCREENS[3]!] as const,
-  ]) {
-    test(`the bar of a ${kind} at a side edge keeps every button on the screen at ${screen.width}×${screen.height}, ${lang} (UX-145)`, async ({ page }) => {
-      const { ids, go, spots } = await chosen(page, kind, screen, lang);
-      for (const name of ["left", "right"] as const) {
-        await go(spots[name]);
-        expect((await covered(page, ids)).bars, name).toBe(1);
-        expect(await outOfReach(page), name).toEqual([]);
-      }
+/** Every bar on the low screen, and the fullest one on a phone held upright. */
+for (const [screen, kinds] of [[SCREENS[4]!, [...BARS, "mixed"]], [SCREENS[3]!, ["mixed"]]] as const) {
+  for (const lang of ["ru", "en"] as const) {
+    const size = `${screen.width}×${screen.height}, ${lang}`;
+    test(`the bar of an object at a side edge keeps every button on the screen at ${size} (UX-145)`, async ({ page }) => {
+      await eachCase(page, { tag: "touch-controls", lang: () => lang }, kinds, (kind) => `the bar of a ${kind} at ${size}`, async (kind, boardId) => {
+        const { ids, go, spots } = await chosen(page, boardId, kind, screen, lang);
+        const lost: string[] = [];
+        for (const name of ["left", "right"] as const) {
+          await go(spots[name]);
+          expect((await covered(page, ids)).bars, name).toBe(1);
+          lost.push(...(await outOfReach(page)).map((button) => `${name} edge, ${button}`));
+        }
+        expect(lost).toEqual([]);
+      });
     });
   }
 }

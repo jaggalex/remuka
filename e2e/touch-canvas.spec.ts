@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openBoard, register, seedStableNote } from "./helpers";
-import { bareCanvas, board, pinch, screenOf, touch, worldAt, type Point } from "./touch-helpers";
+import { openBoard, register, seedObject } from "./helpers";
+import { bareCanvas, board, eachCase, pinch, rested, screenOf, touch, worldAt, type Point } from "./touch-helpers";
 
 /** The board under one and two fingers (ADR-360, audit package PKG-01). */
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -14,19 +14,20 @@ const SCREENS = [
 ];
 const TABLET = SCREENS[0]!;
 const PHONE = SCREENS[2]!;
-const NOTE = "touch-note";
 
-/** A room with one note and nothing to undo: the reload empties the local history. */
-async function room(page: Page, screen: { width: number; height: number }, size = 200) {
+const seedSquare = (page: Page, boardId: string, side: number, x = 0) => seedObject(page, boardId, {
+  type: "sticky_note", x, y: 0, width: side, height: side, content: "Повестка",
+});
+
+/** A room with this one note and nothing to undo: the note was there before the page opened. */
+async function room(page: Page, screen: { width: number; height: number }, side = 200) {
   await page.setViewportSize(screen);
   const account = await register(page, "touch-canvas");
-  await openBoard(page, account.slug, { lang: "ru", template: "empty" });
-  await seedStableNote(page, { id: NOTE, x: 0, y: 0, width: size, height: size, text: "Повестка" });
-  await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+  const note = await seedSquare(page, account.boardId, side);
   await openBoard(page, account.slug, { lang: "ru" });
   await expect.poll(async () => (await board(page)).widgets.length).toBe(1);
   await page.waitForTimeout(300);
-  return account;
+  return { ...account, note };
 }
 
 const undo = (page: Page) => page.locator(".tool-rail").getByRole("button", { name: /^Отменить/ });
@@ -50,10 +51,12 @@ for (const screen of SCREENS) {
   const size = `${screen.width}×${screen.height}`;
 
   test(`one finger on bare canvas moves the board at ${size} (UX-064)`, async ({ page }) => {
-    await room(page, screen);
-    const at = await screenOf(page, NOTE);
+    const { note } = await room(page, screen);
+    const at = await screenOf(page, note);
     await page.touchscreen.tap(at.x, at.y);
-    await expect.poll(async () => (await board(page)).selectedIds).toEqual([NOTE]);
+    await expect.poll(async () => (await board(page)).selectedIds).toEqual([note]);
+    // The zoom panel steps up over the sheet (ADR-366): look for bare canvas once it has.
+    await page.waitForTimeout(350);
 
     const from = await bareCanvas(page);
     const to = { x: from.x - 60, y: from.y - 24 };
@@ -64,7 +67,7 @@ for (const screen of SCREENS) {
     const after = await board(page);
     expect(after.camera.zoom).toBe(before.camera.zoom);
     expectSame(await worldAt(page, to), held, after.camera.zoom);
-    expect(after.selectedIds, "looking around keeps the selection").toEqual([NOTE]);
+    expect(after.selectedIds, "looking around keeps the selection").toEqual([note]);
     await expectUntouched(page, before);
 
     // A tap still clears it.
@@ -90,14 +93,18 @@ for (const screen of SCREENS) {
     await expectUntouched(page, before);
   });
 
-  for (const selected of [false, true]) {
-    test(`two fingers on ${selected ? "a selected" : "a"} note zoom and leave it in place at ${size} (UX-065, UX-066)`, async ({ page }) => {
+  test(`two fingers on a note, selected or not, zoom and leave it in place at ${size} (UX-065, UX-066)`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await eachCase(page, { tag: "touch-canvas" }, [false, true], (selected) => `two fingers on ${selected ? "a selected" : "a"} note at ${size}`, async (selected, boardId) => {
       // The note takes most of the screen, so fingers also meet the handles and "+" on it.
-      await room(page, screen, 1200);
-      const centre = await screenOf(page, NOTE);
+      const note = await seedSquare(page, boardId, 1200);
+      await expect.poll(async () => (await board(page)).widgets.length).toBe(1);
+      await page.locator(".canvas-hud").getByRole("button", { name: "Вписать", exact: true }).tap();
+      await rested(page);
+      const centre = await screenOf(page, note);
       if (selected) {
         await page.touchscreen.tap(centre.x, centre.y);
-        await expect.poll(async () => (await board(page)).selectedIds).toEqual([NOTE]);
+        await expect.poll(async () => (await board(page)).selectedIds).toEqual([note]);
       }
       const before = await board(page);
       await touch(page, pinch(centre, 60, 150));
@@ -107,7 +114,7 @@ for (const screen of SCREENS) {
       expect(after.selectedIds).toEqual(before.selectedIds);
       await expectUntouched(page, before);
     });
-  }
+  });
 
   test(`two fingers on the panels never enlarge the page at ${size} (UX-156)`, async ({ page }) => {
     await room(page, screen);
@@ -163,9 +170,9 @@ for (const screen of [TABLET, PHONE]) {
   const size = `${screen.width}×${screen.height}`;
 
   test(`one finger still moves an object, and the second one takes the move back at ${size}`, async ({ page }) => {
-    await room(page, screen);
+    const { note } = await room(page, screen);
     const before = await board(page);
-    const from = await screenOf(page, NOTE);
+    const from = await screenOf(page, note);
     const lead = { x: from.x + 50, y: from.y + 50 };
     const second = { x: from.x + 100, y: from.y - 60 };
     await touch(page, [
@@ -177,14 +184,14 @@ for (const screen of [TABLET, PHONE]) {
     expect(pinched.selectedIds).toEqual([]);
     await expectUntouched(page, before);
 
-    const at = await screenOf(page, NOTE);
+    const at = await screenOf(page, note);
     const held = await board(page);
     await touch(page, [{ from: at, to: { x: at.x + 40, y: at.y + 40 } }]);
     await expect(undo(page)).toBeEnabled();
     const moved = await board(page);
     expect(moved.camera).toEqual(held.camera);
     expect(moved.widgets[0]!.x).toBeGreaterThan(before.widgets[0]!.x);
-    expect(moved.selectedIds).toEqual([NOTE]);
+    expect(moved.selectedIds).toEqual([note]);
   });
 
   test(`a second finger cancels a shape being drawn and a note being placed at ${size}`, async ({ page }) => {
@@ -234,7 +241,7 @@ for (const screen of [TABLET, PHONE]) {
 }
 
 test("a pen draws its marquee with a palm resting on the board", async ({ page }) => {
-  await room(page, TABLET);
+  const { note } = await room(page, TABLET);
   for (let step = 0; step < 4; step += 1) await page.getByRole("button", { name: "Отдалить" }).tap();
   await page.waitForTimeout(300);
   const start = await bareCanvas(page, 300, 300);
@@ -257,7 +264,7 @@ test("a pen draws its marquee with a palm resting on the board", async ({ page }
     send("pointerup", 7, "touch", 130, 130);
     send("pointerup", 9, "pen", -2000, -2000);
   }, start);
-  await expect.poll(async () => (await board(page)).selectedIds).toEqual([NOTE]);
+  await expect.poll(async () => (await board(page)).selectedIds).toEqual([note]);
   expect((await board(page)).camera).toEqual(before.camera);
 });
 
@@ -293,14 +300,13 @@ test("a panel over the board and a header menu keep scrolling under one finger",
 });
 
 test("a pinch that starts on the armed round + creates nothing", async ({ page }) => {
-  const account = await room(page, TABLET);
+  const { boardId, note } = await room(page, TABLET);
   // A neighbour in the right slot: the first tap offers a choice, the next one acts.
-  await seedStableNote(page, { id: "neighbour", x: 440, y: 0, width: 200, height: 200, text: "Сосед" });
-  await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
-  await openBoard(page, account.slug, { lang: "ru" });
+  await seedSquare(page, boardId, 200, 440);
   await expect.poll(async () => (await board(page)).widgets.length).toBe(2);
-  await page.waitForTimeout(500);
-  const at = await screenOf(page, NOTE);
+  await page.locator(".canvas-hud").getByRole("button", { name: "Вписать", exact: true }).tap();
+  await rested(page);
+  const at = await screenOf(page, note);
   await page.touchscreen.tap(at.x, at.y);
   const plus = page.getByRole("button", { name: /справа/ }).first();
   await plus.tap();

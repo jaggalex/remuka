@@ -215,7 +215,7 @@
 
 /* ---------- Dialog ---------- */
 .rm-dialog-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--bg-overlay); display: grid; place-items: center; padding: 20px; }
-.rm-dialog { display: flex; flex-direction: column; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); background: var(--bg-dialog); border: var(--panel-border-width) solid var(--border-ink); border-radius: var(--radius-dialog); box-shadow: var(--shadow-dialog); animation: rm-dialog-drop var(--dur-4) var(--ease-spring) both; box-sizing: border-box; color: var(--text-primary); overflow: hidden; }
+.rm-dialog { display: flex; flex-direction: column; max-width: calc(100vw - 40px); max-height: calc(100dvh - 40px); background: var(--bg-dialog); border: var(--panel-border-width) solid var(--border-ink); border-radius: var(--radius-dialog); box-shadow: var(--shadow-dialog); animation: rm-dialog-drop var(--dur-4) var(--ease-spring) both; box-sizing: border-box; color: var(--text-primary); overflow: hidden; }
 .rm-dialog-sm { width: var(--dialog-sm); }
 .rm-dialog-md { width: var(--dialog-md); }
 .rm-dialog-lg { width: var(--dialog-lg); }
@@ -228,6 +228,8 @@
 .rm-dialog-desc { margin: var(--space-1) var(--dialog-padding) 0; font: var(--type-body); color: var(--text-secondary); }
 .rm-dialog-body { padding: var(--space-4) var(--dialog-padding); overflow: auto; display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; flex: 1 1 auto; }
 .rm-dialog-body > *, .rm-field > *, .rm-input { flex-shrink: 0; }
+.rm-dialog-notice { flex: none; display: flex; flex-direction: column; gap: var(--space-2); max-height: 40dvh; overflow: auto; }
+.rm-dialog-notice:not(:empty) { padding: var(--space-2) var(--dialog-padding) var(--space-4); }
 .rm-dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--dialog-padding) var(--dialog-padding); border-top: 1px solid var(--border-subtle); }
 .rm-dialog-foot > .rm-foot-start { margin-right: auto; }
 

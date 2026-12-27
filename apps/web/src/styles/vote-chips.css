@@ -1,3 +1,8 @@
+/* The slot only tells the edges of the canvas which element the line is. */
+.vote-board-slot {
+  display: contents;
+}
+
 /* The line above the board: one counter, one clock, one way into the panel.
    It is centred in the space the zoom controls leave, not in the whole canvas: the plate
    and the HUD then never touch, whatever the inspector does to the canvas width
@@ -202,6 +207,85 @@
     width: var(--space-11);
     height: var(--space-11);
   }
+
+  /* No room for 44 px on the object: the counter keeps its small size, and the whole of it,
+     with the free part of the object above, is the button (ADR-366 §5). */
+  .vote-chip.compact.mini:not(.ended) {
+    height: var(--space-6);
+  }
+
+  .vote-chip.compact.mini .vote-chip-button {
+    position: static;
+    width: var(--space-6);
+    height: var(--space-6);
+  }
+
+  .vote-chip.mini .vote-chip-button::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--vote-chip-lift, 0px)) 0 0;
+  }
+}
+
+/* The number alone: a tiny object, or the only place clear of a pin. */
+.vote-chip.compact.bare {
+  height: var(--space-5);
+  padding: 0 2px;
+}
+
+/* The number is the button (ADR-366 §5): a 24 px target over the whole counter, and in its
+   middle the same small plate as above, so the object under it stays in sight. */
+.vote-chip.compact.count:not(.ended) {
+  justify-content: center;
+  min-width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.vote-chip.compact.count .vote-chip-button {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  touch-action: none;
+}
+
+.vote-chip.compact.count .vote-chip-button:hover {
+  background: none;
+}
+
+.vote-chip.compact.count .rm-icon {
+  display: none;
+}
+
+.vote-chip.compact.count .vote-chip-count {
+  box-sizing: border-box;
+  min-width: var(--space-5);
+  height: var(--space-5);
+  padding: 0 2px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-bar);
+  line-height: var(--space-5);
+}
+
+.vote-chip.compact.count:hover .vote-chip-count {
+  background: var(--bg-hover);
+}
+
+/* No words and no "−" here, so my vote is told by the filled plate. */
+.vote-chip.compact.count.mine .vote-chip-count {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--text-on-accent);
+}
+
+/* No votes left: the tooltip says so. */
+.vote-chip.compact.count.limit .vote-chip-count {
+  background: var(--bg-panel);
+  color: var(--text-muted);
 }
 
 .vote-timer-note {

@@ -65,7 +65,7 @@ test("the counter on the object has no serious accessibility violations", async 
   // is off with a reason.
   await expect(chip).toHaveClass(/compact/);
   await expectNoSerious(page, "compact vote counter", ".vote-chip");
-  await zoomInTo(page, 0.85);
+  await zoomInTo(page, 1);
   await expect(chip).not.toHaveClass(/compact/);
   await chip.getByRole("button", { name: /Vote for/ }).click();
   await expect(chip).toHaveClass(/mine/);
@@ -506,7 +506,7 @@ test("the character screens have no serious accessibility violations", async ({ 
   await expectNoSerious(page, "invite dialog");
 });
 
-test("Tab wraps at the closed restore disclosure and at its visible button when expanded", async ({ page }) => {
+test("Tab goes from the restore disclosure to the foot and wraps there", async ({ page }) => {
   await freshBoard(page, "a11y-disclosure-trap");
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
@@ -514,17 +514,24 @@ test("Tab wraps at the closed restore disclosure and at its visible button when 
   const summary = dialog.locator(".export-import summary");
   const action = dialog.locator(".export-import button").first();
   const first = dialog.locator(".rm-dialog-head :is(button:not([disabled]), a[href])").first();
+  // The foot follows the form (ADR-366 §7): a closed disclosure lends it no hidden stop.
+  const cancel = dialog.locator(".rm-dialog-foot").getByRole("button", { name: "Cancel", exact: true });
+  const last = dialog.locator(".rm-dialog-foot button").last();
   await expect(action).toBeHidden();
   await summary.focus();
   await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
+  await last.focus();
+  await page.keyboard.press("Tab");
   await expect(first).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(summary).toBeFocused();
+  await expect(last).toBeFocused();
+  await summary.focus();
   await page.keyboard.press("Enter");
   await expect(action).toBeVisible();
   await action.focus();
   await page.keyboard.press("Tab");
-  await expect(first).toBeFocused();
+  await expect(cancel).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(action).toBeFocused();
 });

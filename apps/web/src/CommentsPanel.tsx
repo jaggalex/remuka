@@ -1,4 +1,5 @@
 import { anchorAt, fromClient, pinWorld } from "./commentGeometry";
+import { publishPins } from "./commentPins";
 import { CommentPin } from "./CommentPin";
 import { recordOnce, recordPinMove } from "./outsideHistory";
 import { HintCopy } from "./HintCopy";
@@ -159,15 +160,25 @@ export function CommentsPanel({
    * The pin follows the anchor, not a stored screen position: a widget may be moved and
    * the camera moves all the time, so the place is recomputed from world coordinates.
    */
+  const worldOf = ({ anchor }: CommentThread) =>
+    pinWorld(anchor, anchor.kind === "widget" ? widgets.find(w => w.id === anchor.widgetId) : undefined, layouts);
   const pinAt = (thread: CommentThread) => {
-    const anchor = thread.anchor;
-    const world = pinWorld(anchor, anchor.kind === "widget" ? widgets.find(w => w.id === anchor.widgetId) : undefined, layouts);
+    const world = worldOf(thread);
     if (!world) return null;
     return {
       x: viewport.width / 2 + (world.x - camera.x) * camera.zoom,
       y: viewport.height / 2 + (world.y - camera.y) * camera.zoom,
     };
   };
+
+  // The vote counters keep clear of the pins; they read the same places (ADR-366 §5).
+  useEffect(() => {
+    publishPins(visibleThreads.flatMap((thread) => {
+      const world = worldOf(thread);
+      return world ? [world] : [];
+    }));
+  });
+  useEffect(() => () => publishPins([]), []);
 
   const startPlacing = () => {
     if (!canComment || !online) return;

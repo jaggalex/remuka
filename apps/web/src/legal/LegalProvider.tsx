@@ -109,6 +109,7 @@ function ReacceptDialog({
       // §5: the window must not be closable without a decision; there is no X, Escape or
       // scrim click, and `onClose` is deliberately absent.
       dismissable={false}
+      notice={backupError && <p className="auth-error" role="alert">{t("legal.reaccept.backupFailed")}</p>}
       footer={
         <>
           {roomId && (
@@ -147,7 +148,6 @@ function ReacceptDialog({
         onChange={(doc, value) => setChecked((current) => ({ ...current, [doc]: value }))}
         error={error}
       />
-      {backupError && <p className="auth-error">{t("legal.reaccept.backupFailed")}</p>}
     </Dialog>
   );
 }

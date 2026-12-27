@@ -318,7 +318,7 @@ test("the object bar describes, replaces and views the picture", async ({ page }
 
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
-  const exportDialog = page.locator(".export-dialog");
+  const exportDialog = page.locator(".export-sheet");
   await exportDialog.getByRole("radio", {name: /Room backup/}).click();
   const [backup] = await Promise.all([
     page.waitForEvent("download"),

@@ -41,7 +41,7 @@ test("old and new anchors follow resized and rotated objects into a real PNG and
   for (const p of points) await expect.poll(() => pinError(page, p.id, p.x, p.y)).toBeLessThan(2);
   await openBoardMenu(page);
   await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
-  const dialog = page.locator(".export-dialog");
+  const dialog = page.locator(".export-sheet");
   await dialog.getByRole("radio", { name: /^Whole room/ }).click();
   async function download(format: "PNG" | "backup" = "PNG") {
     const [result] = await Promise.all([page.waitForEvent("download"),

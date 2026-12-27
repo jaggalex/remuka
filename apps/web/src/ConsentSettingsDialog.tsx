@@ -182,6 +182,7 @@ export function ConsentSettingsDialog({
       description={t("consent.settings.intro")}
       size="md"
       onClose={onClose}
+      notice={error && <p className="consent-error" role="alert">{error}</p>}
       footer={
         <>
           <span className="rm-foot-start">
@@ -212,11 +213,6 @@ export function ConsentSettingsDialog({
       {view.zone === "none" && <p className="consent-note">{t("consent.settings.noneOnly")}</p>}
       {view.zone !== "none" && !changeable && (
         <p className="consent-note">{t("consent.settings.noChoice")}</p>
-      )}
-      {error && (
-        <p className="consent-error" role="alert">
-          {error}
-        </p>
       )}
       <ConsentCategoryList
         rows={rows}

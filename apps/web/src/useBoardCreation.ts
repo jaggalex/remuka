@@ -14,6 +14,9 @@ import {
   createSticky,
   createText,
   createWidget,
+  DEFAULT_STICKY_SIZE,
+  DEFAULT_TEXT_SIZE,
+  SHAPE_SIZES,
 } from "@remo/doc";
 import {
   canConnect,
@@ -31,6 +34,8 @@ import type { TranslationKey } from "./i18n";
 import { stopMultiSelect } from "./multiSelect";
 import type { BoardSettings } from "./settings";
 import { cameraStore } from "./cameraStore";
+import { canvasEdges } from "./edges/canvasEdges";
+import { CASCADE, freeSpot } from "./edges/freeSpot";
 
 /** A new card's box, matched to the template the matrix was captured from. */
 const CARD_WIDTH = 422.08;
@@ -99,12 +104,17 @@ export function useBoardCreation({
     [board],
   );
 
-  /** New objects land near the middle of the view, cascading so they do not stack. */
-  const nextSpot = useCallback(() => {
-    const step = placedCount.current % 6;
+  /**
+   * New objects land near the middle of the view, cascading so they do not stack. A small
+   * screen has no such "near": there the object goes where the layers leave room (ADR-366).
+   */
+  const nextSpot = useCallback((size: { width: number; height: number } = DEFAULT_STICKY_SIZE) => {
+    const step = placedCount.current % CASCADE;
     placedCount.current += 1;
     // Read the live viewport when the object is created, not a render-time copy.
     const camera = cameraStore.get();
+    const edges = canvasEdges.get();
+    if (edges.compact) return freeSpot(edges.layout.free, edges.surface, camera, size, step);
     return { x: camera.x - 200 + step * 40, y: camera.y - 150 + step * 40 };
   }, []);
 
@@ -123,7 +133,10 @@ export function useBoardCreation({
   /** Shift+N: a small pad of notes, laid out in a grid and selected together. */
   const addStickyStack = useCallback(
     (count = 5) => {
-      const spot = nextSpot();
+      // The pad's first note is its corner; the free place is counted for the whole pad.
+      const pad = { width: 440 + DEFAULT_STICKY_SIZE.width, height: 220 + DEFAULT_STICKY_SIZE.height };
+      const middle = nextSpot(pad);
+      const spot = canvasEdges.get().compact ? { x: middle.x - 220, y: middle.y - 110 } : middle;
       const ids: string[] = [];
       for (let index = 0; index < count; index += 1) {
         const id = newId("sticky");
@@ -145,7 +158,7 @@ export function useBoardCreation({
   /** A text object: the rail creates it empty and the editor opens over it. */
   const addText = useCallback((at?: Vec2): string => {
     const id = newId("text");
-    const spot = at ?? nextSpot();
+    const spot = at ?? nextSpot(DEFAULT_TEXT_SIZE);
     // No colour is written: new text is "Auto" and takes its ink from the surface it
     // lands on (ADR-273 §2.3). The old grey 600 reads as Auto too.
     createText(board, id, spot);
@@ -175,7 +188,7 @@ export function useBoardCreation({
   const addFrame = useCallback(
     (title: string, view: "free" | "table" = "free") => {
       const id = newId("frame");
-      const spot = nextSpot();
+      const spot = nextSpot({ width: 640, height: 420 });
       board.transact(() => {
         createWidget(board, {
           id,
@@ -201,7 +214,7 @@ export function useBoardCreation({
       const id = newId("shape");
       const at = box
         ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-        : centre ?? nextSpot();
+        : centre ?? nextSpot(SHAPE_SIZES[kind]);
       createShape(board, id, kind, at, {
         fillColor: settings.shapes.fill,
         strokeColor: settings.shapes.stroke,
@@ -227,7 +240,7 @@ export function useBoardCreation({
   /** «More → Kanban»: an empty three-column board, ready for cards. */
   const addKanban = useCallback((): string => {
     const id = newId("kanban");
-    const spot = nextSpot();
+    const spot = nextSpot({ width: 1149.2, height: 720 });
     const widget: Widget = {
       id,
       type: "kanban",
