@@ -19,7 +19,9 @@ requires the dedicated test server: DB suites must not be skipped in the gate (A
 ADR-136). The development database is not used and does not need to be running. For the
 inner loop, `pnpm verify:fast` skips the test-environment preflight and says so.
 
-CI (`.github/workflows/ci.yml`) runs the same command against a job-local Postgres service
+CI (`.github/workflows/ci.yml`) runs the same steps in two parallel jobs: one runs the gate
+with the first half of the browser scenarios, the other runs the second half (ADR-370).
+Both must be green. Each job works against a job-local Postgres service
 with the same role, control database and `REMO_TEST_POSTGRES_URL` contract, so the
 empty-database migration is tested on every push.
 
@@ -114,7 +116,7 @@ _Tree facts, checked by `pnpm state:check`; run facts are printed by the command
 
 | Fact | Value |
 |---|---|
-| ADR | 368, latest ADR-369 |
+| ADR | 369, latest ADR-370 |
 | Schema version | 59 |
 | Browser scenarios | 855 in 131 files |
 | Help topics | 49 (RU + EN) |

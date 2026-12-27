@@ -16,6 +16,9 @@
  *   pnpm verify            the gate
  *   pnpm verify --e2e      the gate plus browser acceptance (ADR-090); the 10 000-object
  *                          scale budget is a separate nightly/labelled run
+ *   pnpm verify --e2e --shard=1/2
+ *                          the same with one part of the scenarios; CI runs the other part
+ *                          in a parallel job (ADR-370). Not a full gate on its own.
  *   pnpm verify --fast     skip the database preflight for the inner loop
  */
 import { spawnSync } from "node:child_process";
@@ -28,6 +31,11 @@ const args = new Set(process.argv.slice(2));
 const fast = args.has("--fast");
 const withE2e = args.has("--e2e");
 const keepGoing = args.has("--keep-going");
+const shard = [...args].find((arg) => arg.startsWith("--shard="));
+if (shard && (!withE2e || !/^--shard=[1-9]\d*\/[1-9]\d*$/.test(shard))) {
+  console.error("[verify] --shard needs --e2e and the form --shard=1/2");
+  process.exit(2);
+}
 
 const env = { ...process.env };
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
@@ -59,7 +67,7 @@ if (withE2e) {
   // `perf-scale.spec.ts` is excluded by `playwright.config.ts`: a shared runner is noisy
   // against the 16 ms budget. It runs via `pnpm e2e:perf-scale`, the `perf` label or the
   // nightly `perf` workflow, not in front of every PR.
-  steps.push({ name: "e2e", cmd: pnpm, args: ["e2e"] });
+  steps.push({ name: "e2e", cmd: pnpm, args: shard ? ["e2e", shard] : ["e2e"] });
   steps.push({
     name: "billing e2e",
     cmd: pnpm,
@@ -120,4 +128,4 @@ if (failed) {
   console.error(`VERIFY FAILED at "${failed.name}". Fix it and run pnpm verify again.`);
   process.exit(1);
 }
-console.log("VERIFY OK");
+console.log(shard ? `VERIFY OK for one part of the scenarios (${shard}); run the others too` : "VERIFY OK");

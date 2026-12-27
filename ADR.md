@@ -13803,3 +13803,23 @@ although Yjs reports no event for it. The store without a database follows the s
 **Consequences.** "Saved" can appear later than before in a room that loads slowly, and it is true.
 A loaded room behaves as before. Tests: `apps/sync/early-edits.test.mjs`,
 `apps/sync/early-edits.db.test.mjs`.
+
+## ADR-370: CI runs the browser scenarios in two parallel jobs (amends ADR-089, ADR-133)
+
+**Context.** The browser scenarios run one after another and take 65 to 75 minutes on a hosted
+runner. The last full runs took 76 to 87 minutes with a limit of 90, and a slow runner stopped one
+of them. Every fix adds scenarios.
+
+**Decision.** The CI job becomes two. The first runs `pnpm verify --e2e --shard=1/2`: every step of
+the gate and the first half of the scenarios. The second runs `pnpm e2e --shard=2/2`. Playwright
+splits by file, so the order inside a file does not change, and each job has its own database. A
+failure in one job does not cancel the other. The limit stays 90 minutes per job. The billing
+scenarios, the visual baselines and the guide audit run once, in the first job.
+
+More workers in one job are not used: the scenarios would share one server and its limits, and
+timing tests would become unstable.
+
+**Consequences.** A change is green when both jobs are. `pnpm verify --e2e` on a developer's
+machine is unchanged and still runs everything. A test checks that the jobs together cover every
+part. Two jobs use a few more runner minutes for the installation. Tests:
+`scripts/workflows.test.mjs`.

@@ -15,11 +15,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Two jobs share the browser suite (ADR-370). The first also runs every other step of
+  # the gate. The change is green only when both are.
   verify:
+    name: verify (${{ matrix.part }})
     runs-on: ubuntu-latest
-    # The serial browser suite alone takes 40 to 52 minutes on a hosted runner.
-    # Leave time for the Linux visual checks, guide audit and production build.
+    # The serial browser suite alone takes 65 to 75 minutes on a hosted runner, one half
+    # of it 30 to 45.
     timeout-minutes: 90
+    strategy:
+      # A failure in one half does not hide the result of the other.
+      fail-fast: false
+      matrix:
+        include:
+          - part: gate + browser 1 of 2
+            id: "1"
+            command: pnpm verify --e2e --shard=1/2
+          - part: browser 2 of 2
+            id: "2"
+            command: pnpm e2e --shard=2/2
     services:
       postgres:
         image: postgres:16-alpine
@@ -76,12 +90,14 @@ jobs:
       # registry outage warns instead of blocking delivery; an allowlist entry needs a
       # reason and an expiry.
       - name: Dependency audit
+        if: matrix.id == '1'
         run: node scripts/dependency-audit.mjs
 
       # The visual baselines are compared in Chromium from the Playwright image (ADR-222).
       # The tag comes from the installed @playwright/test through the same helper the runner
       # uses, so a bump changes the image with the lockfile and needs no workflow edit.
       - name: Linux browser image
+        if: matrix.id == '1'
         run: docker pull --platform linux/amd64 "$(node --input-type=module -e 'import { linuxBrowserImage } from "./scripts/linux-browser.mjs"; console.log(linuxBrowserImage())')"
 
       # One gate: empty-database migration, file sizes, generated state, typecheck, all
@@ -90,7 +106,7 @@ jobs:
       - name: Gate
         run: |
           started=$(date +%s)
-          pnpm verify --e2e
+          ${{ matrix.command }}
           echo "gate: $(( $(date +%s) - started ))s" >> "$GITHUB_STEP_SUMMARY"
 
       # A red browser run is only debuggable if its traces survive the job.
@@ -98,7 +114,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: e2e-${{ github.run_id }}
+          name: e2e-${{ github.run_id }}-${{ matrix.id }}
           path: |
             e2e-report/
             test-results/
