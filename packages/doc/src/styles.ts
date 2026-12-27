@@ -1,6 +1,7 @@
 import {
   STICKY_SIZES,
   canElevate,
+  chosenInk,
   kindOf,
   type Elevation,
   routingOf,
@@ -134,9 +135,9 @@ export function setTextColor(
       if (widget.locked) continue;
       const style = { ...widget.style };
       if (widget.type === "text") {
-        if (color) style.color = color;
+        if (color) style.color = chosenInk(color);
         else delete style.color;
-      } else if (color) style.textColor = color;
+      } else if (color) style.textColor = chosenInk(color);
       else delete style.textColor;
       board.widgets.set(id, { ...widget, style });
     }

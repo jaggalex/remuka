@@ -6,7 +6,9 @@ import {
   notesTextKey,
   paintOrder,
   expandGroups,
+  groupMembers,
   joinsWithin,
+  kindOf,
   newId,
   orderBetween,
   type KanbanPlacement,
@@ -19,6 +21,7 @@ import { cardsOf, cellOrders, readKanban, writeKanbanState } from "./kanbanState
 import { growKanbanToFit } from "./kanbanOps";
 import { normalizeDelta, seedTextField } from "./text";
 import { descendants } from "./tree";
+import { deleteWidgets } from "./widgets";
 
 /**
  * The clipboard: a fragment of a board, and pasting it back.
@@ -65,26 +68,46 @@ export interface BoardFragment {
   roots: string[];
 }
 
-/**
- * Capture a selection, with everything it owns.
- *
- * A frame takes its contents, a kanban takes its cards and matrix, and a connector
- * comes along only when both of its ends do — a line to an object that was not
- * copied has nothing to join.
- */
-export function copyFragment(board: BoardDocument, ids: string[]): BoardFragment | null {
-  const all = board.readWidgets();
-  const roots = expandGroups(all, ids).filter((id) => board.widgets.has(id));
-  if (!roots.length) return null;
+/** What a copy of a selection takes, and what it cannot take (ADR-373). */
+export interface CopyScope {
+  /** Everything that goes into the fragment. */
+  ids: Set<string>;
+  /** Selected or contained objects that stay behind: a timer, a line without both ends. */
+  left: Widget[];
+}
 
-  const included = new Set(roots);
-  for (const id of roots) {
-    for (const childId of descendants(board, id)) included.add(childId);
+/**
+ * The one answer to "what does copying this selection take".
+ *
+ * A frame takes its contents, a kanban takes its cards, and a connector comes along only
+ * when both of its ends do — a line to an object that was not copied has nothing to join.
+ * A timer never comes: the room has one (ADR-075).
+ */
+export function copyScope(board: BoardDocument, ids: readonly string[]): CopyScope {
+  const all = board.readWidgets();
+  const asked = new Set<string>();
+  for (const id of expandGroups(all, ids)) {
+    if (!board.widgets.has(id)) continue;
+    asked.add(id);
+    for (const childId of descendants(board, id)) asked.add(childId);
   }
+  const taken = new Set<string>();
   for (const widget of all) {
-    if (widget.type !== "connector") continue;
-    if (joinsWithin(widget, included)) included.add(widget.id);
+    if (asked.has(widget.id) && widget.type !== "connector" && !kindOf(widget.type).single) {
+      taken.add(widget.id);
+    }
   }
+  const lines = all.filter((widget) => widget.type === "connector" && joinsWithin(widget, taken));
+  for (const line of lines) taken.add(line.id);
+  return { ids: taken, left: all.filter((widget) => asked.has(widget.id) && !taken.has(widget.id)) };
+}
+
+/** Capture a selection, with everything it owns; null when nothing in it can be copied. */
+export function copyFragment(board: BoardDocument, ids: string[]): BoardFragment | null {
+  const included = copyScope(board, ids).ids;
+  if (!included.size) return null;
+  const all = board.readWidgets();
+  const roots = expandGroups(all, ids).filter((id) => included.has(id));
 
   const widgets = all.filter((widget) => included.has(widget.id));
   const texts: Record<string, FragmentText> = {};
@@ -134,6 +157,18 @@ export function copyFragment(board: BoardDocument, ids: string[]): BoardFragment
   };
 }
 
+/**
+ * Take a selection off the board after it was copied (ADR-373).
+ *
+ * Only what the copy holds is removed: a timer and a line without both ends stay where
+ * they are, even when their section or group goes. One undo step. Returns what stayed.
+ */
+export function cutWidgets(board: BoardDocument, ids: string[]): Widget[] {
+  const { left } = copyScope(board, ids);
+  deleteWidgets(board, ids, { keep: left.map((widget) => widget.id) });
+  return left.filter((widget) => board.widgets.has(widget.id));
+}
+
 export interface PasteOptions {
   /** World-space shift; defaults to a small cascade. */
   offset?: { x: number; y: number };
@@ -147,14 +182,20 @@ export interface PasteOptions {
  * Every id is remapped, parent links and connector endpoints are remapped with it,
  * group ids become one new group, and a copied kanban brings a fresh matrix with
  * remapped card ids. A card copied on its own is appended to the end of its cell;
- * if that kanban or cell is gone, the card is dropped rather than left floating.
+ * if that kanban or cell is gone, the card is dropped rather than left floating. A timer
+ * is skipped: the fragment may come from a build that still copied it (ADR-373).
  */
 export function pasteFragment(
   board: BoardDocument,
-  fragment: BoardFragment,
+  source: BoardFragment,
   options: PasteOptions = {},
 ): string[] {
-  if (!fragment || fragment.version !== 1 || !fragment.widgets.length) return [];
+  if (!source || source.version !== 1) return [];
+  const fragment = {
+    ...source,
+    widgets: source.widgets.filter((widget) => !kindOf(widget.type).single),
+  };
+  if (!fragment.widgets.length) return [];
 
   const idMap = new Map<string, string>();
   for (const widget of fragment.widgets) {
@@ -162,9 +203,10 @@ export function pasteFragment(
   }
   const groupMap = new Map<string, string>();
   for (const widget of fragment.widgets) {
-    if (widget.groupId && !groupMap.has(widget.groupId)) {
-      groupMap.set(widget.groupId, newId("grp"));
-    }
+    if (!widget.groupId || groupMap.has(widget.groupId)) continue;
+    // A group that came with one member (the other was a timer) is not a group.
+    if (groupMembers(fragment.widgets, widget.groupId).length < 2) continue;
+    groupMap.set(widget.groupId, newId("grp"));
   }
 
   // Cards live in a matrix and have no meaningful coordinates, so they must not

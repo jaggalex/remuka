@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Button, EmptyState } from "@remo/ui";
-import { boardFromSnapshot, copyFragment, snapshotFromUpdate } from "@remo/doc";
+import { boardFromSnapshot, copyFragment, copyScope, snapshotFromUpdate } from "@remo/doc";
 import { pick } from "@remo/canvas";
-import { rotatedBounds } from "@remo/model";
+import { kindOf, rotatedBounds } from "@remo/model";
 import { api } from "./api";
 import { encodeFragment, writeClipboard } from "./clipboard";
 import { canvasPaletteFromTokens } from "./canvasPalette";
 import { buildPdfFromJpeg, canvasToBlob, preloadExportImages, renderScope } from "./exportRender";
+import { copyRefusal } from "./commandRefusal";
 import { useI18n } from "./i18n";
 import { useNotices } from "./notices";
 import { loadSettings } from "./settings";
@@ -141,7 +142,11 @@ export function VersionViewer({ roomId, roomSlug, versionId }: { roomId: string;
   const copySelected = useCallback(() => {
     if (!selected || !board.current) return;
     const fragment = copyFragment(board.current, [selected]);
-    if (!fragment) return;
+    if (!fragment) {
+      const refusal = copyRefusal({ ids: [selected], widgets: widgets.current });
+      if (refusal) notify("info", { body: t(refusal) });
+      return;
+    }
     void writeClipboard(encodeFragment(fragment, {
       versionId,
       versionName: version?.name ?? "",
@@ -150,6 +155,9 @@ export function VersionViewer({ roomId, roomSlug, versionId }: { roomId: string;
     notify("success", {
       body: t("version.copied", { objects: count("objects", fragment.widgets.length) }),
     });
+    if (copyScope(board.current, [selected]).left.some((widget) => kindOf(widget.type).single)) {
+      notify("info", { body: t("copy.timerSkipped") });
+    }
   }, [count, notify, selected, t]);
 
   useEffect(() => {

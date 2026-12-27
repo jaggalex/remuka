@@ -1,4 +1,4 @@
-import { canUnlock, lockAuthorName, type Widget } from "@remo/model";
+import { canUnlock, expandGroups, kindOf, lockAuthorName, type Widget } from "@remo/model";
 import type { Command, CommandContext } from "./commands";
 import type { TranslationKey } from "./i18n";
 
@@ -33,6 +33,27 @@ export function selectedWidgets(ctx: Pick<CommandContext, "ids" | "widgets">): W
 /** A mixed selection is not locked: its commands act on the unlocked half (ADR-040). */
 export function allLocked(widgets: readonly Widget[]): boolean {
   return widgets.length > 0 && widgets.every((widget) => widget.locked);
+}
+
+/** Said when a selection is one a copy cannot take at all (ADR-373). */
+export type CopyRefusal = "copy.lineAlone" | "copy.timerOnly";
+
+/**
+ * Why this selection cannot be copied, cut or duplicated, or null when some of it can.
+ *
+ * A line is copied only with both of its objects, and the room's one timer never is; a
+ * selection with anything else in it is copied without them. `copyScope` in the document
+ * makes the same choice for the fragment itself.
+ */
+export function copyRefusal(ctx: Pick<CommandContext, "ids" | "widgets">): CopyRefusal | null {
+  const taken = (widget: Widget) => widget.type !== "connector" && !kindOf(widget.type).single;
+  const selected = selectedWidgets(ctx);
+  if (!selected.length || selected.some(taken)) return null;
+  if (selected.some((widget) => widget.groupId)) {
+    const whole = selectedWidgets({ ids: expandGroups(ctx.widgets, ctx.ids), widgets: ctx.widgets });
+    if (whole.some(taken)) return null;
+  }
+  return selected.some((widget) => kindOf(widget.type).single) ? "copy.timerOnly" : "copy.lineAlone";
 }
 
 /** The first lock among these that this person may not release, if any (ADR-107). */

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { expandGroups, type Widget } from "@remo/model";
+import { createTimer } from "./timer";
+import { expandGroups, inkFor, LINE_PRESETS, linePresetStyle, type Widget } from "@remo/model";
 import {
   BoardDocument,
   copyFragment,
+  copyScope,
   createConnector,
   createShape,
   createSticky,
+  cutWidgets,
   createWidget,
   deleteWidgets,
   deltaOf,
@@ -16,6 +19,8 @@ import {
   loadBoard,
   normalizeDelta,
   pasteFragment,
+  setConnectorProps,
+  setTextColor,
   setGroupName,
   setWidgetDelta,
   setWidgetText,
@@ -421,5 +426,115 @@ describe("a copy is never locked (ADR-107)", () => {
     expect(copy.lockedAt).toBeUndefined();
     // The source keeps its lock: a copy does not release the original.
     expect(board.widgets.get("a")!.locked).toBe(true);
+  });
+});
+
+describe("what a copy leaves behind (ADR-373)", () => {
+  const frame = (id: string): Widget => ({ ...sticky(id), type: "frame", width: 600, height: 400 });
+  const timers = (board: BoardDocument) =>
+    [...board.widgets.values()].filter((widget) => widget.type === "timer").map((widget) => widget.id);
+
+  /** Notes a and b joined by a line, a note c apart, and the room's timer. */
+  function room(): BoardDocument {
+    const board = new BoardDocument();
+    createWidget(board, sticky("a"));
+    createWidget(board, sticky("b", 300));
+    createWidget(board, sticky("c", 600));
+    createConnector(board, "line", "a", "b");
+    createTimer(board, "timer", { x: 0, y: 400 }, { by: "Ann" });
+    return board;
+  }
+
+  it("has nothing to copy in a lone line or a lone timer", () => {
+    const board = room();
+    for (const alone of [["line"], ["timer"], ["line", "timer"]]) {
+      expect(copyFragment(board, alone), alone.join()).toBeNull();
+      expect(cutWidgets(board, alone).map((widget) => widget.id).sort()).toEqual([...alone].sort());
+    }
+    expect(ids(board)).toEqual(["a", "b", "c", "line", "timer"]);
+  });
+
+  it("takes a line with both of its notes, selected or not", () => {
+    const board = room();
+    for (const both of [["a", "b"], ["a", "b", "line"]]) {
+      expect([...copyScope(board, both).ids].sort()).toEqual(["a", "b", "line"]);
+    }
+    expect(copyFragment(board, ["a", "line"])!.roots).toEqual(["a"]);
+  });
+
+  it("cuts only what the copy holds: the timer and a foreign line stay", () => {
+    const board = room();
+    expect(cutWidgets(board, ["c", "timer", "line"]).map((widget) => widget.id).sort()).toEqual(["line", "timer"]);
+    expect(ids(board)).toEqual(["a", "b", "line", "timer"]);
+    // A line dies with its note, as after any deletion.
+    expect(cutWidgets(board, ["a", "line"])).toEqual([]);
+    expect(ids(board)).toEqual(["b", "timer"]);
+  });
+
+  it("copies a section without the timer inside, and a cut puts the timer on the canvas", () => {
+    const board = room();
+    createWidget(board, frame("f"));
+    board.widgets.set("timer", { ...board.readWidget("timer")!, parentId: "f" });
+    board.widgets.set("c", { ...board.readWidget("c")!, parentId: "f" });
+    const fragment = copyFragment(board, ["f"])!;
+    expect(fragment.widgets.map((widget) => widget.id).sort()).toEqual(["c", "f"]);
+
+    const before = board.readWidget("timer")!;
+    expect(cutWidgets(board, ["f"]).map((widget) => widget.id)).toEqual(["timer"]);
+    expect(board.readWidget("timer")).toEqual({ ...before, parentId: null });
+    expect(ids(board)).toEqual(["a", "b", "line", "timer"]);
+    board.undoOnce();
+    expect(board.readWidget("timer")!.parentId).toBe("f");
+    expect(board.widgets.has("c")).toBe(true);
+  });
+
+  it("keeps a grouped timer when the group is cut, and pastes no group of one", () => {
+    const board = room();
+    groupWidgets(board, ["c", "timer"]);
+    const fragment = copyFragment(board, ["c"])!;
+    const [copy] = pasteFragment(board, fragment);
+    expect(board.readWidget(copy!)!.groupId).toBeUndefined();
+    cutWidgets(board, ["c"]);
+    expect(timers(board)).toEqual(["timer"]);
+    expect(board.readWidget("timer")!.groupId).toBeUndefined();
+  });
+
+  it("skips a timer in a fragment from an older build", () => {
+    const board = room();
+    const old = { ...copyFragment(board, ["c"])!, roots: ["c", "timer"] };
+    old.widgets = [...old.widgets, board.readWidget("timer")!];
+    const target = new BoardDocument();
+    expect(pasteFragment(target, old)).toHaveLength(1);
+    expect(timers(target)).toEqual([]);
+    expect(pasteFragment(target, { ...old, widgets: [board.readWidget("timer")!] })).toEqual([]);
+  });
+});
+
+describe("a chosen colour is the one painted (ADR-374)", () => {
+  it("paints Graphite as Graphite on a line, a note and a free text", () => {
+    const board = new BoardDocument();
+    createWidget(board, sticky("a"));
+    createWidget(board, sticky("b", 300));
+    createWidget(board, { ...sticky("t", 600), type: "text" });
+    createConnector(board, "line", "a", "b");
+    setConnectorProps(board, ["line"], { strokeColor: "#58534e" });
+    setTextColor(board, ["a", "t"], "#58534e");
+    const auto = inkFor("#fbf3df").color;
+    for (const stored of [
+      board.readWidget("line")!.style!.strokeColor,
+      board.readWidget("a")!.style!.textColor,
+      board.readWidget("t")!.style!.color,
+    ]) {
+      expect(inkFor("#fbf3df", stored).color).not.toBe(auto);
+    }
+  });
+
+  it("gives Auto back with the plain line preset", () => {
+    const board = new BoardDocument();
+    createWidget(board, sticky("a"));
+    createWidget(board, sticky("b", 300));
+    createConnector(board, "line", "a", "b", { strokeColor: "#1a6ad8" });
+    setConnectorProps(board, ["line"], linePresetStyle(LINE_PRESETS[0]));
+    expect(board.readWidget("line")!.style!.strokeColor).toBeUndefined();
   });
 });

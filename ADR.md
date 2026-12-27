@@ -13857,3 +13857,65 @@ deleted first room leaves it in place, because the collector asks about every ro
 upload's file name stays with the row, so the original downloaded in the second room carries that
 name; the same was already true inside one room and after a backup import. Tests:
 `apps/sync/files-reuse.db.test.mjs`, `e2e/images.spec.ts`.
+
+## ADR-373: A copy takes a line with both of its objects, and never the timer (amends ADR-023, ADR-075, ADR-138, ADR-367)
+
+**Status:** proposed (2026-12-27), accepted when the change is merged. UX audit: UX-089, UX-109.
+
+**Context.** A line has no place of its own, so a paste skipped a line copied without its objects
+(ADR-138). The commands did not know that: with one line selected, Copy and Duplicate did nothing
+and Cut deleted the line for good. The timer is the opposite case. A room has one (ADR-075), and
+Run, the chip and the panel drive the first they find, but a copy made a second countdown nobody
+could control.
+
+**Decision.** `copyScope(board, ids)` answers what a copy of a selection holds and what it leaves
+behind. Copying, cutting, duplicating and the notices all read it.
+
+- A line goes with both of its objects, whether or not it is selected itself.
+- A kind marked `single` in the kind registry is never copied. Today it is the timer. This covers
+  a timer inside a copied frame or group as well.
+- When nothing is left to copy, Copy, Cut and Duplicate are unavailable for one reason
+  (`copyRefusal`, ADR-367) on the menu, the panel, the search and the keys. The clipboard keeps
+  what it had.
+- When something is left, it is copied, and a notice says that the timer was not.
+- Cut removes what it copied and nothing else. A line whose other object stays is kept, and so is
+  the timer; a timer inside a cut frame moves to the frame's parent. One undo brings all back.
+- A paste skips a timer that a tab with an older build put on the clipboard.
+
+A copy of a whole room, a version and a backup are not a copy of a selection: they hold the timer.
+
+**Consequences.** Second timers made before this change stay in their rooms. They are ordinary
+objects that anybody who edits can delete, and no migration touches them. The rule lives in the
+clients: the server has no command that copies objects, so it has nothing to check. Tests:
+`packages/doc/src/clipboard.test.ts`, `commandRefusal.test.ts`, `e2e/copy-scope.spec.ts`.
+
+## ADR-374: A colour control names the colour that is painted (amends ADR-127, ADR-129, ADR-273)
+
+**Status:** proposed (2026-12-27), accepted when the change is merged. UX audit: UX-085, UX-088,
+UX-092, UX-093.
+
+**Context.** The places that set a colour offer different lists, and a colour outside the list was
+shown as something else: the field in the panel said Auto about a dark blue text, the window said
+"not in the palette" about a palette colour, and the line button named an automatic line after the
+ink painted at that moment. Some choices did nothing. `#58534e` and `#1a1a1a` are old defaults that
+read as Auto (ADR-273), and they were also what Graphite and the panel's Dark stored. The Plain line
+preset kept the colour the line had.
+
+**Decision.**
+
+- `currentInk(stored)` is the one reading of a text or line colour: a palette entry, a person's own
+  hex, or Auto. The bar, the window, the menu and the panel all use it. A control whose list lacks
+  the current colour shows it by name beside the list.
+- A chosen Graphite is stored one step away, as `#58534f` (`chosenInk`). It paints as Graphite, and
+  `paletteValue` reads it back as the palette entry. The old value cannot leave the list of old
+  defaults: rooms and agents hold lines that wrote it without anybody choosing it. The panel's Dark
+  writes the same ink as the window's Dark.
+- A line preset without a colour returns the line to Auto.
+- The note under the text size speaks about the selected kind: the sheet, the shape or the text
+  box. With a size set by hand it gives that size and says how to return to Auto.
+
+The lists themselves stay different; one set of colours for every place is a separate decision.
+
+**Consequences.** No stored value changes. A Graphite chosen before this change is still Auto and
+has to be chosen again. Tests: `colorLevels.test.ts`, `colorWindowData.test.ts`,
+`packages/doc/src/clipboard.test.ts`, `e2e/true-colours.spec.ts`.

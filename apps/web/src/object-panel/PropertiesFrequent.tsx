@@ -2,6 +2,7 @@ import { Button, IconButton, Select, Tooltip } from "@remo/ui";
 import { FILL_LEVELS, type StickySize, type Widget } from "@remo/model";
 import { commandById, paletteChoices, type CommandContext } from "../commands";
 import { useI18n } from "../i18n";
+import { colorName, currentInk } from "./colorWindowData";
 import type { StickyBarActions } from "./stickyTypes";
 
 /**
@@ -32,9 +33,13 @@ export function PropertiesFrequent({
   const editable = ["sticky_note", "shape", "text"].includes(widget.type);
   if (!editable) return null;
 
-  const current = (text ? widget.style?.color : widget.style?.fillColor)?.toLowerCase() ?? "";
+  const ink = text ? currentInk(widget.style?.color) : null;
+  const current = (text ? ink : widget.style?.fillColor?.toLowerCase()) ?? "";
   const choices = paletteChoices(text ? [600] : FILL_LEVELS);
+  // An ink from the menu that has no swatch here is still named (ADR-374).
+  const inkName = ink && !choices.some((choice) => choice.value === ink) ? colorName(ink, { role: "text" }) : null;
   const explicit = widget.style?.fontSize;
+  const autoHint = text ? "properties.textAutoHint.text" : widget.type === "shape" ? "properties.textAutoHint.shape" : "properties.textAutoHint";
   const align = widget.style?.textAlign ?? "center";
   const size = (widget.style?.stickySize ?? "M") as StickySize;
   const shadow = widget.type === "shape" ? commandById("shadow") : undefined;
@@ -68,6 +73,11 @@ export function PropertiesFrequent({
             );
           })}
         </div>
+        {ink && inkName && (
+          <span className="properties-note">
+            {inkName.key === "color.own" ? t("color.ownValue", { hex: ink }) : t(inkName.key)}
+          </span>
+        )}
       </section>
 
       <section className="properties-group">
@@ -128,7 +138,7 @@ export function PropertiesFrequent({
           ))}
         </div>
         <span className="properties-note">
-          {t("properties.textAutoHint", { size: explicit ?? autoSize })}
+          {explicit == null ? t(autoHint, { size: autoSize }) : t("properties.textOwnHint", { size: explicit })}
         </span>
       </section>
 

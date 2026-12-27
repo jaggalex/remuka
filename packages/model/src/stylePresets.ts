@@ -68,10 +68,15 @@ export const LINE_PRESETS = [
 /** The line a new connector starts with (ADR-129). */
 export const DEFAULT_LINE_PRESET: LinePreset = LINE_PRESETS[0];
 
-/** The stroke half of a line preset; the arrow head is a widget field, applied beside it. */
-export function linePresetStyle(preset: LinePreset): WidgetStyle {
+/**
+ * The stroke half of a line preset; the arrow head is a widget field, applied beside it.
+ * Auto is written as null, so «Plain» takes away the colour the line had.
+ */
+export function linePresetStyle(
+  preset: LinePreset,
+): Pick<WidgetStyle, "strokeWidth" | "strokeStyle"> & { strokeColor: string | null } {
   return {
-    ...(preset.color ? { strokeColor: preset.color } : {}),
+    strokeColor: preset.color,
     strokeWidth: preset.width,
     strokeStyle: preset.dash,
   };

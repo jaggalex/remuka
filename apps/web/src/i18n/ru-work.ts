@@ -472,5 +472,13 @@ export const ruWork = {
   "select.manyBar": "Выбор нескольких объектов",
   "select.done": "Готово",
   "menu.wholeKanban": "Весь канбан…",
+  "copy.lineAlone": "Связь копируется только вместе с обоими объектами — выделите и их",
+  "copy.lineStays": "Связь осталась: она вырезается только вместе с обоими объектами",
+  "copy.timerOnly": "Таймер в комнате один, поэтому он не копируется",
+  "copy.timerSkipped": "Скопировано всё, кроме таймера: он в комнате один",
+  "copy.timerStays": "Вырезано всё, кроме таймера: он в комнате один и остаётся на месте",
+  "color.ownValue": "Свой цвет {hex}",
+  "properties.textAutoHint.shape": "Авто подбирает размер под фигуру — сейчас {size} px.",
+  "properties.textAutoHint.text": "Авто подбирает размер под рамку текста — сейчас {size} px.",
+  "properties.textOwnHint": "Размер задан вручную: {size} px. «Авто» снова подберёт его.",
 };
-

@@ -5,7 +5,7 @@ import { usePopover } from "./usePopover";
 import { useI18n } from "./i18n";
 import { BarControl, ObjectBar } from "./object-panel/ObjectBar";
 import { ColorGridSection, ColorRule, ColorWindow, InkWarning } from "./object-panel/ColorWindow";
-import { autoInk, colorName } from "./object-panel/colorWindowData";
+import { autoInk, colorName, currentInk } from "./object-panel/colorWindowData";
 import { PanelWindow } from "./object-panel/PanelWindow";
 
 export interface ConnectorBarTarget {
@@ -104,7 +104,7 @@ export function ConnectorBar({
     actions.setArrow(start && end ? "both" : start ? "start" : end ? "end" : "none");
   const preset = LINE_PRESETS.find((entry) => linePresetSelected(entry, target));
   const colourLabel = `${t("line.colour")}: ${t(
-    colorName(target.strokeColor, { role: "stroke" }).key,
+    colorName(currentInk(target.strokeColorStored), { role: "stroke", auto: true }).key,
   )}`;
   const endsLabel =
     target.arrow === "both" ? "↔" : target.arrow === "start" ? "←" : target.arrow === "end" ? "→" : "—";
@@ -339,7 +339,7 @@ export function ConnectorBar({
                     label={t("line.labelInk")}
                     ariaLabel={t("line.labelInk")}
                     levels={[600]}
-                    value={target.textColor ?? null}
+                    value={currentInk(target.textColor)}
                     role="text"
                     auto
                     onAuto={() => actions.setInk(null)}

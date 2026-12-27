@@ -113,6 +113,10 @@ describe("the capability table", () => {
     expect(minimumSizeOf("hologram")).toEqual(DEFAULT_MIN_SIZE);
   });
 
+  it("keeps one timer to a room and lets everything else be copied (ADR-373)", () => {
+    expect(kinds.filter((type) => kindOf(type).single)).toEqual(["timer"]);
+  });
+
   it("does not group cards or lines", () => {
     expect([...kinds.filter((type) => !kindOf(type).groupable)].sort()).toEqual([
       "card",

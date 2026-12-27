@@ -397,6 +397,8 @@ export interface DeleteWidgetsOptions {
   force?: boolean;
   /** Delete a frame but keep its direct children where they are (ADR-070, ADR-196). */
   keepChildren?: boolean;
+  /** These stay on the canvas even when their section or group is deleted (ADR-373). */
+  keep?: readonly string[];
 }
 
 export function deleteWidgets(
@@ -421,6 +423,32 @@ export function deleteWidgets(
       for (const childId of descendants(board, id)) doomed.add(childId);
     }
 
+    // The nearest ancestor that is not deleted, or the canvas.
+    const survivor = (id: string | null | undefined): string | null => {
+      let current = id ?? null;
+      const seen = new Set<string>();
+      while (current && doomed.has(current) && !seen.has(current)) {
+        seen.add(current);
+        current = board.readWidget(current)?.parentId ?? null;
+      }
+      return current && !doomed.has(current) ? current : null;
+    };
+
+    const spared = (options.keep ?? []).filter((id) => doomed.delete(id));
+    for (const id of spared) {
+      const { cell, groupId, ...rest } = board.readWidget(id)!;
+      const parentId = survivor(rest.parentId);
+      const grouped =
+        groupId != null &&
+        board.readWidgets().some((peer) => peer.groupId === groupId && peer.id !== id && !doomed.has(peer.id));
+      board.widgets.set(id, {
+        ...rest,
+        parentId,
+        ...(cell && parentId === rest.parentId ? { cell } : {}),
+        ...(grouped ? { groupId } : {}),
+      });
+    }
+
     // Release the children of a kept frame before the frame itself goes: they keep
     // world coordinates, text and links, and lose only the table membership. They go to
     // the nearest ancestor that survives, so a nested tree loses one level (ADR-242).
@@ -430,15 +458,6 @@ export function deleteWidgets(
       );
       if (frames.length) {
         const kept = new Set(frames);
-        const survivor = (id: string | null | undefined): string | null => {
-          let current = id ?? null;
-          const seen = new Set<string>();
-          while (current && doomed.has(current) && !seen.has(current)) {
-            seen.add(current);
-            current = board.readWidget(current)?.parentId ?? null;
-          }
-          return current && !doomed.has(current) ? current : null;
-        };
         for (const child of board.readWidgets()) {
           if (!child.parentId || !kept.has(child.parentId)) continue;
           const { cell: _cell, ...rest } = child;

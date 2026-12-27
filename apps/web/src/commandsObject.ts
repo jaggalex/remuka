@@ -32,7 +32,7 @@ import {
 import type { Command, CommandContext, CommandGrid, MenuSubject } from "./commands";
 import { paletteChoices } from "./commands";
 import { commonColour } from "./floatingTargets";
-import { allLocked, foreignLock, selectedWidgets } from "./commandRefusal";
+import { allLocked, copyRefusal, foreignLock, selectedWidgets } from "./commandRefusal";
 import { isEditable } from "./editable";
 import type { TranslationKey } from "./i18n";
 import { openSectionLayout } from "./sectionLayoutStore";
@@ -63,6 +63,9 @@ function paletteGrid(
 export const hasSelection = (ctx: CommandContext): boolean => ctx.ids.length > 0;
 
 export const singleSelected = (ctx: CommandContext): boolean => ctx.ids.length === 1;
+
+/** Something in the selection can go to the clipboard (ADR-373). */
+const canCopy = (ctx: CommandContext): boolean => hasSelection(ctx) && copyRefusal(ctx) === null;
 
 /** Every selected object that is not already inside a selected container. */
 function groupRoots(ctx: CommandContext): Widget[] {
@@ -222,8 +225,8 @@ export const COMMANDS: readonly Command[] = [
     icon: "copy",
     shortcut: { key: "c", mod: true },
     surfaces: ["menu", "panel", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
+    enabled: canCopy,
+    unavailable: (ctx) => copyRefusal(ctx) ?? "search.needSelection",
     run: (ctx) => ctx.copy(ctx.ids),
   },
   {
@@ -247,8 +250,8 @@ export const COMMANDS: readonly Command[] = [
     icon: "cut",
     shortcut: { key: "x", mod: true },
     surfaces: ["menu", "panel", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
+    enabled: canCopy,
+    unavailable: (ctx) => copyRefusal(ctx) ?? "search.needSelection",
     run: (ctx) => ctx.cut(ctx.ids),
   },
   {
@@ -259,8 +262,8 @@ export const COMMANDS: readonly Command[] = [
     icon: "duplicate",
     shortcut: { key: "d", mod: true },
     surfaces: ["menu", "panel", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
+    enabled: canCopy,
+    unavailable: (ctx) => copyRefusal(ctx) ?? "search.needSelection",
     run: (ctx) => ctx.duplicate(ctx.ids),
   },
   {

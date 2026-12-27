@@ -30,7 +30,7 @@ The selection is a temporary set of objects: it is not stored in the room and ot
 - delete, move, and align act on the whole set;
 - the selection survives a redraw and does not depend on who else is looking at the room.
 
-A connector with one end outside the selection is not added: a line without its second object is not a separate object but a broken relation. Copying and export apply the same rule.
+A connector with one end outside the selection is not added: a line without its second object is not a separate object but a broken relation. Copying and export apply the same rule. That is why **Copy**, **Cut** and **Duplicate** are unavailable for a connector alone. A room has one timer, and it is not copied: everything else in the selection is.
 
 ## Frames and kanban
 

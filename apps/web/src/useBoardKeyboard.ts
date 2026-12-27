@@ -8,7 +8,7 @@ import {
   tableCellSelection,
 } from "./tableCellSelection";
 import { isEditable } from "./BoardCanvas";
-import { lockLine, selectedWidgets } from "./commandRefusal";
+import { copyRefusal, lockLine, selectedWidgets } from "./commandRefusal";
 import { commandForShortcut, shortcutRefusal, runCommand, runCommandAction, type CommandContext } from "./commands";
 import { openCommandSearch } from "./commandSearchStore";
 import { clearPeek, currentPeek, togglePeek } from "./peekStore";
@@ -317,6 +317,15 @@ useEffect(() => {
     if (!command && shortcutRefusal(event, commandContext) === "search.locked") {
       event.preventDefault();
       if (!event.repeat) explainLock();
+      return;
+    }
+
+    // ⌘C, ⌘X and ⌘D on a lone line or on the timer: the clipboard keeps what it had, and
+    // the person hears why (ADR-373).
+    const uncopied = copyRefusal(commandContext);
+    if (!command && uncopied && shortcutRefusal(event, commandContext) === uncopied) {
+      event.preventDefault();
+      if (!event.repeat && commandContext.t) commandContext.notice?.(commandContext.t(uncopied));
       return;
     }
 

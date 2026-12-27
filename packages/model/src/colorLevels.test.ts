@@ -16,6 +16,7 @@ import {
   levelsFor,
   matchColor,
   paletteValue,
+  chosenInk,
   type ColorLevel,
   type ColorTone,
 } from "./colorLevels";
@@ -180,5 +181,16 @@ describe("the tonal palette (ADR-127)", () => {
         expect(primitives.get(TOKEN_NAMES[tone][level]), `${tone}-${level}`).toBe(TONE_LEVELS[tone][level]);
       }
     }
+  });
+});
+
+describe("a chosen Graphite (ADR-374)", () => {
+  it("is told apart from the old default and keeps its palette name", () => {
+    const stored = chosenInk("#58534E");
+    expect(stored).not.toBe(TONE_LEVELS.grey[600]);
+    expect(paletteValue(stored)).toBe(TONE_LEVELS.grey[600]);
+    expect(chosenInk(stored)).toBe(stored);
+    expect(chosenInk("#1a6ad8")).toBe("#1a6ad8");
+    expect(chosenInk(null)).toBeUndefined();
   });
 });

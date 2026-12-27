@@ -20,7 +20,7 @@ import {
 import type { ContextTarget } from "./BoardCanvas";
 import type { MenuGrid, MenuItem, MenuState } from "./ContextMenu";
 import { commandById, commandRefusal, paletteChoices, type CommandContext } from "./commands";
-import { lockLine } from "./commandRefusal";
+import { copyRefusal, lockLine } from "./commandRefusal";
 import { KANBAN_COMMANDS } from "./commandsKanban";
 import { menuContextFor, menuGroups } from "./selection-ui/menuRows";
 import { partGroups } from "./selection-ui/menus";
@@ -346,6 +346,9 @@ export function buildBoardMenu({
         row.reason = kanbanNote;
       }
     }
+    // Three icons are off for one reason, so the menu says it once, like a lock (ADR-373).
+    const uncopied = copyRefusal(context);
+    const stopped = kanbanNote ?? lockLine(widgets, commandContext, t);
     menu({
       x,
       y,
@@ -357,7 +360,10 @@ export function buildBoardMenu({
           : count
             ? count("objects", target.ids.length)
             : t("menu.objects", { count: target.ids.length }),
-      note: writeBlocked ? undefined : (kanbanNote ?? lockLine(widgets, commandContext, t) ?? undefined),
+      note: writeBlocked
+        ? undefined
+        : (stopped ?? (uncopied ? t(uncopied) : undefined)),
+      noteIcon: stopped ? "lock" : "info",
       groups,
     });
     return result;

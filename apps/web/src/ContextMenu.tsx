@@ -90,6 +90,8 @@ export interface MenuState {
   title: string;
   /** One line under the title when the whole target is stopped by one thing, e.g. a lock. */
   note?: string;
+  /** What the line is about; a lock unless said otherwise. */
+  noteIcon?: "lock" | "info";
   /** Separated groups in reading order (ADR-267 §3). */
   groups: MenuItem[][];
   /**
@@ -490,7 +492,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         </div>
         {state.note && (
           <p className="context-menu-note" id={noteId} role="note">
-            <Icon name="lock" size={16} />
+            <Icon name={state.noteIcon ?? "lock"} size={16} />
             {state.note}
           </p>
         )}

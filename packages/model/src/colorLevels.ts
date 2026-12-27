@@ -173,6 +173,24 @@ export function matchColor(hex: string): ColorMatch | null {
 }
 
 /**
+ * Graphite as a person's choice of ink (ADR-374).
+ *
+ * Grey 600 itself is what old free texts and lines stored by default, so a stored
+ * `#58534e` reads as Auto (ADR-273) and picking the Graphite swatch changed nothing. A
+ * chosen Graphite is stored one step of one channel away: it paints as itself, and
+ * `paletteValue` brings its name and its swatch back.
+ */
+const CHOSEN_GRAPHITE = "#58534f";
+
+/** How a picked text or line colour is stored; nothing picked stays Auto. */
+export function chosenInk(hex: string): string;
+export function chosenInk(hex: string | null | undefined): string | undefined;
+export function chosenInk(hex: string | null | undefined): string | undefined {
+  if (!hex) return undefined;
+  return normalizeHex(hex) === TONE_LEVELS.grey[600] ? CHOSEN_GRAPHITE : hex;
+}
+
+/**
  * The palette value a stored hex stands for: itself for one of the twenty-one, the new
  * value for a fill painted with a previous set, null for anything else.
  *
@@ -182,6 +200,7 @@ export function paletteValue(hex: string): string | null {
   const value = normalizeHex(hex);
   if (!value) return null;
   if (COLOR_LEVELS.some((color) => color.hex === value)) return value;
+  if (value === CHOSEN_GRAPHITE) return TONE_LEVELS.grey[600];
   return previousEntry(value)?.hex ?? null;
 }
 

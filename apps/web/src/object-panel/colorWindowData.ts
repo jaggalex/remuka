@@ -137,6 +137,7 @@ export function colorName(
   if (hex === NAMED_COLORS.white && named.includes("white")) {
     return { key: namedColorWord("white", role) };
   }
+  if (role === "text" && hex === TEXT_INKS.dark) return { key: "color.inkDark" };
   const palette = paletteValue(hex);
   if (palette) return { key: colorWord(palette) };
   return { key: "color.own", detail: hex };
@@ -149,6 +150,14 @@ export function colorName(
 export function markedColor(value: string | null | undefined): string | null {
   const hex = normalizeColor(value);
   return hex ? (paletteValue(hex) ?? hex) : null;
+}
+
+/**
+ * The ink a stored value really is: the palette entry, the person's own hex, or null for
+ * Auto. An old default is Auto here too, as it paints (ADR-273 §2.3, ADR-374).
+ */
+export function currentInk(value: string | null | undefined): string | null {
+  return markedColor(autoInk(value));
 }
 
 /** Whether a stored value means "nothing painted", so a sample draws a checkerboard. */

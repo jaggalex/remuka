@@ -20,7 +20,7 @@ import {
   type DeckLayoutId,
   type DeckThemeId,
 } from "@remo/deck";
-import type { Widget } from "@remo/model";
+import { kindOf, type Widget } from "@remo/model";
 import { requestDeckNotes } from "./noteRequest";
 import {
   Badge,
@@ -315,6 +315,8 @@ export function DeckPanel({
     {
       label: t("deck.duplicate"),
       icon: "duplicate",
+      disabled: kindOf(widget.type).single,
+      hint: kindOf(widget.type).single ? t("copy.timerOnly") : undefined,
       onSelect: () => {
         closeMenu();
         duplicate(widget.id);
