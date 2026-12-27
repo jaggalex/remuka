@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export type RoomConnectionNotice = {
   kind: "session" | "access" | "full" | "moved";
@@ -19,9 +19,16 @@ export function useNotice(milliseconds = 4000) {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), milliseconds);
+    // Two reasons in one notice take longer to read than a short line.
+    const long = typeof notice === "string" ? Math.min(notice.length * 60, 12_000) : 0;
+    const timer = window.setTimeout(() => setNotice(null), Math.max(milliseconds, long));
     return () => window.clearTimeout(timer);
   }, [notice, milliseconds]);
 
-  return { notice, showNotice: setNotice };
+  /** Null takes a sentence down when the next action makes it old; a connection notice stays. */
+  const showNotice = useCallback((next: BoardNotice | null) => {
+    setNotice((current) => (next === null && typeof current === "object" ? current : next));
+  }, []);
+
+  return { notice, showNotice };
 }

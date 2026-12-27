@@ -30,4 +30,5 @@ While it runs, a chip with the time left sits beside Run; the last ten seconds t
 ## Limits
 
 - The timer is a room object: it travels into a backup and an export as a card with a time.
+- A room has one timer, so it cannot be copied, cut or duplicated. When other objects are selected with it, only they are copied.
 - There is no personal stopwatch in this version: the countdown in the room is always shared.

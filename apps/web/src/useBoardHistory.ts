@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { hasOutsideStep, outsideHistoryVersion, replayOutside, subscribeOutsideHistory } from "./outsideHistory";
 import type { BoardDocument } from "@remo/doc";
 
@@ -8,9 +8,15 @@ import type { BoardDocument } from "@remo/doc";
  * The document owns the stacks; this hook only makes React repaint, because a rail
  * button is outside the canvas that observes the document.
  */
-export function useBoardHistory(board: BoardDocument) {
+export function useBoardHistory(board: BoardDocument, notice: (text: null) => void) {
   useSyncExternalStore(useCallback(fn => subscribeOutsideHistory(board, fn), [board]), () => outsideHistoryVersion(board));
   const [, forceRender] = useState(0);
+  // A step back or forward makes "1 connector is deleted" untrue (ADR-373), from the rail and the keys.
+  useEffect(() => {
+    const step = () => notice(null);
+    board.undo.on("stack-item-popped", step);
+    return () => board.undo.off("stack-item-popped", step);
+  }, [board, notice]);
   const undo = useCallback(() => {
     if (!replayOutside(board, false)) board.undoOnce();
     forceRender((n) => n + 1);

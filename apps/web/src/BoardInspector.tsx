@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { presentationSlides } from "@remo/doc";
 import type { BoardDocument } from "@remo/doc";
 import type { ConnectionStatus, Presence } from "@remo/doc";
-import { NAMED_COLORS, soleSelectedGroup, type KanbanState, type Tag, type Widget } from "@remo/model";
+import { soleSelectedGroup, type KanbanState, type Tag, type Widget } from "@remo/model";
 import { api } from "./api";
 import { commandById, commandRefusal, runCommand, type CommandContext } from "./commands";
 import { allLocked, lockLine, selectedWidgets } from "./commandRefusal";
 import { noteFontSizeFor, textCapFor, textFloorFor } from "@remo/canvas";
 import type { BoardSettings } from "./settings";
-import { DEFAULT_INK } from "./objectDefaults";
+import { colorName, currentInk, inkOption, TEXT_INKS } from "./object-panel/colorWindowData";
 import type { StickyBarActions } from "./object-panel/stickyTypes";
 import { addColumn, addSwimlane, groupNameOf } from "@remo/doc";
 import { currentRoom } from "./identity";
@@ -208,6 +208,11 @@ function InspectorBody(props: BoardInspectorProps) {
   const refusal = commandContext.blocked
     ? t(commandContext.blocked)
     : writeBlocked ? null : lockLine(selected, commandContext, t);
+  // The menu offers more inks than this field: the current one is listed beside them, so
+  // the field never says Auto about a colour somebody chose (ADR-374).
+  const ink = currentInk(selectedWidget?.style?.textColor);
+  const otherInk = ink && !["dark", "white"].includes(inkOption(ink)) ? ink : null;
+  const inkName = colorName(otherInk, { role: "text" });
   const deleteCommand = commandById("delete");
   const editCommand = commandById("editText");
   const lockCommand = commandById("lock");
@@ -351,10 +356,11 @@ function InspectorBody(props: BoardInspectorProps) {
                       label={t("properties.textColour")}
                       options={[
                         { value: "", label: t("sticky.inkAuto") },
-                        { value: DEFAULT_INK, label: t("color.inkDark") },
-                        { value: NAMED_COLORS.white, label: t("color.inkWhite") },
+                        { value: TEXT_INKS.dark, label: t("color.inkDark") },
+                        { value: TEXT_INKS.white, label: t("color.inkWhite") },
+                        ...(otherInk ? [{ value: otherInk, label: inkName.key === "color.own" ? t("color.ownValue", { hex: otherInk }) : t(inkName.key) }] : []),
                       ]}
-                      value={selectedWidget.style?.textColor ?? ""}
+                      value={ink ?? ""}
                       disabled={fieldsOff}
                       onChange={(event) =>
                         stickyActions.setInk(event.target.value || null)

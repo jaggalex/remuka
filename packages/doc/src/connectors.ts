@@ -1,6 +1,7 @@
 import { insertNewWidget } from "@remo/model/stacking";
 import {
   canConnect,
+  chosenInk,
   DEFAULT_LINE_PRESET,
   newId,
   rigidWaypoints,
@@ -140,7 +141,7 @@ export function setConnectorProps(
       if (patch.arrow !== undefined) next.arrow = patch.arrow;
       if (patch.strokeColor !== undefined) {
         const style = { ...next.style };
-        if (patch.strokeColor) style.strokeColor = patch.strokeColor;
+        if (patch.strokeColor) style.strokeColor = chosenInk(patch.strokeColor);
         else delete style.strokeColor;
         next.style = style;
       }

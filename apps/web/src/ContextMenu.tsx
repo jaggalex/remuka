@@ -90,6 +90,8 @@ export interface MenuState {
   title: string;
   /** One line under the title when the whole target is stopped by one thing, e.g. a lock. */
   note?: string;
+  /** What the line is about; a lock unless said otherwise. */
+  noteIcon?: "lock" | "info";
   /** Separated groups in reading order (ADR-267 §3). */
   groups: MenuItem[][];
   /**
@@ -478,6 +480,9 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
           visibility: placement ? undefined : "hidden",
         }}
         role="menu"
+        // A press on a disabled icon or on the title keeps focus in the menu, so Escape and
+        // the arrows still work.
+        tabIndex={-1}
         aria-label={state.title}
         aria-describedby={state.note ? noteId : undefined}
         data-has-child={gridItem ? "" : undefined}
@@ -490,7 +495,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
         </div>
         {state.note && (
           <p className="context-menu-note" id={noteId} role="note">
-            <Icon name="lock" size={16} />
+            <Icon name={state.noteIcon ?? "lock"} size={16} />
             {state.note}
           </p>
         )}
@@ -527,6 +532,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
             visibility: gridPlacement ? undefined : "hidden",
           }}
           role="menu"
+          tabIndex={-1}
           aria-label={gridItem.grid.title}
           onKeyDown={onGridKey}
         >

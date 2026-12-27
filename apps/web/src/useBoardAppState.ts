@@ -368,7 +368,7 @@ export function useBoardAppState() {
     (cursor: { x: number; y: number } | null) => connection?.setCursor(cursor),
     [connection],
   );
-  const { undo, redo, forceRender, outsideUndo, outsideRedo } = useBoardHistory(board);
+  const { undo, redo, forceRender, outsideUndo, outsideRedo } = useBoardHistory(board, showNotice);
   const { info, openInfo, closeInfo } = useInfoCard(typeName, t);
 
   const gatherSelection = useGatherSelection({

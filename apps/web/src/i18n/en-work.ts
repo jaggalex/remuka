@@ -472,5 +472,12 @@ export const enWork = {
   "select.manyBar": "Selecting several objects",
   "select.done": "Done",
   "menu.wholeKanban": "Whole kanban…",
+  "copy.lineAlone": "A connector is copied only with both of its objects — select them too",
+  "copy.timerOnly": "A room has one timer, so it is not copied",
+  "copy.timerSkipped": "The timer is not copied: a room has one",
+  "copy.timerStays": "The timer stays in place: a room has one",
+  "color.ownValue": "Custom colour {hex}",
+  "properties.textAutoHint.shape": "Auto fits the text to the shape — {size} px now.",
+  "properties.textAutoHint.text": "Auto fits the text to its box — {size} px now.",
+  "properties.textOwnHint": "Size set by hand: {size} px. Auto will fit it again.",
 };
-

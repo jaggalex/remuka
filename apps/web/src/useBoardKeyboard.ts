@@ -8,7 +8,7 @@ import {
   tableCellSelection,
 } from "./tableCellSelection";
 import { isEditable } from "./BoardCanvas";
-import { lockLine, selectedWidgets } from "./commandRefusal";
+import { copyRefusal, lockLine, selectedWidgets } from "./commandRefusal";
 import { commandForShortcut, shortcutRefusal, runCommand, runCommandAction, type CommandContext } from "./commands";
 import { openCommandSearch } from "./commandSearchStore";
 import { clearPeek, currentPeek, togglePeek } from "./peekStore";
@@ -222,6 +222,15 @@ useEffect(() => {
       return Boolean(line);
     };
 
+    // ⌘X and ⌘D where nothing may be changed answer with that, not with silence: a person
+    // who just heard why ⌘C did not take a line would read the same reason here (ADR-373).
+    const refused = commandContext.blocked;
+    if (refused && mod && (key === "x" || key === "d") && selectedIds.length && shortcutRefusal(event, commandContext) === refused) {
+      event.preventDefault();
+      if (!event.repeat && commandContext.t) commandContext.notice?.(commandContext.t(refused));
+      return;
+    }
+
     // An offline overflow or a revoked write permission stops every mutating
     // shortcut; properties, copy, the board palette and Escape still work.
     if (
@@ -317,6 +326,15 @@ useEffect(() => {
     if (!command && shortcutRefusal(event, commandContext) === "search.locked") {
       event.preventDefault();
       if (!event.repeat) explainLock();
+      return;
+    }
+
+    // ⌘C, ⌘X and ⌘D on a lone line or on the timer: the clipboard keeps what it had, and
+    // the person hears why (ADR-373).
+    const uncopied = copyRefusal(commandContext);
+    if (!command && uncopied && shortcutRefusal(event, commandContext) === uncopied) {
+      event.preventDefault();
+      if (!event.repeat && commandContext.t) commandContext.notice?.(commandContext.t(uncopied));
       return;
     }
 

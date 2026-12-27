@@ -40,6 +40,11 @@ export interface KindSpec {
   /** Gets corner handles when it is selected alone. */
   resizable: boolean;
   /**
+   * The room holds one of these, so no copy of it is made (ADR-373). Only the timer: two
+   * countdowns would give two answers to "how long is left" (ADR-075).
+   */
+  single?: boolean;
+  /**
    * Keeps its proportions while a corner handle is dragged (ADR-249).
    *
    * The flag, not the Shift key: Shift is the generic free-resize override, and a
@@ -218,6 +223,7 @@ export const WIDGET_KINDS: Record<WidgetType, KindSpec> = {
     movable: true,
     groupable: true,
     resizable: true,
+    single: true,
   },
   stamp: {
     ink: { ground: "ownFill", roles: ["muted"] },

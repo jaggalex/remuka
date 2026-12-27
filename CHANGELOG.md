@@ -8,6 +8,16 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**A copy takes a line with both of its objects, and never the timer (PKG-10, ADR-373).** With one
+line selected, «Копировать», «Вырезать» and «Дублировать» are unavailable and say why; ⌘X no longer
+loses the line and the clipboard keeps what it had. A room has one timer, so it is never copied:
+the rest of the selection is, with a notice, and a cut leaves the timer in the room.
+
+**Colour controls show the colour that is painted (PKG-10, ADR-374).** The panel, the menu, the bar
+and the window agree on the colour of a text and a line, and an automatic one is called «Авто».
+A chosen «Графит» takes effect instead of reading as Auto, the line preset «Обычная» returns the
+line to Auto, and the note under the text size speaks about the selected kind of object.
+
 **A link guest sees vote results without names (ADR-363).** After an open vote a guest of the
 public link gets the votes per object and the number of voters; participants still see who voted.
 After «Stop everyone» a person who had not followed yet can follow at the first attempt.

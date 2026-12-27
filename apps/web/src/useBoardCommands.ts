@@ -11,12 +11,13 @@ import {
   addConnectorWaypoint,
   alignWidgets,
   copyFragment,
+  copyScope,
   createConnectedNote,
   distributeWidgets,
   createConnector,
   createSticky,
+  cutWidgets,
   deleteConnectorWaypoint,
-  deleteWidgets,
   groupWidgets,
   linesOf,
   moveCard,
@@ -46,8 +47,11 @@ import {
   type WidgetRect,
   transformSelection,
 } from "@remo/doc";
+import { copyNotice, cutNotice } from "./copyNotice";
 import {
   backTextKey,
+  chosenInk,
+  kindOf,
   newId,
   linePresetStyle,
   stickyFill,
@@ -350,11 +354,18 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     [board],
   );
 
-  /** Copy these ids: groups expand and frame contents come along. */
-  const copyIds = useCallback(
+  /** Say what a copy could not take; a whole copy takes the last such notice down (ADR-373). */
+  const noteSkipped = useCallback(
+    (ids: readonly string[]) => {
+      deps.notice?.(copyNotice(copyScope(board, ids).left, board.readWidgets(), ids, deps));
+    },
+    [board, deps.notice, deps.t, deps.lang],
+  );
+
+  /** Put these ids on the clipboard: groups expand and frame contents come along. */
+  const toClipboard = useCallback(
     async (ids: string[]): Promise<boolean> => {
-      if (!ids.length) return false;
-      const fragment = copyFragment(board, ids);
+      const fragment = ids.length ? copyFragment(board, ids) : null;
       if (!fragment) return false;
       clipboardFragment.current = fragment;
       await writeClipboard(encodeFragment(fragment));
@@ -363,13 +374,22 @@ export function useBoardCommands(deps: BoardCommandDeps) {
     [board],
   );
 
+  const copyIds = useCallback(
+    async (ids: string[]): Promise<boolean> => {
+      if (!(await toClipboard(ids))) return false;
+      noteSkipped(ids);
+      return true;
+    },
+    [toClipboard, noteSkipped],
+  );
+
   const cutIds = useCallback(
     async (ids: string[]) => {
-      if (!(await copyIds(ids))) return;
-      deleteWidgets(board, ids);
+      if (!(await toClipboard(ids))) return;
+      deps.notice?.(cutNotice(cutWidgets(board, ids), deps));
       setSelectedIds([]);
     },
-    [board, copyIds],
+    [board, toClipboard, deps.notice, deps.t, deps.lang],
   );
 
   /**
@@ -398,6 +418,10 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       const fragment = envelope?.fragment ?? (text ? decodeFragment(text) : null) ?? clipboardFragment.current;
       if (fragment) {
         const roots = pasteFragment(board, fragment, at ? { at } : {});
+        // Our own copies hold no timer; one can still come from a tab of an older build.
+        if (fragment.widgets.some((widget) => kindOf(widget.type).single)) {
+          deps.notice?.(deps.t(roots.length ? "copy.timerSkipped" : "copy.timerOnly"));
+        }
         if (roots.length) {
           setSelectedIds(roots);
           deps.notifyPaste?.({
@@ -425,8 +449,9 @@ export function useBoardCommands(deps: BoardCommandDeps) {
       if (!fragment) return;
       const roots = pasteFragment(board, fragment, { offset: { x: 32, y: 32 } });
       if (roots.length) setSelectedIds(roots);
+      noteSkipped(ids);
     },
-    [board],
+    [board, noteSkipped],
   );
 
   const groupIds = useCallback(
@@ -572,7 +597,7 @@ export function useBoardCommands(deps: BoardCommandDeps) {
         setConnectorProps(board, selectedIds, { strokeStyle });
       }),
       setColor: (strokeColor: string | null) => runSelected("colour", () => {
-        lastConnector.current = { ...lastConnector.current, strokeColor: strokeColor ?? undefined };
+        lastConnector.current = { ...lastConnector.current, strokeColor: chosenInk(strokeColor) };
         setConnectorProps(board, selectedIds, { strokeColor });
       }),
       setArrow: (arrow) => runSelected("line.ends", () => {

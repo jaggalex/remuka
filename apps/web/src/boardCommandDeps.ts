@@ -51,8 +51,8 @@ export interface BoardCommandDeps {
   downloadOriginal?: (fileId: string) => void;
   /** Why this person cannot write now; absent when they can (ADR-367). */
   blocked?: TranslationKey;
-  /** A short notice after a command; the app owns where it shows. */
-  notice?: (text: string) => void;
+  /** A short notice after a command, or null to take the last one down; the app owns where it shows. */
+  notice?: (text: string | null) => void;
   /** A paste that came from a saved version says so, with its Undo (ADR-333). */
   notifyPaste?: (info: {
     count: number;

@@ -5,6 +5,7 @@ import {
   addPresentationSlide,
   addPresentationSlides,
   copyFragment,
+  copyScope,
   movePresentationSlide,
   pasteFragment,
   patchWidget,
@@ -20,7 +21,7 @@ import {
   type DeckLayoutId,
   type DeckThemeId,
 } from "@remo/deck";
-import type { Widget } from "@remo/model";
+import { kindOf, type Widget } from "@remo/model";
 import { requestDeckNotes } from "./noteRequest";
 import {
   Badge,
@@ -32,7 +33,9 @@ import {
   Segmented,
   type MenuItem,
 } from "@remo/ui";
+import { copyNotice } from "../copyNotice";
 import { useI18n } from "../i18n";
+import { useNotices } from "../notices";
 import { loadSettings } from "../settings";
 import { areaAt, placeMenu } from "../selection-ui/placement";
 import { DeckCheck } from "./DeckCheck";
@@ -109,6 +112,7 @@ export function DeckPanel({
   onExport,
 }: DeckPanelProps) {
   const { t, lang, count } = useI18n();
+  const { notify } = useNotices();
   const format = deckFormatOf(board);
   const theme = DECK_THEME_BY_ID[deckThemeOf(board)];
   // One board snapshot and one signature map for the whole sorter: a card repaints
@@ -277,6 +281,8 @@ export function DeckPanel({
     if (!copy) return;
     addPresentationSlide(board, copy);
     onSelect([copy]);
+    const skipped = copyNotice(copyScope(board, [id]).left, widgets, [id], { t, lang });
+    if (skipped) notify("info", { body: skipped });
   };
 
   const addSlide = (layout: DeckLayoutId | "blank") => {
@@ -315,6 +321,8 @@ export function DeckPanel({
     {
       label: t("deck.duplicate"),
       icon: "duplicate",
+      disabled: kindOf(widget.type).single,
+      hint: kindOf(widget.type).single ? t("copy.timerOnly") : undefined,
       onSelect: () => {
         closeMenu();
         duplicate(widget.id);

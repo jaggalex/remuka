@@ -1,7 +1,7 @@
 import { setNoteFontSize, setNoteTextAlign, setTextColor } from "@remo/doc";
 import type { Widget } from "@remo/model";
 import { paletteChoices, type Command, type CommandContext, type CommandGridChoice } from "./commands";
-import { namedColorWord, TEXT_INKS } from "./object-panel/colorWindowData";
+import { currentInk, namedColorWord, TEXT_INKS } from "./object-panel/colorWindowData";
 
 function supportsTextStyle(widget: Widget): boolean {
   return widget.type === "sticky_note" || widget.type === "shape" || widget.type === "text";
@@ -96,14 +96,21 @@ export const TEXT_STYLE_COMMANDS: readonly Command[] = [
     grid: (ctx) => {
       const widgets = textSelection(ctx);
       if (!widgets.length) return null;
-      const choices = [...INKS, ...paletteChoices([600])];
+      const inks = widgets.map((widget) =>
+        currentInk(widget.type === "text" ? widget.style?.color : widget.style?.textColor) ?? "auto",
+      );
+      const palette = [...INKS, ...paletteChoices([600])];
+      // A colour outside the list is listed too, so the current one is never unmarked.
+      const own = [...new Set(inks)].filter((ink) => !palette.some((choice) => choice.value === ink));
+      const choices = [
+        ...palette,
+        ...own.map((hex) => ({ value: hex, label: "color.ownValue" as const, vars: { hex } })),
+      ];
       return {
         title: "properties.textColour",
         layout: "list",
         choices,
-        current: currentValue(widgets, (widget) =>
-          (widget.type === "text" ? widget.style?.color : widget.style?.textColor)?.toLowerCase() ?? "auto",
-        ),
+        current: new Set(inks).size === 1 ? inks[0]! : "",
         pick: (value) => {
           if (choices.some((choice) => choice.value === value)) {
             setTextColor(ctx.board, ctx.ids, value === "auto" ? null : value);

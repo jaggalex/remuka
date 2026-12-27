@@ -151,3 +151,41 @@ describe("every surface gives that answer", () => {
     expect(reader.find((row) => row.id === "delete")!.reason).toBe("iam.readOnly");
   });
 });
+
+describe("what cannot be copied says so on every surface (ADR-373)", () => {
+  const COPYING = ["copy", "cut", "duplicate"];
+  const key = (letter: string) => ({ key: letter, metaKey: false, ctrlKey: true, shiftKey: false, altKey: false });
+  const line = (id: string) => base(id, "connector", { start: { item: "a" }, end: { item: "b" } });
+
+  it("refuses lines and timers alone, and takes any selection with something else in it", () => {
+    const cases: Array<[Widget[], string | null]> = [
+      [[line("l")], "copy.lineAlone"],
+      [[line("l"), line("m")], "copy.lineAlone"],
+      [[base("t", "timer")], "copy.timerOnly"],
+      [[base("t", "timer"), line("l")], "copy.timerOnly"],
+      [[base("t", "timer"), base("n")], null],
+      [[line("l"), base("n")], null],
+      [[base("f", "frame")], null],
+    ];
+    for (const [selected, reason] of cases) {
+      const ctx = contextWith(selected);
+      for (const id of COPYING) expect(refusal(id, ctx), `${id}: ${selected.map((w) => w.type)}`).toBe(reason);
+      for (const letter of ["c", "x", "d"]) {
+        expect(commandForShortcut(key(letter), ctx) === null, letter).toBe(reason !== null);
+        expect(shortcutRefusal(key(letter), ctx)).toBe(reason);
+      }
+    }
+    expect(refusal("copy", contextWith([]))).toBe("search.needSelection");
+  });
+
+  it("copies the rest of a group the timer belongs to", () => {
+    const ctx = contextWith([base("t", "timer", { groupId: "g" }), base("n", "sticky_note", { groupId: "g" })]);
+    expect(refusal("copy", { ...ctx, ids: ["t"] })).toBeNull();
+  });
+
+  it("tells a reader about the timer too: copying is theirs", () => {
+    const ctx = contextWith([base("t", "timer")], { blocked: "iam.readOnly" });
+    expect(refusal("copy", ctx)).toBe("copy.timerOnly");
+    expect(refusal("cut", ctx)).toBe("iam.readOnly");
+  });
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BOARD_COLORS,
+  chosenInk,
   COLOR_LEVELS,
   NAMED_COLORS,
   TONES,
@@ -8,6 +9,7 @@ import {
 } from "@remo/model";
 import {
   colorName,
+  currentInk,
   fillLevel,
   inkExtraIds,
   inkOption,
@@ -210,5 +212,20 @@ describe("the row a key paints", () => {
     expect(sharedFillLevel(["#f8d3af", TONE_LEVELS.pink[300]])).toBe(100);
     expect(sharedFillLevel([TONE_LEVELS.pink[300], null])).toBe(100);
     expect(sharedFillLevel([TONE_LEVELS.pink[300]])).toBe(300);
+  });
+});
+
+describe("currentInk (ADR-374)", () => {
+  it("reads an old default as Auto and a chosen Graphite as Graphite", () => {
+    expect(currentInk("#58534e")).toBeNull();
+    expect(currentInk(undefined)).toBeNull();
+    expect(currentInk(chosenInk("#58534e"))).toBe("#58534e");
+    expect(colorName(currentInk("#58534e"), { role: "stroke", auto: true }).key).toBe("sticky.auto");
+    expect(colorName(chosenInk("#58534e"), { role: "stroke", auto: true }).key).toBe("color.58534e");
+    expect(currentInk("#305BAB")).toBe("#305bab");
+  });
+
+  it("calls the dark ink by the word its button has", () => {
+    expect(colorName(TEXT_INKS.dark, { role: "text" }).key).toBe("color.inkDark");
   });
 });

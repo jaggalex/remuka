@@ -30,6 +30,7 @@ import {
   type TextRun,
   type Widget,
 } from "@remo/model";
+import { currentInk } from "./object-panel/colorWindowData";
 import type { CanvasPalette } from "@remo/canvas";
 import type { ArrangeBarTarget } from "./ArrangeBar";
 import type { ConnectorBarTarget } from "./ConnectorBar";
@@ -455,7 +456,7 @@ export function commonColour(
   if (widgets.every((widget) => widget.type === "connector")) {
     // An absent colour is Auto, its own state: comparing it with a stored hex says the
     // selection does not share one colour, which is the honest answer (ADR-273).
-    const values = widgets.map((widget) => (widget.style?.strokeColor ?? "").toLowerCase());
+    const values = widgets.map((widget) => currentInk(widget.style?.strokeColor) ?? "");
     return { role: "line", value: values[0]!, mixed: new Set(values).size > 1 };
   }
   if (widgets.every((widget) => widget.type === "sticky_note" || widget.type === "shape")) {

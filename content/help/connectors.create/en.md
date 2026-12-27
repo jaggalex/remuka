@@ -26,6 +26,7 @@ Two objects are joined by a line. When at least one end is a shape, the line has
 
 ## If it did not work
 
+- **The connector cannot be copied.** A connector is copied, cut and duplicated only with both of its objects — select them too. If you cut only one of the objects, the connector is deleted with it and is not on the clipboard; `⌘Z` / `Ctrl+Z` brings it back.
 - **No anchors.** The object cannot be connected: it is a frame, a kanban or another connector. A card connects through its cell.
 - **No connector was made.** You may have landed on the same object: a self-connector is not allowed. Or the pair already has a line — a second one is not created.
 - **A copy appeared instead of a line.** The slot was free; to join, point the anchor at an existing object or drag the line to it.

@@ -345,6 +345,10 @@ export function InkSection({
   const { t } = useI18n();
   const option = inkOption(value);
   const showBlack = inkExtraIds().includes("black");
+  // A colour picked in the menu may be a palette entry this row does not offer: it is
+  // named, and only a colour the palette does not know is "Custom" (ADR-374).
+  const other = colorName(value, { role: "text" });
+  const own = option === "own" && other.key === "color.own";
   const nameKey =
     option === "auto"
       ? "sticky.auto"
@@ -354,13 +358,13 @@ export function InkSection({
           ? namedColorWord("black")
           : option === "white"
             ? "color.inkWhite"
-            : "color.own";
+            : other.key;
 
   return (
     <section className="cw-section">
       <div className="cw-head">
         <span className="cw-label">{label}</span>
-        {option !== "own" && <span className="cw-value">{t(nameKey)}</span>}
+        {!own && <span className="cw-value">{t(nameKey)}</span>}
       </div>
       <Segmented
         label={label}
@@ -432,7 +436,7 @@ export function InkSection({
         }
       />
       {hint && <p className="cw-hint">{hint}</p>}
-      {option === "own" && (
+      {own && (
         <p className="cw-hint">
           {t("color.own")}
           {normalizeColor(value) ? ` ${normalizeColor(value)}` : ""} · {t("color.ownHint")}

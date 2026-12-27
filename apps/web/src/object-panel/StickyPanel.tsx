@@ -15,7 +15,7 @@ import {
   TextColourWindow,
   shapePresetSelected,
 } from "./ColourWindows";
-import { colorName, isTransparent } from "./colorWindowData";
+import { colorName, currentInk, isTransparent } from "./colorWindowData";
 import { PanelWindow } from "./PanelWindow";
 import { PeekButton } from "./PeekButton";
 import type { StickyBarActions, StickyBarTarget } from "./stickyTypes";
@@ -72,7 +72,7 @@ export function StickyPanel({
     ? shapePreset
       ? t(`preset.shape.${shapePreset.id}` as "preset.shape.plain")
       : t("color.customStyle")
-    : t(colorName(text ? target.textColor : fill, { auto: text, role: colourRole }).key);
+    : t(colorName(text ? currentInk(target.textColor) : fill, { auto: text, role: colourRole }).key);
   const colourLabel = shape
     ? `${t("shape.style")}: ${valueName}`
     : text
