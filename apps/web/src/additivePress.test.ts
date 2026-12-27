@@ -2,9 +2,12 @@ import type { KanbanLayout } from "@remo/canvas";
 import type { Widget } from "@remo/model";
 import { describe, expect, it, vi } from "vitest";
 import type { GestureEnv } from "./gestureEnv";
+import { doubleClick } from "./gestureDoubleClick";
 import { pointerDown } from "./gesturePointerDown";
 import { pointerMove } from "./gesturePointerMove";
 import { pointerUp } from "./gesturePointerUp";
+import { lineUnder } from "./hitTolerance";
+import { objectIdsAt } from "./multiSelect";
 import { DEFAULT_SETTINGS } from "./settings";
 import { createTouchPress } from "./touchPress";
 
@@ -63,7 +66,11 @@ function board(selected: string[], extra: Record<string, unknown> = {}) {
     env,
     known,
     selected: () => known.selectedIds,
-    press: (point: { x: number; y: number }, keys: Keys = {}) => pointerDown(env, at(point, keys)),
+    press(point: { x: number; y: number }, keys: Keys = {}) {
+      const event = at(point, keys);
+      pointerDown(env, event);
+      return event.target as unknown as { setPointerCapture: ReturnType<typeof vi.fn> };
+    },
     move: (point: { x: number; y: number }, keys: Keys = {}) => pointerMove(env, at(point, keys)),
     click(point: { x: number; y: number }, keys: Keys = {}) {
       this.press(point, keys);
@@ -117,6 +124,109 @@ describe.each([["Shift", { shiftKey: true }], ["Ctrl", { ctrlKey: true }], ["⌘
       expect(room.click({ x: 0, y: 900 })).toEqual([]);
     });
   });
+
+/** The label of `ab` is painted at (150, -30); a sticker of another room layer may lie on it. */
+const LABEL = { x: 150, y: -30 };
+const labelled = (cover: Partial<Widget>) => {
+  const widgets = [...WIDGETS, box("over", 150, { y: -30, width: 60, height: 40, ...cover })];
+  return {
+    widgets, widgetById: (id: string) => widgets.find((widget) => widget.id === id),
+    connectorLabelAt: (at: { x: number; y: number }) => (Math.hypot(at.x - LABEL.x, at.y - LABEL.y) < 20 ? "ab" : null),
+  };
+};
+
+describe("a label of a line obeys the painted order (ADR-372 §4)", () => {
+  it("gives way to the object that covers it, for every way to choose", () => {
+    const room = board([], labelled({}));
+    expect(lineUnder(room.env, LABEL, "mouse", room.env.widgetById("over")!)).toBeNull();
+    expect(objectIdsAt(room.env, { clientX: LABEL.x, clientY: LABEL.y })).toEqual(["over"]);
+    expect(room.click(LABEL)).toEqual(["over"]);
+    expect(room.click(LABEL, { ctrlKey: true })).toEqual([]);
+    // The label of the chosen line is out of sight too.
+    const chosen = board(["ab"], labelled({ y: -10, height: 80 }));
+    chosen.press(LABEL);
+    expect(chosen.selected()).toEqual(["over"]);
+    expect(chosen.env.dragRef.current?.mode).toBe("widget");
+  });
+
+  it("is still pulled where it shows: over a section, a kanban and an object below the line", () => {
+    for (const cover of [{ z: 1 }, { type: "kanban" }, { type: "frame" }] as Partial<Widget>[]) {
+      const room = board([], labelled(cover));
+      room.press(LABEL);
+      expect(room.selected()).toEqual(["ab"]);
+      expect(room.env.dragRef.current).toMatchObject({ mode: "connector", handle: "label", id: "ab" });
+    }
+  });
+});
+
+describe("a waiting click ends with its press (ADR-372 §2)", () => {
+  it.each([["a reader", ["a"], { x: 300, y: 20 }, { readOnly: true }],
+    ["a locked label", ["a"], BC, { connectorLabelAt: () => "bc" }]] as const)(
+    "%s: the release comes back from outside the canvas", (_name, chosen, at, extra) => {
+      const room = board([...chosen], extra);
+      const target = room.press(at, { ctrlKey: true });
+      expect(room.env.togglePressRef.current).not.toBeNull();
+      expect(target.setPointerCapture).toHaveBeenCalledWith(1);
+    });
+
+  it.each([["an object", { x: 300, y: 20 }], ["a line", AB], ["a card", TWO], ["a kanban", { x: 2250, y: -180 }]])(
+    "Escape leaves the selection it made: %s", (_name, at) => {
+      const room = board(["a"]);
+      const machine = createTouchPress({ down: pointerDown, move: pointerMove, up: pointerUp, cancel: vi.fn() })(room.env);
+      room.press(at, { ctrlKey: true });
+      machine.onEscape();
+      room.known.selectedIds = [];
+      room.move({ x: at.x + 40, y: at.y }, { ctrlKey: true });
+      pointerUp(room.env);
+      expect(room.selected()).toEqual([]);
+      expect(room.known.onMoveMany).not.toHaveBeenCalled();
+      expect(room.known.onMoveCard).not.toHaveBeenCalled();
+    });
+
+  it("Escape leaves a plain drag alone", () => {
+    const room = board([]);
+    const machine = createTouchPress({ down: pointerDown, move: pointerMove, up: pointerUp, cancel: vi.fn() })(room.env);
+    room.press({ x: 300, y: 20 });
+    machine.onEscape();
+    expect(room.env.dragRef.current?.mode).toBe("widget");
+  });
+});
+
+describe("the header of a kanban (ADR-372 §1)", () => {
+  const HEADER = { x: 2250, y: -180 };
+  const TITLE = { x: 1740, y: -180 };
+  const titled = () => ({ layouts: new Map([["k", { ...LAYOUT, columns: [{ id: "todo", title: "To do", left: 1700, width: 300, centerX: 1850, count: 0 }] } as unknown as KanbanLayout]]) });
+
+  it.each([{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }])("adds the kanban and takes it out: %o", (keys) => {
+    for (const at of [HEADER, TITLE]) {
+      const room = board(["a"], titled());
+      expect(room.click(at, keys)).toEqual(["a", "k"]);
+      expect(room.click(at, keys)).toEqual(["a"]);
+      expect(room.click(at)).toEqual(["k"]);
+    }
+  });
+
+  it("still pulls the kanban by the band and the column by its title", () => {
+    for (const [at, mode] of [[HEADER, "widget"], [TITLE, "kanbanAxis"]] as const) {
+      const room = board(["a"], titled());
+      room.press(at, { shiftKey: true });
+      room.move({ x: at.x + 40, y: at.y }, { shiftKey: true });
+      expect(room.selected()).toEqual(["k"]);
+      expect(room.env.dragRef.current?.mode).toBe(mode);
+    }
+  });
+
+  it("a double click with the key opens a card and a title, and leaves them chosen", () => {
+    for (const [at, id] of [[ONE, "one"], [HEADER, "k"], [TITLE, "k"]] as const) {
+      const room = board([], titled());
+      room.click(at, { shiftKey: true });
+      room.click(at, { shiftKey: true });
+      expect(room.selected()).toEqual([]);
+      doubleClick(room.env, { clientX: at.x, clientY: at.y } as React.MouseEvent<HTMLElement>);
+      expect(room.selected()).toEqual([id]);
+    }
+  });
+});
 
 describe("a press with the key that turns into a drag (ADR-372)", () => {
   it("pulls the card alone", () => {

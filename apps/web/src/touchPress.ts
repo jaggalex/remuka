@@ -1,10 +1,10 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { GestureEnv } from "./gestureEnv";
 import { notePointer } from "./hitTolerance";
 import { multiSelecting } from "./multiSelect";
 import { pointerDown } from "./gesturePointerDown";
 import { pointerMove } from "./gesturePointerMove";
-import { pointerCancel, pointerUp } from "./gesturePointerUp";
+import { dropWaitingClick, pointerCancel, pointerUp } from "./gesturePointerUp";
 import type { Gestures } from "./gestureTypes";
 
 /** How far a finger may shift and still be a tap, in screen pixels. */
@@ -30,7 +30,7 @@ export function createTouchPress(machine: {
   /** The selection before a finger lifted an object, for the pinch that takes it back. */
   let selection: readonly string[] | null = null;
 
-  return (env: GestureEnv): Pick<Gestures, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "dropTouch"> => ({
+  return (env: GestureEnv): Pick<Gestures, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "dropTouch"> & { onEscape: () => void } => ({
     onPointerDown: (event) => {
       notePointer(event.pointerType);
       // While several objects are being chosen, a mouse and a pen are read like a finger too:
@@ -68,11 +68,26 @@ export function createTouchPress(machine: {
       // Control-click on a Mac: the press opened a menu, so its release chooses nothing.
       env.togglePressRef.current = null;
     },
+    onEscape: () => {
+      waiting = null;
+      dropWaitingClick(env);
+    },
   });
 }
 
 export function useTouchPress(env: GestureEnv) {
   const press = useRef<ReturnType<typeof createTouchPress>>(undefined);
   press.current ??= createTouchPress({ down: pointerDown, move: pointerMove, up: pointerUp, cancel: pointerCancel });
-  return press.current(env);
+  const { onEscape, ...pointer } = press.current(env);
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+  // Before every other listener, so that whatever Escape does next is the last word.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") escape.current();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+  return pointer;
 }

@@ -30,6 +30,40 @@ async function click(page: Page, at: Point, key?: "Shift" | "Control" | "Meta") 
   if (key) await page.keyboard.up(key);
 }
 
+/** The open text editor. */
+const field = (page: Page) => page.locator("textarea:focus, [contenteditable=true]:focus");
+
+/** Press here with a key held, run what happens before the release, and release there. */
+async function pressed(page: Page, at: Point, key: "Shift" | "Control", release: Point, during?: () => Promise<void>) {
+  await page.keyboard.down(key);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await during?.();
+  await page.mouse.move(release.x, release.y);
+  await page.mouse.up();
+  await page.keyboard.up(key);
+}
+
+/** The places of the starting kanban, on the screen: a card, the band beside the titles, a title. */
+const kanbanPlaces = (page: Page) => page.evaluate(() => {
+  const { camera, layouts } = (window as unknown as { __remo: {
+    camera: Point & { zoom: number };
+    layouts: { left: number; top: number; headerHeight: number; columns: { centerX: number }[]; placements: ({ cardId: string } & Point)[] }[];
+  } }).__remo;
+  const rect = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+  const at = (x: number, y: number) => ({
+    x: rect.left + rect.width / 2 + (x - camera.x) * camera.zoom,
+    y: rect.top + rect.height / 2 + (y - camera.y) * camera.zoom,
+  });
+  const layout = layouts[0]!;
+  const card = layout.placements[0]!;
+  return {
+    card: { id: card.cardId, ...at(card.x, card.y) },
+    band: at(layout.left + 8, layout.top + layout.headerHeight / 2),
+    title: at(layout.columns[0]!.centerX, layout.top + layout.headerHeight / 2),
+  };
+});
+
 /** a → b → c inside one section. */
 async function diagram(page: Page, tag: string) {
   const account = await freshBoard(page, tag, { user: "Ada", template: "empty" });
@@ -197,4 +231,105 @@ test("Info names who drew a line and when, however it was drawn (UX-094)", async
   await drawn();
   const copy = (await ids(page, "sticky_note")).find((id) => id !== a && id !== b)!;
   await info(copy, screenOf);
+});
+
+test("a sticker over the label of a line is the one every click takes; a label that shows is still pulled (UX-091)", async ({ page }) => {
+  const { account, ab, bc } = await diagram(page, "line-label");
+  for (const line of [ab, bc]) {
+    await click(page, await onLine(page, line));
+    await expect.poll(() => selected(page)).toEqual([line]);
+    await page.keyboard.press("Enter");
+    await expect(field(page)).toHaveCount(1);
+    await page.keyboard.type("yes");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
+  const cover = await seedNote(page, account.boardId, { x: -220, y: 0 }, { width: 120, height: 120 });
+  await expect.poll(async () => (await board(page)).widgets.length).toBe(7);
+  const at = await screenOf(page, cover);
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  await expect(page.locator(".context-menu").first()).toBeVisible();
+  await expect.poll(() => selected(page)).toEqual([cover]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selected(page)).toEqual([]);
+  await click(page, at);
+  await expect.poll(() => selected(page)).toEqual([cover]);
+
+  // The label of the other line shows over the section, so it is pulled along its line.
+  const label = await onLine(page, bc);
+  const place = () => page.evaluate((id) => (window as unknown as { __remo: { widgets: { id: string; labelAt?: { t: number } | null }[] } }).__remo
+    .widgets.find((entry) => entry.id === id)?.labelAt?.t ?? 0.5, bc);
+  const before = await place();
+  await page.mouse.move(label.x, label.y);
+  await page.mouse.down();
+  await page.mouse.move(label.x + 40, label.y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => selected(page)).toEqual([bc]);
+  await expect.poll(place).toBeGreaterThan(before);
+});
+
+test("a click with the key ends with its press: outside the canvas and after Escape (UX-090)", async ({ page, browser }) => {
+  const { account, a, b, c } = await diagram(page, "line-press");
+  await click(page, await screenOf(page, a));
+  await pressed(page, await screenOf(page, b), "Control", await screenOf(page, b), () => page.keyboard.press("Escape"));
+  await expect.poll(() => selected(page)).toEqual([]);
+
+  await enableLink(page, account.boardId);
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
+  try {
+    const reader = await context.newPage();
+    await reader.goto(`/r/${account.slug}?lang=en`);
+    await reader.getByRole("button", { name: "Enter room", exact: true }).click();
+    await expect.poll(async () => (await board(reader)).widgets.length).toBe(6);
+    await settleCamera(reader);
+    await click(reader, await screenOf(reader, a));
+    const bar = (await reader.locator(".rm-zoom").boundingBox())!;
+    const outside = { x: bar.x + 2, y: bar.y + bar.height / 2 };
+    await pressed(reader, await screenOf(reader, b), "Control", outside);
+    // The answer comes with the release, and nothing is left for a later one.
+    await expect.poll(() => selected(reader)).toEqual([a, b].sort());
+    const over = await screenOf(reader, c);
+    await reader.mouse.move(outside.x, outside.y);
+    await reader.mouse.down();
+    await reader.mouse.move(over.x, over.y);
+    await reader.mouse.up();
+    await expect.poll(() => selected(reader)).toEqual([a, b].sort());
+  } finally {
+    await context.close();
+  }
+});
+
+test("the header of a kanban joins the selection, and a double click with the key edits (UX-090)", async ({ page }) => {
+  await freshBoard(page, "kanban-add");
+  await settleCamera(page);
+  const [kanban] = await ids(page, "kanban");
+  const { card } = await kanbanPlaces(page);
+  await click(page, card);
+  await expect.poll(() => selected(page)).toEqual([card.id]);
+  for (const key of ["Shift", "Control"] as const) {
+    for (const place of ["band", "title"] as const) {
+      const at = (await kanbanPlaces(page))[place];
+      await click(page, at, key);
+      await expect.poll(() => selected(page), `${key} ${place}`).toEqual([card.id, kanban!].sort());
+      // Apart from the first click, or the two are a double click.
+      await page.waitForTimeout(600);
+      await click(page, at, key);
+      await expect.poll(() => selected(page), `${key} ${place}`).toEqual([card.id]);
+      await page.waitForTimeout(600);
+    }
+  }
+  await page.keyboard.press("Escape");
+  await page.keyboard.down("Shift");
+  await page.mouse.dblclick(card.x, card.y);
+  await page.keyboard.up("Shift");
+  await expect(field(page)).toHaveCount(1);
+  await expect.poll(() => selected(page)).toEqual([card.id]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  const { title } = await kanbanPlaces(page);
+  await page.mouse.dblclick(title.x, title.y);
+  await expect(page.locator(".kanban-title-editor")).toBeFocused();
+  await expect.poll(() => selected(page)).toEqual([kanban]);
 });

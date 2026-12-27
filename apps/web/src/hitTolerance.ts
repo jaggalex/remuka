@@ -121,16 +121,24 @@ export interface LineBoard extends Board {
   connectorLabelAt: (world: Vec2, reach?: number) => string | null;
 }
 
+/** Whether a line is painted over the object at the point, its label included. */
+export const isOver = (line: Widget, hit: Widget | null): boolean => !hit || layerKey(line) > layerKey(hit);
+
+/** The connector whose label an editor sees and can pull at this point (ADR-372 §4). */
+export function labelUnder(board: LineBoard, world: Vec2, hit: Widget | null): Widget | null {
+  const line = board.readOnly ? undefined : board.widgetById(board.connectorLabelAt(world) ?? "");
+  return line && isOver(line, hit) ? line : null;
+}
+
 /**
  * The connector that answers at this point, for the left and the right button alike
  * (ADR-372). `hit` is the object there; a line painted under it gives way.
  *
- * An editor takes the label of a line first, because it can be pulled on its own.
+ * An editor takes a label that shows first, because it can be pulled on its own.
  */
 export function lineUnder(board: LineBoard, world: Vec2, pointerType: string, hit: Widget | null): Widget | null {
   const labelled = (reach: number) => board.widgetById(board.connectorLabelAt(world, reach) ?? "");
-  const label = board.readOnly ? undefined : labelled(0);
-  return label ?? lineAt(board, world, board.camera.zoom, pointerType, hit, {
+  return labelUnder(board, world, hit) ?? lineAt(board, world, board.camera.zoom, pointerType, hit, {
     max: board.settings.connectors.stubMax,
     ratio: board.settings.connectors.stubRatio,
   }, labelled);
@@ -153,8 +161,7 @@ export function lineAt(
   /** The connector whose label is within reach, when the line itself is not. */
   label?: (reach: number) => Widget | null | undefined,
 ): Widget | null {
-  const above = (line: Widget | null | undefined) =>
-    line && (!hit || layerKey(line) > layerKey(hit)) ? line : null;
+  const above = (line: Widget | null | undefined) => (line && isOver(line, hit) ? line : null);
   const exact = hitTolerance("line", "mouse");
   const reach = hitTolerance("line", pointerType);
   const near = pickConnector(board.widgets, world, exact / zoom, board.widgetById, stubs);

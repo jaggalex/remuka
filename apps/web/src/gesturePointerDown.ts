@@ -7,7 +7,7 @@ import {
 } from "./rotationGeometry";
 import { sideFacing } from "./connectModeStore";
 import { addsToSelection } from "./additivePress";
-import { bodyAt, hitTolerance, lineUnder, middleOfSmall, portReach, type HitZone } from "./hitTolerance";
+import { bodyAt, hitTolerance, isOver, labelUnder, lineUnder, middleOfSmall, portReach, type HitZone } from "./hitTolerance";
 import type { GestureEnv } from "./gestureEnv";
 import type { ConnectDraft } from "./gestureTypes";
 import { boxOf, connectorHandles, connectorPath, facingSideOf, frameLabelAt, frameLabelFont, labelPoint, localBoxOf, pick, placementAt, resolvedEndSide, textCapFor, textHitAt, kanbanTitleAt } from "@remo/canvas";
@@ -83,6 +83,8 @@ export function pointerDown(
       next: clicked.length ? toggled(selectedIds, clicked) : [...selectedIds],
       drag: pulls ? ids : null,
     };
+    // The release has to come back here from anywhere, or the answer would wait for the next one.
+    capture(event);
   }
 
   function hitAtPoint() {
@@ -269,22 +271,28 @@ export function pointerDown(
     return;
   }
 
-  // A label is grabbed directly, selected line or not.
-  const labelOwner = readOnly ? null : connectorLabelAt(world);
+  // What is under the cursor decides how the gesture is interpreted. The widget
+  // that is painted on top wins, so an object dropped over a kanban stays
+  // selectable (the kanban is only reached where nothing else covers it).
+  // A frame's label is above its box, so it is hit-tested as a part of the frame: the
+  // plate is the frame's handle (ADR-267).
+  const { hit, target } = hitAtPoint();
+
+  // A label that shows is grabbed directly, selected line or not.
+  const labelOwner = labelUnder(env, world, hit);
   if (labelOwner) {
-    const widget = widgetById(labelOwner);
-    choose([labelOwner], !widget?.locked);
-    if (widget && !widget.locked) {
-      const path = connectorPath(widget, widgetById, {
+    choose([labelOwner.id], !labelOwner.locked);
+    if (!labelOwner.locked) {
+      const path = connectorPath(labelOwner, widgetById, {
         max: settings.connectors.stubMax,
         ratio: settings.connectors.stubRatio,
       });
       if (path) {
         dragRef.current = {
           mode: "connector",
-          id: labelOwner,
+          id: labelOwner.id,
           handle: "label",
-          origin: widget,
+          origin: labelOwner,
           path,
         };
         capture(event);
@@ -313,7 +321,9 @@ export function pointerDown(
       // beside the label a finger means the label it sees. A mouse keeps both.
       const handles = connectorHandles(path, soleLine)
         .filter((handle) => !labelReach || !connectorLabelAt(handle.point, 0, soleLine.id));
-      const labelAway = soleLine.content?.trim() ? away(labelPoint(path, soleLine.labelAt)) : Infinity;
+      // A label under another object is out of sight, and the press is for that object.
+      const labelShows = isOver(soleLine, hit);
+      const labelAway = labelShows && soleLine.content?.trim() ? away(labelPoint(path, soleLine.labelAt)) : Infinity;
       // Under the pointer the order decides; in the wider zone of a finger, the distance.
       let grabbed = handles.filter((handle) => away(handle.point) <= exact);
       let grabsLabel = labelAway <= exact;
@@ -321,7 +331,7 @@ export function pointerDown(
         const [closest] = [...handles].sort((a, b) => away(a.point) - away(b.point));
         const distance = closest ? away(closest.point) : Infinity;
         // From the edge of the label, not from its middle: a long one is reached at its ends.
-        const labelled = connectorLabelAt(world, Math.min(labelReach, distance) / camera.zoom, soleLine.id);
+        const labelled = labelShows && connectorLabelAt(world, Math.min(labelReach, distance) / camera.zoom, soleLine.id);
         if (labelled) grabsLabel = !objectKeeps();
         else if (closest && reaches("lineHandle", distance)) grabbed = [closest];
       }
@@ -447,13 +457,6 @@ export function pointerDown(
     }
   }
 
-  // What is under the cursor decides how the gesture is interpreted. The widget
-  // that is painted on top wins, so an object dropped over a kanban stays
-  // selectable (the kanban is only reached where nothing else covers it).
-  // A frame's label is above its box, so it is hit-tested as a part of the frame: the
-  // plate is the frame's handle (ADR-267).
-  const { hit, target } = hitAtPoint();
-
   // ⌘/Ctrl+click on a link opens it; a plain click still selects the object (§8). The
   // address has already passed the document's scheme gate, so only http(s) and mailto
   // can reach `window.open`.
@@ -528,7 +531,7 @@ export function pointerDown(
     // the header band still moves the kanban. A press that does not move is a click.
     const title = hit.locked ? null : kanbanTitleAt(layout, world, measureText, settings.text.fontFamily, camera.zoom);
     if (title) {
-      onSelect(expandGroups(widgets, [hit.id]));
+      choose(expandGroups(widgets, [hit.id]), true);
       dragRef.current = {
         mode: "kanbanAxis",
         kanbanId: hit.id,
@@ -547,7 +550,7 @@ export function pointerDown(
       // The header band is the board's own handle (drag the kanban widget). A
       // grouped kanban drags its whole group, like any other member.
       const selection = expandGroups(widgets, [hit.id]);
-      onSelect(selection);
+      choose(selection, true);
       beginWidgetDrag(selection, world);
       capture(event);
       return;

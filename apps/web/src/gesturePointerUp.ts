@@ -267,6 +267,15 @@ export function pointerCancel(env: GestureEnv, event: React.PointerEvent<HTMLEle
   dropGesture(env);
 }
 
+/**
+ * Escape in the middle of a press that waits for its release to choose something: the press
+ * is over, and the selection stays the one Escape leaves (ADR-372 §2). A drag goes on.
+ */
+export function dropWaitingClick(env: GestureEnv) {
+  const press = env.anchorPressRef.current;
+  if (env.togglePressRef.current || (press?.select && !press.moved)) dropGesture(env);
+}
+
 function dropGesture(env: GestureEnv) {
   env.togglePressRef.current = null;
   const drag = env.dragRef.current;

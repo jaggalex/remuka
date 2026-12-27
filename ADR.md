@@ -13858,6 +13858,46 @@ upload's file name stays with the row, so the original downloaded in the second 
 name; the same was already true inside one room and after a backup import. Tests:
 `apps/sync/files-reuse.db.test.mjs`, `e2e/images.spec.ts`.
 
+## ADR-372: A line and a card are chosen like any other object, and a line knows its author (amends ADR-046, ADR-058, ADR-365)
+
+**Context.** Shift and a click added a sticker or a shape to the selection, but a line or a card
+replaced it, so two lines could not be styled together without a marquee around the whole diagram.
+Ctrl and ⌘ added nothing anywhere. The left button chose a line by its layer; the right button
+asked for the object first and took the section under the line, so inside a section a line had no
+menu. Info said "Unknown" for a line drawn a second ago: lines, cards and the copy grown from a
+"+" were inserted past `createWidget`, the only place that wrote the author.
+
+**Decision.**
+1. **Shift, Ctrl and ⌘ with a click mean the same for every object:** it joins the selection or
+   leaves it, a group as a whole. This holds for a line, its label, a card, a kanban by its header
+   and a locked object, and for a reader. A click in an empty place with the key loses nothing.
+2. **What can also be pulled answers at the release.** A press with the key on a card, a line, a
+   label or a handle changes the selection only when the pointer did not travel past 4 px; past
+   that it is the drag it was before. So is Ctrl or ⌘ on any object, because these keys also turn
+   the magnet off. Shift on a sticker or a shape still answers at the press. A release outside the
+   canvas counts too, so no answer waits for a later press. Escape ends the press: the selection
+   stays the one Escape leaves. Two clicks with the key cancel each other out, so a double click on
+   a card or a kanban title chooses what it opens. A handle or a connector
+   point of the selection does not take such a click from the object under it, and the "+" lets
+   Ctrl and ⌘ through as it did Shift.
+3. **Control-click on a Mac is still the right button.** The menu it opens drops the waiting
+   answer, so the selection is the one before the press. ⌘ or Ctrl on a link still opens the link.
+4. **One function finds the line for both buttons:** `lineUnder`, by the painted order and the
+   distances of ADR-365. The menu, a tap in «Select several» and the left click ask it, so
+   a line over a section or a kanban has its own menu. An object painted over the line keeps its
+   own, and one that covers the label of a line takes the click instead of the label, for either
+   button. One exception stays: in a chosen table section the left click on a line over a cell takes
+   the cell (ADR-204), while the right button opens the menu of the line.
+5. **One function writes the author and the time:** `stamped`. Drawing a line, «Connect», the "+"
+   with its copy and a new card use it, as other objects do. The value is the person's name and the
+   moment, never an address; it is as visible in the room as the stamp of a sticker, no more. A copy
+   keeps the stamp of its original, an edit does not touch it, and a template or an object made
+   earlier stays "Unknown": nothing is guessed. The API, MCP and agents already wrote it.
+
+**Consequences.** The document gets two more fields for each new line, card and grown copy; no
+migration. Tests: `additivePress.test.ts`, `canvasTargets.test.ts`,
+`packages/doc/src/connectors.test.ts`, `e2e/connector-select.spec.ts`.
+
 ## ADR-373: A copy takes a line with both of its objects, and never the timer (amends ADR-023, ADR-075, ADR-138, ADR-367)
 
 **Status:** proposed (2026-12-27), accepted when the change is merged. UX audit: UX-089, UX-109.
@@ -13926,37 +13966,3 @@ The lists themselves stay different; one set of colours for every place is a sep
 **Consequences.** No stored value changes. A Graphite chosen before this change is still Auto and
 has to be chosen again. Tests: `colorLevels.test.ts`, `colorWindowData.test.ts`,
 `packages/doc/src/clipboard.test.ts`, `e2e/true-colours.spec.ts`.
-
-## ADR-372: A line and a card are chosen like any other object, and a line knows its author (amends ADR-046, ADR-058, ADR-365)
-
-**Context.** Shift and a click added a sticker or a shape to the selection, but a line or a card
-replaced it, so two lines could not be styled together without a marquee around the whole diagram.
-Ctrl and ⌘ added nothing anywhere. The left button chose a line by its layer; the right button
-asked for the object first and took the section under the line, so inside a section a line had no
-menu. Info said "Unknown" for a line drawn a second ago: lines, cards and the copy grown from a
-"+" were inserted past `createWidget`, the only place that wrote the author.
-
-**Decision.**
-1. **Shift, Ctrl and ⌘ with a click mean the same for every object:** it joins the selection or
-   leaves it, a group as a whole. This holds for a line, its label, a card and a locked object, and
-   for a reader. A click in an empty place with the key loses nothing.
-2. **What can also be pulled answers at the release.** A press with the key on a card, a line, a
-   label or a handle changes the selection only when the pointer did not travel past 4 px; past
-   that it is the drag it was before. So is Ctrl or ⌘ on any object, because these keys also turn
-   the magnet off. Shift on a sticker or a shape still answers at the press. A handle or a connector
-   point of the selection does not take such a click from the object under it, and the "+" lets
-   Ctrl and ⌘ through as it did Shift.
-3. **Control-click on a Mac is still the right button.** The menu it opens drops the waiting
-   answer, so the selection is the one before the press. ⌘ or Ctrl on a link still opens the link.
-4. **One function finds the line for both buttons:** `lineUnder`, by the painted order and the
-   distances of ADR-365. The menu, a tap in «Select several» and the left click ask it, so
-   a line over a section or a kanban has its own menu. An object painted over the line keeps its own.
-5. **One function writes the author and the time:** `stamped`. Drawing a line, «Connect», the "+"
-   with its copy and a new card use it, as other objects do. The value is the person's name and the
-   moment, never an address; it is as visible in the room as the stamp of a sticker, no more. A copy
-   keeps the stamp of its original, an edit does not touch it, and a template or an object made
-   earlier stays "Unknown": nothing is guessed. The API, MCP and agents already wrote it.
-
-**Consequences.** The document gets two more fields for each new line, card and grown copy; no
-migration. Tests: `additivePress.test.ts`, `canvasTargets.test.ts`,
-`packages/doc/src/connectors.test.ts`, `e2e/connector-select.spec.ts`.

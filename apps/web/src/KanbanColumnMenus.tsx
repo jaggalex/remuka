@@ -3,6 +3,7 @@ import { columnCountText, columnHeaderBox, columnHeaderInk, columnHeaderText, ty
 import { ink, type Widget } from "@remo/model";
 import { Button } from "@remo/ui";
 import type { Gestures } from "./gestureTypes";
+import { addsToSelection } from "./additivePress";
 import type { ContextTarget } from "./canvasTargets";
 import { useI18n } from "./i18n";
 import { useSecondaryClick } from "./useSecondaryClick";
@@ -69,7 +70,7 @@ export function KanbanColumnMenus({ layouts, viewport, camera, open, openColumn,
         // Editable pointer clicks are deferred by the canvas gesture to distinguish
         // rename and drag. Native keyboard activation and read-only taps open directly.
         if (event.detail && (!(readOnly || widget.locked) || !press.current || event.altKey ||
-            event.ctrlKey || event.metaKey || Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 4)) return;
+            addsToSelection(event) || Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 4)) return;
         const rect = event.currentTarget.getBoundingClientRect();
         open(target, { x: rect.left, y: rect.bottom, world });
       }}>
