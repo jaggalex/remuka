@@ -21,6 +21,14 @@ const COLUMNS = `id, org_id, board_id, uploaded_by, sha256, mime, bytes, stored_
                  width, height, dominant_color, variants, original_name, status,
                  created_at, unreferenced_since, deleted_at`;
 
+/** Does the open room show this file right now? */
+function shownInDocument(ydoc, fileId) {
+  for (const widget of ydoc?.getMap("widgets").values() ?? []) {
+    if (widget?.type === "image" && widget.fileId === fileId) return true;
+  }
+  return false;
+}
+
 export const fileMethods = {
   /**
    * Insert one uploaded file, or return the ready row that already holds the same bytes.
@@ -69,9 +77,12 @@ export const fileMethods = {
     );
     if (rows[0]) return rows[0];
     // The duplicate case: the existing row is the answer, inside this organisation only.
+    // It may wait for the collector since its last room dropped it; the new object is not in
+    // the projection yet, so the month of grace starts over here (ADR-371).
     const existing = await this.pool.query(
-      `select ${COLUMNS} from files
-        where org_id = $1 and sha256 = $2 and status = 'ready'`,
+      `update files set unreferenced_since = null
+        where org_id = $1 and sha256 = $2 and status = 'ready'
+        returning ${COLUMNS}`,
       [orgId, sha256],
     );
     return existing.rows[0] ?? null;
@@ -102,6 +113,11 @@ export const fileMethods = {
    * it, the file was uploaded here and the object is about to be created (§4.3), or a
    * version of this room holds it (ADR-333: a snapshot keeps its pictures alive).
    * All halves are tenant rows, so a file from another organisation can never match.
+   *
+   * The projection follows the document by a second or more, and a browser that got `404`
+   * waits half a minute before it asks again. An open room therefore also answers from its
+   * document: a file reused from another room has no `board_id` here to cover the gap
+   * (ADR-371).
    */
   async fileUsedInBoard(fileId, boardId) {
     const { rows } = await this.pool.query(
@@ -116,7 +132,7 @@ export const fileMethods = {
               ) as used`,
       [fileId, boardId],
     );
-    return Boolean(rows[0]?.used);
+    return Boolean(rows[0]?.used) || shownInDocument(this.rooms?.get(boardId)?.ydoc, fileId);
   },
 
   /** Charge this organisation's ready originals, variants and room covers (§7). */

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buffer, text } from "node:stream/consumers";
-import { enableLink, ensureProperties, freshBoard, openBoardMenu, openFold } from "./helpers";
+import { enableLink, ensureProperties, freshBoard, openBoard, openBoardMenu, openFold, waitForBoardEditor } from "./helpers";
 
 /**
  * Pictures on the canvas (ADR-249, `spec/images.md` §9.1–9.3, §9.5, §9.7).
@@ -132,6 +132,33 @@ test("the image tool uploads a picture and selects it", async ({ page }) => {
   await expect(description).toBeFocused();
   await description.click();
   await expect(field).toHaveValue("");
+});
+
+test("the same picture can be uploaded into a second room of the organisation", async ({ page }) => {
+  const account = await freshBoard(page, "images-two-rooms", { template: "empty" });
+  const png = await makePng(page, 400, 250);
+  const upload = async () => {
+    // The canvas asks for the picture as soon as the object arrives. A 404 here would leave
+    // "unavailable" on the canvas for half a minute (ADR-371).
+    const painted = page.waitForResponse((response) =>
+      /\/api\/files\/[^/]+\/w\d+$/.test(new URL(response.url()).pathname));
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Image" }).click();
+    await (await chooser).setFiles([{ name: "photo.png", mimeType: "image/png", buffer: png }]);
+    await expect.poll(async () => (await imageList(page)).length, { timeout: 20_000 }).toBe(1);
+    expect((await painted).status()).toBe(200);
+    await expect(page.getByText("The image could not be uploaded")).toHaveCount(0);
+    return (await imageList(page))[0]!.fileId;
+  };
+  const first = await upload();
+
+  const created = await page.request.post(`/api/orgs/${account.orgId}/boards`, {
+    data: { title: "Second room" },
+  });
+  const { board } = (await created.json()) as { board: { slug: string } };
+  await openBoard(page, board.slug, { template: "empty" });
+  await waitForBoardEditor(page);
+  expect(await upload()).toBe(first);
 });
 
 test("a mixed drop takes the pictures and names the rest", async ({ page }) => {

@@ -462,6 +462,9 @@ export function createFilesApi({
         // The upload's own id, not the deduplicated file id: two deliberate uploads of
         // one picture are two objects, while a retried request replays one.
         idempotencyKey: `${replaceId ? "replace" : "upload"}:${uploadId}`,
+        // The same bytes may already belong to another room (§3.1). Sending them proves the
+        // right to show them here, for this one command (ADR-371).
+        uploadedFileId: row.id,
         capabilities: access.resolved.access.capabilities,
         getDocument,
       });

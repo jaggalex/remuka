@@ -56,6 +56,9 @@ export async function applyBoardCommand({
   getDocument,
   ifVersion = undefined,
   lock = true,
+  // The file row this very request produced from the caller's own bytes (ADR-371). Only
+  // `files-api.mjs` passes it; the HTTP command route never reads it from a body.
+  uploadedFileId = null,
 }) {
   const run = async () => {
     // Re-checked inside the lock: two identical requests may have arrived together.
@@ -68,7 +71,7 @@ export async function applyBoardCommand({
       return { result: existing.result, version: existing.version, replayed: true };
     }
 
-    const facts = await authorizeCommand({ name: command, input, store, boardId, actor });
+    const facts = await authorizeCommand({ name: command, input, store, boardId, actor, uploadedFileId });
     const ydoc = await getDocument(boardId);
     const ran = runCommand({
       ydoc,
