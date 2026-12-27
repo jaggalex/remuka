@@ -36,4 +36,23 @@ describe("GitHub Actions supply chain", () => {
     }
     expect(readFileSync(join(DIR, "ci.yml"), "utf8"), "ci.yml").toContain("linuxBrowserImage()");
   });
+
+  /**
+   * CI splits the browser scenarios between jobs (ADR-370). A part that no job runs, or a
+   * total that differs between jobs, would drop scenarios and stay green.
+   */
+  it("runs every part of the browser scenarios, and one full gate", () => {
+    const text = readFileSync(join(DIR, "ci.yml"), "utf8");
+    const parts = [...text.matchAll(/^\s+command: pnpm (.+?) --shard=(\d+)\/(\d+)$/gm)];
+    const total = Number(parts[0]?.[3]);
+    expect(parts.map((part) => Number(part[3]))).toEqual(parts.map(() => total));
+    expect(parts.map((part) => Number(part[2])).sort()).toEqual(
+      Array.from({ length: total }, (_, index) => index + 1),
+    );
+    expect(parts.filter((part) => part[1] === "verify --e2e")).toHaveLength(1);
+    expect(parts.filter((part) => part[1] === "e2e")).toHaveLength(total - 1);
+    expect(text.match(/^\s+command:/gm)).toHaveLength(total);
+    expect(text).toContain("${{ matrix.command }}");
+    expect(text).toContain("fail-fast: false");
+  });
 });
