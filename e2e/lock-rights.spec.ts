@@ -366,6 +366,8 @@ test("a menu offers no style and no text to pictures (UX-097)", async ({ page })
   await (await choosing).setFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from(png) });
   const images = async () => (await widgets(page)).filter((entry) => entry.type === "image").map((entry) => entry.id);
   await expect.poll(images).toHaveLength(1);
+  // The object may arrive before the answer to its upload; until then the placeholder covers it.
+  await expect(page.locator(".image-slot")).toHaveCount(0);
   const top = page.locator(".context-menu").first();
   const picture = (await images())[0]!;
   const openMenu = async () => {
