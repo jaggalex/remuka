@@ -213,6 +213,7 @@ function DialogsBody({
         open={voteOpen}
         vote={vote}
         widgets={widgets}
+        wasDeleted={board.wasDeleted}
         canFacilitate={canFacilitate}
         selectedIds={selectedIds}
         timerEndsAt={voteTimerEndsAt}

@@ -15,6 +15,7 @@ export function VoteSurface({
   open,
   vote,
   widgets,
+  wasDeleted,
   canFacilitate,
   selectedIds,
   timerEndsAt,
@@ -28,6 +29,7 @@ export function VoteSurface({
   open: boolean;
   vote: VoteController;
   widgets: Widget[];
+  wasDeleted: (id: string) => boolean;
   canFacilitate: boolean;
   selectedIds: readonly string[];
   timerEndsAt: string | null;
@@ -43,6 +45,7 @@ export function VoteSurface({
       open={open}
       vote={vote}
       widgets={widgets}
+      wasDeleted={wasDeleted}
       canFacilitate={canFacilitate}
       selectedIds={selectedIds}
       timerEndsAt={timerEndsAt}

@@ -621,6 +621,7 @@ export function BoardCanvas({
       <VoteLayer
         session={voteSession}
         widgets={widgets}
+        wasDeleted={board.wasDeleted}
         layouts={layouts}
         camera={camera}
         viewport={viewport}

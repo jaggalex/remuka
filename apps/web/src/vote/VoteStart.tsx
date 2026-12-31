@@ -1,7 +1,7 @@
 import { formatRemaining } from "@remo/model";
 import { Button, ChoiceCard, IconButton, Segmented } from "@remo/ui";
 import { useI18n } from "../i18n";
-import { quotaLimit, type VoteDuration } from "./voteModel";
+import { MAX_QUOTA, quotaLimit, type VoteDuration } from "./voteModel";
 
 /**
  * Starting a session (ТЗ §4.3, ADR-074).
@@ -76,7 +76,7 @@ export function VoteStart({
           />
         </div>
         {selectedCount > 0 && quota >= limit && (
-          <p className="vote-hint">{t("facilitation.vote.quotaLimit")}</p>
+          <p className="vote-hint">{t(selectedCount > MAX_QUOTA ? "facilitation.vote.quotaMax" : "facilitation.vote.quotaLimit", { max: MAX_QUOTA })}</p>
         )}
       </div>
 

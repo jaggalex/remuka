@@ -344,6 +344,13 @@ export class BoardDocument {
     return raw === undefined ? null : readWidget(raw, id);
   }
 
+  /**
+   * True when the object was in this room and was deleted. The map keeps a mark for a
+   * deleted key, also after a reload. An id the map has never held, or has not received
+   * yet, is not deleted: a plain lookup cannot tell these apart.
+   */
+  wasDeleted = (id: string): boolean => this.widgets._map.get(id)?.deleted ?? false;
+
   /** Every readable widget, skipping values that are not objects. */
   readWidgets(): Widget[] {
     const widgets: Widget[] = [];

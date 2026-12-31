@@ -1179,3 +1179,18 @@ describe("column stripe colour", () => {
     expect(accentOf(doc)).toBe(before);
   });
 });
+
+describe("a deleted object", () => {
+  it("is told apart from one the room never had, also after a reload, and comes back with undo", () => {
+    const doc = new BoardDocument();
+    const id = createSticky(doc, "gone", { x: 0, y: 0 });
+    expect([doc.wasDeleted(id), doc.wasDeleted("never")]).toEqual([false, false]);
+    deleteWidget(doc, id);
+    const reloaded = new BoardDocument();
+    expect(reloaded.wasDeleted(id)).toBe(false);
+    Y.applyUpdate(reloaded.doc, Y.encodeStateAsUpdate(doc.doc));
+    expect([doc, reloaded].map((room) => room.wasDeleted(id))).toEqual([true, true]);
+    doc.undoOnce();
+    expect(doc.wasDeleted(id)).toBe(false);
+  });
+});

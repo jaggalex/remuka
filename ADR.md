@@ -13985,6 +13985,7 @@ started with eleven votes for three objects, although one object takes one vote 
    resolves, `PATCH {resolved}`, with the other target: the same right (`board.comment`), an audit
    row of its own (`comment.reopened`), the same nudge to everyone in the room. A reply still
    reopens too. The thread leaves the tab it was on; a keyboard focus goes to that tab.
+   When the request fails, the focus stays on the button.
 2. **Quota.** One object takes one vote from a person, and several votes for one object are not
    added. So the quota is never above the number of objects.
    - The window lowers the number with the selection and says why it stops. It remembers the choice:
@@ -13996,8 +13997,12 @@ started with eleven votes for three objects, although one object takes one vote 
    - A session stored before this rule is read through the same cap. It stays open, its votes stay.
    - An object deleted during a vote has no counter, so the room does not promise a vote for it. A
      vote already given to it is spent and stays in the results, as before. The session keeps the
-     list it started with, so undoing the deletion brings the object and its vote back.
-3. **Caption.** The panel, the pin, the composer and the placement hint use one phrase
+     list it started with, so undoing the deletion brings the object and its vote back. When every object
+     of the vote is deleted, nobody has votes left. A room that is still loading shows the
+     server's numbers: only an object the room knows as deleted is taken off. The panel says one
+     number of votes per person, the one the balance under it counts from.
+   - Above 100 objects the number stops at 100, the server's ceiling, and the window says that.
+3. **Caption.** The panel, the pin, the composer, the placement hint and the exported legend use one phrase
    (`commentPlace`): the kind of the object and its first words, a point on the canvas, or a deleted
    object. An object without words is named by its kind alone, never by an id. What kind a deleted
    object was is not stored.
@@ -14009,4 +14014,5 @@ started with eleven votes for three objects, although one object takes one vote 
    has no author account and stays unread until its thread is opened.
 
 **Consequences.** Tests: `iam-api.test.mjs`, `vote-api.test.mjs`, `commentPlace.test.ts`,
-`voteModel.test.ts`, `e2e/comments.spec.ts`, `e2e/facilitation.spec.ts`.
+`voteModel.test.ts`, `votePanelActions.test.ts`, `board.test.ts`, `e2e/comments.spec.ts`,
+`e2e/facilitation.spec.ts`, `e2e/export-backup.spec.ts`.

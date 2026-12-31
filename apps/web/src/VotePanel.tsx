@@ -35,6 +35,7 @@ export function VotePanel({
   open,
   vote,
   widgets,
+  wasDeleted,
   canFacilitate,
   selectedIds,
   timerEndsAt,
@@ -46,6 +47,7 @@ export function VotePanel({
   open: boolean;
   vote: VoteController;
   widgets: Widget[];
+  wasDeleted: (id: string) => boolean;
   canFacilitate: boolean;
   selectedIds: readonly string[];
   /** When the board timer runs, the session ends with it, not on its own clock. */
@@ -197,6 +199,7 @@ export function VotePanel({
           <VoteManage
             session={active}
             widgets={widgets}
+            wasDeleted={wasDeleted}
             canFacilitate={canFacilitate}
             busy={busy}
             left={left}

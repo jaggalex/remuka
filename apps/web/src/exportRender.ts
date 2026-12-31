@@ -27,6 +27,7 @@ import {
 } from "@remo/model";
 import { internalConnectors, placementOfCard } from "./canvasGeometry";
 import { pinWorld } from "./commentGeometry";
+import { commentPlace } from "./commentPlace";
 import type { CommentAnchor } from "./commentsApi";
 import { boardImageCache, type ImageCache } from "./imageCache";
 import type { BoardSettings } from "./settings";
@@ -105,7 +106,8 @@ export interface ExportRenderInput {
   /** Off leaves the picture exactly as before. */
   includeComments?: boolean;
   commentsTitle?: string;
-  commentPointLabel?: string;
+  /** Names the place of each discussion in the legend; without it a row has its number alone. */
+  t?: Parameters<typeof commentPlace>[2];
   /**
    * The decoded picture for an image object (ADR-249). An export takes the same
    * callback as the screen, after `preloadExportImages` has filled the cache.
@@ -424,16 +426,6 @@ export function commentsInScope(
   });
 }
 
-function commentLabel(
-  thread: ExportCommentThread,
-  byId: Map<string, Widget>,
-  pointLabel: string,
-): string {
-  if (thread.anchor.kind === "point") return pointLabel;
-  const widget = byId.get(thread.anchor.widgetId);
-  return widget?.title || widget?.content || widget?.type || pointLabel;
-}
-
 function wrapText(
   text: string,
   maxChars: number,
@@ -635,7 +627,6 @@ export function renderScope(input: ExportRenderInput): ExportRenderResult | null
 
   // Numbered pins are part of the picture, but not of the board: they use the same
   // points as the rows in the legend below.
-  const pointLabel = input.commentPointLabel ?? "Point";
   threads.forEach((thread, index) => {
     const point = commentPoint(thread, byId, layouts);
     if (!point) return;
@@ -674,7 +665,7 @@ export function renderScope(input: ExportRenderInput): ExportRenderResult | null
       ctx.fillStyle = ink(palette.panel, "text");
       ctx.font = `600 12.5px ${input.theme.fontFamily}`;
       ctx.fillText(
-        `#${index + 1}  ${commentLabel(thread, byId, pointLabel).slice(0, maxChars)}`,
+        `#${index + 1}  ${input.t ? commentPlace(thread.anchor, input.widgets, input.t).slice(0, maxChars) : ""}`,
         pad,
         y,
       );

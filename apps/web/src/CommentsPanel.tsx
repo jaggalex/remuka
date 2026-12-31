@@ -79,6 +79,7 @@ export function CommentsPanel({
   const [pendingAnchor, setPendingAnchor] = useState<CommentAnchor | null>(null);
   const composer = useRef<HTMLDivElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
+  const pressed = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (!pendingAnchor) return;
     // A direct object comment opens during the panel button gesture. Focus after the
@@ -231,12 +232,22 @@ export function CommentsPanel({
    * Resolve and reopen are one command with an explicit target (ADR-377 §1). The thread
    * leaves the tab it is on, so a keyboard focus that was on its button goes to that tab.
    */
-  const setResolved = (thread: CommentThread, resolved: boolean, button: HTMLElement) => {
-    const focused = document.activeElement === button;
-    void run(() => commentsApi.resolve(boardId, thread.id, resolved)).then(() => {
-      if (focused) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
-    });
+  const setResolved = (thread: CommentThread, resolved: boolean, button: HTMLButtonElement) => {
+    if (document.activeElement === button) pressed.current = button;
+    void run(() => commentsApi.resolve(boardId, thread.id, resolved));
   };
+
+  // The request switches the pressed button off, and the browser drops its focus. A thread
+  // that left the tab hands the focus to the tab; one that stayed, after a failure, gives it
+  // back to the button, as soon as the button is on again.
+  useEffect(() => {
+    const button = pressed.current;
+    if (!button || busy || (button.isConnected && button.disabled)) return;
+    pressed.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== button) return;
+    if (button.isConnected) button.focus();
+    else tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }, [busy, online]);
 
   const openThread = (thread: CommentThread) => {
     setActive(thread.id);

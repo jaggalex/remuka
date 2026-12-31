@@ -217,14 +217,26 @@ test("a discussion says what it is about, is new only to others, and is reopened
     "к стикеру «Идея»", "к точке на холсте", "к удалённому объекту", "к фигуре", "к фрейму «План»",
   ]);
 
+  // A request that fails leaves the thread and the focus where they were.
+  const failing = async (name: string) => {
+    await commenter.route("**/comments/*", (route) => route.request().method() === "PATCH" ? route.abort() : route.continue());
+    const button = point(commenter).getByRole("button", { name });
+    await button.focus();
+    await commenter.keyboard.press("Enter");
+    await expect(commenter.locator(".comments-panel .auth-error")).toBeVisible();
+    await expect(button).toBeFocused();
+    await commenter.unroute("**/comments/*");
+  };
+
   // Resolved by mistake: the way back is on the tab where the thread is, from the keyboard too.
   const point = (who: Page) => who.locator(".comments-thread", { hasText: "к точке на холсте" });
+  await failing("Решить");
   await point(commenter).getByRole("button", { name: "Решить" }).click();
   await expect(point(commenter)).toHaveCount(0);
   await expect(point(page)).toHaveCount(0);
   const tab = commenter.getByRole("tab", { name: /^Решённые/ });
   await tab.click();
-  await point(commenter).getByRole("button", { name: "Переоткрыть" }).focus();
+  await failing("Переоткрыть");
   await commenter.keyboard.press("Enter");
   await expect(point(commenter)).toHaveCount(0);
   await expect(tab).toBeFocused();

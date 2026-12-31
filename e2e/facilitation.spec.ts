@@ -255,13 +255,24 @@ test("the quota ends at the number of objects, in the window and in the room (UX
   await expect(bar).toContainText("you have 3 of 3");
 
   // An object deleted during the vote has no "+": nobody is promised a vote for it.
-  const removed = await page.request.post(`/api/boards/${account.boardId}/commands`, {
-    headers: { "Idempotency-Key": `quota-${account.boardId}` },
-    data: { command: "board.item.delete", input: { id: ids[1] } },
-  });
-  expect(removed.ok(), await removed.text()).toBeTruthy();
+  const remove = async (id: string) => {
+    const removed = await page.request.post(`/api/boards/${account.boardId}/commands`, {
+      headers: { "Idempotency-Key": `quota-${id}` },
+      data: { command: "board.item.delete", input: { id } },
+    });
+    expect(removed.ok(), await removed.text()).toBeTruthy();
+  };
+  await remove(ids[1]!);
   await expect(bar).toContainText("you have 2 of 2");
   await expect(panel).toContainText("You have 2 of 2 votes left");
+  await expect(panel).toContainText("2 votes per person");
+
+  // Nor when none is left, for a person who opens the room after that too.
+  await remove(ids[0]!);
+  await remove(ids[2]!);
+  await expect(bar).toContainText("you have 0 of 0");
+  await page.reload();
+  await expect(bar).toContainText("you have 0 of 0");
 });
 
 test("a session stops offering votes the moment its deadline passes", async ({ page }) => {

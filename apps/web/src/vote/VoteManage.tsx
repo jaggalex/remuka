@@ -30,6 +30,7 @@ const BUDGET = {
 export function VoteManage({
   session,
   widgets,
+  wasDeleted,
   canFacilitate,
   busy,
   left,
@@ -41,6 +42,7 @@ export function VoteManage({
 }: {
   session: VoteSession;
   widgets: Widget[];
+  wasDeleted: (id: string) => boolean;
   canFacilitate: boolean;
   busy: boolean;
   left: number | null;
@@ -60,7 +62,7 @@ export function VoteManage({
     return new Set(session.objectIds.filter(id => boardObjectBounds([id], key => byId.get(key), {})));
   }, [byId, session.objectIds]);
   const rows = voteRows(session);
-  const budget = voteBudget(session, (id) => byId.has(id));
+  const budget = voteBudget(session, wasDeleted);
   const peak = maxVotes(rows);
   const label = (id: string) =>
     objectLabel(id, byId.get(id), {
@@ -69,7 +71,8 @@ export function VoteManage({
     });
 
   const params = [
-    `${count("dsVotes", session.votesPerSubject)} ${t("facilitation.vote.perPerson")}`,
+    // The same total as in the banner below: one panel never names two numbers of votes.
+    `${count("dsVotes", budget.total)} ${t("facilitation.vote.perPerson")}`,
     session.anonymous
       ? t("facilitation.vote.anonymousShort")
       : t("facilitation.vote.openWord"),

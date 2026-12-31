@@ -43,6 +43,7 @@ import { reachOf } from "./vote/voteReach";
 export function VoteLayer({
   session,
   widgets,
+  wasDeleted,
   layouts,
   camera,
   viewport,
@@ -57,6 +58,7 @@ export function VoteLayer({
 }: {
   session: VoteSession | null;
   widgets: Widget[];
+  wasDeleted: (id: string) => boolean;
   layouts: Map<string, KanbanLayout>;
   camera: Camera;
   viewport: { width: number; height: number };
@@ -133,7 +135,7 @@ export function VoteLayer({
 
   if (!session || !visible) return null;
 
-  const budget = voteBudget(session, (id) => byId.has(id));
+  const budget = voteBudget(session, wasDeleted);
   const countFor = (id: string) =>
     session.votes.find((row) => row.object_id === id)?.votes ?? 0;
 

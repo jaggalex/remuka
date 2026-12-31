@@ -115,7 +115,8 @@ export function sameDeadline(a: string | null, b: string | null, toleranceMs = 1
   return Math.abs(left - right) <= toleranceMs;
 }
 
-const MAX_QUOTA = 100;
+/** The server's own ceiling: `BAD_QUOTA` above it. */
+export const MAX_QUOTA = 100;
 
 /** One object takes one vote from a person, so the quota ends at the number of objects (ADR-377 §2). */
 export function quotaLimit(objects: number): number {
@@ -127,15 +128,14 @@ export function quotaLimit(objects: number): number {
  *
  * The server counts over the objects the session started with. An object deleted since
  * then has no "+", so a vote for it is not promised; a vote already given to it is spent.
- * With none of the objects here — a room that is still loading — the server's numbers stand.
+ * The question is "was it deleted", not "is it here": a room that is still loading has none
+ * of the objects, and the server's numbers stand until it does.
  */
 export function voteBudget(
   session: VoteSession,
-  exists: (objectId: string) => boolean,
+  wasDeleted: (objectId: string) => boolean,
 ): { left: number; total: number } {
-  const here = session.objectIds.filter(exists);
-  if (!here.length) return { left: session.remaining, total: session.votesPerSubject };
-  const open = here.filter((id) => !session.myObjectIds.includes(id)).length;
+  const open = session.objectIds.filter((id) => !wasDeleted(id) && !session.myObjectIds.includes(id)).length;
   const left = Math.min(session.remaining, open);
   return { left, total: Math.min(session.votesPerSubject, session.myVotes + left) };
 }

@@ -15,6 +15,7 @@ import {
   seedConnector,
   seedNote,
   seedObject,
+  setAccountLanguage,
 } from "./helpers";
 
 test("offers the only frame without selecting it or changing the default export scope", async ({ page }) => {
@@ -242,6 +243,43 @@ test("exports a PNG with comment pins and the legend", async ({ page }) => {
   await expect(page.locator(".export-status.done")).toBeVisible({ timeout: 20_000 });
 });
 
+
+test("the exported legend names the place of a discussion as the panel does (ADR-377)", async ({ page }) => {
+  // The words are painted, so the test reads what the page paints.
+  await page.addInitScript(() => {
+    const painted: string[] = [];
+    Object.assign(window, { painted });
+    const { fillText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.fillText = function (...args: Parameters<typeof fillText>) {
+      if (/^#\d/.test(args[0])) painted.push(args[0]);
+      return fillText.apply(this, args);
+    };
+  });
+  const account = await freshBoard(page, "export-places", { template: "empty" });
+  const shape = await seedObject(page, account.boardId, { type: "shape", x: 0, y: 0, width: 400, height: 300 });
+  const note = await seedNote(page, account.boardId, { x: 0, y: 400 }, undefined, "Idea");
+  for (const anchor of [{ kind: "widget", widgetId: shape }, { kind: "widget", widgetId: note }, { kind: "point", x: 0, y: 200 }]) {
+    const made = await page.request.post(`/api/boards/${account.boardId}/comments`, { data: { anchor, body: "Check" } });
+    expect(made.ok(), await made.text()).toBe(true);
+  }
+  for (const [lang, names] of [
+    ["en", ["on a point on the canvas", "on the shape", "on the sticky note “Idea”"]],
+    ["ru", ["к стикеру «Idea»", "к точке на холсте", "к фигуре"]],
+  ] as const) {
+    await setAccountLanguage(page, lang);
+    await openBoard(page, account.slug, { lang });
+    await expect(page.locator(".comment-pin")).toHaveCount(3);
+    await openBoardMenu(page);
+    await page.getByRole("menuitem", { name: /^(?:Export|Экспорт)/ }).click();
+    await page.locator(".export-dialog .export-scopes .export-choice", { hasText: lang === "ru" ? "Вся комната" : "Whole room" }).click();
+    await page.locator(".export-comments input").check();
+    const download = page.waitForEvent("download");
+    await page.locator(".export-sheet").getByRole("button", { name: /PNG/ }).last().click();
+    await download;
+    const painted = await page.evaluate(() => (window as unknown as { painted: string[] }).painted);
+    expect([...new Set(painted.map((line) => line.replace(/^#\d+\s+/, "")))].sort()).toEqual([...names].sort());
+  }
+});
 
 test("exports a table grid and carries its layout in the backup", async ({ page }) => {
   const account = await register(page, "export-table");

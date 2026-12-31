@@ -6,7 +6,7 @@ import type { TranslationKey } from "./i18n";
  * What a discussion belongs to, as a phrase: «к фрейму «Раздел»», "on the frame “Section”"
  * (ADR-377 §3).
  *
- * The panel, the pin, the composer and the placement hint call this, so one place cannot
+ * The panel, the pin, the composer, the placement hint and the exported legend call this, so one place cannot
  * read differently in two of them. An object without words of its own is named by its kind
  * and never by an id.
  */

@@ -158,16 +158,18 @@ describe("a quota ends at the number of objects (UX-119)", () => {
 
   it("does not promise a vote for an object deleted during the session", () => {
     const fresh = session({ ...three, remaining: 3 });
-    expect(voteBudget(fresh, () => true)).toEqual({ left: 3, total: 3 });
-    expect(voteBudget(fresh, (id) => id !== "c")).toEqual({ left: 2, total: 2 });
+    expect(voteBudget(fresh, () => false)).toEqual({ left: 3, total: 3 });
+    expect(voteBudget(fresh, (id) => id === "c")).toEqual({ left: 2, total: 2 });
   });
 
   it("keeps a vote given to a deleted object as spent", () => {
     const voted = session({ ...three, votesPerSubject: 2, myVotes: 1, myObjectIds: ["c"], remaining: 1 });
-    expect(voteBudget(voted, (id) => id !== "c")).toEqual({ left: 1, total: 2 });
+    expect(voteBudget(voted, (id) => id === "c")).toEqual({ left: 1, total: 2 });
   });
 
-  it("trusts the server while the room has none of the objects yet", () => {
-    expect(voteBudget(session({ ...three, remaining: 3 }), () => false)).toEqual({ left: 3, total: 3 });
+  it("promises nothing when every object was deleted", () => {
+    expect(voteBudget(session({ ...three, remaining: 3 }), () => true)).toEqual({ left: 0, total: 0 });
+    const voted = session({ ...three, myVotes: 1, myObjectIds: ["c"], remaining: 2 });
+    expect(voteBudget(voted, () => true)).toEqual({ left: 0, total: 1 });
   });
 });
