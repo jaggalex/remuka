@@ -6,6 +6,7 @@ import type { Access, OrgSummary, SessionUser } from "./api";
 import { api } from "./api";
 import { billingApi } from "./apiBilling";
 import { requestBillingTab } from "./billingNav";
+import { copyTitle } from "./copyTitle";
 import { currentRoom, roomLink } from "./identity";
 import { roleSourceLine } from "./roleSource";
 import { useNow } from "./useNow";
@@ -28,6 +29,7 @@ export function useBoardHeader({
   setMe,
   orgs,
   boardOrgId,
+  title,
   vote,
   timerWidget,
   timerPhase,
@@ -44,6 +46,8 @@ export function useBoardHeader({
   setMe: (user: SessionUser | null) => void;
   orgs: OrgSummary[];
   boardOrgId: string | null;
+  /** The room's name as the header shows it. */
+  title: string;
   vote: VoteController;
   timerWidget: Widget | undefined;
   timerPhase: TimerPhase;
@@ -83,14 +87,14 @@ export function useBoardHeader({
   /** A copy is a new board with its own access, not a second name for this one. */
   const duplicateBoard = useCallback(async () => {
     try {
-      const copy = await api.duplicateBoard(currentRoom());
+      const copy = await api.duplicateBoard(currentRoom(), copyTitle(title, t));
       // The copy has its own address (ADR-336); without one it is unreachable by link,
       // so send the person home rather than to a second format.
       window.location.href = copy.board.slug ? roomLink(copy.board.slug) : "/";
     } catch (failure) {
       showNotice(failure instanceof Error ? failure.message : t("org.failed"));
     }
-  }, [showNotice, t]);
+  }, [showNotice, t, title]);
 
   /** Trashing closes the room: the board leaves the directory for everyone (ADR-073). */
   const trashBoard = useCallback(async () => {

@@ -185,7 +185,9 @@ export type ChromeAbility =
   /** The person may take part in comments (T8 «More»). */
   | "comment"
   /** The room has at least one slide: the run action starts instead of explaining. */
-  | "deckSlides";
+  | "deckSlides"
+  /** A section of the room has two-sided notes: a quiz has something to ask. */
+  | "quizCards";
 
 /**
  * The chrome command's world: flags it may read and the one way to run a command.
@@ -387,6 +389,7 @@ const CHROME_GROUP: Record<string, string> = {
   "run.timer": "session",
   "run.vote": "session",
   "run.presentation": "session",
+  "run.quiz": "session",
   "run.follow": "session",
   "agent.open": "main",
   "agent.ask": "main",

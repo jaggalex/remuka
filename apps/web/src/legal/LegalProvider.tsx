@@ -22,7 +22,7 @@ import {
   type ReactNode,
 } from "react";
 import { Button, Dialog } from "@remo/ui";
-import { api, ApiError, call } from "../api";
+import { api, ApiError } from "../api";
 import { roomFromUrl } from "../identity";
 import { useI18n } from "../i18n";
 import { LegalConsent } from "./LegalConsent";
@@ -226,7 +226,7 @@ export function LegalProvider({ children }: { children: ReactNode }) {
   }, [t]);
 
   const signOut = useCallback(() => {
-    void call<{ ok: true }>("/auth/logout", { method: "POST" })
+    void api.logout()
       .catch(() => null)
       .finally(() => window.location.assign("/"));
   }, []);

@@ -139,12 +139,13 @@ export function Dialog({ title, description, help, size = "md", className, foote
     if (e.key === "Tab" && !inline && ref.current) {
       const list = tabStops(ref.current);
       const first = list[0], last = list[list.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      // A click on the text leaves focus on the window itself, so Esc and Tab still belong to it.
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) { e.preventDefault(); last?.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
     }
   };
   const box = (
-    <div ref={ref} className={cx("rm-dialog", `rm-dialog-${size}`, className)} role={alert ? "alertdialog" : "dialog"} aria-modal={inline ? undefined : true} aria-labelledby={titleId} onKeyDown={onKey}>
+    <div ref={ref} tabIndex={inline ? undefined : -1} className={cx("rm-dialog", `rm-dialog-${size}`, className)} role={alert ? "alertdialog" : "dialog"} aria-modal={inline ? undefined : true} aria-labelledby={titleId} onKeyDown={onKey}>
       <div className="rm-dialog-head">
         <div className="rm-dialog-heading">
           <h2 id={titleId} className="rm-dialog-title">{title}</h2>

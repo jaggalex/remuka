@@ -179,6 +179,28 @@ export const STORAGE_REGISTRY = Object.freeze(
       lifetime: "browser session",
     },
     {
+      name: "remo.room.return",
+      kind: "sessionStorage",
+      category: "necessary",
+      owner: "web",
+      purpose: {
+        ru: "Комната, в которую возвращает эта вкладка",
+        en: "The room this tab leads back to",
+      },
+      lifetime: "browser session",
+    },
+    {
+      name: "remo.room.handoff",
+      kind: "localStorage",
+      category: "necessary",
+      owner: "web",
+      purpose: {
+        ru: "Комната, из которой открывают справку: запись удаляется, когда открылась новая вкладка",
+        en: "The room help is being opened from: the record goes when the new tab opens",
+      },
+      lifetime: "until cleared",
+    },
+    {
       name: "remo.settings",
       kind: "localStorage",
       category: "preferences",

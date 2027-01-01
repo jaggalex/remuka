@@ -19,7 +19,7 @@ The prose says “room”. Paths, commands and capabilities keep the historical 
 | `PATCH /boards/:id/icon` | the tile emoji: `{icon}`; an empty string clears it |
 | `DELETE /boards/:id` | move the room to the trash |
 | `POST /boards/:id/restore` | restore a room from the trash (owner) |
-| `POST /boards/:id/duplicate` | copy a room (owner or co-owner) |
+| `POST /boards/:id/duplicate` | copy a room (owner or co-owner); `title` names the copy, up to 120 characters, “… (copy)” without it |
 | `GET /boards/:id/access` | the access decision for the current viewer |
 | `GET /boards/:id/widgets` | room objects (a token needs `board.read`) |
 | `POST /boards/:id/commands` | run a command (a token needs `board.edit`) |

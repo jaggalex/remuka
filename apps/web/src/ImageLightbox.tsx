@@ -3,7 +3,7 @@ import type { Widget } from "@remo/model";
 import { Button, Lightbox, Spinner } from "@remo/ui";
 import { useI18n } from "./i18n";
 import { downloadOriginal, imageVariantUrl, originalFileUrl } from "./apiFiles";
-import { attachmentFilename } from "./backupFormat";
+import { originalFileName } from "./originalNames";
 import { currentRoom } from "./identity";
 import { useBoardCapability } from "./accessSnapshot";
 import { closeImageViewer, useImageViewer } from "./imageViewer";
@@ -44,13 +44,8 @@ export function ImageLightbox({ widgets }: { widgets: Widget[] }) {
     if (!metadataUrl) return;
     const controller = new AbortController();
     async function loadName(url: string) {
-      try {
-        const response = await fetch(url, { method: "HEAD", cache: "no-store", signal: controller.signal });
-        const name = response.ok && attachmentFilename(response.headers.get("Content-Disposition") ?? "");
-        if (name && !controller.signal.aborted) setOriginal({ url, name });
-      } catch {
-        // Offline, revoked or closed: the ordinary object title remains available.
-      }
+      const name = await originalFileName(url, controller.signal);
+      if (name && !controller.signal.aborted) setOriginal({ url, name });
     }
     void loadName(metadataUrl);
     return () => controller.abort();

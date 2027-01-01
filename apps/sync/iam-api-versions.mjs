@@ -21,14 +21,14 @@ import { createExportJob } from "./sync-export.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VERSION_NAME_MAX = 80;
-const ROOM_TITLE_MAX = 120;
+export const ROOM_TITLE_MAX = 120;
 
 function isUuid(value) {
   return typeof value === "string" && UUID.test(value);
 }
 
 /** One line, 1…`max` characters; the caller turns a problem into `422 BAD_INPUT`. */
-function nameProblem(value, max) {
+export function nameProblem(value, max) {
   const name = String(value ?? "").trim();
   if (!name) return "a name is required";
   if (Array.from(name).length > max) return `the name must be at most ${max} characters`;

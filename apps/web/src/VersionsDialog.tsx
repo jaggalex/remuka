@@ -141,6 +141,7 @@ export function VersionsDialog({
   onCopyLink,
   onCreateRoom,
   onDelete,
+  onOpenSettings,
   onClose,
 }: {
   open: boolean;
@@ -157,6 +158,8 @@ export function VersionsDialog({
   onCopyLink: (version: VersionSummary) => void;
   onCreateRoom: (version: VersionSummary) => void;
   onDelete: (version: VersionSummary) => Promise<void> | void;
+  /** Only for whoever may turn versions on (ADR-375). */
+  onOpenSettings?: () => void;
   onClose: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -243,9 +246,10 @@ export function VersionsDialog({
         }
       >
         {list && !list.enabled && !loading && !error && (
-          <Banner tone="info" title={t("version.offTitle")}>
-            {t("version.offBody")}
-          </Banner>
+          <div className="version-off"><Banner tone="info" title={t("version.offTitle")}
+            action={onOpenSettings && { label: t("roomSettings.menu"), onClick: onOpenSettings }}>
+            {t(onOpenSettings ? "version.offBody" : "version.offManagers")}
+          </Banner></div>
         )}
 
         {loading && (

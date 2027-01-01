@@ -783,3 +783,6 @@
   }
   .agent-task-panel[data-canvas-open] > :not(.agent-mobile-preview) { display: none; }
 }
+.room-agent-line { margin: 0; }
+.room-agent-line[role="status"] { font: var(--type-body); }
+.room-agent-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

@@ -9,6 +9,7 @@ import { authApi } from "./authApi";
 import { call } from "./apiCall";
 import { roomAgentApi } from "./roomAgentApi";
 import { roomAddressApi } from "./roomAddressApi";
+import { forgetRooms } from "./roomReturn";
 import type { Access } from "./boardAccess";
 import type { SessionUser } from "./sessionUser";
 import type { VoteSession } from "./vote/voteTypes";
@@ -269,7 +270,10 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi, ...roomAddressAp
     call<{ user: SessionUser }>("/auth/me", { method: "PATCH", body }),
   updatePreferences: (body: { theme?: string | null; lang?: string | null; motion?: boolean | null }) =>
     call<{ preferences: NonNullable<SessionUser["preferences"]> }>("/auth/preferences", { method: "PATCH", body }),
-  logout: () => call<{ ok: true }>("/auth/logout", { method: "POST" }),
+  logout: () => {
+    forgetRooms();
+    return call<{ ok: true }>("/auth/logout", { method: "POST" });
+  },
   access: (boardId: string) =>
     call<{
       access: Access;
@@ -404,10 +408,11 @@ export const api = { ...roomAgentApi, ...backupApi, ...authApi, ...roomAddressAp
       `/boards/${encodeURIComponent(boardId)}/restore`,
       { method: "POST" },
     ),
-  duplicateBoard: (boardId: string) =>
+  /** `title` is the copy's name in the person's language; the server cannot know it. */
+  duplicateBoard: (boardId: string, title: string) =>
     call<{ board: { id: string; title: string; slug?: string | null } }>(
       `/boards/${encodeURIComponent(boardId)}/duplicate`,
-      { method: "POST" },
+      { method: "POST", body: { title } },
     ),
   grants: (boardId: string) =>
     call<{ grants: Grant[]; aclVersion: number }>(

@@ -9,6 +9,8 @@ objects out of it and start a separate room from it. A saved version cannot be c
   **Room settings…**.
 - Owners and co-owners change the setting. Any room member can open saved versions; a public
   link never shows them.
+- While versions are off, the **Room versions** window says so: owners and co-owners go from it
+  to **Room settings**, and everybody else sees who can turn versions on.
 
 ## Steps
 

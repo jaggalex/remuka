@@ -20,8 +20,8 @@
   "sourceLocale": "ru",
   "translations": {
     "en": {
-      "sourceHash": "sha256:b283cdb9c796845668ee3a5f7e4d3d3b079d27daf40f79b84488e62a79d42144",
-      "targetHash": "sha256:91c98eb69fd7190c2b441d02800bdb69045829a0f4c7feb303630220b9c752fd"
+      "sourceHash": "sha256:43a69ffba64db7a50f13c2a16a1f33af727f5fae94f7ba856b6045cf5fe293b6",
+      "targetHash": "sha256:cffb5ea9363d87b9fa828176b755193d91748a3f74fdf9eee63a1f575cd06220"
     }
   }
 }

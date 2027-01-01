@@ -30,6 +30,7 @@ import {
   ExportOrdinaryBody,
 } from "./ExportChoices";
 import { ExportDeckProgress } from "./ExportDeckProgress";
+import { ExportImport } from "./ExportImport";
 import {
   canStartExport,
   type ExportStatus,
@@ -144,7 +145,6 @@ export function ExportDialog({
   const [backupTooLarge, setBackupTooLarge] = useState(false);
   /** Pictures the export could not decode: a placeholder is in the picture (§6.1). */
   const [imageWarning, setImageWarning] = useState(0);
-  const fileInput = useRef<HTMLInputElement | null>(null);
   const importSection = useRef<HTMLDetailsElement | null>(null);
   const handledRestore = useRef(0);
   /** The last deck PDF request taken from the panel, so a later open is ordinary. */
@@ -606,7 +606,12 @@ export function ExportDialog({
           <span>{t("export.backupTooLarge")}</span>
           <Button
             size="compact"
-            onClick={() => void run({ withoutImages: true })}
+            onClick={(event) => {
+              // The offer leaves with the click; its focus goes to the button that reports the run.
+              event.currentTarget.closest('[role="dialog"]')
+                ?.querySelector<HTMLButtonElement>("[data-export-run]")?.focus();
+              void run({ withoutImages: true });
+            }}
             disabled={status === "running"}
           >
             {t("export.backupWithoutImages")}
@@ -645,8 +650,13 @@ export function ExportDialog({
         </Button>
         <Button
           variant="primary"
+          data-export-run
           onClick={() => void run()}
-          disabled={!canRun}
+          // While it works the button keeps focus, and with it Esc (ADR-375); `run` ignores a press.
+          className={status === "running" ? "is-disabled" : undefined}
+          aria-disabled={status === "running" || undefined}
+          aria-busy={status === "running" || undefined}
+          disabled={!canRun && status !== "running"}
         >
           {status === "error"
             ? t("export.retry")
@@ -727,60 +737,20 @@ export function ExportDialog({
         )}
 
         {canImport && !deckScope && (
-          <details className="export-import" ref={importSection}>
-            <summary>{t("export.importTitle")} <span aria-hidden="true">›</span></summary>
-            <div className="export-restore-content">
-            <p className="muted">{t("export.importHint")}</p>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="application/json,.json"
-              hidden
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void chooseFile(file);
-              }}
-            />
-            {!pendingImport ? (
-              <Button
-                onClick={() => fileInput.current?.click()}
-                disabled={importBusy || status === "running"}
-              >
-                {t("export.importChoose")}
-              </Button>
-            ) : (
-              <div className="export-import-confirm">
-                <p className="auth-error" role="alert">
-                  {t("export.importConfirm", {
-                    name: pendingImport.filename,
-                    count: pendingImport.objects,
-                  })}{" "}
-                  {t(pendingImport.bundle?.tours ? "export.replaceTours" : "export.keepTours")}
-                </p>
-                <div className="export-actions">
-                  <Button
-                    onClick={() => setPendingImport(null)}
-                    disabled={importBusy}
-                  >
-                    {t("export.cancel")}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    onClick={confirmImport}
-                    disabled={importBusy}>
-                    {t("export.importReplace")}
-                  </Button>
-                </div>
-              </div>
-            )}
-            {importError && (
-              <p className="auth-error" role="alert">
-                {importError}
-              </p>
-            )}
-            </div>
-          </details>
+          <ExportImport
+            section={importSection}
+            pending={pendingImport && {
+              filename: pendingImport.filename,
+              objects: pendingImport.objects,
+              tours: Boolean(pendingImport.bundle?.tours),
+            }}
+            busy={importBusy}
+            blocked={status === "running"}
+            error={importError}
+            onFile={(file) => void chooseFile(file)}
+            onCancel={() => setPendingImport(null)}
+            onConfirm={() => void confirmImport()}
+          />
         )}
       </section>
     </Dialog>

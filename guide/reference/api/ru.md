@@ -19,7 +19,7 @@
 | `PATCH /boards/:id/icon` | эмодзи плитки: `{icon}`; пустая строка убирает |
 | `DELETE /boards/:id` | убрать комнату в корзину |
 | `POST /boards/:id/restore` | вернуть комнату из корзины (владелец) |
-| `POST /boards/:id/duplicate` | копия комнаты (владелец или со-владелец) |
+| `POST /boards/:id/duplicate` | копия комнаты (владелец или со-владелец); `title` — имя копии, до 120 символов, без него «… (copy)» |
 | `GET /boards/:id/access` | решение о доступе для текущего зрителя |
 | `GET /boards/:id/widgets` | объекты комнаты (токену нужен `board.read`) |
 | `POST /boards/:id/commands` | выполнить команду (токену нужен `board.edit`) |

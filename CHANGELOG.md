@@ -8,6 +8,17 @@ behind each step, is maintained in the product guide:
 
 ## [Unreleased]
 
+**A way out of a room leads back, and a status says what is true (PKG-14, ADR-375).** Help from a
+room opens in a new tab and «Вернуться к комнате» leads to the same room; the help address never
+holds the room's address. The agent settings have one link back to the room and, beside it, the
+access of an external agent. «Подключён» in the room settings means access in force, and
+«Отключить» revokes it. «Квиз» is in «Провести» and ⌘K. The window of versions that are off leads to
+the room settings or names who can turn versions on. Lists name objects instead of showing ids, the
+properties show the room's name from the header, and a copy is named in the interface language.
+In ⌘K a full title match is first. After «Скачать бэкап» from the keyboard Esc closes the window.
+Esc also closes a window after a click on its text. Names of picture files are asked only while the
+list of names is open, and signing out forgets the room this browser would lead back to.
+
 **A copy takes a line with both of its objects, and never the timer (PKG-10, ADR-373).** With one
 line selected, «Копировать», «Вырезать» and «Дублировать» are unavailable and say why; ⌘X no longer
 loses the line and the clipboard keeps what it had. A room has one timer, so it is never copied:

@@ -80,6 +80,8 @@ export const REGISTRY = [
 | `remo_consent` | cookie | necessary | этот модуль (§4) |
 | `remo.identity`, `remo.session` | localStorage | necessary | имя и цвет участника комнаты |
 | `remo.board`, `remo.board.backup`, `remo.inspector` | localStorage / IndexedDB | necessary | правки без сети, редактор |
+| `remo.room.return` | sessionStorage | necessary | `roomReturn.ts`: комната, в которую возвращает вкладка; стирается при выходе из аккаунта (ADR-375) |
+| `remo.room.handoff` | localStorage | necessary | `roomReturn.ts`: комната, из которой открывают справку; запись удаляет открывшаяся вкладка, неоткрытых не больше пяти; стирается при выходе из аккаунта (ADR-375) |
 | `remo.lang`, `remo.theme`, `remo.settings` | localStorage | preferences | выбор пользователя |
 | `remo.canvas.hint`, `remo.verifyBanner.*` | localStorage | preferences | чтобы не показывать повторно |
 | `remo.moveBanner.dismissed` | sessionStorage | preferences | `spec/rebrand-fixes.md` §1 |

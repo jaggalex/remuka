@@ -205,13 +205,15 @@ export function rankSearchRows<T>(
   rows: readonly T[],
   textOf: (row: T) => { title: string; synonyms: CommandSynonyms },
 ): T[] {
-  const ranked: Array<{ row: T; rank: number; index: number }> = [];
+  const ranked: Array<{ row: T; rank: number; exact: boolean; index: number }> = [];
+  // By words, so the dots of «Экспорт…» do not make it a partial match (ADR-375).
+  const whole = (text: string) => words(text).join(" ") || normalise(text);
   rows.forEach((row, index) => {
     const text = textOf(row);
     const rank = matchRank(query, text.title, text.synonyms);
-    if (rank !== null) ranked.push({ row, rank, index });
+    if (rank !== null) ranked.push({ row, rank, exact: whole(text.title) === whole(query), index });
   });
-  ranked.sort((a, b) => a.rank - b.rank || a.index - b.index);
+  ranked.sort((a, b) => Number(b.exact) - Number(a.exact) || a.rank - b.rank || a.index - b.index);
   return ranked.map((entry) => entry.row);
 }
 

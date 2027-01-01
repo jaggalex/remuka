@@ -22,6 +22,9 @@ import {
 import { currentRoom } from "./identity";
 import { Button, Checkbox, ConfirmDialog as UiConfirmDialog, Input, Select } from "@remo/ui";
 import { useI18n, type TranslationKey } from "./i18n";
+import { useBoardCapability } from "./accessSnapshot";
+import { objectNames } from "./objectNames";
+import { useLaidOut, useOriginalNames } from "./originalNames";
 
 const TAG_COLOR_KEY: Record<TagColor, TranslationKey> = {
   blue: "tag.color.blue",
@@ -151,7 +154,12 @@ export function ObjectLinkPanel({
   disabled: boolean;
   onOpenObject: (boardId: string, widgetId: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, typeName } = useI18n();
+  const listed = widgets.filter((candidate) => candidate.id !== widget.id).slice(0, 200);
+  const panel = useRef<HTMLDivElement>(null);
+  const files = useOriginalNames(listed, useBoardCapability("board.export"), useLaidOut(panel));
+  // The ends of a line may be outside the list, or be the object itself.
+  const names = objectNames(widgets, { t, typeName, files });
   const link = widget.link;
   const [url, setUrl] = useState(link?.kind === "url" ? link.url : "");
   const [target, setTarget] = useState(link?.kind === "widget" ? link.widgetId : "");
@@ -176,7 +184,7 @@ export function ObjectLinkPanel({
   };
 
   return (
-    <div className="link-panel">
+    <div className="link-panel" ref={panel}>
       <div className="link-row">
         <Input
           type="url"
@@ -197,13 +205,7 @@ export function ObjectLinkPanel({
           label={t("link.internal")}
           options={[
             { value: "", label: "—" },
-            ...widgets
-              .filter((candidate) => candidate.id !== widget.id)
-              .slice(0, 200)
-              .map((candidate) => ({
-                value: candidate.id,
-                label: candidate.title || candidate.content || candidate.id,
-              })),
+            ...listed.map((candidate) => ({ value: candidate.id, label: names.get(candidate.id)! })),
           ]}
           value={target}
           disabled={locked}

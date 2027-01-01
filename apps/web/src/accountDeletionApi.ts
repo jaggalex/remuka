@@ -1,4 +1,5 @@
 import { call } from "./apiCall";
+import { forgetRooms } from "./roomReturn";
 
 /**
  * The account-deletion calls (ADR-257, `spec/account-deletion.md` §2).
@@ -18,7 +19,10 @@ export function requestAccountDeletion(body: {
   password: string;
   phrase: string;
 }): Promise<DeletionSchedule> {
-  return call<DeletionSchedule>("/account/delete", { method: "POST", body });
+  return call<DeletionSchedule>("/account/delete", { method: "POST", body }).then((schedule) => {
+    forgetRooms();
+    return schedule;
+  });
 }
 
 /** Accepts the token from the letter or, while one exists, the current session. */
