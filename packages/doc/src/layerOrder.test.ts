@@ -25,6 +25,37 @@ const order = (board: BoardDocument) =>
 const boxes = (a: Widget, b: Widget) => rotatedOverlap(a, b);
 const run = (board: BoardDocument, ids: string[], move: LayerMove) => reorderWidgets(board, ids, move, boxes);
 
+describe("a container that «To back» raises out of its own section (D1 of the check)", () => {
+  it("takes its contents along, whatever covered it", () => {
+    // An older section with a note, dropped into a newer and larger one: both are under it.
+    const board = stacked(frame("A", 0, 300, { parentId: "B" }), at("a", 0, { parentId: "A" }), frame("B", 0, 800), at("free", 0));
+    run(board, ["A"], "back");
+    expect(order(board)).toBe("B A a free");
+    board.undoOnce();
+    expect(order(board)).toBe("A a B free");
+  });
+
+  it("does so three levels deep, with a kanban, its lines, and several objects chosen", () => {
+    const room = () => stacked(
+      frame("A", 0, 400, { parentId: "B" }), frame("N", 0, 200, { parentId: "A" }), at("n", 0, { parentId: "N" }),
+      at("k", 100, { type: "kanban" }), at("c", 100, { type: "card", parentId: "k" }), at("d", 100, { type: "card", parentId: "k" }),
+      line("l", "c", "d"), line("out", "n", "free"), frame("B", 0, 800, { parentId: "C" }), frame("C", 0, 900), at("free", 2000),
+    );
+    const cases: [string[], string][] = [
+      [["A"], "B C A N n k l out free"],
+      [["A", "n"], "B C A N n k l out free"],
+      [["N"], "A k l B C N n out free"],
+      [["A", "free"], "free B C A N n k l out"],
+      [["B"], "C B A N n k l out free"],
+    ];
+    for (const [ids, expected] of cases) {
+      const board = room();
+      run(board, ids, "back");
+      expect(order(board), ids.join("+")).toBe(expected);
+    }
+  });
+});
+
 describe("an object never goes under the plate it stands on (UX-084)", () => {
   it("stops above its frame and below its neighbours", () => {
     const board = stacked(at("free", 0), frame("f", 0, 600), at("a", 0, { parentId: "f" }), at("b", 0, { parentId: "f" }));

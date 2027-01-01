@@ -84,9 +84,8 @@ export interface Shortcut {
   /** `event.key`, lower-cased. Several keys mean "either". */
   key: string | readonly string[];
   /**
-   * `event.code`: the key is found by its place, not by what it types (ADR-378). «]» types
-   * «}» with Shift and «ъ» in the Russian layout. `key` still names it in a menu, and
-   * answers for an event that carries no place.
+   * `event.code`: the key is also found by its place (ADR-378). «]» types «}» with Shift and
+   * «ъ» in the Russian layout. A sign with a meaning of its own goes first: see `typedSign`.
    */
   code?: string;
   /** ⌘ on macOS, Ctrl elsewhere. */
@@ -509,6 +508,18 @@ export function shortcutRefusal(event: KeyChord, ctx: CommandContext): Translati
 
 type KeyChord = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey"> & { altKey?: boolean; code?: string };
 
+/** The bracket keys with Shift held. */
+const UNSHIFTED: Readonly<Record<string, string>> = { "{": "[", "}": "]" };
+
+/**
+ * Whether the press already says what it is, wherever the key stands (ADR-378 §6).
+ *
+ * The place of «]» types «+» in the German, Spanish and Italian layouts, «=» in Dvorak and
+ * «w» in Turkish F: with ⌘ those are the zoom and the close of a browser. The Brazilian
+ * layout types «[» there. Letters of other alphabets, accents and dead keys say nothing.
+ */
+const typedSign = (key: string): boolean => /^[a-z0-9+\-=_*/?.,[\]{}]$/.test(key);
+
 /** Every command of this key press, whether or not it can run. */
 export function commandsOnKey(event: KeyChord): Command[] {
   const key = event.key.toLowerCase();
@@ -518,7 +529,8 @@ export function commandsOnKey(event: KeyChord): Command[] {
     if (Boolean(shortcut.mod) !== mod) return false;
     if (Boolean(shortcut.shift) !== event.shiftKey) return false;
     if (Boolean(shortcut.alt) !== Boolean(event.altKey)) return false;
-    if (shortcut.code && event.code) return shortcut.code === event.code;
+    if (shortcut.code && event.code && !typedSign(key)) return shortcut.code === event.code;
+    if (shortcut.code) return shortcut.key === (UNSHIFTED[key] ?? key);
     return typeof shortcut.key === "string" ? shortcut.key === key : shortcut.key.includes(key);
   });
 }

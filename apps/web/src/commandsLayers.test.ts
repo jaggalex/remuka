@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { BoardDocument, createWidget, setLocked } from "@remo/doc";
-import type { Widget } from "@remo/model";
+import { layerKey, type Widget } from "@remo/model";
 import { buildSearchRows } from "./commandSearch";
 import { commandById, commandForShortcut, commandRefusal, commandsOnKey, runCommand, shortcutLabel, type CommandContext } from "./commands";
 
@@ -32,10 +32,41 @@ describe("layer keys (UX-068)", () => {
     for (const key of ["}", "Ъ"]) expect(found(press(key, "BracketRight", true)), key).toBe("front");
     for (const key of ["[", "х"]) expect(found(press(key, "BracketLeft")), key).toBe("backward");
     for (const key of ["{", "Х"]) expect(found(press(key, "BracketLeft", true)), key).toBe("back");
-    // Another key that types the sign, and an event that names no place.
-    expect(found(press("]", "Digit9"))).toBeUndefined();
+    // The sign itself on another key, and an event that names no place.
+    expect(found(press("]", "Backslash"))).toBe("forward");
     expect(found(press("]", "", true))).toBe("front");
     expect(LAYERS.map((id) => shortcutLabel(commandById(id)!.shortcut!))).toEqual(["⇧⌘]", "⌘]", "⌘[", "⇧⌘["]);
+  });
+});
+
+describe("the same places in other layouts (D2 of the check)", () => {
+  // What BracketLeft and BracketRight type, plain and with Shift, and what the room does then.
+  const LAYOUTS: Record<string, [string, string, string, string, (string | undefined)[]]> = {
+    EN: ["[", "{", "]", "}", ["backward", "back", "forward", "front"]],
+    RU: ["х", "Х", "ъ", "Ъ", ["backward", "back", "forward", "front"]],
+    DE: ["ü", "Ü", "+", "*", ["backward", "back", undefined, undefined]],
+    ES: ["Dead", "Dead", "+", "*", ["backward", "back", undefined, undefined]],
+    IT: ["è", "é", "+", "*", ["backward", "back", undefined, undefined]],
+    FR: ["Dead", "Dead", "$", "£", ["backward", "back", "forward", "front"]],
+    "pt-BR": ["Dead", "Dead", "[", "{", ["backward", "back", "backward", "back"]],
+    Dvorak: ["/", "?", "=", "+", [undefined, undefined, undefined, undefined]],
+    "Turkish F": ["q", "Q", "w", "W", [undefined, undefined, undefined, undefined]],
+  };
+  it.each(Object.entries(LAYOUTS))("%s", (_name, [left, leftShift, right, rightShift, expected]) => {
+    for (const mod of ["metaKey", "ctrlKey"] as const) {
+      const found = (key: string, code: string, shiftKey: boolean) =>
+        commandsOnKey({ key, code, shiftKey, altKey: false, metaKey: false, ctrlKey: false, [mod]: true })[0]?.id;
+      expect([
+        found(left, "BracketLeft", false), found(leftShift, "BracketLeft", true),
+        found(right, "BracketRight", false), found(rightShift, "BracketRight", true),
+      ], mod).toEqual(expected);
+    }
+  });
+
+  it("leaves the zoom of the browser alone on any key", () => {
+    for (const key of ["+", "-", "=", "_", "0", "*"]) {
+      for (const code of ["BracketLeft", "BracketRight"]) expect(commandsOnKey(press(key, code)), `${key} ${code}`).toEqual([]);
+    }
   });
 });
 
@@ -90,6 +121,28 @@ describe("«Nudge» (UX-081)", () => {
     nudge(ctx("n", "f", "free"));
     expect([x("f"), x("n"), x("free")]).toEqual([40, 160, 940]);
     expect(board.readWidget("n")!.parentId).toBe("f");
+  });
+
+  it("keeps an object in a locked frame while it stands there (D4 of the check)", () => {
+    const { board, ctx, x } = room({ ...frame, locked: true }, at("n", 120, { parentId: "f" }), at("s", -100, { type: "frame", parentId: "f" }));
+    nudge(ctx("n", "s"));
+    expect([x("n"), x("s")]).toEqual([160, -60]);
+    expect([board.readWidget("n")!.parentId, board.readWidget("s")!.parentId]).toEqual(["f", "f"]);
+    runCommand(commandById("back")!, ctx("n"), "key");
+    expect(board.readWidget("n")!.z!).toBeGreaterThan(layerKey(board.readWidget("f")!));
+    // One press is one undo step, and past the border the object leaves, as from any frame.
+    nudge(ctx("n"));
+    nudge(ctx("n"));
+    expect([x("n"), board.readWidget("n")!.parentId]).toEqual([240, null]);
+    board.undoOnce();
+    expect([x("n"), board.readWidget("n")!.parentId]).toEqual([200, "f"]);
+  });
+
+  it("moves a card that no kanban holds (D3 of the check)", () => {
+    const { ctx, x } = room(at("card", 0, { type: "card" }));
+    expect(refusal("nudge", ctx("card"))).toBeNull();
+    nudge(ctx("card"));
+    expect(x("card")).toBe(40);
   });
 
   it("is off for a line and for a card, and leaves them out of a mixed selection", () => {

@@ -43,13 +43,24 @@ function containersOf(widgets: readonly Widget[], list: readonly Widget[]): Map<
   const at = new Map(list.map((widget, index) => [widget.id, index]));
   const frames = list.filter((widget) => widget.type === "frame");
 
+  /** Whether the stored parents already put `id` inside `outer`: no object stands in its own contents. */
+  const storedInside = (id: string, outer: string): boolean => {
+    const seen = new Set<string>();
+    for (let parent = byId.get(id)?.parentId; parent && !seen.has(parent); parent = byId.get(parent)?.parentId) {
+      if (parent === outer) return true;
+      seen.add(parent);
+    }
+    return false;
+  };
+
   const homeOf = (widget: Widget): string | null => {
     if (widget.parentId && byId.has(widget.parentId)) return widget.parentId;
     if (widget.type === "card" || widget.type === "connector" || ADOPTABLE.has(widget.type)) return null;
     let best: Widget | null = null;
     for (const frame of frames) {
       if (frame.id === widget.id || at.get(frame.id)! > (at.get(widget.id) ?? -1) || !holds(frame, widget)) continue;
-      if (!best || frame.width * frame.height < best.width * best.height) best = frame;
+      if (best && frame.width * frame.height >= best.width * best.height) continue;
+      if (!storedInside(frame.id, widget.id)) best = frame;
     }
     return best?.id ?? null;
   };
@@ -90,24 +101,30 @@ function containersOf(widgets: readonly Widget[], list: readonly Widget[]): Map<
   return result;
 }
 
-/** The same objects in the same order, except that nothing precedes a container it stands in. */
+/**
+ * The same objects in the same order, except that nothing precedes a container it stands in:
+ * the next one is always the first in the old order with every container already placed.
+ */
 function settle(items: readonly Widget[], containers: ReadonlyMap<string, readonly string[]>): Widget[] {
-  const pending = new Set(items.map((widget) => widget.id));
-  const waiting = new Map<string, Widget[]>();
+  const index = new Map(items.map((widget, place) => [widget.id, place]));
+  const held = new Map<number, number[]>();
+  const waits = items.map((widget, place) => {
+    const blockers = new Set((containers.get(widget.id) ?? []).filter((id) => id !== widget.id && index.has(id)));
+    for (const id of blockers) held.set(index.get(id)!, [...(held.get(index.get(id)!) ?? []), place]);
+    return blockers.size;
+  });
   const out: Widget[] = [];
-  const place = (widget: Widget): void => {
-    const blocker = containers.get(widget.id)?.find((id) => id !== widget.id && pending.has(id));
-    if (blocker) {
-      waiting.set(blocker, [...(waiting.get(blocker) ?? []), widget]);
-      return;
-    }
-    pending.delete(widget.id);
-    out.push(widget);
-    const freed = waiting.get(widget.id) ?? [];
-    waiting.delete(widget.id);
-    freed.forEach(place);
+  /** Objects that stood before one of their containers and may go now, in the old order. */
+  let freed: number[] = [];
+  const place = (at: number, turn: number): void => {
+    out.push(items[at]!);
+    const next = (held.get(at) ?? []).filter((other) => (waits[other]! -= 1) === 0 && other < turn);
+    if (next.length) freed = [...freed, ...next].sort((a, b) => a - b);
   };
-  items.forEach(place);
+  items.forEach((_, turn) => {
+    if (waits[turn] === 0) place(turn, turn);
+    while (freed.length) place(freed.shift()!, turn);
+  });
   return out;
 }
 
@@ -119,7 +136,8 @@ function settle(items: readonly Widget[], containers: ReadonlyMap<string, readon
  * - `forward` and `backward` take the whole selection past one object: the nearest that
  *   overlaps it on that side. `backward` never passes that plate either.
  * - A container that goes up takes its contents and their lines along, because its plate
- *   would hide them. Going down hides nothing, so only the chosen objects move.
+ *   would hide them; `back` raises one too, when its own section covers it. Going down hides
+ *   nothing, so only the chosen objects move.
  * - Cards keep out of this: their place in the matrix is not a layer.
  */
 export function planLayers(
@@ -136,20 +154,31 @@ export function planLayers(
   const at = new Map(list.map((widget, index) => [widget.id, index]));
   const containers = containersOf(widgets, list);
   const homes = (widget: Widget) => containers.get(widget.id) ?? [];
+  // A line also keeps above the containers of either end that it is above now.
+  const keepsAbove = new Map(containers);
+  for (const widget of list) {
+    if (widget.type !== "connector") continue;
+    const ends = [widget.start?.item, widget.end?.item].flatMap((id) => (id ? (containers.get(id) ?? []) : []));
+    keepsAbove.set(widget.id, [...homes(widget), ...ends.filter((id) => at.has(id) && at.get(id)! < at.get(widget.id)!)]);
+  }
 
   const plan = (order: Widget[], relocated: readonly Widget[]): LayerPlan | null =>
     order.every((widget, index) => widget === list[index])
       ? null
       : { order, moved: new Set(relocated.map((widget) => widget.id)) };
 
-  if (move === "front" || move === "forward") {
+  /** The chosen objects, and what stands in a chosen container or is a line that ends there. */
+  const carriedBy = (ids: ReadonlySet<string>): ((widget: Widget) => boolean) => {
     // Cards count too: they have no layer, but a line can end on one.
-    const inside = new Set(widgets.filter((widget) => homes(widget).some((id) => chosen.has(id))).map((widget) => widget.id));
-    const rises = (widget: Widget) =>
-      chosen.has(widget.id) ||
+    const inside = new Set(widgets.filter((widget) => homes(widget).some((id) => ids.has(id))).map((widget) => widget.id));
+    return (widget) =>
+      ids.has(widget.id) ||
       inside.has(widget.id) ||
       (widget.type === "connector" && [widget.start?.item, widget.end?.item].some((id) => id && inside.has(id)));
+  };
 
+  if (move === "front" || move === "forward") {
+    const rises = carriedBy(chosen);
     let limit = list.length - 1;
     if (move === "forward") {
       const lowest = at.get(selected[0]!.id)!;
@@ -164,25 +193,44 @@ export function planLayers(
     const below = list.slice(0, limit + 1);
     const moving = below.filter(rises);
     return plan(
-      [...below.filter((widget) => !rises(widget)), ...settle(moving, containers), ...list.slice(limit + 1)],
+      [...below.filter((widget) => !rises(widget)), ...settle(moving, keepsAbove), ...list.slice(limit + 1)],
       moving,
     );
   }
 
   if (move === "back") {
-    const rest = list.filter((widget) => !chosen.has(widget.id));
-    const groups = new Map<string | null, Widget[]>();
-    for (const widget of selected) {
-      // The highest plate that stays: an object above it is above every plate under it.
-      let floor: string | null = null;
-      for (const id of homes(widget)) {
-        if (chosen.has(id) || !at.has(id)) continue;
-        if (floor === null || at.get(id)! > at.get(floor)!) floor = id;
+    /** The highest plate that stays: an object above it is above every plate under it. */
+    const floorOf = (widget: Widget, moving: ReadonlySet<string>): string | null =>
+      homes(widget)
+        .filter((id) => at.has(id) && !moving.has(id))
+        .reduce<string | null>((top, id) => (top === null || at.get(id)! > at.get(top)! ? id : top), null);
+    const height = (floor: string | null) => (floor === null ? -1 : at.get(floor)!);
+
+    const floors = new Map(selected.map((widget) => [widget.id, floorOf(widget, chosen)]));
+    // A container under the plate of its own section goes up to it, and its plate would then
+    // cover whatever stands in it below that height.
+    for (const container of selected) {
+      const floor = floors.get(container.id)!;
+      if (height(floor) < at.get(container.id)!) continue;
+      const rises = carriedBy(new Set([container.id]));
+      for (const widget of list) {
+        if (chosen.has(widget.id) ? !rises(widget) : !rises(widget) || at.get(widget.id)! > height(floor)) continue;
+        const own = floors.get(widget.id) ?? null;
+        if (!floors.has(widget.id) || height(floor) > height(own)) floors.set(widget.id, floor);
       }
+    }
+    // What rises keeps above the plates inside the container that stay where they are.
+    const moving = new Set(floors.keys());
+    const groups = new Map<string | null, Widget[]>();
+    const relocated = list.filter((widget) => moving.has(widget.id));
+    for (const widget of relocated) {
+      const own = floorOf(widget, moving);
+      const floor = height(own) > height(floors.get(widget.id)!) ? own : floors.get(widget.id)!;
       groups.set(floor, [...(groups.get(floor) ?? []), widget]);
     }
-    const group = (key: string | null) => settle(groups.get(key) ?? [], containers);
-    return plan([...group(null), ...rest.flatMap((widget) => [widget, ...group(widget.id)])], selected);
+    const group = (key: string | null) => settle(groups.get(key) ?? [], keepsAbove);
+    const rest = list.filter((widget) => !moving.has(widget.id));
+    return plan([...group(null), ...rest.flatMap((widget) => [widget, ...group(widget.id)])], relocated);
   }
 
   // An object goes under `index` unless one of its plates would then cover it.
@@ -197,7 +245,7 @@ export function planLayers(
     const gone = new Set(moving.map((widget) => widget.id));
     const rest = list.filter((widget) => !gone.has(widget.id));
     const target = rest.indexOf(other);
-    return plan([...rest.slice(0, target), ...settle(moving, containers), ...rest.slice(target)], moving);
+    return plan([...rest.slice(0, target), ...settle(moving, keepsAbove), ...rest.slice(target)], moving);
   }
   return null;
 }

@@ -14106,7 +14106,9 @@ commands. «Nudge» skipped any object with a parent and wrote a useless shift i
    and is painted under it; these kinds do not get a parent from a drop. An object that belongs
    to no frame goes under it as before, and so does a line with one end outside.
 2. **A container that goes up takes along its contents and the lines that end on them,** because
-   its plate would hide them. Going down hides nothing, so only the chosen objects move, as before.
+   its plate would hide them. «To back» raises a container too, when its own section covers it, and
+   then the same holds. Going down hides nothing, so only the chosen objects move, as before. No
+   command puts an object under a container it stands in and was above.
 3. **What an older command hid comes back.** «To back», «Forward» and «To front» lift the object
    above its plate. The hidden object cannot be clicked, so its frame does it too: «To back»,
    «Backward» and «To front» on the frame put the plate under its contents.
@@ -14120,18 +14122,25 @@ commands. «Nudge» skipped any object with a parent and wrote a useless shift i
    nothing. In a mixed selection the commands act on the other objects.
 6. **The order keys are found by their place** (`event.code`), whatever the layout types. While
    something is selected the room keeps them even when the command cannot run: ⌘[ is also «Back» in a
-   browser. In a text field they stay with the field.
+   browser. In a text field they stay with the field. What the key types goes first when it already
+   says something: «[» and «]» are themselves on any key (the Brazilian layout has «[» in the place of
+   «]»), and a Latin letter, a digit or one of `+ - = _ * / ? . ,` is never an order key. The place of
+   «]» types «+» in the German, Spanish and Italian layouts, and ⌘+ is the zoom of the browser;
+   there «Forward» and «To front» have no key.
 7. **A command writes only the objects it moves,** at heights between their new neighbours. A write
    replaces the whole record, so writing the neighbours could undo another person's edit. A neighbour
    is written only when no height is left between two: old objects of one kind share a height until
    one of them is ordered.
 8. **«Nudge» is a command of the registry** and moves everything that has a place of its own, inside a
    frame too, by the rules of a drop: an object whose centre leaves the frame leaves it, one in
-   a table cell stays in the cell while the column grows. A line and a card alone refuse with the reason.
+   a table cell stays in the cell while the column grows. One rule differs: a drop inside a locked
+   frame lets go of its object, and a nudge keeps it in the frame while it stands there. A line and a
+   card of a kanban refuse with the reason; a card that no kanban holds is a free object and moves.
 
 **Consequences.** No new field and no migration: `z` is the same number, now often a fraction, as
 ADR-285 already allows. Nothing is repaired on read, because an object under a plate cannot be told
 from an older deliberate choice. Two people who move an object into a frame and raise that frame at the
 same moment can still leave the object under it; any command of point 3 returns it. There is no
-panel of layers. Tests: `layerOrder.test.ts`, `overlap.test.ts`, `commandsLayers.test.ts`,
+panel of layers. Tests: `layerOrder.test.ts`,
+`layerOrder.random.test.ts` (point 2 in random rooms), `overlap.test.ts`, `commandsLayers.test.ts`,
 `e2e/layer-order.spec.ts`.

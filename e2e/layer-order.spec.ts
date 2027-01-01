@@ -93,6 +93,29 @@ test("«Send to back» keeps an object above its frame, and «Nudge» moves it t
   await expect.poll(() => placeOf(page, "note")).toBe(before);
 });
 
+test("«Send to back» on a section inside a newer one brings its contents up with it (UX-084)", async ({ page }) => {
+  await freshBoard(page, "layer-nested", { template: "empty" });
+  await seed(page, [
+    { id: "inner", type: "frame", x: -600, y: 0, width: 300, height: 300 },
+    { id: "note", x: -600, y: 0, width: 160, height: 160, parentId: "inner" },
+    { id: "outer", type: "frame", x: 0, y: 0, width: 800, height: 600 },
+  ]);
+  // Dropped into the newer section, both lie under its plate; the dragged one stays selected.
+  await pick(page, "inner", -50);
+  const from = await screenOf(page, "inner");
+  const to = await screenOf(page, "outer");
+  await page.mouse.move(from.x - 50, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x - 50, to.y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => topAt(page, "note")).toBe("outer");
+  await expect.poll(() => selected(page)).toEqual(["inner"]);
+  await page.keyboard.press("ControlOrMeta+Shift+BracketLeft");
+  await expect.poll(() => topAt(page, "note")).toBe("note");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => topAt(page, "note")).toBe("outer");
+});
+
 test("a step is seen on the first press, in either keyboard layout, by both people (UX-028, UX-068)", async ({ page, context }) => {
   const account = await freshBoard(page, "layer-step", { template: "empty" });
   const side = { width: 120, height: 120 };
@@ -136,6 +159,12 @@ test("a step is seen on the first press, in either keyboard layout, by both peop
   await expect.poll(() => topAt(page, "e")).toBe("e");
   await russian("х", "BracketLeft", false);
   await expect.poll(() => topAt(page, "e")).toBe("a");
+
+  // The German layout types «+» there, and that is the zoom of the browser.
+  const kept = await page.evaluate(() => document.body.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "+", code: "BracketRight", ctrlKey: true, bubbles: true, cancelable: true })));
+  expect(kept, "the browser keeps Ctrl and «+»").toBe(true);
+  expect(await topAt(page, "e")).toBe("a");
 
   // While text is typed the keys belong to the editor.
   const text = await screenOf(page, "e");
