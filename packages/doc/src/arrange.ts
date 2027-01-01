@@ -168,3 +168,55 @@ export function distributeWidgets(
  * Contents are removed with their container: a frame takes its stickies, a kanban
  * takes its cards, and each card's placement goes with it.
  */
+
+/* ---------------------------------------------------------------- nudging --- */
+
+/** How far one «Nudge» goes, in board units. */
+export const NUDGE_STEP = 40;
+
+/**
+ * What a nudge moves: the selected objects that have a place of their own.
+ *
+ * A line follows its ends and a card stands in the cell of its kanban, so neither is here; a
+ * card without a kanban is a free object. An object whose container is selected too travels
+ * with it.
+ */
+export function nudgeable(widgets: readonly Widget[], ids: readonly string[]): Widget[] {
+  const selected = new Set(ids);
+  const byId = new Map(widgets.map((widget) => [widget.id, widget]));
+  return widgets.filter(
+    (widget) =>
+      selected.has(widget.id) &&
+      (widget.type === "card" ? !widget.parentId : kindOf(widget.type).movable) &&
+      !carriedBySelection(widget, selected, (id) => byId.get(id)),
+  );
+}
+
+/**
+ * Move the selection to the right in one undo step; sections answer as they do to a drop.
+ *
+ * One answer differs (ADR-378 §8): a drop inside a locked section lets go of its object, but
+ * a person who nudges did not choose a place to drop, so the object stays a part of the
+ * locked section for as long as it stands in it.
+ */
+export function nudgeWidgets(board: BoardDocument, ids: readonly string[]): void {
+  const moving = nudgeable(board.readWidgets(), ids);
+  board.transact(() => {
+    moveWidgets(board, moving.map((widget) => ({ id: widget.id, x: widget.x + NUDGE_STEP, y: widget.y })));
+    for (const { id, parentId } of moving) {
+      const home = parentId ? board.readWidget(parentId) : null;
+      const now = board.readWidget(id);
+      if (!now || now.parentId === parentId || home?.type !== "frame" || !home.locked) continue;
+      if (standsIn(home, now)) board.widgets.set(id, { ...now, parentId });
+    }
+  });
+}
+
+/** A section holds another section by its whole box, and anything else by its centre. */
+function standsIn(frame: Widget, widget: Widget): boolean {
+  const [width, height] = widget.type === "frame" ? [widget.width, widget.height] : [0, 0];
+  return (
+    Math.abs(widget.x - frame.x) <= (frame.width - width) / 2 &&
+    Math.abs(widget.y - frame.y) <= (frame.height - height) / 2
+  );
+}

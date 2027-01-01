@@ -28,6 +28,10 @@ Pressing a list shortcut again removes the format. A shortcut acts on the line w
 | Action | Keys |
 |---|---|
 | Open a link | `⌘`/`Ctrl`+click |
+| Bring forward / send backward | `⌘]` / `⌘[` |
+| Bring to front / send to back | `⌘⇧]` / `⌘⇧[` |
+
+The order keys are found by their place on the keyboard, so they work in the Russian layout too. Where that place types `+`, as in the German layout, the key keeps zooming the browser.
 
 A plain click on a link selects the object. A checklist box toggles with a plain click when you have edit permission in the room and the object is not locked.
 

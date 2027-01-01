@@ -180,6 +180,28 @@ export function layoutKanban(
   };
 }
 
+/** One layout per kanban, shared by bounds, painting and connector endpoints. */
+export function layoutsFor(
+  widgets: readonly Widget[],
+  kanbanStates: Record<string, KanbanState>,
+): Map<string, KanbanLayout> {
+  const map = new Map<string, KanbanLayout>();
+  for (const widget of widgets) {
+    if (widget.type !== "kanban") continue;
+    const state = kanbanStates[widget.id];
+    if (!state) continue;
+    map.set(
+      widget.id,
+      layoutKanban(
+        widget,
+        widgets.filter((candidate) => candidate.parentId === widget.id),
+        state,
+      ),
+    );
+  }
+  return map;
+}
+
 /** The painted box also fits lanes in a document saved before the add row existed. */
 export function kanbanWidgetForLayout(widget: Widget, layout: KanbanLayout): Widget {
   const extra = Math.max(0, layout.height - widget.height);

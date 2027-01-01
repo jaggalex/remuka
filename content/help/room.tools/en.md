@@ -4,6 +4,8 @@ The tools sit in one panel on the left: seven — select, sticky note, shape, te
 
 New objects appear on top of existing ones. Draw a free frame around notes or shapes and they stay visible above it. Objects pasted together keep their order relative to each other.
 
+The **Order** menu and the keys `⌘]` / `⌘[` take an object past the nearest one it overlaps; add `⇧` to go all the way to the front or the back. On Windows and Linux use `Ctrl` for `⌘`. An object never goes under the background of its own frame.
+
 ## How it works
 
 - The chosen tool sits on a yellow marker chip with an ink outline. Clicking the active tool, or the marker in its corner, opens its variants: the colour of a new note, the shape kind, the connector type. The choice is remembered in this browser: the next object is the same.

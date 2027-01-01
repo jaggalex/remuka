@@ -23,6 +23,7 @@ written as `.remuka-backup.json`. An installation's own name is set with
 - **Undo.** `⌘Z` now undoes uploading and replacing a picture too. Delete windows say what `⌘Z` brings back and what is final. **Replace room…** asks for a template first.
 - **Copying.** A connector is copied, cut and duplicated only with both of its objects, and the timer is not copied: a room has one. The menu and the keys say why, and the clipboard keeps what it had. When a connector is not copied, or is deleted with an object you cut, the room says so. `Esc` closes a menu after a press on a disabled icon too.
 - **Colours and text size.** The panel, the menu and the bar show the real colour of a text and a line. Graphite and Dark take effect, and the Plain preset returns a line to Auto. The note under the text size speaks about the selected object.
+- **Layer order.** “Send to back” no longer hides an object under the background of its frame, and “Bring forward” and “Send backward” change the picture at once. `⌘⇧]` and `⌘⇧[` work in the Russian keyboard layout too. A frame goes up together with its contents. **Nudge →** moves objects inside a frame too.
 
 ## Version 0.9.0
 

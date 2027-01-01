@@ -5,7 +5,6 @@ import {
   fitImageToNaturalSize,
   groupWidgets,
   hasTransferableStyle,
-  reorderWidgets,
   rotateWidgets,
   setConnectorProps,
   setFillColor,
@@ -37,6 +36,7 @@ import { isEditable } from "./editable";
 import type { TranslationKey } from "./i18n";
 import { openSectionLayout } from "./sectionLayoutStore";
 import { setSectionView } from "./sectionView";
+import { LAYER_COMMANDS, NUDGE_COMMAND } from "./commandsLayers";
 import { SELECTION_COMMANDS } from "./commandsSelection";
 import { TEXT_STYLE_COMMANDS } from "./commandsTextStyle";
 
@@ -405,54 +405,8 @@ export const COMMANDS: readonly Command[] = [
       if (widget) ctx.info(widget);
     },
   },
-  {
-    id: "front",
-    label: () => "menu.front",
-    group: "arrange",
-    synonyms: { ru: ["наверх", "передний план", "слой"], en: ["front", "bring to front", "layer"] },
-    icon: "layer-top",
-    shortcut: { key: "]", mod: true, shift: true },
-    surfaces: ["menu", "panel", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
-    run: (ctx) => reorderWidgets(ctx.board, ctx.ids, "front"),
-  },
-  {
-    id: "forward",
-    label: () => "menu.forward",
-    group: "arrange",
-    synonyms: { ru: ["выше", "слой", "вперёд"], en: ["forward", "raise", "layer"] },
-    icon: "layer-up",
-    shortcut: { key: "]", mod: true },
-    surfaces: ["menu", "panel", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
-    run: (ctx) => reorderWidgets(ctx.board, ctx.ids, "forward"),
-  },
-  {
-    id: "backward",
-    label: () => "menu.backward",
-    group: "arrange",
-    synonyms: { ru: ["ниже", "слой", "назад"], en: ["backward", "lower", "layer"] },
-    icon: "layer-down",
-    shortcut: { key: "[", mod: true },
-    surfaces: ["menu", "panel", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
-    run: (ctx) => reorderWidgets(ctx.board, ctx.ids, "backward"),
-  },
-  {
-    id: "back",
-    label: () => "menu.back",
-    group: "arrange",
-    synonyms: { ru: ["вниз", "задний план", "слой"], en: ["back", "send to back", "layer"] },
-    icon: "layer-bottom",
-    shortcut: { key: "[", mod: true, shift: true },
-    surfaces: ["menu", "panel", "palette"],
-    enabled: hasSelection,
-    unavailable: "search.needSelection",
-    run: (ctx) => reorderWidgets(ctx.board, ctx.ids, "back"),
-  },
+  ...LAYER_COMMANDS,
+  NUDGE_COMMAND,
   {
     id: "lock",
     label: (ctx) => (allLocked(selectedWidgets(ctx)) ? "menu.unlock" : "menu.lock"),

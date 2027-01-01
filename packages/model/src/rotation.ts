@@ -278,6 +278,11 @@ export function rotatedOverlapsRect(widget: Turnable, rect: Rect): boolean {
   return polygonsOverlap(corners, box);
 }
 
+/** Whether two painted objects cover each other; a shared edge is not covering. */
+export function rotatedOverlap(a: Turnable, b: Turnable): boolean {
+  return polygonsOverlap(rotatedCorners(a), rotatedCorners(b));
+}
+
 /** Nearest right angle when the angle is within `tolerance`, otherwise the angle itself. */
 export function rightAngleSnap(angle: number, tolerance = 3): number {
   const value = normalizeDegrees(angle);

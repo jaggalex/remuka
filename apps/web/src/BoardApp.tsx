@@ -1,7 +1,7 @@
 import { TourAccess, useRoomTours } from "./tours/TourAccess";
 import { FacilitationPanel } from "./FacilitationPanel";
 import { quizEntry } from "./quizEntry";
-import { presentationSlides, setAllowBringEveryone, setWidgetPositions } from "@remo/doc";
+import { presentationSlides, setAllowBringEveryone } from "@remo/doc";
 import { onDeckNotes } from "./deck/noteRequest";
 import { useEffect, useRef, useState } from "react";
 import type { FitObjects } from "./useBoardCameraFit";
@@ -689,7 +689,6 @@ export function BoardApp({ onLinkInactive }: { onLinkInactive: () => void }) {
         widgets={widgets}
         board={board}
         roomTitle={title || boardTitle || ""}
-        setWidgetPositions={setWidgetPositions}
         selectionLocked={selectionLocked}
         counts={counts}
         kanbanStates={kanbanStates}

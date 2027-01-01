@@ -65,7 +65,9 @@ const SELF = "search.open";
  */
 export function buildSearchRows(object: CommandContext, chrome: ChromeContext): SearchRow[] {
   const objectRows = COMMANDS.filter(
-    (command) => command.surfaces.includes("palette") && (command.run || command.kind === "value"),
+    (command) => command.surfaces.includes("palette") &&
+      (command.run || command.kind === "value") &&
+      (command.visible?.(object) ?? true),
   ).flatMap((command) =>
     command.kind === "value" ? valueRows(command, object) : [objectRow(command, object)],
   );

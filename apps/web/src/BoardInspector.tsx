@@ -60,10 +60,6 @@ export interface BoardInspectorProps {
   board: BoardDocument;
   /** The name in the header: a room made through the API has none in its document. */
   roomTitle: string;
-  setWidgetPositions: (
-    board: BoardDocument,
-    positions: { id: string; x: number; y: number }[],
-  ) => void;
   selectionLocked: boolean;
   counts: Array<[string, number]>;
   kanbanStates: Record<string, KanbanState>;
@@ -98,7 +94,7 @@ function InspectorBody(props: BoardInspectorProps) {
   const { t, typeName, statusName } = useI18n();
   const {
     toggleInspector, selectedIds, setSelectedIds, writeBlocked,
-    commandContext, widgets, board, roomTitle, setWidgetPositions,
+    commandContext, widgets, board, roomTitle,
     selectionLocked, counts, kanbanStates,
     status, visiblePresence, onOpenObject, stickyActions, settings, editingId, onGather, onOpenDeck,
   } = props;
@@ -324,10 +320,7 @@ function InspectorBody(props: BoardInspectorProps) {
                     widgets={widgets}
                     selectedIds={selectedIds}
                     setSelectedIds={setSelectedIds}
-                    board={board}
-                    setWidgetPositions={setWidgetPositions}
                     selectionLocked={selectionLocked}
-                    writeBlocked={writeBlocked}
                   />
                   {selectedWidget && editingId === selectedWidget.id && <TextMoreControls />}
                   <div className="properties-row properties-row-wrap">
@@ -489,10 +482,7 @@ function InspectorBody(props: BoardInspectorProps) {
                     widgets={widgets}
                     selectedIds={selectedIds}
                     setSelectedIds={setSelectedIds}
-                    board={board}
-                    setWidgetPositions={setWidgetPositions}
                     selectionLocked={selectionLocked}
-                    writeBlocked={writeBlocked}
                   />
                   {groupId && (
                     <GroupNameField

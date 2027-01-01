@@ -230,7 +230,8 @@ export function moveWidgets(board: BoardDocument, positions: WidgetPosition[]): 
   });
 }
 
-const ADOPTABLE = new Set<Widget["type"]>([
+/** Kinds a frame takes as its own when their centre lands in it (ADR-110). */
+export const ADOPTABLE: ReadonlySet<Widget["type"]> = new Set<Widget["type"]>([
   "sticky_note",
   "text",
   "shape",
@@ -362,8 +363,6 @@ function reconcileFrameMembership(board: BoardDocument, frame: Widget): void {
   });
 }
 
-/** Absolute-positioning alias used by the UI for nudges and alignment. */
-export const setWidgetPositions = moveWidgets;
 
 /** What a delete would remove: the objects and the connectors that die with them. */
 export function deletionSummary(

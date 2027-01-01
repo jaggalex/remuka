@@ -10,7 +10,7 @@ import {
   type KanbanLayout,
   kanbanGroundOf,
   kanbanWidgetForLayout,
-  layoutKanban,
+  layoutsFor,
   layoutTable,
   type PaintTheme,
   resolveDeckStyle,
@@ -31,6 +31,8 @@ import { commentPlace } from "./commentPlace";
 import type { CommentAnchor } from "./commentsApi";
 import { boardImageCache, type ImageCache } from "./imageCache";
 import type { BoardSettings } from "./settings";
+
+export { layoutsFor } from "@remo/canvas";
 
 /**
  * Export scope and rendering (ADR-071).
@@ -290,28 +292,6 @@ function descendants(widgets: readonly Widget[], parentId: string): Widget[] {
   };
   walk(parentId);
   return out;
-}
-
-/** One layout per kanban, shared by bounds, painting and connector endpoints. */
-export function layoutsFor(
-  widgets: readonly Widget[],
-  kanbanStates: Record<string, KanbanState>,
-): Map<string, KanbanLayout> {
-  const map = new Map<string, KanbanLayout>();
-  for (const widget of widgets) {
-    if (widget.type !== "kanban") continue;
-    const state = kanbanStates[widget.id];
-    if (!state) continue;
-    map.set(
-      widget.id,
-      layoutKanban(
-        widget,
-        widgets.filter((candidate) => candidate.parentId === widget.id),
-        state,
-      ),
-    );
-  }
-  return map;
 }
 
 /**

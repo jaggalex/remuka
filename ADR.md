@@ -14085,3 +14085,62 @@ started with eleven votes for three objects, although one object takes one vote 
 **Consequences.** Tests: `iam-api.test.mjs`, `vote-api.test.mjs`, `commentPlace.test.ts`,
 `voteModel.test.ts`, `votePanelActions.test.ts`, `board.test.ts`, `e2e/comments.spec.ts`,
 `e2e/facilitation.spec.ts`, `e2e/export-backup.spec.ts`.
+
+## ADR-378: The order commands keep a plate under its contents and pass what they cover (amends ADR-039, ADR-242, ADR-285, ADR-367)
+
+**Status:** proposed (2026-12-27), accepted when the change is merged. UX audit: UX-028, UX-068,
+UX-072, UX-081, UX-084.
+
+**Context.** «To back» put a sticker under the plate of its own frame, where it was pale and could
+not be clicked. «Forward» and «Backward» passed one neighbour of the whole room, so several presses
+changed nothing to be seen. ⇧⌘] types «}», and «]» is «ъ» in the Russian layout, so keys matched by
+their character did not work. A card has no layer (ADR-039), but every surface offered it the
+commands. «Nudge» skipped any object with a parent and wrote a useless shift into a line.
+
+**Decision.**
+
+1. **A plate stays under what stands on it.** «To back» and «Backward» stop right above the
+   highest plate an object stands on: its section, a table, a slide, and the sections around them.
+   A line stands where both of its objects do, so a line between two cards stays above their
+   kanban. A kanban, a timer or an unparented section stands in a section that holds its whole box
+   and is painted under it; these kinds do not get a parent from a drop. An object that belongs
+   to no frame goes under it as before, and so does a line with one end outside.
+2. **A container that goes up takes along its contents and the lines that end on them,** because
+   its plate would hide them. «To back» raises a container too, when its own section covers it, and
+   then the same holds. Going down hides nothing, so only the chosen objects move, as before. No
+   command puts an object under a container it stands in and was above.
+3. **What an older command hid comes back.** «To back», «Forward» and «To front» lift the object
+   above its plate. The hidden object cannot be clicked, so its frame does it too: «To back»,
+   «Backward» and «To front» on the frame put the plate under its contents.
+4. **A step passes the nearest object that the selection covers or is covered by.** The whole
+   selection passes that one object and keeps its inner order. Covering is measured on the painted
+   outline: a turned box, the real height of a kanban, the route of a line. The box of an ellipse
+   counts whole, as it does for a click, and the label of a line does not count. With nothing to
+   pass, the command is unavailable and says so (ADR-367): on the menu, the panel, the search, and
+   as a notice on the key. «To front» and «To back» stay available.
+5. **Cards alone have no order commands** in the menu, the panel and the search, and the keys do
+   nothing. In a mixed selection the commands act on the other objects.
+6. **The order keys are found by their place** (`event.code`), whatever the layout types. While
+   something is selected the room keeps them even when the command cannot run: ⌘[ is also «Back» in a
+   browser. In a text field they stay with the field. What the key types goes first when it already
+   says something: «[» and «]» are themselves on any key (the Brazilian layout has «[» in the place of
+   «]»), and a Latin letter, a digit or one of `+ - = _ * / ? . ,` is never an order key. The place of
+   «]» types «+» in the German, Spanish and Italian layouts, and ⌘+ is the zoom of the browser;
+   there «Forward» and «To front» have no key.
+7. **A command writes only the objects it moves,** at heights between their new neighbours. A write
+   replaces the whole record, so writing the neighbours could undo another person's edit. A neighbour
+   is written only when no height is left between two: old objects of one kind share a height until
+   one of them is ordered.
+8. **«Nudge» is a command of the registry** and moves everything that has a place of its own, inside a
+   frame too, by the rules of a drop: an object whose centre leaves the frame leaves it, one in
+   a table cell stays in the cell while the column grows. One rule differs: a drop inside a locked
+   frame lets go of its object, and a nudge keeps it in the frame while it stands there. A line and a
+   card of a kanban refuse with the reason; a card that no kanban holds is a free object and moves.
+
+**Consequences.** No new field and no migration: `z` is the same number, now often a fraction, as
+ADR-285 already allows. Nothing is repaired on read, because an object under a plate cannot be told
+from an older deliberate choice. Two people who move an object into a frame and raise that frame at the
+same moment can still leave the object under it; any command of point 3 returns it. There is no
+panel of layers. Tests: `layerOrder.test.ts`,
+`layerOrder.random.test.ts` (point 2 in random rooms), `overlap.test.ts`, `commandsLayers.test.ts`,
+`e2e/layer-order.spec.ts`.
