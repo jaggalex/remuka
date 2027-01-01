@@ -13991,8 +13991,8 @@ reach it, or named it by an internal id.
 - **The way back is built, not followed.** What is stored is an address of a room (`[a-z0-9-]`),
   checked on reading; the link is `roomLink(address)`. No stored or shared value can lead to
   another site. An id this browser does not know leads to the home, as before.
-- A room writes its own address to `remo.room.return`, and the home clears it. The agent settings
-  read the same record: they show one link back and, beside it, the external agent of that room.
+- Leaving a room for the organisation screens writes its address to `remo.room.return`, and the home
+  clears it. The agent settings read the same record: they show one link back and, beside it, the external agent of that room.
   Whoever may not manage it reads who may.
 - **The external agent's status is the list of grants in force**, read from the server when the
   room settings open. "Disconnect" revokes every one of them with the route that revokes one, and
@@ -14012,9 +14012,27 @@ reach it, or named it by an internal id.
 - A button that is busy in the export window keeps focus (`aria-disabled`, the rule of ADR-320 §5),
   and a button that disappears hands focus to the one that takes its place.
 
+**Amended 2027-01-01, after the check.**
+
+- **The file name of a picture is asked only while "Name and link" is open** in an open panel, four
+  at a time, and the questions stop when it closes. The answer is kept in memory per file for the
+  life of the tab, for one room, and is dropped with `board.export`. A refusal is not repeated; a
+  server failure may be asked again a minute later, when the list opens again. Each question is an
+  access check and a storage read, and before this every selection asked about every picture.
+- **The end of a session clears both records**: signing out, signing out because the terms were
+  declined, ending this session in the list of devices, a changed password, a scheduled deletion.
+  They are cleared even when the sign-out request fails. A room no longer writes its address when it
+  opens, because a guest room reloaded after sign-out would write it again. `sessionStorage` belongs
+  to one tab: another tab open at that moment keeps its own record until it closes.
+- **A click on the text of a dialog leaves focus on the dialog itself** (`tabindex="-1"`, no ring),
+  so Esc and Tab keep working. It is a rule of the shared `Dialog`; an inline one is not a window
+  and is unchanged.
+- The text of an object in a list is shown as written. It is plain already, so "a < b and c > d"
+  loses nothing.
+
 **Consequences.** Help opened with the middle button or from the browser's menu leads back too.
 A cleared storage or another browser leads to the home. "Back to the room" opens the room in the
-help tab, so the room can be open in two tabs. Tests: `roomReturn.test.ts`, `objectNames.test.ts`,
+help tab, so the room can be open in two tabs. Tests: `roomReturn.test.ts`, `objectNames.test.ts`, `originalNames.test.ts`,
 `quizEntry.test.ts`, `commandSearch.test.ts`, `iam-api.test.mjs`, `e2e/room-ways.spec.ts`.
 
 ## ADR-377: A discussion can be reopened and says what it is about, and a vote has no more votes than objects (amends ADR-074, ADR-104, ADR-105, ADR-119)

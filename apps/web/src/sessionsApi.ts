@@ -1,4 +1,5 @@
 import { call } from "./api";
+import { forgetRooms } from "./roomReturn";
 
 /** One browser session as the account owner sees it (ADR-153); never a token. */
 export interface AccountSession {
@@ -16,5 +17,8 @@ export const sessionsApi = {
   revoke: (id: string) =>
     call<{ ok: true; current: boolean }>(`/auth/sessions/${encodeURIComponent(id)}`, {
       method: "DELETE",
+    }).then((result) => {
+      if (result.current) forgetRooms();
+      return result;
     }),
 };

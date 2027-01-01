@@ -26,6 +26,11 @@ describe("objects in a list have names, never ids (ADR-375, UX-074)", () => {
     expect([...names.values()]).toEqual(["Имя", "две строки", "план.png", "Схема", "Фигура", `${"я".repeat(60)}…`]);
   });
 
+  it("shows the text as it is written, angle brackets included", () => {
+    const names = objectNames([w("a", { content: "если a < b и c > d то да" }), w("b", { title: "<b>" })], words);
+    expect([...names.values()]).toEqual(["если a < b и c > d то да", "<b>"]);
+  });
+
   it("numbers only the names that repeat and names a line by its ends", () => {
     const names = objectNames([
       w("s1", {}), w("s2", {}), w("n", { content: "Идея" }),

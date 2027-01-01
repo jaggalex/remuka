@@ -34,7 +34,7 @@ function readHandoffs(): Handoff[] {
   }
 }
 
-/** A room remembers itself for the tab; the home forgets it. */
+/** The way out of a room remembers it for the tab; the home forgets it. */
 export function rememberRoomForTab(room: string | null): void {
   try {
     if (valid(room)) window.sessionStorage.setItem(TAB_KEY, room);
@@ -42,6 +42,12 @@ export function rememberRoomForTab(room: string | null): void {
   } catch {
     // Without storage the way back is the home.
   }
+}
+
+/** The end of a session leaves no trace of the person's rooms (ADR-375). */
+export function forgetRooms(): void {
+  rememberRoomForTab(null);
+  writeHandoffs([]);
 }
 
 export function roomOfTab(): string | null {

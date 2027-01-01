@@ -3,12 +3,17 @@ import { Link } from "@remo/ui";
 import { api, type SessionUser } from "./api";
 import { useI18n } from "./i18n";
 import { OrganisationDialog } from "./OrganisationDialog";
+import { roomAddressFromUrl } from "./identity";
+import { rememberRoomForTab } from "./roomReturn";
 import { organisationHref, type OrganisationTab } from "./organisationRoute";
 
 /** Existing board, home and payment-return actions all enter the same routed page. */
 export function OrganisationEntry({ open, initialOrgId = null, initialTab = "people" }: ComponentProps<typeof OrganisationDialog>) {
   useEffect(() => {
-    if (open) location.assign(organisationHref(initialTab, initialOrgId));
+    if (!open) return;
+    // The agent settings lead back to this room; from the home there is none (ADR-375).
+    rememberRoomForTab(roomAddressFromUrl());
+    location.assign(organisationHref(initialTab, initialOrgId));
   }, [open, initialOrgId, initialTab]);
   return null;
 }

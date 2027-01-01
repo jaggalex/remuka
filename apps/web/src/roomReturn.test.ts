@@ -49,6 +49,38 @@ describe("the way back to a room (ADR-375, UX-009)", () => {
     expect(takeRoomHandoff()).toBe("plan-ab2cd");
   });
 
+  it("forgets both records when the session ends, by every way out", async () => {
+    const page = browser("/r/plan-ab2cd");
+    const fetched = vi.fn(async () => new Response(JSON.stringify({ ok: true, current: true })));
+    vi.stubGlobal("fetch", fetched);
+    vi.stubGlobal("document", { cookie: "" });
+    const { rememberRoomForTab } = await import("./roomReturn");
+    const { api } = await import("./api");
+    const { sessionsApi } = await import("./sessionsApi");
+    const { requestAccountDeletion } = await import("./accountDeletionApi");
+    const left = () => [page.sessionStorage.getItem("remo.room.return"), page.localStorage.getItem("remo.room.handoff")];
+    for (const leave of [
+      () => api.logout(),
+      () => sessionsApi.revoke("here"),
+      () => api.changePassword({ currentPassword: "a", newPassword: "b" }),
+      () => requestAccountDeletion({ password: "a", phrase: "b" }),
+    ]) {
+      rememberRoomForTab("plan-ab2cd");
+      page.localStorage.setItem("remo.room.handoff", JSON.stringify([{ id: "1", room: "plan-ab2cd" }]));
+      await leave();
+      expect(left()).toEqual([null, null]);
+    }
+    // Another device's session is not this tab's.
+    rememberRoomForTab("plan-ab2cd");
+    fetched.mockResolvedValue(new Response(JSON.stringify({ ok: true, current: false })));
+    await sessionsApi.revoke("there");
+    expect(left()[0]).toBe("plan-ab2cd");
+    // A server that refuses does not keep the record either: the tab drops the account anyway.
+    fetched.mockRejectedValue(new Error("offline"));
+    await api.logout().catch(() => null);
+    expect(left()).toEqual([null, null]);
+  });
+
   it("keeps help in the same tab outside a room", async () => {
     browser("/rooms");
     const { helpTarget } = await import("./roomReturn");

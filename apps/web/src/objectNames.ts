@@ -4,8 +4,9 @@ import type { TranslationKey } from "./i18n";
 const NAME_LIMIT = 60;
 const END_LIMIT = 24;
 
+/** `title` and `content` are already plain text: a formatted one is stored beside them (`plainTextOf`). */
 function cut(value: string, limit: number): string {
-  const line = Array.from(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
+  const line = Array.from(value.replace(/\s+/g, " ").trim());
   return line.length > limit ? `${line.slice(0, limit).join("")}…` : line.join("");
 }
 

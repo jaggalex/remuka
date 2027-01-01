@@ -24,7 +24,7 @@ import { Button, Checkbox, ConfirmDialog as UiConfirmDialog, Input, Select } fro
 import { useI18n, type TranslationKey } from "./i18n";
 import { useBoardCapability } from "./accessSnapshot";
 import { objectNames } from "./objectNames";
-import { useOriginalNames } from "./originalNames";
+import { useLaidOut, useOriginalNames } from "./originalNames";
 
 const TAG_COLOR_KEY: Record<TagColor, TranslationKey> = {
   blue: "tag.color.blue",
@@ -156,7 +156,8 @@ export function ObjectLinkPanel({
 }) {
   const { t, typeName } = useI18n();
   const listed = widgets.filter((candidate) => candidate.id !== widget.id).slice(0, 200);
-  const files = useOriginalNames(listed, useBoardCapability("board.export"));
+  const panel = useRef<HTMLDivElement>(null);
+  const files = useOriginalNames(listed, useBoardCapability("board.export"), useLaidOut(panel));
   // The ends of a line may be outside the list, or be the object itself.
   const names = objectNames(widgets, { t, typeName, files });
   const link = widget.link;
@@ -183,7 +184,7 @@ export function ObjectLinkPanel({
   };
 
   return (
-    <div className="link-panel">
+    <div className="link-panel" ref={panel}>
       <div className="link-row">
         <Input
           type="url"

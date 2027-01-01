@@ -16,6 +16,8 @@ access of an external agent. «Подключён» in the room settings means a
 the room settings or names who can turn versions on. Lists name objects instead of showing ids, the
 properties show the room's name from the header, and a copy is named in the interface language.
 In ⌘K a full title match is first. After «Скачать бэкап» from the keyboard Esc closes the window.
+Esc also closes a window after a click on its text. Names of picture files are asked only while the
+list of names is open, and signing out forgets the room this browser would lead back to.
 
 **A copy takes a line with both of its objects, and never the timer (PKG-10, ADR-373).** With one
 line selected, «Копировать», «Вырезать» and «Дублировать» are unavailable and say why; ⌘X no longer

@@ -1,3 +1,4 @@
+import { deflateSync, crc32 } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { enableLink, ensureProperties, openBoard, openBoardMenu, openFold, register, seedNote, seedObject, waitForBoardEditor } from "./helpers";
 
@@ -239,4 +240,143 @@ test("a copy is named in the language of the interface (UX-121)", async ({ page 
   await openBoard(page, room.slug, { lang: "ru", template: "empty" });
   await command(page, "создать копию");
   await expect(page.getByRole("button", { name: /^Меню комнаты: Квартал \(копия\)/ })).toBeVisible({ timeout: 20_000 });
+});
+
+/** An 8 × 8 picture of one colour: every shade is a file of its own. */
+function png(shade: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const size = Buffer.alloc(4);
+    const sum = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([size, body, sum]);
+  };
+  const rows = Buffer.alloc(200, shade);
+  for (let row = 0; row < 8; row += 1) rows[row * 25] = 0;
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", Buffer.from([0, 0, 0, 8, 0, 0, 0, 8, 8, 2, 0, 0, 0])),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test("file names are asked once, when the list is open (UX-074)", async ({ page }) => {
+  const room = await register(page, "ways-heads");
+  const upload = async (n: number) => {
+    const sent = await page.request.post(`/api/boards/${room.boardId}/files`, {
+      multipart: { file: { name: `frame-${n}.png`, mimeType: "image/png", buffer: png(n) }, uploadId: `ways-heads-${n}` },
+    });
+    expect(sent.status(), await sent.text()).toBe(201);
+  };
+  for (let n = 1; n <= 9; n += 1) await upload(n);
+  const note = await seedNote(page, room.boardId, { x: -900, y: -900 }, undefined, "Idea");
+  let heads = 0;
+  page.on("request", (request) => { if (request.method() === "HEAD") heads += 1; });
+  const quiet = async (expected: number) => {
+    await page.waitForTimeout(700);
+    expect(heads).toBe(expected);
+  };
+
+  await openBoard(page, room.slug);
+  await select(page, note);
+  await waitForBoardEditor(page);
+  await quiet(0);
+  await ensureProperties(page);
+  await quiet(0);
+
+  const named = page.locator(".link-panel select option", { hasText: /^frame-\d+\.png$/ });
+  await openFold(page, "Name and link");
+  await expect(named).toHaveCount(9);
+  await quiet(9);
+
+  const summary = page.locator("details.name-link-fold > summary");
+  await summary.click();
+  await summary.click();
+  await expect(named).toHaveCount(9);
+  // Another object arrives, then another picture: only the new picture is a question.
+  await seedNote(page, room.boardId, { x: -900, y: -600 }, undefined, "Other");
+  await expect(page.locator(".link-panel select option", { hasText: "Other" })).toHaveCount(1);
+  await quiet(9);
+  await upload(10);
+  await expect(named).toHaveCount(10);
+  await quiet(10);
+
+  // The selection goes and comes back.
+  const place = await page.evaluate((id) => {
+    const probe = (window as unknown as { __remo: {
+      camera: { x: number; y: number; zoom: number };
+      widgets: Array<{ id: string; x: number; y: number }>;
+    } }).__remo;
+    const note = probe.widgets.find((widget) => widget.id === id)!;
+    const box = document.querySelector(".layer.overlay")!.getBoundingClientRect();
+    return {
+      x: box.left + box.width / 2 + (note.x - probe.camera.x) * probe.camera.zoom,
+      y: box.top + box.height / 2 + (note.y - probe.camera.y) * probe.camera.zoom,
+    };
+  }, note);
+  await page.mouse.click(place.x + 300, place.y);
+  await expect(page.locator(".link-panel")).toHaveCount(0);
+  await page.mouse.click(place.x, place.y);
+  await openFold(page, "Name and link");
+  await expect(named).toHaveCount(10);
+  await quiet(10);
+});
+
+test("a click on the window's text keeps Esc and Tab in the window (UX-014)", async ({ page }) => {
+  const room = await register(page, "ways-click");
+  await seedNote(page, room.boardId, { x: 0, y: 0 }, undefined, "A");
+  await openBoard(page, room.slug, { template: "empty" });
+  const dialog = page.locator(".export-sheet");
+  const inside = () => dialog.evaluate((node) => node.contains(document.activeElement));
+  const open = async () => {
+    await openBoardMenu(page);
+    await page.getByRole("menuitem", { name: /^Export/ }).press("Enter");
+    await expect(dialog).toBeVisible();
+  };
+
+  await open();
+  await dialog.locator("h2").click();
+  expect(await inside()).toBe(true);
+  await page.keyboard.press("Shift");
+  expect(await dialog.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("none");
+  await page.keyboard.press("Shift+Tab");
+  expect(await inside()).toBe(true);
+  await dialog.locator("h2").click();
+  await page.keyboard.press("Tab");
+  expect(await inside()).toBe(true);
+  await dialog.locator("h2").click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await open();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Download PNG", exact: true }).dblclick({ delay: 60 }),
+  ]);
+  await download.path();
+  await expect(dialog.locator(".export-status.done")).toBeVisible();
+  expect(await inside()).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("signing out leaves no room behind in the browser (UX-009)", async ({ page }) => {
+  const room = await register(page, "ways-out");
+  await openBoard(page, room.slug, { template: "empty" });
+  const records = () => page.evaluate(() =>
+    [sessionStorage.getItem("remo.room.return"), localStorage.getItem("remo.room.handoff")]);
+  await command(page, "agent settings");
+  await expect(page.locator(".org-room-return")).toBeVisible();
+  await page.locator(".org-room-return").getByRole("link").click();
+  await expect(page.locator(".save-state")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+  await page.evaluate((slug) => localStorage.setItem("remo.room.handoff", JSON.stringify([{ id: "1", room: slug }])), room.slug);
+  expect((await records())[0]).toBe(room.slug);
+  await command(page, "sign out");
+  await expect.poll(records).toEqual([null, null]);
+  await page.reload();
+  await expect(page.locator("#root")).not.toBeEmpty();
+  await page.waitForTimeout(1_000);
+  expect(await records()).toEqual([null, null]);
 });

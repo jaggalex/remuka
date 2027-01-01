@@ -92,9 +92,10 @@ button.rm-btn.is-disabled {
  * Focus is the one blue in chrome (ADR-181). A control inside an `.rm-input` is skipped: the
  * field shows focus on its own rounded edge, and an outline here would be a second, square
  * frame inside it (this rule is unlayered, so it beats the component layer). The inline
- * editor is skipped for the same reason: its edge is where the typing goes (ADR-031).
+ * editor is skipped for the same reason: its edge is where the typing goes (ADR-031). A
+ * dialog takes focus when its text is clicked: a place to press Esc from, not a control.
  */
-:focus-visible:not(.rm-input :is(input, select, textarea), .inline-editor) {
+:focus-visible:not(.rm-input :is(input, select, textarea), .inline-editor, .rm-dialog) {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }

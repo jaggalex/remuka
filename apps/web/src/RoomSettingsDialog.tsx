@@ -3,7 +3,6 @@ import { Banner, Button, ConfirmDialog, Dialog, Input, Switch } from "@remo/ui";
 import { api, ApiError } from "./api";
 import { useI18n } from "./i18n";
 import { roomLink } from "./identity";
-import { rememberRoomForTab } from "./roomReturn";
 import { RoomExternalAgent } from "./RoomExternalAgent";
 
 const sectionStyle: CSSProperties = { display: "grid", gap: "var(--space-2)" };
@@ -85,7 +84,6 @@ export function RoomSettingsDialog({
     try {
       const result = await api.changeAddress(boardId, draft.trim().toLowerCase());
       setShownSlug(result.address.slug);
-      rememberRoomForTab(result.address.slug);
       setEditingAddress(false);
       setConfirming(false);
       onAddressChanged();
