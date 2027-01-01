@@ -379,7 +379,7 @@ export function ExportDialog({
         comments,
         includeComments,
         commentsTitle: t("export.commentsTitle"),
-        commentPointLabel: t("export.commentsPoint"),
+        t,
         theme,
         deck: deckPaintFor(board),
         image: images.image,

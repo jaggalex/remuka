@@ -14,7 +14,7 @@ Every participant holds a connection to the room; edits go to the server and arr
 
 **Bring everyone to me** is an invitation: each person gets a "Follow / Stay" question and decides. When automatic following is enabled, the view moves at once, without a question. It is available when the room allows it.
 
-**Discussion** is a server thread on an object or a point. A pin on the canvas marks the place, a reply reopens a resolved thread, unread threads are visible in the panel. The **Commenter** role may read and discuss without changing objects; a link visitor does not see threads.
+**Discussion** is a server thread on an object or a point. A pin on the canvas marks the place, the **Reopen** button or a new reply brings a resolved thread back, and unread comments from other people are visible in the panel. The **Commenter** role may read and discuss without changing objects; a link visitor does not see threads.
 
 **Live reactions.** Choose one of six emoji in the Run menu. Everyone in the room sees it. Select an object to react beside it, or clear the selection to send a reaction up from the bottom of the screen. With reduced motion, the emoji briefly appears in place.
 

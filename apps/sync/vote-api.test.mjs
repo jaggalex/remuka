@@ -159,12 +159,42 @@ suite("vote API", () => {
 
     const started = await startSession(owner, boardId, { objectIds: ["n1", "n2"], votesPerSubject: 3 });
     expect(started.status).toBe(201);
-    expect(started.body.session).toMatchObject({ state: "open", votesPerSubject: 3 });
+    // Three votes for two objects cannot be spent: the quota is the number of objects (ADR-377).
+    expect(started.body.session).toMatchObject({ state: "open", votesPerSubject: 2, remaining: 2 });
     expect(started.body.session.objectIds).toEqual(["n1", "n2"]);
 
     const second = await startSession(owner, boardId);
     expect(second.status).toBe(409);
     expect(second.body.error).toBe("VOTE_SESSION_OPEN");
+  });
+
+  it("never gives more votes than there are objects, in a new session and in an old one (UX-119)", async () => {
+    const { owner, boardId, userId } = await setup("quota-cap");
+    const start = async (over) => {
+      const started = await owner("POST", `/boards/${boardId}/vote-sessions`, { minutes: 10, ...over });
+      if (started.status === 201) await owner("POST", `/vote-sessions/${started.body.session.id}/end`);
+      return started;
+    };
+    expect((await start({ objectIds: ["n1", "n2", "n3"], votesPerSubject: 11 })).body.session.votesPerSubject).toBe(3);
+    // The same object twice is one object; the default is capped as well.
+    expect((await start({ objectIds: ["n1", "n1"], votesPerSubject: 2 })).body.session.votesPerSubject).toBe(1);
+    expect((await start({ objectIds: ["n1", "n2"] })).body.session.votesPerSubject).toBe(2);
+    expect((await start({ objectIds: ["n1", "n2"], votesPerSubject: 1 })).body.session.votesPerSubject).toBe(1);
+    for (const votesPerSubject of [0, 101, 1.5]) {
+      expect((await start({ objectIds: ["n1"], votesPerSubject })).status).toBe(422);
+    }
+
+    // A session that was already running with eleven votes for three objects.
+    const old = await store.createVoteSession({
+      boardId, orgId: null, createdBy: userId, createdByName: "quota-cap",
+      objectIds: ["n1", "n2", "n3"], votesPerSubject: 11, anonymous: true, minutes: 10,
+    });
+    const read = await owner("GET", `/vote-sessions/${old.id}`);
+    expect(read.body.session).toMatchObject({ state: "open", votesPerSubject: 3, remaining: 3 });
+    for (const [objectId, remaining] of [["n1", 2], ["n2", 1], ["n3", 0]]) {
+      const cast = await owner("POST", `/vote-sessions/${old.id}/votes`, { objectId });
+      expect(cast.body.session.remaining).toBe(remaining);
+    }
   });
 
   it("enforces the quota in the server and returns an aggregate tally only", async () => {

@@ -87,6 +87,15 @@ function expired(session, now = Date.now()) {
   );
 }
 
+/**
+ * One object takes one vote from a person, so a quota above the number of objects cannot be
+ * spent (ADR-377 §2). The same cap reads a session stored before the rule: it stays open
+ * and keeps its votes, only the unreachable part of the quota is gone.
+ */
+function usableQuota(quota, objectIds) {
+  return Math.min(quota, Math.max(1, Array.isArray(objectIds) ? objectIds.length : 1));
+}
+
 function sessionDto(session, extra = {}) {
   const over = expired(session);
   return {
@@ -95,7 +104,7 @@ function sessionDto(session, extra = {}) {
     createdBy: session.created_by,
     createdByName: session.created_by_name,
     objectIds: session.object_ids,
-    votesPerSubject: session.votes_per_subject,
+    votesPerSubject: usableQuota(session.votes_per_subject, session.object_ids),
     anonymous: session.anonymous,
     state: over ? "ended" : session.state,
     endsAt: session.ends_at,
@@ -184,7 +193,7 @@ export async function handleVotes({
       ...(breakdown ? { breakdown } : {}),
       myVotes: used,
       myObjectIds: mine,
-      remaining: Math.max(0, session.votes_per_subject - used),
+      remaining: Math.max(0, usableQuota(session.votes_per_subject, session.object_ids) - used),
       // Clients compute the countdown from this pair, so a wrong local clock does not
       // make two people see different seconds.
       serverNow: new Date().toISOString(),
@@ -245,11 +254,12 @@ export async function handleVotes({
         fail(response, 422, "BAD_SCOPE", `select between 1 and ${MAX_OBJECTS} objects`);
         return true;
       }
-      const votesPerSubject = Number(body.votesPerSubject ?? 3);
-      if (!Number.isInteger(votesPerSubject) || votesPerSubject < 1 || votesPerSubject > MAX_QUOTA) {
+      const asked = Number(body.votesPerSubject ?? 3);
+      if (!Number.isInteger(asked) || asked < 1 || asked > MAX_QUOTA) {
         fail(response, 422, "BAD_QUOTA", `votes per person must be 1–${MAX_QUOTA}`);
         return true;
       }
+      const votesPerSubject = usableQuota(asked, objectIds);
       const minutes =
         body.minutes === undefined || body.minutes === null ? null : Number(body.minutes);
       if (minutes !== null && (!Number.isFinite(minutes) || minutes < 1 || minutes > MAX_MINUTES)) {

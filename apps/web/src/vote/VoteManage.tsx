@@ -6,7 +6,7 @@ import { useI18n } from "../i18n";
 import { boardObjectBounds } from "../boardObjectBounds";
 import { objectLabel } from "./voteLabels";
 import { useVoteReach, type VoteReach } from "./voteReach";
-import { barWidth, maxVotes, totalVotes, voteRows } from "./voteModel";
+import { barWidth, maxVotes, totalVotes, voteBudget, voteRows } from "./voteModel";
 
 /** Words for the way a vote is given at the zoom of the board (ADR-366 §5). */
 const BUDGET = {
@@ -30,6 +30,7 @@ const BUDGET = {
 export function VoteManage({
   session,
   widgets,
+  wasDeleted,
   canFacilitate,
   busy,
   left,
@@ -41,6 +42,7 @@ export function VoteManage({
 }: {
   session: VoteSession;
   widgets: Widget[];
+  wasDeleted: (id: string) => boolean;
   canFacilitate: boolean;
   busy: boolean;
   left: number | null;
@@ -60,6 +62,7 @@ export function VoteManage({
     return new Set(session.objectIds.filter(id => boardObjectBounds([id], key => byId.get(key), {})));
   }, [byId, session.objectIds]);
   const rows = voteRows(session);
+  const budget = voteBudget(session, wasDeleted);
   const peak = maxVotes(rows);
   const label = (id: string) =>
     objectLabel(id, byId.get(id), {
@@ -68,7 +71,8 @@ export function VoteManage({
     });
 
   const params = [
-    `${count("dsVotes", session.votesPerSubject)} ${t("facilitation.vote.perPerson")}`,
+    // The same total as in the banner below: one panel never names two numbers of votes.
+    `${count("dsVotes", budget.total)} ${t("facilitation.vote.perPerson")}`,
     session.anonymous
       ? t("facilitation.vote.anonymousShort")
       : t("facilitation.vote.openWord"),
@@ -109,7 +113,7 @@ export function VoteManage({
       </div>
 
       <Banner tone="info" icon="vote">
-        {t(BUDGET[reach], { left: session.remaining, total: session.votesPerSubject })}
+        {t(BUDGET[reach], { left: budget.left, total: budget.total })}
       </Banner>
       <Button className="vote-reveal-session" variant="secondary" disabled={revealable.size === 0}
         onClick={() => onRevealSession(session.objectIds)}>

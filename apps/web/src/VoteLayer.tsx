@@ -21,7 +21,7 @@ import { useCoarsePointer } from "./useCoarsePointer";
 import { VoteBar } from "./vote/VoteBar";
 import { VoteChip } from "./vote/VoteChip";
 import { objectLabel } from "./vote/voteLabels";
-import { sameDeadline } from "./vote/voteModel";
+import { sameDeadline, voteBudget } from "./vote/voteModel";
 import { reachOf } from "./vote/voteReach";
 
 /**
@@ -43,6 +43,7 @@ import { reachOf } from "./vote/voteReach";
 export function VoteLayer({
   session,
   widgets,
+  wasDeleted,
   layouts,
   camera,
   viewport,
@@ -57,6 +58,7 @@ export function VoteLayer({
 }: {
   session: VoteSession | null;
   widgets: Widget[];
+  wasDeleted: (id: string) => boolean;
   layouts: Map<string, KanbanLayout>;
   camera: Camera;
   viewport: { width: number; height: number };
@@ -133,6 +135,7 @@ export function VoteLayer({
 
   if (!session || !visible) return null;
 
+  const budget = voteBudget(session, wasDeleted);
   const countFor = (id: string) =>
     session.votes.find((row) => row.object_id === id)?.votes ?? 0;
 
@@ -166,12 +169,13 @@ export function VoteLayer({
   });
   const seen = [...voted.values()].some(({ box }) => intersects(onScreen(box), area));
   // Coming closer gives nothing to a person without votes left.
-  const reach = running && session.remaining > 0 ? reachOf(places.values(), seen) : "plus";
+  const reach = running && budget.left > 0 ? reachOf(places.values(), seen) : "plus";
 
   return (
     <>
       <VoteBar
         session={session}
+        budget={budget}
         running={running}
         left={left}
         pinnedToTimer={pinnedToTimer}
@@ -191,7 +195,7 @@ export function VoteLayer({
             votes={countFor(id)}
             mine={running && session.myObjectIds.includes(id)}
             running={running}
-            remaining={session.remaining}
+            remaining={budget.left}
             busy={busy}
             label={labelFor(byId.get(id), id)}
             viewport={viewport}

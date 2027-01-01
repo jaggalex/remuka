@@ -13,6 +13,7 @@ import type { Widget } from "@remo/model";
 import { commentsApi, type CommentAnchor, type CommentMessage, type CommentThread } from "./commentsApi";
 import { currentRoom } from "./identity";
 import { threadInFrame } from "./commentScope";
+import { commentPlace } from "./commentPlace";
 import { CommentPlacementLayer } from "./CommentPlacementLayer";
 import { Button, ConfirmDialog as UiConfirmDialog, Dialog, IconButton, Textarea } from "@remo/ui";
 import { PlainComment, PlainReply } from "./PlainComment";
@@ -77,6 +78,8 @@ export function CommentsPanel({
   const [placing, setPlacing] = useState(false);
   const [pendingAnchor, setPendingAnchor] = useState<CommentAnchor | null>(null);
   const composer = useRef<HTMLDivElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+  const pressed = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (!pendingAnchor) return;
     // A direct object comment opens during the panel button gesture. Focus after the
@@ -148,13 +151,7 @@ export function CommentsPanel({
     }
   };
 
-  const anchorLabel = (thread: CommentThread) => {
-    const anchor = thread.anchor;
-    if (anchor.kind === "point") return t("comments.point");
-    const widget = widgets.find((entry) => entry.id === anchor.widgetId);
-    if (!widget) return t("comments.orphan");
-    return widget.title || widget.content || widget.id;
-  };
+  const placeOf = (anchor: CommentAnchor) => commentPlace(anchor, widgets, t);
 
   /**
    * The pin follows the anchor, not a stored screen position: a widget may be moved and
@@ -212,12 +209,6 @@ export function CommentsPanel({
     }).catch(() => {}).finally(() => setBusy(false));
   };
 
-  const anchorLabelOf = (anchor: CommentAnchor) => {
-    if (anchor.kind === "point") return t("comments.point");
-    const widget = widgets.find((entry) => entry.id === anchor.widgetId);
-    return widget?.title || widget?.content || t("comments.orphan");
-  };
-
   const submitComment = () => {
     if (!canComment || !pendingAnchor || !draft.trim() || !online) return;
     void run(async () => {
@@ -236,6 +227,27 @@ export function CommentsPanel({
       setReply("");
     });
   };
+
+  /**
+   * Resolve and reopen are one command with an explicit target (ADR-377 §1). The thread
+   * leaves the tab it is on, so a keyboard focus that was on its button goes to that tab.
+   */
+  const setResolved = (thread: CommentThread, resolved: boolean, button: HTMLButtonElement) => {
+    if (document.activeElement === button) pressed.current = button;
+    void run(() => commentsApi.resolve(boardId, thread.id, resolved));
+  };
+
+  // The request switches the pressed button off, and the browser drops its focus. A thread
+  // that left the tab hands the focus to the tab; one that stayed, after a failure, gives it
+  // back to the button, as soon as the button is on again.
+  useEffect(() => {
+    const button = pressed.current;
+    if (!button || busy || (button.isConnected && button.disabled)) return;
+    pressed.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== button) return;
+    if (button.isConnected) button.focus();
+    else tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }, [busy, online]);
 
   const openThread = (thread: CommentThread) => {
     setActive(thread.id);
@@ -292,8 +304,8 @@ export function CommentsPanel({
           return (
             <CommentPin key={thread.id} thread={thread} point={point} active={thread.id === active}
               movable={Boolean(online && !busy && canComment && (canManage || meId === thread.createdBy))}
-              colour={pinColour(thread)} letter={pinLetter(thread)} title={anchorLabel(thread)}
-              label={t("comments.openThread", { anchor: anchorLabel(thread) })}
+              colour={pinColour(thread)} letter={pinLetter(thread)} title={placeOf(thread.anchor)}
+              label={t("comments.openThread", { place: placeOf(thread.anchor) })}
               onOpen={() => { onOpen(true); openThread(thread); }}
               onDrop={(x, y) => movePin(thread, x, y)} />
 
@@ -319,7 +331,7 @@ export function CommentsPanel({
       {pendingAnchor && (
         <Dialog
           title={t("comments.new")}
-          description={t("comments.anchor", { anchor: anchorLabelOf(pendingAnchor) })}
+          description={t("comments.anchor", { place: placeOf(pendingAnchor) })}
           size="md"
           onClose={() => setPendingAnchor(null)}
         >
@@ -395,7 +407,7 @@ export function CommentsPanel({
             </div>
           </header>
 
-          <div className="comments-tabs" role="tablist" aria-label={t("comments.title")}>
+          <div className="comments-tabs" ref={tabs} role="tablist" aria-label={t("comments.title")}>
             <button
               type="button"
               role="tab"
@@ -429,7 +441,7 @@ export function CommentsPanel({
                     onClick={() => openThread(thread)}
                   >
                     <span className="comments-about">
-                      {t("comments.about", { anchor: anchorLabel(thread) })}
+                      {placeOf(thread.anchor)}
                     </span>
                     {thread.comments.map((comment) => (
                       <PlainComment
@@ -479,7 +491,7 @@ export function CommentsPanel({
                           disabled={!canComment || !online || busy}
                           onClick={(event) => {
                             event.stopPropagation();
-                            void run(() => commentsApi.resolve(boardId, thread.id, true));
+                            setResolved(thread, true, event.currentTarget);
                           }}
                         >
                           {t("comments.resolve")}
@@ -499,6 +511,20 @@ export function CommentsPanel({
                           </Button>
                         )}
                       </div>
+                    )}
+                    {thread.resolvedAt && (
+                      <Button
+                        variant="secondary"
+                        size="compact"
+                        className="comment-reopen"
+                        disabled={!canComment || !online || busy}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setResolved(thread, false, event.currentTarget);
+                        }}
+                      >
+                        {t("comments.reopen")}
+                      </Button>
                     )}
                   </article>
                 </li>

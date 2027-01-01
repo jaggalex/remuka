@@ -1,5 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-import { addComment, addSticky, freshBoard, openBoard, openComments, type Account } from "./helpers";
+import { test, expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import { addComment, addSticky, enableLink, freshBoard, openBoard, openComments, PASSWORD, register, seedObject, setAccountLanguage, type Account } from "./helpers";
 
 test("a comment thread survives a reload, has a pin, and resolve hides it", async ({ page }) => {
   await freshBoard(page, "comments");
@@ -159,4 +159,138 @@ test("a comment pin is under an open object panel and never takes its click", as
     return { pins: z(".comment-pins"), panel: z(".sticky-bar") };
   });
   expect(layers.pins).toBeLessThan(layers.panel);
+});
+
+/** Another account in the room with one role, in a browser of its own. */
+async function member(
+  owner: Page, account: Account, browser: Browser, role: "viewer" | "commenter", options: BrowserContextOptions = {},
+) {
+  const context = await browser.newContext({ baseURL: new URL(owner.url()).origin, ...options });
+  const page = await context.newPage();
+  const { email } = await register(page, role);
+  const invited = await owner.request.post(`/api/orgs/${account.orgId}/invitations`, { data: { email } });
+  const token = new URL((await invited.json()).url).searchParams.get("invite");
+  expect((await page.request.post("/api/invitations/accept", { data: { token } })).ok()).toBe(true);
+  const { user } = await (await page.request.get("/api/auth/me")).json();
+  const granted = await owner.request.post(`/api/boards/${account.boardId}/grants`, {
+    data: { subjectType: "user", subjectId: user.id, role },
+  });
+  expect(granted.ok(), await granted.text()).toBe(true);
+  return page;
+}
+
+test("a discussion says what it is about, is new only to others, and is reopened for everyone (UX-114, UX-115, UX-116)", async ({ page, browser }) => {
+  const account = await freshBoard(page, "threads", { template: "empty" });
+  const make = (type: string, y: number, words: object) =>
+    seedObject(page, account.boardId, { type, x: 0, y, width: 160, height: 100, ...words });
+  const objects = [
+    await make("sticky_note", -240, { content: "Идея" }),
+    await make("frame", -80, { title: "План" }),
+    await make("shape", 80, {}),
+    "deleted-object",
+  ];
+  const collection = `/api/boards/${account.boardId}/comments`;
+  for (const anchor of [...objects.map((widgetId) => ({ kind: "widget", widgetId })), { kind: "point", x: 260, y: 0 }]) {
+    const made = await page.request.post(collection, { data: { anchor, body: "Вопрос" } });
+    expect(made.ok(), await made.text()).toBe(true);
+  }
+
+  // The author, here and signed in on another device: nothing new.
+  await setAccountLanguage(page, "ru");
+  const { email } = account;
+  const device = await (await browser.newContext({ baseURL: new URL(page.url()).origin })).newPage();
+  expect((await device.request.post("/api/auth/login", { data: { email, password: PASSWORD } })).ok()).toBe(true);
+  for (const own of [page, device]) {
+    await openBoard(own, account.slug, { lang: "ru" });
+    await expect(own.locator(".comment-pin")).toHaveCount(4);
+    await expect(own.locator(".comment-pin.unread")).toHaveCount(0);
+    await expect(own.locator(".topbar").getByText("новых")).toHaveCount(0);
+  }
+  await device.context().close();
+  await openComments(page);
+
+  const commenter = await member(page, account, browser, "commenter");
+  await openBoard(commenter, account.slug, { lang: "ru" });
+  await expect(commenter.locator(".comment-pin.unread")).toHaveCount(4);
+  await openComments(commenter);
+  expect((await commenter.locator(".comments-about").allTextContents()).sort()).toEqual([
+    "к стикеру «Идея»", "к точке на холсте", "к удалённому объекту", "к фигуре", "к фрейму «План»",
+  ]);
+
+  // A request that fails leaves the thread and the focus where they were.
+  const failing = async (name: string) => {
+    await commenter.route("**/comments/*", (route) => route.request().method() === "PATCH" ? route.abort() : route.continue());
+    const button = point(commenter).getByRole("button", { name });
+    await button.focus();
+    await commenter.keyboard.press("Enter");
+    await expect(commenter.locator(".comments-panel .auth-error")).toBeVisible();
+    await expect(button).toBeFocused();
+    await commenter.unroute("**/comments/*");
+  };
+
+  // Resolved by mistake: the way back is on the tab where the thread is, from the keyboard too.
+  const point = (who: Page) => who.locator(".comments-thread", { hasText: "к точке на холсте" });
+  await failing("Решить");
+  await point(commenter).getByRole("button", { name: "Решить" }).click();
+  await expect(point(commenter)).toHaveCount(0);
+  await expect(point(page)).toHaveCount(0);
+  const tab = commenter.getByRole("tab", { name: /^Решённые/ });
+  await tab.click();
+  await failing("Переоткрыть");
+  await commenter.keyboard.press("Enter");
+  await expect(point(commenter)).toHaveCount(0);
+  await expect(tab).toBeFocused();
+  await expect(point(page)).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: "Открытые · 5" })).toBeVisible();
+  await commenter.context().close();
+});
+
+const onRail = (page: Page) => page.locator(".tool-rail").getByRole("button", { name: "Ещё", exact: true });
+
+test("a commenter finds the comment under «More», a viewer and a guest find nothing (UX-117)", async ({ page, browser }) => {
+  const account = await freshBoard(page, "more-role", { template: "empty" });
+  const commenter = await member(page, account, browser, "commenter", { viewport: { width: 1366, height: 768 } });
+  const finger = await member(page, account, browser, "commenter", {
+    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+  });
+  const list = (who: Page) => who.getByRole("menu", { name: "Ещё", exact: true });
+
+  await openBoard(commenter, account.slug, { lang: "ru" });
+  await onRail(commenter).click();
+  await expect(list(commenter).locator("button:enabled")).toHaveText(["Комментарий"]);
+  // From the keyboard: Escape gives the focus back, Tab reaches the only row that works.
+  await commenter.keyboard.press("Tab");
+  await commenter.keyboard.press("Escape");
+  await expect(list(commenter)).toHaveCount(0);
+  await expect(onRail(commenter)).toBeFocused();
+  await commenter.keyboard.press("Enter");
+  await list(commenter).getByRole("menuitem", { name: "Комментарий" }).focus();
+  await commenter.keyboard.press("Enter");
+
+  await openBoard(finger, account.slug, { lang: "ru" });
+  await onRail(finger).tap();
+  await list(finger).getByRole("menuitem", { name: "Комментарий" }).tap();
+  for (const who of [commenter, finger]) {
+    await expect(who.locator(".comment-placement")).toBeVisible();
+    const box = (await who.locator(".comment-placement").boundingBox())!;
+    const at = { x: box.x + box.width / 2, y: box.y + 160 };
+    if (who === finger) await who.touchscreen.tap(at.x, at.y);
+    else await who.mouse.click(at.x, at.y);
+    await expect(who.getByRole("dialog", { name: "Новый комментарий" })).toContainText("Комментарий к точке на холсте");
+    await who.locator(".comment-composer textarea").fill("Из рельса");
+    await who.locator(".comment-composer").getByRole("button", { name: "Создать" }).click();
+    await expect(who.locator(".comment-composer")).toHaveCount(0);
+  }
+  await expect(page.locator(".comment-pin")).toHaveCount(2);
+
+  const viewer = await member(page, account, browser, "viewer");
+  await enableLink(page, account.boardId);
+  const guest = await (await browser.newContext({ baseURL: new URL(page.url()).origin })).newPage();
+  for (const who of [viewer, guest]) {
+    await who.goto(`/r/${account.slug}?lang=ru`);
+    await expect(who.locator(".tool-rail")).toBeVisible();
+    await expect(who.locator(".topbar-save .rm-readonly")).toBeVisible();
+    await expect(onRail(who)).toBeDisabled();
+  }
+  for (const who of [commenter, finger, viewer, guest]) await who.context().close();
 });

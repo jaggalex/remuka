@@ -614,6 +614,20 @@ suite("IAM API", () => {
     expect(resolved.status).toBe(200);
     expect(resolved.body.thread.resolvedAt).toBeTruthy();
 
+    // Reopening takes the right that resolving takes (UX-114): a viewer has neither.
+    const refused = await viewer("PATCH", `/boards/${boardId}/comments/${threadId}`, { resolved: false });
+    expect(refused.status).toBe(403);
+    const reopened = await commenter("PATCH", `/boards/${boardId}/comments/${threadId}`, { resolved: false });
+    expect(reopened.status).toBe(200);
+    expect((await viewer("GET", `/boards/${boardId}/comments`)).body.threads[0].resolvedAt).toBeNull();
+    await commenter("PATCH", `/boards/${boardId}/comments/${threadId}`, { resolved: true });
+
+    // A person's own comment is never new to them; to the others it is, until they read it (UX-116).
+    const unread = async (who) => (await who("GET", `/boards/${boardId}/comments`)).body.threads[0].unread;
+    expect([await unread(commenter), await unread(viewer), await unread(owner)]).toEqual([0, 1, 1]);
+    await viewer("POST", `/boards/${boardId}/comments/${threadId}/read`);
+    expect([await unread(viewer), await unread(owner)]).toEqual([0, 1]);
+
     const reply = await commenter("POST", `/boards/${boardId}/comments/${threadId}/replies`, {
       body: "Reopened",
     });

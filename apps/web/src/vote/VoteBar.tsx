@@ -11,8 +11,9 @@ import { useSettledReach, type VoteReach } from "./voteReach";
  * When every object on the screen is too small to vote for, it says what to do instead of
  * how many votes are left (ADR-366 §5).
  */
-export function VoteBar({ session, running, left, pinnedToTimer, meId, reach, onOpen }: {
+export function VoteBar({ session, budget, running, left, pinnedToTimer, meId, reach, onOpen }: {
   session: VoteSession;
+  budget: { left: number; total: number };
   running: boolean;
   left: number | null;
   pinnedToTimer: boolean;
@@ -51,8 +52,8 @@ export function VoteBar({ session, running, left, pinnedToTimer, meId, reach, on
             {!far && (
               <span>
                 {t("facilitation.vote.youHave", {
-                  left: session.remaining,
-                  total: session.votesPerSubject,
+                  left: budget.left,
+                  total: budget.total,
                 })}
               </span>
             )}

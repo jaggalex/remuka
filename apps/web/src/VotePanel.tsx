@@ -15,6 +15,7 @@ import { VoteStart } from "./vote/VoteStart";
 import { objectLabel } from "./vote/voteLabels";
 import {
   durationMinutes,
+  quotaLimit,
   sameDeadline,
   type VoteDuration,
 } from "./vote/voteModel";
@@ -34,6 +35,7 @@ export function VotePanel({
   open,
   vote,
   widgets,
+  wasDeleted,
   canFacilitate,
   selectedIds,
   timerEndsAt,
@@ -45,6 +47,7 @@ export function VotePanel({
   open: boolean;
   vote: VoteController;
   widgets: Widget[];
+  wasDeleted: (id: string) => boolean;
   canFacilitate: boolean;
   selectedIds: readonly string[];
   /** When the board timer runs, the session ends with it, not on its own clock. */
@@ -64,6 +67,10 @@ export function VotePanel({
   const [quota, setQuota] = useState(3);
   const [duration, setDuration] = useState<VoteDuration>("5");
   const [anonymous, setAnonymous] = useState(true);
+
+  // The chosen number is kept: fewer selected objects lower the quota, and selecting them
+  // again brings the choice back (ADR-377 §2).
+  const usableQuota = selectedIds.length ? Math.min(quota, quotaLimit(selectedIds.length)) : quota;
 
   const running = active?.state === "open";
   const now = useNow(running, active?.endsAt ?? "");
@@ -125,7 +132,7 @@ export function VotePanel({
     void run(async () => {
       const created = await api.createVoteSession(vote.boardId, {
         objectIds: [...selectedIds],
-        votesPerSubject: quota,
+        votesPerSubject: usableQuota,
         minutes,
         anonymous,
         // The board's deadline is sent only when the session is actually pinned to the
@@ -192,6 +199,7 @@ export function VotePanel({
           <VoteManage
             session={active}
             widgets={widgets}
+            wasDeleted={wasDeleted}
             canFacilitate={canFacilitate}
             busy={busy}
             left={left}
@@ -204,7 +212,7 @@ export function VotePanel({
         ) : canFacilitate ? (
           <VoteStart
             selectedCount={selectedIds.length}
-            quota={quota}
+            quota={usableQuota}
             duration={duration}
             anonymous={anonymous}
             timerEndsAt={timerEndsAt}

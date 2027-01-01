@@ -4,7 +4,9 @@ import { anchorValues, commentAnchor, rowAnchor } from "../comment-anchor.mjs";
  * Comments are rows beside the document (ADR-104/105), not Yjs state.
  *
  * A thread has one anchor and a flat list of messages; resolve is a column, not a delete.
- * The read marker is per subject so unread is a query, not a counter that can drift.
+ * The read marker is per subject so unread is a query, not a counter that can drift. A
+ * subject is `user:<id>` and an author is a bare account id: they are compared as one kind,
+ * and a person's own comment is never unread to them (ADR-377).
  */
 export const commentMethods = {
   async createCommentThread({ boardId, anchor, authorId, authorName, authorHandle, body }) {
@@ -74,7 +76,7 @@ export const commentMethods = {
       const unread = list.filter(
         (comment) =>
           !comment.deleted_at &&
-          comment.author_id !== subjectId &&
+          !(comment.author_id && `user:${comment.author_id}` === subjectId) &&
           (!last || new Date(comment.created_at) > new Date(last)),
       ).length;
       return { ...thread, comments: list, unread };

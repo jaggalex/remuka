@@ -4,10 +4,12 @@ import {
   barWidth,
   leaderRows,
   objectVoters,
+  quotaLimit,
   rankRows,
   sameDeadline,
   showsVoters,
   totalVotes,
+  voteBudget,
   voteRows,
 } from "./voteModel";
 
@@ -144,5 +146,30 @@ describe("who voted", () => {
     expect(objectVoters(ended, "a")?.guests).toEqual({ voters: 1, votes: 1 });
     // An object nobody voted for has no row of its own.
     expect(objectVoters(ended, "b")).toBeNull();
+  });
+});
+
+describe("a quota ends at the number of objects (UX-119)", () => {
+  it("lets as many votes as there are objects, and never more than the server takes", () => {
+    expect([1, 3, 100, 500].map(quotaLimit)).toEqual([1, 3, 100, 100]);
+  });
+
+  const three = { objectIds: ["a", "b", "c"], votesPerSubject: 3, state: "open" as const };
+
+  it("does not promise a vote for an object deleted during the session", () => {
+    const fresh = session({ ...three, remaining: 3 });
+    expect(voteBudget(fresh, () => false)).toEqual({ left: 3, total: 3 });
+    expect(voteBudget(fresh, (id) => id === "c")).toEqual({ left: 2, total: 2 });
+  });
+
+  it("keeps a vote given to a deleted object as spent", () => {
+    const voted = session({ ...three, votesPerSubject: 2, myVotes: 1, myObjectIds: ["c"], remaining: 1 });
+    expect(voteBudget(voted, (id) => id === "c")).toEqual({ left: 1, total: 2 });
+  });
+
+  it("promises nothing when every object was deleted", () => {
+    expect(voteBudget(session({ ...three, remaining: 3 }), () => true)).toEqual({ left: 0, total: 0 });
+    const voted = session({ ...three, myVotes: 1, myObjectIds: ["c"], remaining: 2 });
+    expect(voteBudget(voted, () => true)).toEqual({ left: 0, total: 1 });
   });
 });
