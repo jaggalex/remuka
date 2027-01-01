@@ -13991,8 +13991,9 @@ reach it, or named it by an internal id.
 - **The way back is built, not followed.** What is stored is an address of a room (`[a-z0-9-]`),
   checked on reading; the link is `roomLink(address)`. No stored or shared value can lead to
   another site. An id this browser does not know leads to the home, as before.
-- Leaving a room for the organisation screens writes its address to `remo.room.return`, and the home
-  clears it. The agent settings read the same record: they show one link back and, beside it, the external agent of that room.
+- Leaving a room for the organisation screens writes its address to `remo.room.return`; the home
+  and another room clear it. The agent settings read the same record: they show one link back and,
+  beside it, the external agent of that room.
   Whoever may not manage it reads who may.
 - **The external agent's status is the list of grants in force**, read from the server when the
   room settings open. "Disconnect" revokes every one of them with the route that revokes one, and

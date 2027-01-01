@@ -49,6 +49,16 @@ describe("the way back to a room (ADR-375, UX-009)", () => {
     expect(takeRoomHandoff()).toBe("plan-ab2cd");
   });
 
+  it("does not keep a room after the tab has opened another one", async () => {
+    browser("/r/plan-ab2cd");
+    const { leaveOtherRoom, rememberRoomForTab, roomOfTab } = await import("./roomReturn");
+    rememberRoomForTab("plan-ab2cd");
+    leaveOtherRoom("plan-ab2cd");
+    expect(roomOfTab()).toBe("plan-ab2cd");
+    leaveOtherRoom("other-ef3gh");
+    expect(roomOfTab()).toBeNull();
+  });
+
   it("forgets both records when the session ends, by every way out", async () => {
     const page = browser("/r/plan-ab2cd");
     const fetched = vi.fn(async () => new Response(JSON.stringify({ ok: true, current: true })));

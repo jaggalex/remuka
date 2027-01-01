@@ -187,6 +187,11 @@ test("agent settings and versions lead on, and say who may (UX-033, UX-038)", as
   await page.getByRole("dialog", { name: "External agent" }).press("Escape");
   await bar.getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/r/${room.slug}`));
+  // Another room in this tab: an address typed later must not lead to the first one.
+  const copy = await page.request.post(`/api/boards/${room.boardId}/duplicate`, { data: { title: "Other" } });
+  const { board } = await copy.json() as { board: { slug: string } };
+  await openBoard(page, board.slug);
+  expect(await page.evaluate(() => sessionStorage.getItem("remo.room.return"))).toBeNull();
 
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   try {

@@ -44,6 +44,12 @@ export function rememberRoomForTab(room: string | null): void {
   }
 }
 
+/** In another room the remembered one is out of date; the tab then leads to no room. */
+export function leaveOtherRoom(room: string): void {
+  const remembered = roomOfTab();
+  if (remembered && remembered !== room) rememberRoomForTab(null);
+}
+
 /** The end of a session leaves no trace of the person's rooms (ADR-375). */
 export function forgetRooms(): void {
   rememberRoomForTab(null);

@@ -8,6 +8,7 @@ import { RoomGateCard } from "./RoomGateCard";
 import { VersionViewer } from "./VersionViewer";
 import { setResolvedRoom } from "./identity";
 import { useI18n } from "./i18n";
+import { leaveOtherRoom } from "./roomReturn";
 
 /**
  * The one room entry (ADR-336).
@@ -35,6 +36,7 @@ export function RoomEntry({ slug, versionId }: { slug: string; versionId: string
     try {
       const { room } = await api.resolveRoom(slug);
       setResolvedRoom({ id: room.id, slug: room.slug, title: room.title });
+      leaveOtherRoom(room.slug);
       setEntry({ kind: "ready", id: room.id, slug: room.slug });
     } catch (failure) {
       // A 4xx is a decision. A network failure, a 5xx or an HTML error page is not: the
