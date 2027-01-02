@@ -327,3 +327,65 @@ test("a selection over the ceiling is refused, not previewed", async ({ page }) 
   const plan = await page.request.get(`/api/agent-tasks/${task.task.id}/plan`);
   expect(plan.status()).toBe(404);
 });
+
+test("without agents a default frame with two or three notes is tidied into a row (UX-099)", async ({ page }) => {
+  const account = await register(page, "tidy-no-agents");
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (/agent/.test(new URL(request.url()).pathname) && request.method() !== "GET") asked.push(request.url());
+  });
+  const frameId = await seedObject(page, account.boardId, {
+    type: "frame", x: 0, y: 0, width: 640, height: 420, title: "Lane",
+  });
+  const size = { width: 161, height: 185 };
+  await seedNote(page, account.boardId, { x: -120, y: -20 }, size, "one", frameId);
+  await seedNote(page, account.boardId, { x: 60, y: 90 }, size, "two", frameId);
+  await openBoard(page, account.slug);
+  await expect.poll(async () => (await widgets(page)).length).toBe(3);
+
+  const tidy = page.getByRole("dialog", { name: "Tidy up selection" });
+  const open = async () => {
+    const edge = toClient(await geometry(page), { x: -290, y: 150 });
+    await page.mouse.click(edge.x, edge.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "Tidy up", exact: true }).click();
+    await expect(tidy).toBeVisible();
+  };
+  const places = async () =>
+    (await widgets(page)).filter((widget) => widget.type === "sticky_note").map(({ id, x, y }) => ({ id, x, y }));
+  const inOneRow = async (total: number) => {
+    const before = await places();
+    await open();
+    await expect(tidy).toContainText("Selected: 1 object");
+    await expect(tidy.getByRole("button", { name: "Tidy up", exact: true })).toBeEnabled();
+    await expect(tidy.getByRole("button", { name: "Open agents" })).toHaveCount(0);
+    await runTidy(page);
+    const plan = page.locator(".agent-task-panel[data-tidy]");
+    await expect(plan).toContainText(`Moves: ${total}`);
+    expect(await places()).toEqual(before);
+    await plan.getByRole("button", { name: "Tidy up", exact: true }).click();
+    await plan.getByRole("button", { name: "Show in room" }).click();
+    const after = (await places()).sort((a, b) => a.x - b.x);
+    expect(new Set(after.map((note) => note.y)).size).toBe(1);
+    after.forEach((note, index) => {
+      expect(Math.abs(note.x) + size.width / 2).toBeLessThanOrEqual(320);
+      if (index) expect(note.x - after[index - 1]!.x).toBeGreaterThan(size.width);
+    });
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(places).toEqual(before);
+  };
+  await inOneRow(2);
+  await seedNote(page, account.boardId, { x: 150, y: -60 }, size, "three", frameId);
+  await expect.poll(async () => (await places()).length).toBe(3);
+  await inOneRow(3);
+
+  // By meaning is the one layout that needs an agent, and it says so; the rest stay open.
+  await open();
+  await tidy.getByRole("button", { name: "By meaning" }).click();
+  await expect(tidy).toContainText("By meaning needs an agent");
+  await expect(tidy.getByRole("button", { name: "Tidy up", exact: true })).toBeDisabled();
+  await tidy.getByRole("button", { name: "Grid" }).click();
+  await expect(tidy.getByRole("button", { name: "Tidy up", exact: true })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(tidy).toHaveCount(0);
+  expect(asked).toEqual([]);
+});

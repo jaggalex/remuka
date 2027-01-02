@@ -4,6 +4,7 @@ import {
   breakLayerTie,
   compareLayers,
   nestingDepth,
+  rotatedBounds,
   rotatedContains,
   rotatedOverlapsRect,
 } from "@remo/model";
@@ -106,11 +107,23 @@ export function pickConnector(
   return best;
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+
+function holdsBox(rect: Box, box: Box): boolean {
+  return (
+    box.x >= rect.x &&
+    box.y >= rect.y &&
+    box.x + box.width <= rect.x + rect.width &&
+    box.y + box.height <= rect.y + rect.height
+  );
+}
+
 /**
- * Widgets touched by a marquee. Frames are containers rather than items, and
- * kanban cards are skipped because the widget itself is the object. Connectors are
- * skipped too: their box is the bounding rectangle of both ends and would be
- * selected by almost any marquee that crosses the gap between two objects.
+ * Widgets touched by a marquee. A frame is a container, so touching it says nothing: it
+ * counts only when the marquee holds its whole outline (ADR-379). Kanban cards are
+ * skipped because the widget itself is the object. Connectors are skipped too: their box is
+ * the bounding rectangle of both ends and would be selected by almost any marquee that
+ * crosses the gap between two objects.
  */
 export function pickInRect(
   widgets: Widget[],
@@ -118,9 +131,9 @@ export function pickInRect(
   isHandledElsewhere: (widget: Widget) => boolean,
 ): Widget[] {
   return spatialIndex(widgets).query(rect).filter((widget) => {
-    if (widget.type === "frame") return false;
     if (widget.type === "connector") return false;
     if (isHandledElsewhere(widget)) return false;
+    if (widget.type === "frame") return holdsBox(rect, rotatedBounds(widget));
     return intersectsRect(widget, rect);
   });
 }

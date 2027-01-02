@@ -5,7 +5,7 @@ The selected objects stand in even columns, and free groups are covered by label
 ## Who can
 
 - **Start it** — an editor of the room and above.
-- Agents are enabled in the organisation and in the room, and you have an active agent. Tidying is an agent task even when no model is called.
+- No agent is needed: Remuka computes the layout. Only **By meaning** uses one; for it, agents are on in the workspace and in the room, and you have an active agent.
 - **An editor can open the preview and apply the plan**: reading a plan requires edit permission in the room. A viewer has no Tidy up command: it is hidden.
 
 ## Before you start
@@ -19,7 +19,7 @@ The selected objects stand in even columns, and free groups are covered by label
 1. Select the objects.
 2. Click **Tidy up** in the context menu or on the selection bar.
 3. Choose a layout. **Auto** is selected by default.
-4. Click **Tidy up** in the dialog. Result: the agent prepares a plan and the button reads "Preparing the layout…".
+4. Click **Tidy up** in the dialog. The preview opens at once. For **By meaning** the agent first suggests block names, and the button reads "Preparing the layout…".
 5. Look at the dashed outlines in the room. They show the proposed blocks and where the objects will move.
 6. To try another layout, choose it under **Layout**. The outlines update in place.
 7. Click **Tidy up** in the preview panel to move the objects. Press ⌘Z once to restore their original layout.
@@ -34,15 +34,15 @@ Under **Room tags**, you can create a tag or select the objects with an existing
 | **By prefix** | one block per prefix; `US-2` comes before `US-10` |
 | **By type** | one block per object type |
 | **Grid** | an even grid with no block frames |
-| **By meaning** | the model names blocks, the engine computes the coordinates |
+| **By meaning** | the only layout with an agent: the model names blocks, the engine computes the coordinates |
 
-A selected frame is laid out inside itself: its contents stand in columns, the frame itself does not move, and no nested frame appears.
+A selected frame is laid out inside itself: its contents stand in even rows or columns, and the frame keeps its place and size. A frame inside it does not move either, and its own contents are laid out inside it.
 
 ## What goes to the model
 
-Only the selection text: object ids, types and texts, at most 50 objects and 20 000 characters. Coordinates, room titles, comments and people are not sent. The model may return block labels and a layout choice; the engine always computes the coordinates.
+Nothing, with any layout but **By meaning**. For **By meaning**, only the selection text: object ids, types and texts, at most 50 objects and 20 000 characters. Coordinates, room titles, comments and people are not sent. The model may return block labels and a layout choice; the engine always computes the coordinates.
 
-Tidying works without a provider key: the layout is deterministic, and no warning about the model appears. A warning appears only when the model is configured and did not answer.
+Without a provider key **By meaning** lays out by prefix and type. A warning about the model appears only when the model is configured and did not answer.
 
 ## Check the result
 

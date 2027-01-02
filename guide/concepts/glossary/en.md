@@ -80,7 +80,7 @@ One term, one concept. If a word in the documentation differs from the word on s
 | **Command** | a server action in a room with permission checks and idempotency |
 | **Change set** | a package of agent changes with progress and resume |
 | **Plan** | a structure or a layout proposed by an agent: preview, Apply, one ⌘Z; the room does not change before it is applied |
-| **Tidy up** | the command that lays a selection out in columns according to an agent's plan |
+| **Tidy up** | the command that lays a selection out in even rows and columns; only By meaning needs an agent |
 | **App** | a declarative panel in the room |
 | **Manifest** | the description of an app: panel, actions, capabilities |
 

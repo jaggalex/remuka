@@ -5,7 +5,7 @@ import type { Widget } from "@remo/model";
 import { Badge, Banner, Button, IconButton } from "@remo/ui";
 import { AgentPlanObjects } from "./AgentPlanObjects";
 import { AgentPlanWarnings } from "./AgentPlanWarnings";
-import { agentPlanApi, type AgentTaskPlan } from "./agentPlanApi";
+import { agentPlanApi, type AgentPlanSource, type AgentTaskPlan } from "./agentPlanApi";
 import {
   isCriticalWarning,
   planFailureText,
@@ -43,6 +43,8 @@ const TIDY_STRATEGIES: TidyStrategy[] = ["auto", "grid", "prefix", "type", "mean
 
 export function AgentPlanPanel({
   taskId,
+  source = agentPlanApi,
+  onMeaning,
   roomTags,
   history,
   agentOwnerName,
@@ -55,6 +57,10 @@ export function AgentPlanPanel({
   onApply,
 }: {
   taskId: string;
+  /** Who computes and records the plan; the room itself for a tidy without an agent (ADR-379). */
+  source?: AgentPlanSource;
+  /** The one layout `source` cannot compute: back to the choice, where an agent is asked. */
+  onMeaning?: () => void;
   roomTags: ReactNode;
   history?: ReactNode;
   agentOwnerName?: string;
@@ -124,14 +130,14 @@ export function AgentPlanPanel({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await agentPlanApi.taskPlan(taskId));
+      setData(await source.taskPlan(taskId));
       setError(null);
     } catch (failure) {
       setError(planFailureText(failure, t));
     } finally {
       setLoading(false);
     }
-  }, [taskId, t]);
+  }, [source, taskId, t]);
 
   useEffect(() => {
     void load();
@@ -158,8 +164,8 @@ export function AgentPlanPanel({
   const counts = data?.plan?.counts;
   const selected = data?.selection?.counts?.selected;
   const subtitle = isTidy
-    ? selected != null && t("tidy.selection", { objects: selected })
-    : data && (agentOwnerName
+    ? selected != null && t("tidy.selection", { objects: count("objects", selected) })
+    : data?.agent && (agentOwnerName
       ? t("agents.panel.identity", { agent: data.agent.name, name: agentOwnerName })
       : data.agent.name);
   const critical = warnings.filter(isCriticalWarning);
@@ -211,10 +217,11 @@ export function AgentPlanPanel({
 
   const changeStrategy = async (next: TidyStrategy) => {
     if (!data || next === strategy || status !== "proposed" || relayouting) return;
+    if (next === "meaning" && onMeaning) return onMeaning();
     setRelayouting(true);
     setError(null);
     try {
-      const laidOut = await agentPlanApi.relayout(taskId, next);
+      const laidOut = await source.relayout(taskId, next);
       setStrategy(next);
       setData((current) =>
         current
@@ -255,7 +262,7 @@ export function AgentPlanPanel({
         // crash between the two leaves "approved", not an untraceable write. A plan
         // reopened after approval skips the replay.
         if (status === "proposed") {
-          const approval = await agentPlanApi.approve(taskId);
+          const approval = await source.approve(taskId);
           // Two tabs can hold the same preview. When the other tab has already applied
           // the plan, the server answers `applied`; writing here would duplicate it.
           // The result is shown instead, and this tab offers no undo of a write it
@@ -280,12 +287,14 @@ export function AgentPlanPanel({
         undoManager?.stopCapturing();
         applied.current = onApply(
           data.plan,
-          {
-            id: data.agent.id,
-            name: data.agent.name,
-            taskId,
-            skill: data.task.skillSlug ?? "brief-to-board",
-          },
+          data.agent
+            ? {
+                id: data.agent.id,
+                name: data.agent.name,
+                taskId,
+                skill: data.task.skillSlug ?? "brief-to-board",
+              }
+            : undefined,
           data.selection?.ids?.length ? { allowedIds: data.selection.ids } : undefined,
         );
         if (undoManager) {
@@ -294,7 +303,7 @@ export function AgentPlanPanel({
         }
       }
       setPhase("record");
-      await agentPlanApi.applied(taskId, {
+      await source.applied(taskId, {
         objects: applied.current.objectIds.length,
         connectors: applied.current.connectorIds.length,
         placements: applied.current.movedIds.length,
@@ -322,7 +331,7 @@ export function AgentPlanPanel({
     setBusy(true);
     setError(null);
     try {
-      await agentPlanApi.reject(taskId);
+      await source.reject(taskId);
       onApplied();
       onClose();
     } catch (failure) {
@@ -441,7 +450,7 @@ export function AgentPlanPanel({
         </section>
       )}
 
-      {isTidy && open && (
+      {isTidy && open && data?.agent && (
         <p className="tidy-fallback-note" role="note">{t("tidy.fallbackNote")}</p>
       )}
       {data && (isTidy || status !== "applied") && (

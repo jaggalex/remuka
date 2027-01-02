@@ -16,6 +16,7 @@ export {
   type AppliedAgentPlan,
   type ApplyAgentPlanOptions,
 } from "./agentPlan";
+export { planTidy, type LocalTidyStrategy, type TidyPlan } from "./tidyPlan";
 export type {
   AgentPlan,
   PlanBounds,

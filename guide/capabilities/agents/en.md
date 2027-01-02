@@ -29,7 +29,7 @@ A plan arrives as a **preview**: it writes nothing, applying it creates the obje
 
 Cards arrive as a **change set** with progress; it can be stopped and resumed. A diagram is written immediately, with no preview.
 
-Tidying moves only the selected objects: sizes, texts and lines stay as they are, and locked objects stay put with a warning. A selected frame is laid out inside itself; no nested frame appears. A kanban card in the selection does not move: its cell decides where it stands, so it stays in place with a warning while the plan applies to the remaining objects. The layout is deterministic, and the model may only name blocks — tidying works without a key, and no warning about the model appears.
+Tidying moves only the selected objects: sizes, texts and lines stay as they are, and locked objects stay put with a warning. A selected frame is laid out inside itself; no nested frame appears. A kanban card in the selection does not move: its cell decides where it stands, so it stays in place with a warning while the plan applies to the remaining objects. Remuka computes the layout, so **Tidy up** on the canvas works without agents too. Only **By meaning** needs one: the model names the blocks.
 
 The budget is mandatory: a task without a limit on actions or cost is not created. The dialog sets changes and money; tokens and time are server defaults. Without a provider key the task does not fail but stays queued; cards do not call a model.
 

@@ -89,7 +89,18 @@ describe("hit testing", () => {
     expect(pick(widgets, { x: 0, y: 0 }, (w) => w.id === "card")).toBeNull();
   });
 
-  it("selects intersecting widgets by marquee, never frames", () => {
+  it("selects a frame by marquee only when all of it is inside (ADR-379)", () => {
+    const frame = widget("frame", "frame", { x: 100, y: 100, width: 200, height: 100 });
+    const pickAll = (width: number, height: number, target = frame) =>
+      pickInRect([target], { x: 0, y: 40, width, height }, () => false).map((w) => w.id);
+    expect(pickAll(200, 110)).toEqual(["frame"]);
+    expect(pickAll(199, 110)).toEqual([]);
+    expect(pickAll(200, 109)).toEqual([]);
+    // A turned frame is as wide and as tall as it is drawn.
+    expect(pickAll(200, 110, { ...frame, rotation: 90 })).toEqual([]);
+  });
+
+  it("selects intersecting widgets by marquee, and not a frame it only crosses", () => {
     const widgets = [
       widget("frame", "frame"),
       widget("a", "sticky_note", { x: 50, y: 50 }),

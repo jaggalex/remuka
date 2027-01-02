@@ -1,4 +1,3 @@
-import { Button } from "@remo/ui";
 import { moveColumn, moveSwimlane, setLineFormat } from "@remo/doc";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -51,6 +50,7 @@ import { useCanvasProbe } from "./useCanvasProbe";
 import { CanvasHud } from "./CanvasHud";
 import { CanvasHint } from "./CanvasHint";
 import { BoardSelectionBadge } from "./BoardSelectionBadge";
+import { KanbanBar } from "./KanbanBar";
 import { useVisibleSelection } from "./proposalStore";
 import { PresentationLayer } from "./PresentationLayer";
 import { SocialLayer } from "./SocialLayer";
@@ -528,7 +528,6 @@ export function BoardCanvas({
     }
   }
   const selectedKanbanId = visibleSelection.find((id) => kanbanStates[id]);
-  const selectedKanban = selectedKanbanId ? kanbanStates[selectedKanbanId] : undefined;
   const edgeSource = visibleSelection.length === 1 ? widgetById(visibleSelection[0]!) : undefined;
   const gatherPreview = useGatherPreview();
   const edgeBusy =
@@ -577,15 +576,21 @@ export function BoardCanvas({
       <CanvasHint suggestSeries={suggestSeries} allowed={hintAllowed && widgets.length > 0}
         selected={visibleSelection.map(widgetById)} camera={camera} viewport={viewport} />
       <ResizeLimitTag limit={resizeLimit} cursor={cursor} viewport={viewport} />
-      <BoardSelectionBadge
-        widgets={widgets}
-        selectedIds={presenting || choosing ? [] : visibleSelection}
-        groupNames={groupNames}
-        tags={tags}
-        resizeLimit={resizeLimit}
-        widgetById={widgetById}
-        settings={settings}
-      />
+      {/* One corner for both, so the bar stands under the badge whatever the badge says. */}
+      <div className="canvas-corner">
+        <BoardSelectionBadge
+          widgets={widgets}
+          selectedIds={presenting || choosing ? [] : visibleSelection}
+          groupNames={groupNames}
+          tags={tags}
+          resizeLimit={resizeLimit}
+          widgetById={widgetById}
+          settings={settings}
+        />
+        {!readOnly && !choosing && !presenting && selectedKanbanId && !widgetById(selectedKanbanId)?.locked && (
+          <KanbanBar onAddColumn={() => onAddColumn(selectedKanbanId)} />
+        )}
+      </div>
       <EdgeContinueLayer
         source={edgeSource ?? null}
         frame={{ camera, viewport }}
@@ -755,14 +760,6 @@ export function BoardCanvas({
           if (id) onEdit(id);
         }}
       />
-      {!readOnly && !choosing && selectedKanbanId && selectedKanban && (
-        <div className="kanban-bar">
-          <Button size="compact" onClick={() => onAddColumn(selectedKanbanId)}>
-            {t("inspector.addColumn")}
-          </Button>
-          <span className="muted">{t("canvas.widenHint")}</span>
-        </div>
-      )}
     </div>
   );
 }

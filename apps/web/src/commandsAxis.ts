@@ -123,6 +123,7 @@ export const AXIS_COMMANDS: readonly AxisCommand[] = [
     icon: "text-size",
     label: {
       "table.column": "section.axis.rotate",
+      "table.row": "section.axis.rotate",
     },
   },
   {

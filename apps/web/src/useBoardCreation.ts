@@ -100,8 +100,8 @@ export function useBoardCreation({
   );
 
   const onAddColumn = useCallback(
-    (kanbanId: string) => addColumn(board, kanbanId),
-    [board],
+    (kanbanId: string) => addColumn(board, kanbanId, t("menu.newColumn")),
+    [board, t],
   );
 
   /**

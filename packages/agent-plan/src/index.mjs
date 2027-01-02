@@ -34,3 +34,4 @@ export {
   buildTidyLayout,
   tidyBounds,
 } from "./tidy.mjs";
+export { buildTidyOperations, frameArea, tidyGroups, tidyStrategy } from "./tidy-selection.mjs";

@@ -24,6 +24,8 @@ written as `.remuka-backup.json`. An installation's own name is set with
 - **Copying.** A connector is copied, cut and duplicated only with both of its objects, and the timer is not copied: a room has one. The menu and the keys say why, and the clipboard keeps what it had. When a connector is not copied, or is deleted with an object you cut, the room says so. `Esc` closes a menu after a press on a disabled icon too.
 - **Colours and text size.** The panel, the menu and the bar show the real colour of a text and a line. Graphite and Dark take effect, and the Plain preset returns a line to Auto. The note under the text size speaks about the selected object.
 - **Layer order.** “Send to back” no longer hides an object under the background of its frame, and “Bring forward” and “Send backward” change the picture at once. `⌘⇧]` and `⌘⇧[` work in the Russian keyboard layout too. A frame goes up together with its contents. **Nudge →** moves objects inside a frame too.
+- **Tidy up.** It works without agents: Remuka computes the layout, and only **By meaning** needs an agent. Two or three stickers in a frame stand in a row instead of being refused.
+- **Frames, tables and kanbans.** The selection marquee takes a frame when it holds all of it. The width and height of a slide can be read, and one `⌘Z` takes an input back. **+ column** above a kanban can be clicked, and new columns and swimlanes are named in the language of the interface. A row heading can be turned from its menu. The **Tags** section stays with sticky notes and cards.
 
 ## Version 0.9.0
 

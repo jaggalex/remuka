@@ -241,6 +241,28 @@ export declare function tidyBounds(
   sizes: Map<string, { width: number; height: number }>,
 ): PlanBounds;
 
+/** The part of a `Y.Doc` a selection is read from. */
+export interface TidyDocument {
+  getMap(name: string): unknown;
+}
+
+export interface TidyOperations {
+  operations: PlanOperation[];
+  /** The layout actually used, after `auto`. */
+  strategy: Exclude<TidyStrategy, "auto">;
+  requestedStrategy: TidyStrategy;
+  warnings: PlanWarning[];
+  /** The only objects the plan may move. */
+  selectionIds: string[];
+}
+
+/** A selection → plan operations; refuses with a `PlanError` (ADR-143, ADR-379). */
+export declare function buildTidyOperations(
+  document: TidyDocument,
+  input: { selectionIds: readonly string[]; strategy?: TidyStrategy; labels?: TidyBlockLabel[] | null },
+): TidyOperations;
+export declare function tidyStrategy(value: unknown): TidyStrategy;
+
 export type PlanOperation =
   | { op: "create_widgets"; objects: PlannedObject[] }
   | { op: "place_widgets"; items: PlannedPlacement[] }

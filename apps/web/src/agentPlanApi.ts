@@ -59,8 +59,8 @@ export interface AgentTaskPlan {
   strategy?: TidyStrategy | string | null;
   requestedStrategy?: TidyStrategy | string | null;
   classification?: TidyClassification | null;
-  /** Agent identity for provenance; the plan route resolves it from the task. */
-  agent: { id: string; name: string };
+  /** Agent identity for provenance; null for a layout the room computed itself (ADR-379). */
+  agent: { id: string; name: string } | null;
 }
 
 export const agentPlanApi = {
@@ -101,3 +101,6 @@ export const agentPlanApi = {
       body: { strategy },
     }),
 };
+
+/** Where the plan panel reads a plan and records the decision: an agent's task or the room. */
+export type AgentPlanSource = typeof agentPlanApi;

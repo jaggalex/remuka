@@ -2,8 +2,9 @@
  * The `tidy-selection` skill: a selection becomes a tidy plan (ADR-143).
  *
  * The model may read the selection and name blocks; it never computes a coordinate.
- * `buildTidyLayout` does the geometry, so the deterministic fallback is a real layout
- * and the preview can be trusted. The plan is validated by the same contract as every
+ * `buildTidyOperations` of `@remo/agent-plan` does the geometry — the same one the room
+ * runs by itself for every layout but "by meaning" (ADR-379) — so the deterministic
+ * fallback is a real layout and the preview can be trusted. The plan is validated by the same contract as every
  * other agent plan: only selected objects move, frames may be created, groups are not.
  */
 import {
@@ -11,10 +12,10 @@ import {
   PlanError,
   SELECTION_LIMITS,
   TIDY_STRATEGIES,
-  buildTidyLayout,
   isRecord,
 } from "@remo/agent-plan";
-import { tidyGroups } from "./selection-source.mjs";
+
+export { buildTidyOperations, tidyStrategy } from "@remo/agent-plan";
 
 export const TIDY_SKILL = Object.freeze({
   slug: "tidy-selection",
@@ -29,179 +30,6 @@ const UNSAFE = /<(script|iframe|object|embed|style)\b|javascript:/i;
 
 function cleanId(value) {
   return typeof value === "string" ? value.trim() : "";
-}
-
-/** The strategy a task asked for, or `auto` when it did not say. */
-export function tidyStrategy(value) {
-  return TIDY_STRATEGIES.includes(value) ? value : "auto";
-}
-
-function warning(code, message, extra = {}) {
-  return { code, message, ...extra };
-}
-
-/**
- * The selection's boxes as obstacles, per group.
- *
- * A frame's contents are laid out inside it, so the frame's own box is not an obstacle;
- * a locked child is, and it stays exactly where it is (ADR-143).
- */
-function obstaclesFor(facts, group, lockedItems) {
-  if (group.kind === "free") {
-    return facts.foreign;
-  }
-  const area = group.area;
-  return [
-    ...facts.foreign.filter(
-      (box) =>
-        box.id !== group.frameId &&
-        box.x + box.width / 2 > area.x &&
-        box.x - box.width / 2 < area.x + area.width &&
-        box.y + box.height / 2 > area.y &&
-        box.y - box.height / 2 < area.y + area.height,
-    ),
-    ...lockedItems.map((item) => ({
-      id: item.id,
-      x: item.x,
-      y: item.y,
-      width: item.width,
-      height: item.height,
-    })),
-  ];
-}
-
-/**
- * Selection → plan operations. Pure given the document, the strategy and the model's
- * labels; the runner validates the result against the same board before storing it.
- */
-export function buildTidyOperations(ydoc, {
-  selectionIds,
-  strategy = "auto",
-  labels = null,
-} = {}) {
-  const facts = tidyGroups(ydoc, selectionIds);
-  if (!facts.groups.length) {
-    throw new PlanError(
-      "TIDY_EMPTY",
-      "there is nothing to tidy: select objects that are free on the canvas or inside a selected frame",
-    );
-  }
-
-  const operations = [];
-  const frames = [];
-  const placements = [];
-  const warnings = [];
-  let usedStrategy = tidyStrategy(strategy);
-  const lockedSkipped = [];
-
-  const widgetsMap = ydoc.getMap("widgets");
-  const tablesSkipped = [];
-  for (const group of facts.groups) {
-    // A table section is a fixed block: its objects live in cells, so tidy leaves the
-    // section, its members and their cells exactly as they are (ADR-201).
-    const section = group.kind === "frame" ? widgetsMap.get(group.frameId) : null;
-    if (section?.layout?.kind === "table" && section.layout.active !== false) {
-      tablesSkipped.push({ id: group.frameId, title: String(section.title ?? "") });
-      continue;
-    }
-    const locked = group.items.filter((item) => item.locked);
-    for (const item of locked) lockedSkipped.push(item.id);
-    const items = group.items.filter((item) => !item.locked);
-    if (!items.length) {
-      warnings.push(
-        warning(
-          "TIDY_GROUP_EMPTY",
-          group.kind === "frame"
-            ? "every object in this frame is locked; the frame stays as it is"
-            : "every selected object is locked; nothing moves",
-          group.frameId ? { tempId: group.frameId } : {},
-        ),
-      );
-      continue;
-    }
-
-    let layout;
-    try {
-      layout = buildTidyLayout({
-        items: items.map((item) => ({
-          ...item,
-          containerId: group.kind === "frame" ? group.frameId : null,
-        })),
-        strategy: tidyStrategy(strategy),
-        labels,
-        area: group.area,
-        origin: group.origin ?? { x: group.area?.x ?? 0, y: group.area?.y ?? 0 },
-        foreign: obstaclesFor(facts, group, locked),
-        createBlocks: group.kind === "free",
-      });
-    } catch (error) {
-      if (error instanceof PlanError) throw error;
-      throw new PlanError("TIDY_LAYOUT_FAILED", error?.message ?? String(error));
-    }
-    usedStrategy = layout.strategy;
-    frames.push(...layout.frames);
-    placements.push(...layout.placements);
-    warnings.push(...layout.warnings);
-  }
-
-  if (lockedSkipped.length) {
-    warnings.push(
-      warning(
-        "TIDY_LOCKED_SKIPPED",
-        `${lockedSkipped.length} locked ${lockedSkipped.length === 1 ? "object was" : "objects were"} left in place`,
-        { tempIds: lockedSkipped },
-      ),
-    );
-  }
-  if (facts.skipped.length) {
-    warnings.push(
-      warning(
-        "TIDY_NOT_SELECTED_FRAME",
-        `${facts.skipped.length} object(s) belong to a frame you did not select and were left alone`,
-        { tempIds: facts.skipped },
-      ),
-    );
-  }
-  for (const table of tablesSkipped) {
-    warnings.push(
-      warning(
-        "TIDY_TABLE_SKIPPED",
-        `table "${table.title}" was not changed: its layout is its cells`,
-        { tempId: table.id, title: table.title },
-      ),
-    );
-  }
-  if (!frames.length && !placements.length && tablesSkipped.length) {
-    throw new PlanError(
-      "TIDY_TABLE_ONLY",
-      "a table section keeps its cells; tidy does not rearrange it",
-    );
-  }
-  if (!frames.length && !placements.length) {
-    throw new PlanError(
-      "TIDY_EMPTY",
-      "there is nothing to tidy: every selected object is locked or belongs to a frame that was not selected",
-    );
-  }
-
-  if (frames.length) operations.push({ op: "create_widgets", objects: frames });
-  if (placements.length) operations.push({ op: "place_widgets", items: placements });
-
-  return {
-    operations,
-    strategy: usedStrategy,
-    requestedStrategy: tidyStrategy(strategy),
-    frames,
-    placements,
-    warnings,
-    locked: lockedSkipped,
-    selectionIds: facts.moved,
-    counts: {
-      objects: placements.length,
-      frames: frames.length,
-      locked: lockedSkipped.length,
-    },
-  };
 }
 
 /* ------------------------------------------------------------ classification --- */

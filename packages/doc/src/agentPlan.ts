@@ -65,7 +65,7 @@ function pairKey(from: string, to: string): string {
 }
 
 /** The board facts the shared validator needs, read once. */
-function boardFacts(board: BoardDocument) {
+export function boardFacts(board: BoardDocument) {
   const existingWidgets: Array<{
     id: string;
     type: string;

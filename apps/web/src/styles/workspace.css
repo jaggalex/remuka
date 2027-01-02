@@ -264,17 +264,30 @@
   margin-left: calc(-1 * var(--space-5));
 }
 
-.selection-badge {
+/* Beside the rail: what is selected and, for a kanban, its bar. The corner itself lets the
+   canvas have its clicks and stands above the overlay canvas, which would swallow those of
+   the bar. */
+.canvas-corner {
   position: absolute;
   z-index: var(--z-bar);
-  /* A status card, not a control: it must never eat a click meant for the canvas or a
-     title strip under it (the strip's view badge at a frame's top-left sits here). */
-  pointer-events: none;
   left: calc(var(--space-3) + var(--toolbar-width) + var(--space-2));
+  right: var(--space-3);
   top: var(--space-3);
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.selection-badge {
+  /* A status card, not a control: it must never eat a click meant for the canvas or a
+     title strip under it (the strip's view badge at a frame's top-left sits here). */
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-1);
+  max-width: 100%;
   padding: var(--space-2) var(--space-3);
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
@@ -306,9 +319,7 @@
 }
 
 .kanban-bar {
-  position: absolute;
-  left: 16px;
-  top: 16px;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: var(--space-2);

@@ -244,6 +244,11 @@ export function ObjectLinkPanel({
   );
 }
 
+/** Notes and cards carry tags; the other kinds do not (ADR-102). */
+export function carriesTags(widget: Pick<Widget, "type">): boolean {
+  return widget.type === "card" || widget.type === "sticky_note";
+}
+
 /**
  * The board tag vocabulary and the tags of the selected object (ADR-102).
  *
@@ -272,8 +277,7 @@ export function TagsPanel({
   );
   const selected =
     selectedIds.length === 1 ? widgets.find((widget) => widget.id === selectedIds[0]) : undefined;
-  const assignable =
-    selected && (selected.type === "card" || selected.type === "sticky_note");
+  const assignable = selected && carriesTags(selected);
 
   return (
     <div className="tags-panel">
@@ -342,7 +346,7 @@ export function TagsPanel({
           {tags.length === 0 && <p className="muted">{t("tags.empty")}</p>}
         </div>
       )}
-      {selected && tags.length > 0 && (
+      {assignable && tags.length > 0 && (
         <Button variant="ghost" size="compact"
           disabled={disabled || Boolean(selected.locked)}
           onClick={() => setWidgetTags(board, selected.id, [])}>

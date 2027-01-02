@@ -26,7 +26,9 @@ The room world is infinite. The camera defines what is visible: position and sca
 
 The selection is a temporary set of objects: it is not stored in the room and other participants do not see it. Therefore:
 
-- the selection rectangle captures what falls inside it; when both ends of a connector fall inside, the connector joins the selection with them;
+- the selection rectangle captures what it touches, and a frame only when it holds all of it, then together with the contents; when it crosses a part of a frame, the objects inside are selected;
+- when it holds a locked frame, the contents are selected beside it: they can be changed while the frame is protected;
+- when both ends of a connector fall inside, the connector joins the selection with them;
 - delete, move, and align act on the whole set;
 - the selection survives a redraw and does not depend on who else is looking at the room.
 

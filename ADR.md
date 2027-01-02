@@ -14145,6 +14145,59 @@ panel of layers. Tests: `layerOrder.test.ts`,
 `layerOrder.random.test.ts` (point 2 in random rooms), `overlap.test.ts`, `commandsLayers.test.ts`,
 `e2e/layer-order.spec.ts`.
 
+## ADR-379: Tidy works without an agent, and a marquee can hold a frame (amends ADR-102, ADR-138, ADR-143)
+
+**Status:** proposed (2027-01-02), accepted when the change is merged. UX audit: UX-070, UX-087,
+UX-099, UX-100, UX-101, UX-102, UX-103, UX-104.
+
+**Context.** «Tidy up» always created an agent's task, although the engine computes the layout and a
+model may only name blocks (ADR-143). Without agents the command was offered and never ran. Inside a
+frame every block was one column, so three stickers of the default size did not fit a frame of the
+default size. Objects in the way were passed as centres and read as corners. A marquee never took a
+frame: after a marquee around it and Delete, the empty frame stayed. The panel of a shape
+offered tags, which only notes and cards carry.
+
+**Decision.**
+
+1. **The room tidies by itself.** «Auto», «By prefix», «By type» and «Grid» are computed in the open
+   document (`planTidy`), by the same engine and validator as the task, and shown in the same preview.
+   Nothing is sent and no agent is asked. «By meaning» stays an agent's task, and only it asks for an
+   agent and says what is missing. Applying stays one transaction and one undo step, which never
+   joins an edit made right before it. The API and the agent dialog keep the task as it was.
+2. **Inside a frame the layout follows the width of the frame.** One block is a grid as wide as
+   the frame allows. Several blocks are columns; when those do not fit, the blocks follow one another
+   in rows. Objects of different sizes may take rows of their own sizes. The layout is refused only
+   when none of this fits, or when a fixed object leaves no room. What is fixed (a locked object, a
+   frame inside, an object outside the selection) is passed around by its real box. The frame around
+   the selection is not in the way. A frame inside a chosen frame keeps its place and size,
+   and its contents are laid out inside it.
+3. **A marquee takes a frame, and a table, when it holds the whole drawn outline.** Touching a frame
+   selects the objects inside that the marquee touches, as before, because a frame is a container.
+4. **A held frame stands for its contents.** They are not selected beside it, as after a
+   click on the frame, so a move, a copy or a delete meets every object once. The same goes for
+   objects chosen earlier when Shift adds their frame, and for a frame inside a held frame. A line
+   between two objects of one held frame goes with the frame; a line that leaves it is selected by the
+   rule of ADR-138, where an end inside a held frame counts as selected.
+5. **A held locked frame is selected together with its contents.** The lock protects the frame and not
+   what stands in it, so the selection is mixed and ADR-367 applies: a command acts on the objects that
+   are not locked, and Delete leaves the frame. An unlocked frame inside a locked one stands for
+   its own contents. A move takes everything once (ADR-210).
+6. **Tags are offered only where they exist.** The section «Tags» of the panel is shown for a
+   selection that has a note or a card; other kinds do not show it. Nothing is removed from documents.
+7. **Smaller repairs.** The bar of a kanban and the badge of the selection share one corner above the
+   canvas, one under the other, so neither covers the other and the bar takes clicks. Width and height
+   of a slide stand one under the other. A number field writes on leaving only when its text differs
+   from the value, so Enter is one undo step. The menu of a row turns its heading like the menu of a
+   column. A new column or swimlane takes its name from the caller; the document has no default
+   name in one language.
+
+**Consequences.** No new field and no migration. A marquee around a frame now deletes the frame with
+its contents after the usual question, and one undo returns both. To select all the contents
+without the frame, leave a part of its edge outside the marquee. The names of the blocks «Tidy up» creates still
+come from the engine in one language (ADR-081). Tests: `tidyPlan.test.ts`, `localTidyPlan.test.ts`,
+`marqueeSelection.test.ts`, `hit.test.ts`, `commandsAxis.test.ts`, `e2e/tidy.spec.ts`,
+`e2e/frame-panels.spec.ts`.
+
 ## ADR-380: An open tab keeps its place in the room: presence, an invitation over a tour, one fit (amends ADR-016, ADR-076, ADR-197, ADR-344, ADR-368)
 
 **Status:** proposed (2027-01-02), accepted when the change is merged. UX audit: UX-169, UX-170,
