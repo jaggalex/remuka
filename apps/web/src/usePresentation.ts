@@ -4,6 +4,7 @@ import { presentationSlides, presentationSteps, quizSteps } from "@remo/doc";
 import type { BoardDocument } from "@remo/doc";
 import type { PresentationStep } from "@remo/doc";
 import type { Camera } from "@remo/canvas";
+import type { CameraSource } from "./cameraStore";
 import { presentationCell } from "./presentationGeometry";
 import type { Widget } from "@remo/model";
 import type { TranslationKey } from "./i18n";
@@ -112,7 +113,7 @@ export function usePresentation({
   board: BoardDocument;
   widgets: Widget[];
   camera: Camera;
-  setCamera: (camera: Camera) => void;
+  setCamera: (camera: Camera, source?: CameraSource) => void;
   connection: BoardConnection | null;
   presence: Presence[];
   canFacilitate: boolean;
@@ -174,7 +175,7 @@ export function usePresentation({
         0.1,
         Math.min(maxZoom, width / Math.max(box.width, 1), height / Math.max(box.height, 1)),
       );
-      setCamera({ x: box.x, y: box.y, zoom });
+      setCamera({ x: box.x, y: box.y, zoom }, "jump");
       lastFit.current = stepKey(step);
     },
     [setCamera, widgets],

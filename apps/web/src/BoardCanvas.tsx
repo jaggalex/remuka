@@ -511,7 +511,7 @@ export function BoardCanvas({
     widgets,
     selectedIds, editingId,
     widgetById,
-    fitKey, synced, fitObjectsRef, canvasRef: wrapRef,
+    fitKey, synced, connected, writtenHere: board.writtenHere, fitObjectsRef, canvasRef: wrapRef,
     connectors: settings.connectors,
   });
 

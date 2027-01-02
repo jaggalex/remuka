@@ -1,6 +1,7 @@
 import { useContext, useState } from "react";
 import { TourAccess } from "./tours/TourAccess";
 import { TourLayer, type PlayingTour } from "./tours/TourLayer";
+import type { CameraSource } from "./cameraStore";
 import { type Camera, cellRect, layoutTable } from "@remo/canvas";
 import type { BoardConnection, BoardDocument, Presence } from "@remo/doc";
 import { slideLabel } from "@remo/doc";
@@ -48,7 +49,7 @@ export function PresentationLayer({
   onSelect: (ids: string[]) => void;
   camera: Camera;
   viewport: { width: number; height: number };
-  setCamera: (camera: Camera) => void;
+  setCamera: (camera: Camera, source?: CameraSource) => void;
   connection: BoardConnection | null;
   presence: Presence[];
   canFacilitate: boolean;

@@ -14145,6 +14145,51 @@ panel of layers. Tests: `layerOrder.test.ts`,
 `layerOrder.random.test.ts` (point 2 in random rooms), `overlap.test.ts`, `commandsLayers.test.ts`,
 `e2e/layer-order.spec.ts`.
 
+## ADR-380: An open tab keeps its place in the room: presence, an invitation over a tour, one fit (amends ADR-016, ADR-076, ADR-197, ADR-344, ADR-368)
+
+**Status:** proposed (2027-01-02), accepted when the change is merged. UX audit: UX-169, UX-170,
+UX-174.
+
+**Context.** Three states of an open tab went wrong. A change of access opens another connection
+for the same document, and its presence counted from zero; the room ignores presence that is not
+newer, so the person was missing for everybody else until the count caught up. A tour plays in a
+modal dialog, which makes the rest of the page inert, so «Follow» was visible and could not be
+pressed. And since ADR-368 a room that loads slowly can receive an edit before its content: the
+camera fitted that one object, at 413%, and never the room.
+
+**Decision.**
+
+1. **Presence goes on counting for the life of the document,** whatever connection carries it. A
+   document that is replaced, as on a change between viewing and editing, is a new participant and
+   starts again, as before.
+2. **An awareness entry leaves with the last socket that renewed it, and with no other.** The
+   library writes down only the entries it sees for the first time. An entry that came back belonged
+   to nobody and stayed for 30 seconds after the person had left or lost access; the late close of a
+   dead connection took a live person away.
+3. **An invitation to follow is drawn inside the tour that plays in the room.** It takes no focus;
+   Tab reaches it, and Space and Enter press it. «Stay» leaves the tour as it is. «Follow» closes the
+   tour first, because a tour holds the camera (ADR-344) and one view cannot obey both.
+4. **The automatic fit belongs to the room, not to the first object on the screen.** While the room
+   is loading nothing is fitted. When it arrives, all of it is fitted once, also when a note is
+   selected or being written.
+5. **Without a connection** there is no room to wait for: what is here is shown by the rule of
+   ADR-197, and the room is fitted when it arrives, unless the person has moved the view since they
+   made something. A room that turns out to hold only what this tab wrote keeps its view.
+6. **A dropped connection makes the presence newer.** The room takes a person away with their
+   connection and ignores an entry it has already seen, so each drop moves the count on, and the next
+   connection brings the person back with its first message. A withdrawn access opens no next
+   connection.
+7. **A place somebody has asked for is stronger than the automatic fit.** A link to an object waits
+   until the room has arrived and been fitted, then puts the object in the middle and keeps the zoom
+   of the whole room, as before. Following, a slide, a shown plan, a section or the objects of a vote
+   reached while the room loads stay on the screen, and the fit is not made at all. Panning and
+   zooming by hand while the room loads does not count as such a place.
+
+**Consequences.** What a guest of the link sees does not change (ADR-362). In a room that loads for
+seconds the view may move once under a person who has started to write; the text and the focus stay.
+Tests: `packages/doc/src/sync.test.ts`, `apps/web/src/cameraStore.test.ts`,
+`apps/sync/presence-owner.test.mjs`, `e2e/room-state.spec.ts`.
+
 ## ADR-381: ⌘Z answers for every act on a comment, and a closed editor keeps its Escape (amends ADR-104, ADR-361)
 
 **Status:** proposed (2027-01-02), accepted when the package is merged. UX audit package PKG-19: UX-182, 188.

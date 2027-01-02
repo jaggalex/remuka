@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { cameraStore } from "./cameraStore";
 
 it("keeps a personal tour out of awareness through exploration, reconnect and exit", () => {
@@ -32,4 +32,25 @@ it("keeps a personal tour out of awareness through exploration, reconnect and ex
     unsubscribe();
     cameraStore.set(previous);
   }
+});
+
+/** A page that has just opened: nobody has moved or aimed anything. */
+async function freshStore() {
+  vi.resetModules();
+  return (await import("./cameraStore")).cameraStore;
+}
+
+it.each([
+  ["jump", true], ["follow", true], ["fit", true], ["local", false], ["tour", false],
+] as const)("knows whether a %s has taken the person to a place (ADR-380)", async (source, aimed) => {
+  const store = await freshStore();
+  expect(store.isAimed()).toBe(false);
+  store.set({ x: 10, y: 5, zoom: 1 }, source);
+  expect(store.isAimed()).toBe(aimed);
+});
+
+it("is aimed at a place that is already on the screen", async () => {
+  const store = await freshStore();
+  store.set(store.get(), "jump");
+  expect(store.isAimed()).toBe(true);
 });

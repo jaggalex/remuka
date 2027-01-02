@@ -125,13 +125,6 @@ export function useBoardAppState() {
   const { widgets, kanbanStates, title, groupNames, tags, allowBringEveryone, answersVisible } = useBoard(board);
   const selectedIds = useLiveSelection(chosenIds, widgets);
   const { renameSelf, forgetAccountName } = useCursorIdentity({ accountName: me?.name, setIdentity });
-  const { openBoard, copyObjectLink, revealWidget } = useBoardNavigation({
-    widgets,
-    setSelectedIds,
-    setCamera: cameraStore.update,
-    notify: showNotice,
-    t,
-  });
   /** Leave the board for the organisation home: the board unmounts with the address. */
   const orgSlug = orgs.find(org => org.id === boardOrgId)?.slug;
   const { homeHref, teamHref } = boardHomeLinks({ orgSlug, teamId: boardTeam?.id });
@@ -146,6 +139,13 @@ export function useBoardAppState() {
     authorised,
   } = useBoardSession({ board, identity, accountId: me?.id ?? null, accountHandle: me?.handle ?? null, access, refreshAccess,
     setNotice: showNotice, setAuthOpen, t });
+  const { openBoard, copyObjectLink, revealWidget } = useBoardNavigation({
+    widgets, settled: synced || status !== "connected",
+    setSelectedIds,
+    setCamera: cameraStore.update,
+    notify: showNotice,
+    t,
+  });
   const readOnly = !authorised || !access?.capabilities.includes("board.edit");
   // Two different reasons stop writes: access, and the offline queue limit.
   const writeBlocked = readOnly || saveState.blocked;

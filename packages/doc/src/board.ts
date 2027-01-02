@@ -351,6 +351,9 @@ export class BoardDocument {
    */
   wasDeleted = (id: string): boolean => this.widgets._map.get(id)?.deleted ?? false;
 
+  /** Whether the object stands here as this tab wrote it, not as the room sent it. */
+  writtenHere = (id: string): boolean => this.widgets._map.get(id)?.id.client === this.doc.clientID;
+
   /** Every readable widget, skipping values that are not objects. */
   readWidgets(): Widget[] {
     const widgets: Widget[] = [];

@@ -3,7 +3,7 @@ import { fitToBounds, unionBox, visibleWorldRect, zoomAt, type Camera } from "@r
 import { rotatedBounds, type Rect, type Widget } from "@remo/model";
 import { fitTidyPreview } from "./proposalStore";
 import { boardObjectBounds } from "./boardObjectBounds";
-import { cameraStore } from "./cameraStore";
+import { cameraStore, type CameraSource } from "./cameraStore";
 import { canvasEdges, useCanvasEdges } from "./edges/canvasEdges";
 import { cameraShowing } from "./edges/freeSpot";
 import type { BoardSettings } from "./settings";
@@ -45,11 +45,13 @@ export function useBoardCameraFit({
   widgetById,
   fitKey,
   synced,
+  connected,
+  writtenHere,
   fitObjectsRef,
   connectors,
 }: {
   camera: Camera;
-  setCamera: (camera: Camera) => void;
+  setCamera: (camera: Camera, source?: CameraSource) => void;
   viewport: { width: number; height: number };
   canvasRef: RefObject<HTMLDivElement | null>;
   widgets: Widget[];
@@ -58,10 +60,13 @@ export function useBoardCameraFit({
   widgetById: (id: string) => Widget | undefined;
   fitKey: string;
   synced: boolean;
+  connected: boolean;
+  /** This tab wrote the object, the room did not send it. */
+  writtenHere: (id: string) => boolean;
   fitObjectsRef: Ref<FitObjects>;
   connectors: BoardSettings["connectors"];
 }) {
-  const frameBounds = useCallback((target: Rect | null, avoidControls = true) => {
+  const frameBounds = useCallback((target: Rect | null, avoidControls = true, source?: CameraSource) => {
     if (!target || !viewport.width || !viewport.height) return false;
     const surface = { x: 0, y: 0, ...viewport };
     const canvas = canvasRef.current;
@@ -73,18 +78,18 @@ export function useBoardCameraFit({
       const edges = canvasEdges.get();
       const bottom = edges.compact ? edges.surface.height - edges.layout.free.bottom
         : hud?.height ? Math.max(0, box.bottom - hud.top) : 0;
-      setCamera(fitUnobstructed(target, surface, left, bottom));
+      setCamera(fitUnobstructed(target, surface, left, bottom), source);
     } else {
-      setCamera(fitToBounds(target, surface));
+      setCamera(fitToBounds(target, surface), source);
     }
     return true;
   }, [canvasRef, setCamera, viewport]);
   useImperativeHandle(fitObjectsRef, () => ids => frameBounds(boardObjectBounds(ids, widgetById, {
     max: connectors.stubMax, ratio: connectors.stubRatio,
-  })), [connectors.stubMax, connectors.stubRatio, frameBounds, widgetById]);
+  }), true, "jump"), [connectors.stubMax, connectors.stubRatio, frameBounds, widgetById]);
 
-  const fitContents = useCallback((avoidControls: boolean) => {
-    const ids = selectedIds.length ? selectedIds : widgets.map(widget => widget.id);
+  const fitContents = useCallback((avoidControls: boolean, whole = false) => {
+    const ids = selectedIds.length && !whole ? selectedIds : widgets.map(widget => widget.id);
     const boxes = ids.map(widgetById).filter((widget): widget is Widget => Boolean(widget)).map(rotatedBounds);
     frameBounds(unionBox(boxes), avoidControls);
   }, [frameBounds, selectedIds, widgetById, widgets]);
@@ -156,12 +161,32 @@ export function useBoardCameraFit({
   const fittedFor = useRef<string | null>(null);
   /** The camera the last automatic fit left, while nobody has moved it (ADR-360). */
   const automatic = useRef<Camera | null>(null);
-  const emptyAfterSync = useRef<string | null>(null);
+  const openedEmpty = useRef<string | null>(null);
+  const arrived = useRef(false);
+  /** The view the objects made without a connection were last shown in. */
+  const offlineView = useRef<Camera | null>(null);
 
   useEffect(() => {
     if (viewport.width <= 1 || viewport.height <= 1) return;
+    // An edit can come before the room does, one's own or somebody else's. The fit belongs to
+    // the room, so a room that is loading waits for it, and one without a connection is fitted
+    // again when it arrives (ADR-380).
+    if (!arrived.current && !synced && connected) return;
+    const arriving = !arrived.current && synced;
+    if (arriving) {
+      arrived.current = true;
+      // A link, a host or a slide has already brought the person to a place in the room.
+      if (cameraStore.isAimed()) {
+        fittedFor.current = `${fitKey}@${window.innerWidth}x${window.innerHeight}`;
+        return;
+      }
+      // A view chosen while working offline is the person's.
+      if (!offlineView.current || offlineView.current === cameraStore.get()) fittedFor.current = null;
+      // The room had nothing: what this tab has written is where the person is looking.
+      openedEmpty.current = widgets.every((widget) => writtenHere(widget.id)) ? fitKey : null;
+    }
     if (!widgets.length) {
-      if (synced) emptyAfterSync.current = fitKey;
+      if (synced || !arrived.current) openedEmpty.current = fitKey;
       return;
     }
     // Opening or resizing an inspector changes the canvas, not the user's chosen camera.
@@ -176,14 +201,17 @@ export function useBoardCameraFit({
     // sight — the first note appears where the person is looking, at the current zoom
     // (ADR-197) — or is a server draft. Content larger than the view is fitted once.
     if (
-      emptyAfterSync.current === fitKey &&
+      openedEmpty.current === fitKey &&
       (inView(widgets) || widgets.every((widget) => widget.agent?.skill === "room-draft"))
     ) {
+      if (!arrived.current) offlineView.current = cameraStore.get();
       return;
     }
-    fitContents(false);
+    // The note being written is selected; the fit of a room that arrives is not about it.
+    fitContents(false, arriving);
     automatic.current = cameraStore.get();
-  }, [fitContents, fitKey, synced, viewport.height, viewport.width, widgets]);
+    if (!arrived.current) offlineView.current = automatic.current;
+  }, [connected, fitContents, fitKey, synced, viewport.height, viewport.width, widgets, writtenHere]);
 
   const fit = () => {
     if (!fitTidyPreview(canvasRef.current)) fitContents(true);

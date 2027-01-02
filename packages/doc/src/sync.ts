@@ -115,6 +115,15 @@ export interface BoardConnection {
   disconnect(): void;
 }
 
+/**
+ * The last presence clock a document has announced (ADR-380).
+ *
+ * The room knows a tab by the document's client id and ignores presence whose clock is not
+ * newer. A changed role opens another connection for the same document; a clock that began
+ * again from zero left the person out of everybody's list until it caught up.
+ */
+const presenceClocks = new WeakMap<BoardDocument["doc"], number>();
+
 /** WebSocket.OPEN, without relying on a DOM global in unit tests. */
 const SOCKET_OPEN = 1;
 
@@ -133,6 +142,8 @@ export function connectBoard(
   options: ConnectOptions,
 ): BoardConnection {
   const awareness = new Awareness(doc.doc);
+  const own = awareness.meta.get(awareness.clientID);
+  if (own) own.clock = Math.max(own.clock, presenceClocks.get(doc.doc) ?? 0);
   awareness.setLocalStateField("user", options.user);
 
   const provider = new WebsocketProvider(options.url, options.room, doc.doc, {
@@ -232,6 +243,12 @@ export function connectBoard(
   let limitedAttempts = 0;
   let limitTimer: number | null = null;
   let limitResetTimer: number | null = null;
+
+  // The room removes the presence of a connection that drops and takes back only a newer one.
+  // The next connection announces what stands here, so it has to be newer already (ADR-380).
+  provider.on("status", (event: { status: ConnectionStatus }) => {
+    if (event.status === "disconnected") awareness.setLocalState(awareness.getLocalState());
+  });
 
   provider.on("connection-close", (event: { code?: number; reason?: string }) => {
     publish("disconnected");
@@ -354,6 +371,7 @@ export function connectBoard(
       if (limitResetTimer !== null) window.clearTimeout(limitResetTimer);
       doc.doc.off("update", onLocalUpdate);
       provider.destroy();
+      presenceClocks.set(doc.doc, awareness.meta.get(awareness.clientID)?.clock ?? 0);
       awareness.destroy();
     },
   };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { Camera } from "@remo/canvas";
+import type { CameraSource } from "./cameraStore";
 import type { Widget } from "@remo/model";
 import { writeClipboard } from "./clipboard";
 import { currentRoom, currentSlug, roomLink } from "./identity";
@@ -15,14 +16,17 @@ import type { TranslationKey } from "./i18n";
  */
 export function useBoardNavigation({
   widgets,
+  settled,
   setSelectedIds,
   setCamera,
   notify,
   t,
 }: {
   widgets: readonly Widget[];
+  /** The room has arrived, or there is no connection to wait for. */
+  settled: boolean;
   setSelectedIds: (ids: string[]) => void;
-  setCamera: (update: (current: Camera) => Camera) => void;
+  setCamera: (update: (current: Camera) => Camera, source: CameraSource) => void;
   notify: (message: string) => void;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }) {
@@ -58,17 +62,18 @@ export function useBoardNavigation({
 
   // A `?select=` jump selects the matched widget and frames it once, then leaves the
   // URL. Re-applying it on every document change would steal selection and camera from
-  // the person for the rest of the session.
+  // the person for the rest of the session. The objects can be here a moment before the room
+  // has arrived; the jump follows its fit and keeps the zoom of it (ADR-380).
   const appliedSelect = useRef<string | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const wanted = params.get("select");
-    if (!wanted || appliedSelect.current === wanted) return;
+    if (!settled || !wanted || appliedSelect.current === wanted) return;
     const widget = widgets.find((candidate) => candidate.id === wanted);
     if (!widget) return;
     appliedSelect.current = wanted;
     setSelectedIds([widget.id]);
-    setCamera((current) => ({ ...current, x: widget.x, y: widget.y }));
+    setCamera((current) => ({ ...current, x: widget.x, y: widget.y }), "jump");
     params.delete("select");
     const query = params.toString();
     window.history.replaceState(
@@ -76,7 +81,7 @@ export function useBoardNavigation({
       "",
       `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
     );
-  }, [setCamera, setSelectedIds, widgets]);
+  }, [setCamera, setSelectedIds, settled, widgets]);
 
   /**
    * Copy a link to one object.
@@ -110,7 +115,7 @@ export function useBoardNavigation({
       const widget = widgets.find((candidate) => candidate.id === widgetId);
       if (!widget) return;
       setSelectedIds([widget.id]);
-      setCamera((current) => ({ ...current, x: widget.x, y: widget.y }));
+      setCamera((current) => ({ ...current, x: widget.x, y: widget.y }), "jump");
     },
     [setCamera, setSelectedIds, widgets],
   );

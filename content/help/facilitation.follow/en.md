@@ -26,6 +26,8 @@ If you pan or zoom yourself, following pauses: the pill says "Following paused" 
 
 "Bring everyone to me" is an invitation, not a jump: each person gets "Follow / Stay". If the group agreed in advance, an editor can turn on "Follow automatically", and the invitation moves viewports without a prompt.
 
+If a tour is open at that moment, the invitation appears over it: Follow closes the tour, Stay does not.
+
 ## Link guests
 
 A guest who has nothing but the link sees no participants and cannot bring everyone to them or stop followers. They do get the invitation, and it names the person who sent it. After Follow, the guest's view moves with that person's view until either of them stops it. Someone invited to the room stays a participant even if they opened it by the link.
