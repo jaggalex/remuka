@@ -112,6 +112,7 @@ export function warningText(
 
 const FAILURE_KEYS: Record<string, TranslationKey> = {
   TIDY_TABLE_ONLY: "tidy.plan.err.tableOnly",
+  TIDY_EMPTY: "tidy.plan.err.empty",
   PLAN_NOT_READY: "agents.plan.err.notReady",
   PLAN_REJECTED: "agents.plan.err.rejected",
   PLAN_ALREADY_APPROVED: "agents.plan.err.alreadyApproved",

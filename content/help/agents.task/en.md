@@ -64,6 +64,8 @@ A package can be stopped with Stop and resumed with Resume: progress is kept bet
 
 ## Tidy up: columns
 
+Only By meaning needs an agent here: Remuka computes the other layouts itself.
+
 1. Select sticky notes in the room. Press Tidy up in the context menu or on the selection bar.
 2. Choose a layout: Auto, By prefix, By type, Grid or By meaning. Natural order puts `US-2` before `US-10`.
 3. Wait for the preview: dashed lines in the room show where objects move and where blocks appear, and warnings name locked objects and foreign frames that stay put.

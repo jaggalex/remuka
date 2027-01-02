@@ -24,6 +24,7 @@ import {
   ObjectLinkPanel,
   ObjectNameField,
   TagsPanel,
+  carriesTags,
 } from "./BoardObjectPanels";
 import { Contained } from "./ErrorBoundary";
 import { SectionPanel } from "./SectionPanel";
@@ -217,7 +218,9 @@ function InspectorBody(props: BoardInspectorProps) {
 
   const tagEditor = <TagsPanel board={board} widgets={widgets} selectedIds={selectedIds}
     setSelectedIds={setSelectedIds} disabled={fieldsOff} />;
-  const tags = (
+  // Only notes and cards carry tags (ADR-102): beside anything else the section promised
+  // what it could not do.
+  const tags = widgets.some((widget) => selectedIds.includes(widget.id) && carriesTags(widget)) && (
     <Disclosure label={t("tags.title")} value={tagNames || t("inspector.none")} className="tags-fold">
       {tagEditor}
     </Disclosure>
@@ -609,10 +612,10 @@ function KanbanStatePanel({
         ))}
       </div>
       <div className="kanban-actions">
-        <Button variant="ghost" size="compact" disabled={writeBlocked} onClick={() => addColumn(board, id)}>
+        <Button variant="ghost" size="compact" disabled={writeBlocked} onClick={() => addColumn(board, id, t("menu.newColumn"))}>
           {t("inspector.addColumn")}
         </Button>
-        <Button variant="ghost" size="compact" disabled={writeBlocked} onClick={() => addSwimlane(board, id)}>
+        <Button variant="ghost" size="compact" disabled={writeBlocked} onClick={() => addSwimlane(board, id, t("menu.newSwimlane"))}>
           {t("inspector.addSwimlane")}
         </Button>
       </div>

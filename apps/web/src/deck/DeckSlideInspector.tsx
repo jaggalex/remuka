@@ -51,6 +51,12 @@ export function DeckSlideInspector({
     setWidgetNotes(board, widget.id, next);
   };
 
+  /** Enter on the number already there is not an edit: it must not cost an undo step. */
+  const resize = (side: "width" | "height", value: number | null) => {
+    if (value == null || locked || value === Math.round(widget[side])) return;
+    patchWidget(board, widget.id, { [side]: value });
+  };
+
   return (
     <section className="deck-inspector" aria-label={t("deck.inspector.title")}>
       <h3 className="deck-slide-section">{t("deck.inspector.title")}</h3>
@@ -127,9 +133,7 @@ export function DeckSlideInspector({
             disabled={locked}
             increaseLabel={t("section.size.increase")}
             decreaseLabel={t("section.size.decrease")}
-            onCommit={(value) => {
-              if (value != null && !locked) patchWidget(board, widget.id, { width: value });
-            }}
+            onCommit={(value) => resize("width", value)}
           />
           <NumberField
             label={t("section.size.height")}
@@ -141,9 +145,7 @@ export function DeckSlideInspector({
             disabled={locked}
             increaseLabel={t("section.size.increase")}
             decreaseLabel={t("section.size.decrease")}
-            onCommit={(value) => {
-              if (value != null && !locked) patchWidget(board, widget.id, { height: value });
-            }}
+            onCommit={(value) => resize("height", value)}
           />
         </div>
       </Disclosure>

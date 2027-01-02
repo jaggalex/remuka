@@ -5,10 +5,11 @@ import {
   placedWidget,
   unique,
 } from "./canvasGeometry";
+import { marqueeSelection } from "./marqueeSelection";
 import type { NoteDirection } from "@remo/doc";
 import type { GestureEnv } from "./gestureEnv";
 import { setTableCellSelection } from "./tableCellSelection";
-import { axisDropSlot, cardDropSlot, cellAt, facingSideOf, pickInRect, placementsInRect } from "@remo/canvas";
+import { axisDropSlot, cardDropSlot, cellAt, facingSideOf, placementsInRect } from "@remo/canvas";
 import type { ConnectorPatch } from "@remo/doc";
 
 export function pointerUp(env: GestureEnv) {
@@ -225,19 +226,13 @@ export function pointerUp(env: GestureEnv) {
     // A marquee drawn inside a kanban targets its cards; anywhere else targets
     // the widgets themselves (the kanban is then one object, as it is when clicked).
     const host = drag.hostId ? layouts.get(drag.hostId) : undefined;
-    const touched = host
-      ? placementsInRect(host, marqueeRect).map((p) => p.cardId)
-      : pickInRect(widgets, marqueeRect, isCardOfKanban).map((w) => w.id);
-    const picked = drag.additive ? unique([...selectedIds, ...touched]) : touched;
-    // A line joins the selection only when both of its ends do (ADR-138): one end, or
-    // a line merely crossing the rectangle, is not what the marquee is around. The id
-    // set is resolved first, so the order the objects were picked in does not matter.
-    onSelect(
-      unique([
-        ...picked,
-        ...internalConnectors(widgets, picked, layouts).map((connector) => connector.id),
-      ]),
-    );
+    const before = drag.additive ? selectedIds : [];
+    if (host) {
+      const picked = unique([...before, ...placementsInRect(host, marqueeRect).map((p) => p.cardId)]);
+      onSelect(unique([...picked, ...internalConnectors(widgets, picked, layouts).map((line) => line.id)]));
+    } else {
+      onSelect(marqueeSelection(widgets, marqueeRect, before, isCardOfKanban, layouts));
+    }
   }
 
   clearDragPreview(env);

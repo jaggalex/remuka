@@ -992,8 +992,10 @@ test("the section panel shows the table and its axes", async ({ page }) => {
   expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   const moveRight = panel.getByRole("button", {name: "Move right"});
   const deleteSection = panel.getByRole("button", {name: "Delete section", exact: true});
-  const tags = body.locator(".tags-fold > summary");
-  for (const control of [moveRight, deleteSection, tags]) {
+  // A section carries no tags, so its panel does not offer them (ADR-102, ADR-379).
+  await expect(body.locator(".tags-fold")).toHaveCount(0);
+  const last = body.locator(".name-link-fold > summary");
+  for (const control of [moveRight, deleteSection, last]) {
     await expect(control).toBeInViewport({ratio: 1});
     expect(await control.evaluate(el => {
       const box = el.getBoundingClientRect();
@@ -1045,9 +1047,9 @@ test("the section panel shows the table and its axes", async ({ page }) => {
   expect(await currentCamera()).toEqual(chosenCamera);
   await page.setViewportSize({width: 1440, height: 600});
   expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
-  await tags.focus();
-  await expect(tags).toBeFocused();
-  await expect(tags).toBeInViewport({ratio: 1});
+  await last.focus();
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ratio: 1});
   expect(await body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.getByRole("button", { name: "Hide the panel" }).click();

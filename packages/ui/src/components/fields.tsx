@@ -420,7 +420,11 @@ export function NumberField({
           aria-describedby={hint ? `${id}-hint` : undefined}
           {...own}
           onChange={(event) => setDraft(event.currentTarget.value.replace(/[^0-9]/g, ""))}
-          onBlur={commitDraft}
+          // Leaving a field is an edit only when its text differs from the value: Enter has
+          // already committed it, and a second commit was a second, empty undo step.
+          onBlur={() => {
+            if (draft.trim() !== (value == null ? "" : String(Math.round(value)))) commitDraft();
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();

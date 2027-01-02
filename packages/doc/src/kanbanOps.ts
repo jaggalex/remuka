@@ -157,7 +157,8 @@ export function createKanban(
 export function addColumn(
   board: BoardDocument,
   kanbanId: string,
-  title = "New column",
+  /** A new column is named in the language of the person, so the caller says it. */
+  title: string,
   atIndex?: number,
 ): void {
   board.transact(() => {
@@ -306,7 +307,7 @@ export function deleteColumn(board: BoardDocument, kanbanId: string, columnId: s
 export function addSwimlane(
   board: BoardDocument,
   kanbanId: string,
-  title = "New swimlane",
+  title: string,
   atIndex?: number,
 ): void {
   board.transact(() => {

@@ -228,13 +228,24 @@ function overlap(a, b, margin = 0) {
   );
 }
 
+function doesNotFitError() {
+  return new PlanError(
+    "TIDY_DOES_NOT_FIT",
+    "the selection does not fit inside the frame at its current size; enlarge the frame or select fewer objects",
+  );
+}
+
+function blockedError() {
+  return new PlanError(
+    "TIDY_BLOCKED",
+    "there is no free space beside the selected objects; move the objects that are in the way",
+  );
+}
+
 function clampToArea(box, area) {
   if (!area) return box;
   if (box.width > area.width + 0.5 || box.height > area.height + 0.5) {
-    throw new PlanError(
-      "TIDY_DOES_NOT_FIT",
-      "the selection does not fit inside the frame at its current size; enlarge the frame or select fewer objects",
-    );
+    throw doesNotFitError();
   }
   return {
     ...box,
@@ -319,10 +330,7 @@ function gridLayout(items, { area, origin }) {
   }
   if (area) {
     if (width > area.width + 0.5 || height > area.height + 0.5) {
-      throw new PlanError(
-        "TIDY_DOES_NOT_FIT",
-        "the selection does not fit inside the frame at its current size; enlarge the frame or select fewer objects",
-      );
+      throw doesNotFitError();
     }
   }
 
@@ -376,10 +384,7 @@ function blockLayout(items, blocks, { area, origin, foreign, createBlocks }) {
     );
 
     if (area && (blockWidth > area.width + 0.5 || blockHeight > area.height + 0.5)) {
-      throw new PlanError(
-        "TIDY_DOES_NOT_FIT",
-        "the selection does not fit inside the frame at its current size; enlarge the frame or select fewer objects",
-      );
+      throw doesNotFitError();
     }
 
     // Next column; when the area ends, the next row. A block that would cover a
@@ -394,17 +399,11 @@ function blockLayout(items, blocks, { area, origin, foreign, createBlocks }) {
       if (!collides(box, placedBoxes)) break;
       box = { ...box, y: box.y + TIDY_GAP };
       if (area && box.y + blockHeight > area.y + area.height + 0.5) {
-        throw new PlanError(
-          "TIDY_DOES_NOT_FIT",
-          "the selection does not fit inside the frame at its current size; enlarge the frame or select fewer objects",
-        );
+        throw doesNotFitError();
       }
     }
     if (collides(box, placedBoxes)) {
-      throw new PlanError(
-        "TIDY_BLOCKED",
-        "there is no free space beside the selected objects; move the objects that are in the way",
-      );
+      throw blockedError();
     }
 
     placedBoxes.push(box);
@@ -452,6 +451,68 @@ function blockLayout(items, blocks, { area, origin, foreign, createBlocks }) {
   return { placements, frames, blocks: blocks.slice(0, columns), warnings };
 }
 
+/**
+ * Rows of objects at their own sizes, left to right, around what stands in the area.
+ *
+ * The even grid gives every object the cell of the largest one and moves as one piece, so a
+ * wide text or a locked note could refuse two stickers that do fit (ADR-379). This is the
+ * last attempt before a refusal: the same order, no even columns. Null when it does not fit.
+ */
+function flowPlacements(items, foreign, area) {
+  const right = area.x + area.width + 0.5;
+  const bottom = area.y + area.height + 0.5;
+  for (const gap of [TIDY_GAP, 16, 8, 4, 0]) {
+    const placements = [];
+    let x = area.x;
+    let y = area.y;
+    let rowBottom = area.y;
+    for (const item of items) {
+      let box = null;
+      /** The nearest edge below which something in the way ends. */
+      let below = Infinity;
+      while (!box && y + item.height <= bottom) {
+        const next = { x, y, width: item.width, height: item.height };
+        if (next.x + next.width > right) {
+          const from = rowBottom > y ? rowBottom : below;
+          if (!Number.isFinite(from)) break;
+          x = area.x;
+          y = from + gap;
+          rowBottom = y;
+          below = Infinity;
+          continue;
+        }
+        const blocker = foreign.find((other) => overlap(next, other));
+        if (!blocker) {
+          box = next;
+          break;
+        }
+        below = Math.min(below, blocker.y + blocker.height);
+        x = blocker.x + blocker.width + gap;
+      }
+      if (!box) break;
+      placements.push(placementOf(item, clampToWorld(box), item.containerId));
+      x = box.x + box.width + gap;
+      rowBottom = Math.max(rowBottom, box.y + box.height);
+    }
+    if (placements.length === items.length) return placements;
+  }
+  return null;
+}
+
+/** An even grid, or rows when only they fit the frame (ADR-379). */
+function gridOrFlow(items, { area, origin, foreign }) {
+  try {
+    return shiftGridAway(gridLayout(items, { area, origin }), items, foreign, area);
+  } catch (error) {
+    if (!area || !(error instanceof PlanError)) throw error;
+    const placements = flowPlacements(items, foreign, area);
+    if (placements) return { placements, frames: [], blocks: [], warnings: [] };
+    // Say what to move only when moving it would help.
+    if (foreign.length && flowPlacements(items, [], area)) throw blockedError();
+    throw doesNotFitError();
+  }
+}
+
 /** A whole grid shifts down as one block when a stranger is in its way (ADR-143). */
 function shiftGridAway(result, items, foreign, area) {
   if (!foreign.length) return result;
@@ -494,10 +555,7 @@ function shiftGridAway(result, items, foreign, area) {
     dy += TIDY_GAP;
     if (outside || (area && dy > area.height)) break;
   }
-  throw new PlanError(
-    "TIDY_BLOCKED",
-    "there is no free space beside the selected objects; move the objects that are in the way",
-  );
+  throw blockedError();
 }
 
 /**
@@ -526,27 +584,25 @@ export function buildTidyLayout({
   }
   const movable = normalise(items);
   const used = resolveStrategy(movable, strategy, labels);
-  if (used === "grid") {
-    return {
-      strategy: used,
-      ...shiftGridAway(gridLayout(movable, { area, origin }), movable, foreign, area),
-      bounds: null,
-    };
+  const strangers = Array.isArray(foreign) ? foreign : [];
+  const evenly = (list) => gridOrFlow(list, { area, origin, foreign: strangers });
+  const blocks = used === "grid" ? [] : blocksFor(movable, used, labels);
+  if (!blocks.length) return { strategy: used, ...evenly(movable), bounds: null };
+
+  // Inside a frame a block has no outline of its own, so one block is simply the contents:
+  // it takes the width of the frame instead of one tall column. Several blocks stand as
+  // columns when they fit, and otherwise follow each other in the same order (ADR-379).
+  if (area && !createBlocks) {
+    const inOrder = () => ({ strategy: used, ...evenly(blocks.flatMap((block) => block.items)) });
+    if (blocks.length === 1) return inOrder();
+    try {
+      return { strategy: used, ...blockLayout(movable, blocks, { area, origin, foreign: strangers, createBlocks }) };
+    } catch (error) {
+      if (!(error instanceof PlanError)) throw error;
+      return inOrder();
+    }
   }
-  const blocks = blocksFor(movable, used, labels);
-  if (!blocks.length) {
-    return {
-      strategy: used,
-      ...shiftGridAway(gridLayout(movable, { area, origin }), movable, foreign, area),
-      bounds: null,
-    };
-  }
-  const result = blockLayout(movable, blocks, {
-    area,
-    origin,
-    foreign: Array.isArray(foreign) ? foreign : [],
-    createBlocks,
-  });
+  const result = blockLayout(movable, blocks, { area, origin, foreign: strangers, createBlocks });
   return { strategy: used, ...result };
 }
 

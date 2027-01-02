@@ -9,7 +9,7 @@ The sticky notes are written but scattered: stories `US-1`…`US-12`, ideas by t
 ## Before you start
 
 - You have edit permission in the room.
-- Agents are enabled in the organisation and in the room, and you have at least one active agent. Tidying is an agent task even when no model is called.
+- No agent is needed: Remuka computes the layout. Only **By meaning** uses one; for it, agents are on in the workspace and in the room, and you have an active agent.
 - The set being laid out holds at most 50 objects. The limit is counted after expansion: a selected group brings all its members, and a selected frame brings all its contents. A larger set is refused before a plan is stored.
 - Something in the selection can move: the objects are free on the canvas or sit inside a selected frame.
 
@@ -18,7 +18,7 @@ The sticky notes are written but scattered: stories `US-1`…`US-12`, ideas by t
 1. Select objects in the room. Result: the selection bar shows their count and types.
 2. Open the command in one of two ways: right-click → **Tidy up**, or the **Tidy up** button on the selection bar. A viewer has no such command, and with an empty selection it is unavailable.
 3. Choose a layout. **Auto** is selected by default; you can change it later in the preview.
-4. Click **Tidy up**. Result: the agent prepares a plan and the button reads "Preparing the layout…".
+4. Click **Tidy up**. The preview opens at once. For **By meaning** the agent first suggests block names, and the button reads "Preparing the layout…".
 5. Look at the dashed outlines in the room. They show the proposed blocks and where the objects will move.
 6. To try another layout, choose it under **Layout**. The outlines update in place.
 7. Click **Tidy up** in the preview panel to move the objects. Press ⌘Z once to restore their original layout.
@@ -33,9 +33,9 @@ Under **Room tags**, you can create a tag or select the objects with an existing
 | **By prefix** | One block per prefix. An object without a prefix joins a block of its own type and is not lost. Inside a block the natural order applies: `US-2` comes before `US-10`. |
 | **By type** | One block per type: sticky notes, text, shapes. |
 | **Grid** | An even grid with no block frames. |
-| **By meaning** | The model proposes block labels; the engine computes the coordinates. Without a model, or when the reply is unusable, the fallback layout by prefix and type is used with a warning. |
+| **By meaning** | The only layout with an agent. The model proposes block labels; the engine computes the coordinates. Without a model, or when the reply is unusable, the fallback layout by prefix and type is used with a warning. |
 
-A selected frame is laid out inside itself: its contents stand in columns, the frame itself stays in place, and no nested frame appears.
+A selected frame is laid out inside itself: its contents stand in even rows or columns, and the frame keeps its place and size. A frame inside it does not move either: select that one to lay out what it holds.
 
 ## What the preview shows
 
@@ -46,9 +46,9 @@ A selected frame is laid out inside itself: its contents stand in columns, the f
 
 ## What goes to the model
 
-Only the selection text: object ids, types and texts, at most 50 objects and 20 000 characters. Coordinates, room titles, comments and people are not sent. The model may return only block labels and a layout choice; the engine always computes the coordinates.
+Nothing, with any layout but **By meaning**. For **By meaning**, only the selection text: object ids, types and texts, at most 50 objects and 20 000 characters. Coordinates, room titles, comments and people are not sent. The model may return only block labels and a layout choice; the engine always computes the coordinates.
 
-Tidying works without a provider key: the layout is deterministic, and no warning about the model appears. A warning appears only when the model is configured but did not answer or returned an unusable reply.
+Without a provider key **By meaning** lays out by prefix and type. A warning about the model appears only when the model is configured but did not answer or returned an unusable reply.
 
 ## Check the result
 
@@ -71,13 +71,13 @@ Tidying works without a provider key: the layout is deterministic, and no warnin
 | Symptom | Cause |
 |---|---|
 | No Tidy up command | a viewer has no such command; with an empty selection it is unavailable |
-| "Create an agent first" | you have no active agent; create one in Organisation → Agents |
-| "AI agents are off in this room" | an organisation administrator or the room owner turned agents off |
+| "By meaning needs an agent" | you have no active agent; create one or choose another layout |
+| "…agents are off in this room" | a workspace administrator or the room owner turned agents off; the other layouts work |
 | "Tidying works on at most 50 objects" | the selection is above the limit; select fewer |
 | "The selection does not fit inside the frame" | the objects do not fit at their current size; enlarge the frame or select fewer |
 | "There is no free space beside the selection" | objects outside the selection are in the way; move them and try again |
 | A kanban card stayed in place | a card lives in its cell; that is expected — the plan applied to the remaining objects |
-| The task failed | read the reason in Recent tasks and set the task again |
+| A **By meaning** task failed | read the reason in Recent tasks and set the task again |
 
 ## Where to go next
 

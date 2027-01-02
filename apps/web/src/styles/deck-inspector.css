@@ -138,13 +138,20 @@
   padding-bottom: var(--space-3);
 }
 
+/* One under the other, as in the header sizes of a table: side by side the label, the unit
+   and the steppers left no room for the number itself. */
 .deck-slide-size-row {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: var(--space-2);
 }
 
-.deck-slide-size-row > * {
-  flex: 1;
-  min-width: 0;
+.deck-slide-size-row .rm-number-label {
+  min-width: calc(var(--space-10) + var(--space-4));
+}
+
+/* The section's own fields follow the slide's in the same column. Elsewhere the fold around
+   them gives this inset; a slide has no fold (UX-102). */
+.deck-slide-inspector .section-panel {
+  margin-inline: var(--space-4);
 }

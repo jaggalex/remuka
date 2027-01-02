@@ -151,6 +151,7 @@ function PanelsBody({
         onOpenOrg={onOpenOrg}
       />
       <TidyDialog
+        board={board}
         roomTags={roomTags}
         open={tidy.open}
         boardId={boardId}

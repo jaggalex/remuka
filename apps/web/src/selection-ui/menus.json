@@ -67,7 +67,7 @@
     "tableRowMore": {
       "label": "menu.group.axisMore",
       "icon": "more",
-      "items": ["axis.duplicate"]
+      "items": ["axis.duplicate", "axis.vertical"]
     },
     "frameSection": {
       "label": "menu.group.section",
