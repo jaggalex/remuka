@@ -14175,11 +14175,20 @@ camera fitted that one object, at 413%, and never the room.
 5. **Without a connection** there is no room to wait for: what is here is shown by the rule of
    ADR-197, and the room is fitted when it arrives, unless the person has moved the view since they
    made something. A room that turns out to hold only what this tab wrote keeps its view.
+6. **A dropped connection makes the presence newer.** The room takes a person away with their
+   connection and ignores an entry it has already seen, so each drop moves the count on, and the next
+   connection brings the person back with its first message. A withdrawn access opens no next
+   connection.
+7. **A place somebody has asked for is stronger than the automatic fit.** A link to an object waits
+   until the room has arrived and been fitted, then puts the object in the middle and keeps the zoom
+   of the whole room, as before. Following, a slide, a shown plan, a section or the objects of a vote
+   reached while the room loads stay on the screen, and the fit is not made at all. Panning and
+   zooming by hand while the room loads does not count as such a place.
 
 **Consequences.** What a guest of the link sees does not change (ADR-362). In a room that loads for
 seconds the view may move once under a person who has started to write; the text and the focus stay.
-Tests: `packages/doc/src/sync.test.ts`, `apps/sync/presence-owner.test.mjs`,
-`e2e/room-state.spec.ts`.
+Tests: `packages/doc/src/sync.test.ts`, `apps/web/src/cameraStore.test.ts`,
+`apps/sync/presence-owner.test.mjs`, `e2e/room-state.spec.ts`.
 
 ## ADR-381: ⌘Z answers for every act on a comment, and a closed editor keeps its Escape (amends ADR-104, ADR-361)
 

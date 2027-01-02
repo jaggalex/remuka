@@ -15,13 +15,15 @@ const INITIAL: Camera = { x: 0, y: 0, zoom: 0.4 };
 
 /**
  * Who moved the camera. `follow` must not pause the mirror; `fit` (a full-screen fit or
- * an imported board) is a local move from the follower's point of view.
+ * an imported board) is a local move from the follower's point of view. `jump` goes to
+ * something a person asked to see: an object, a slide, the objects of a vote.
  */
-export type CameraSource = "local" | "follow" | "fit" | "tour";
+export type CameraSource = "local" | "follow" | "fit" | "tour" | "jump";
 
 class CameraStore {
   private value: Camera = INITIAL;
   private beforeTour: Camera | null = null;
+  private aimed = false;
   private listeners = new Set<(source: CameraSource) => void>();
 
   get = (): Camera => this.value;
@@ -29,6 +31,12 @@ class CameraStore {
   // Awareness may reconnect or finish a pending broadcast during the tour.
   // It must always expose the last room camera, even while the canvas is moving.
   shared = (): Camera => this.beforeTour ?? this.value;
+
+  /**
+   * Somebody has been taken to a place on purpose since the page opened. The automatic fit of
+   * a room that arrives later must not take the view away from it (ADR-380).
+   */
+  isAimed = (): boolean => this.aimed;
 
   beginTour = (): (() => void) => {
     const previous = this.value;
@@ -42,6 +50,8 @@ class CameraStore {
 
   set = (next: Camera, source: CameraSource = "local"): void => {
     if (this.beforeTour && (source === "follow" || source === "fit")) return;
+    // Before the comparison: a place that is already on the screen has been asked for as well.
+    if (source === "jump" || source === "follow" || source === "fit") this.aimed = true;
     if (
       next.x === this.value.x &&
       next.y === this.value.y &&

@@ -244,6 +244,12 @@ export function connectBoard(
   let limitTimer: number | null = null;
   let limitResetTimer: number | null = null;
 
+  // The room removes the presence of a connection that drops and takes back only a newer one.
+  // The next connection announces what stands here, so it has to be newer already (ADR-380).
+  provider.on("status", (event: { status: ConnectionStatus }) => {
+    if (event.status === "disconnected") awareness.setLocalState(awareness.getLocalState());
+  });
+
   provider.on("connection-close", (event: { code?: number; reason?: string }) => {
     publish("disconnected");
     if (limitResetTimer !== null) {

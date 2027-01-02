@@ -63,12 +63,17 @@ const isRoomSocket = (url: URL) => !url.search.includes("token=") && url.pathnam
 async function network(page: Page) {
   const state = { delay: 0, loading: false, down: false };
   const held: Array<() => void> = [];
+  const live = new Set<() => Promise<void>>();
   await page.routeWebSocket(isRoomSocket, (socket) => {
     if (state.down) {
       void socket.close({ code: 1011, reason: "down" });
       return;
     }
     const server = socket.connectToServer();
+    live.add(async () => {
+      await server.close();
+      await socket.close({ code: 1011, reason: "drop" });
+    });
     const later = (send: (message: string | Buffer) => void) => (message: string | Buffer) => {
       if (state.delay) setTimeout(() => send(message), state.delay);
       else send(message);
@@ -83,6 +88,11 @@ async function network(page: Page) {
   });
   return {
     state,
+    drop: async () => {
+      const closing = [...live];
+      live.clear();
+      for (const close of closing) await close();
+    },
     loaded: () => {
       state.loading = false;
       for (const send of held.splice(0)) send();
@@ -144,26 +154,79 @@ for (const delay of [0, 400]) {
   });
 }
 
+test("a person comes back as soon as the network does, and only with access (UX-169)", async ({ browser, baseURL }) => {
+  const owner = await person(browser, baseURL!);
+  const room = await register(owner, "room-drop", { user: "Ольга" });
+  await seedNote(owner, room.boardId, { x: 0, y: 0 }, undefined, "Повестка");
+  await enter(owner, room.slug);
+  await saved(owner);
+  const vera = await person(browser, baseURL!);
+  const account = await newcomer(vera, "Вера");
+  await joinSpace(owner, room.orgId, vera, account.email);
+  await grant(owner, room.boardId, account.id, "viewer");
+  const net = await network(vera);
+  await enter(vera, room.slug);
+  await saved(vera);
+  await people(owner, 2).click();
+  await owner.getByRole("button", { name: "Следовать за Вера" }).click();
+  await owner.keyboard.press("Escape");
+  const pill = owner.locator(".follow-pill");
+  await expect(pill).toContainText("Вы следуете за Вера");
+  const second = await vera.context().newPage();
+  await enter(second, room.slug);
+  await saved(second);
+  await expect(people(owner, 3)).toBeVisible();
+
+  // Nobody touches the mouse. The other tab of the same person stays all the time.
+  const drop = async () => {
+    net.state.down = true;
+    await net.drop();
+    await expect(people(owner, 2)).toBeVisible();
+    await owner.waitForTimeout(600);
+  };
+  for (let round = 0; round < 3; round += 1) {
+    await drop();
+    const reconnected = vera.waitForEvent("websocket", { predicate: (socket) => isRoomSocket(new URL(socket.url())) });
+    net.state.down = false;
+    await reconnected;
+    await expect(people(owner, 3), `drop ${round + 1}`).toBeVisible({ timeout: 4000 });
+    await expect(pill).toContainText("Вы следуете за Вера");
+  }
+
+  // Access withdrawn while the tab is away: the network returns, the person does not.
+  await drop();
+  await grant(owner, room.boardId, account.id, null);
+  net.state.down = false;
+  await expect(people(owner, 2)).toHaveCount(0);
+  await owner.waitForTimeout(4000);
+  await expect(owner.getByRole("button", { name: /^В комнате: [23]$/ })).toHaveCount(0);
+});
+
+async function writeTour(owner: Page, boardId: string): Promise<string> {
+  const steps = [0, 1].map((index): TourStep => ({
+    stepId: randomUUID(), title: `Сцена ${index + 1}`, caption: "Посмотрите сюда", seconds: 30,
+    target: { kind: "rect", x: index * 300, y: 0, w: 600, h: 420 },
+  }));
+  const tourId = randomUUID();
+  const { csrfToken } = (await (await owner.request.get("/api/auth/me")).json()) as { csrfToken: string };
+  const written = await owner.request.post(`/api/boards/${boardId}/tours`, {
+    headers: { "X-CSRF-Token": csrfToken },
+    data: { action: "save", requestId: randomUUID(), tour: {
+      schema: 1, tourId, title: "Знакомство", goal: "", revision: null, locale: "ru",
+      order: steps.map((step) => step.stepId), byId: Object.fromEntries(steps.map((step) => [step.stepId, step])),
+    } },
+  });
+  expect(written.ok(), await written.text()).toBeTruthy();
+  return tourId;
+}
+
 for (const [size, viewport] of Object.entries({ desktop: PC, phone: PHONE })) {
   test(`the invitation is answered over a tour opened by a link, ${size} (UX-170)`, async ({ browser, baseURL }) => {
     const owner = await person(browser, baseURL!);
     const room = await register(owner, "room-tour", { user: "Ольга" });
     await seedNote(owner, room.boardId, { x: -700, y: -700 }, undefined, "Повестка");
     await seedNote(owner, room.boardId, { x: 700, y: 700 }, undefined, "Итоги");
-    const steps = [0, 1].map((index): TourStep => ({
-      stepId: randomUUID(), title: `Сцена ${index + 1}`, caption: "Посмотрите сюда", seconds: 30,
-      target: { kind: "rect", x: index * 300, y: 0, w: 600, h: 420 },
-    }));
-    const tourId = randomUUID();
-    const { csrfToken } = (await (await owner.request.get("/api/auth/me")).json()) as { csrfToken: string };
-    const written = await owner.request.post(`/api/boards/${room.boardId}/tours`, {
-      headers: { "X-CSRF-Token": csrfToken },
-      data: { action: "save", requestId: randomUUID(), tour: {
-        schema: 1, tourId, title: "Знакомство", goal: "", revision: null, locale: "ru",
-        order: steps.map((step) => step.stepId), byId: Object.fromEntries(steps.map((step) => [step.stepId, step])),
-      } },
-    });
-    expect(written.ok(), await written.text()).toBeTruthy();
+    const tourId = await writeTour(owner, room.boardId);
 
     const vera = await person(browser, baseURL!, viewport);
     const account = await newcomer(vera, "Вера");
@@ -312,3 +375,68 @@ for (const moved of [false, true]) {
     else await expect.poll(() => sight(owner)).toMatchObject({ all: 6, seen: 6 });
   });
 }
+
+/** Where the object is from the middle of the view, and whether it is the selected one. */
+const fromCentre = (page: Page, id: string) => page.evaluate((wanted) => {
+  const { widgets, camera, selectedIds } = (window as unknown as Probe).__remo!;
+  const box = widgets.find((widget) => widget.id === wanted);
+  return box && { x: Math.round(box.x - camera.x), y: Math.round(box.y - camera.y), selected: selectedIds[0] === wanted };
+}, id);
+const CENTRED = { x: 0, y: 0, selected: true };
+
+test("a link to an object leads to it in a large room", async ({ browser, baseURL }) => {
+  const owner = await person(browser, baseURL!);
+  const room = await register(owner, "room-link", { user: "Ольга" });
+  const ids: string[] = [];
+  for (let index = 0; index < 24; index += 1) {
+    const at = { x: (index % 6) * 2600 - 6500, y: Math.floor(index / 6) * 2000 - 3000 };
+    ids.push(await seedNote(owner, room.boardId, at, undefined, `Заметка ${index}`));
+  }
+  await enter(owner, room.slug);
+  await saved(owner);
+  const whole = (await sight(owner)).zoom;
+  for (const id of [ids[23]!, ids[5]!, ids[0]!]) {
+    await enter(owner, room.slug, `&select=${id}`);
+    await saved(owner);
+    await owner.waitForTimeout(400);
+    expect(await fromCentre(owner, id)).toEqual(CENTRED);
+    // The scale is the one of the whole room, as before: the place is seen among the others.
+    expect((await sight(owner)).zoom).toBe(whole);
+  }
+});
+
+test("a place a person has asked for outlives the arrival of a slow room (UX-174)", async ({ browser, baseURL }) => {
+  const { owner, room, net } = await wideRoom(browser, baseURL!);
+  const target = await seedNote(owner, room.boardId, { x: 2000, y: 900 }, undefined, "Цель");
+  const host = await owner.context().newPage();
+  await enter(host, room.slug);
+  await saved(host);
+  await host.getByRole("button", { name: "Приблизить", exact: true }).click();
+
+  // A link, while somebody edits before the room is here.
+  net.state.loading = true;
+  await enter(owner, room.slug, `&select=${target}`);
+  await expect(people(host, 2)).toBeVisible();
+  await seedNote(host, room.boardId, { x: 300, y: 300 }, undefined, "Сосед");
+  await expect.poll(async () => (await sight(owner)).all).toBe(1);
+  net.loaded();
+  await saved(owner);
+  await owner.waitForTimeout(400);
+  expect(await fromCentre(owner, target)).toEqual(CENTRED);
+
+  // A host: the follower stays with their view.
+  net.state.loading = true;
+  await enter(owner, room.slug);
+  await expect(people(host, 2)).toBeVisible();
+  await host.getByRole("button", { name: "Провести", exact: true }).click();
+  await host.locator('[data-command="run.follow"]').click();
+  await host.getByRole("button", { name: "Позвать всех к себе" }).click();
+  await owner.locator(".follow-invite").getByRole("button", { name: "Следовать" }).click();
+  const view = (page: Page) => page.evaluate(() => JSON.stringify((window as unknown as Probe).__remo!.camera));
+  await expect.poll(async () => (await view(owner)) === (await view(host))).toBe(true);
+  net.loaded();
+  await saved(owner);
+  await owner.waitForTimeout(400);
+  expect(await view(owner)).toBe(await view(host));
+  await expect(owner.locator(".follow-pill")).toContainText("Вы следуете за");
+});

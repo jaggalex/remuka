@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyAwarenessUpdate, Awareness, removeAwarenessStates } from "y-protocols/awareness";
+import * as Y from "yjs";
 import { BoardDocument } from "./board";
 import { CLOSE_MOVED, CLOSE_RATE_LIMITED, CLOSE_ROOM_FULL, connectBoard, limitBackoffMs, movedTarget } from "./sync";
 
@@ -63,5 +65,55 @@ describe("presence of one document over several connections (ADR-380)", () => {
     const other = join(new BoardDocument());
     expect(clockOf(other)).toBeLessThan(5);
     other.disconnect();
+  });
+});
+
+describe("presence after a dropped connection (ADR-380)", () => {
+  /** A socket the test opens and drops by hand; `heard` is the room's own presence. */
+  class Wire {
+    static OPEN = 1;
+    static opened: Wire[] = [];
+    readyState = 0;
+    onopen = () => {};
+    onclose = (_event: { code: number }) => {};
+    constructor() { Wire.opened.push(this); }
+    send(frame: Uint8Array) {
+      // One byte of type, one of length: this presence is shorter than 128 bytes.
+      if (frame[0] === 1) applyAwarenessUpdate(heard, frame.subarray(2, 2 + frame[1]!), this);
+    }
+    open() { this.readyState = 1; this.onopen(); }
+    close() { this.readyState = 3; }
+  }
+  let heard = new Awareness(new Y.Doc());
+  afterEach(() => {
+    heard.destroy();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("is taken back at once, drop after drop, by the same connection", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    vi.stubGlobal("WebSocket", Wire);
+    heard = new Awareness(new Y.Doc());
+    const board = new BoardDocument();
+    const connection = connectBoard(board, {
+      url: "ws://room", room: "test-drop", disableBroadcast: true, user: { name: "Vera", color: "#c93e0a" },
+    });
+    const id = connection.awareness.clientID;
+    Wire.opened.at(-1)!.open();
+    for (let drop = 0; drop < 3; drop += 1) {
+      expect(heard.getStates().get(id)).toMatchObject({ user: { name: "Vera" } });
+      const wire = Wire.opened.at(-1)!;
+      wire.close();
+      wire.onclose({ code: 1006 });
+      removeAwarenessStates(heard, [id], null);
+      vi.advanceTimersByTime(200);
+      expect(Wire.opened.at(-1)).not.toBe(wire);
+      expect(heard.getStates().has(id)).toBe(false);
+      Wire.opened.at(-1)!.open();
+    }
+    expect(heard.getStates().get(id)).toMatchObject({ user: { name: "Vera" } });
+    connection.disconnect();
   });
 });
