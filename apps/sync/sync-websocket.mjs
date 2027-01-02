@@ -10,6 +10,7 @@
 import { WebSocketServer } from "ws";
 import { guardReadOnly } from "./readonly.mjs";
 import { createGuestAwareness } from "./guest-awareness.mjs";
+import { trackPresenceOwners } from "./presence-owner.mjs";
 import { isLinkOnly } from "./iam.mjs";
 import { createEditAudit } from "./sync-edit-audit.mjs";
 import { createWsQuota, guardQuota, quotaSettings } from "./ws-quota.mjs";
@@ -168,6 +169,7 @@ export function attachWebSocket({
       // The listener is per document, not per socket: every peer's update carries its
       // own socket as origin, and the connection table names the session (ADR-175).
       editAudit.attach(roomDoc, authBySocket);
+      trackPresenceOwners(roomDoc);
       // The document is only replaced after its last socket closes, so a socket can
       // still join a room that failed to load; its edits would never be saved.
       if (isUnboundRoom(roomDoc)) socket.close(1011, "room unavailable");

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import type { BoardNotice } from "./useNotice";
 import { Button } from "@remo/ui";
 import { RoomGateCard } from "./RoomGateCard";
@@ -11,6 +12,7 @@ import { api } from "./api";
 import { currentSlug } from "./identity";
 import { useBoardOperatorNotice } from "./accessSnapshot";
 import { EmptyRoomStart } from "./EmptyRoomStart";
+import { useOpenTour } from "./tours/openTour";
 
 /**
  * The banners and pills that float over the canvas.
@@ -278,6 +280,18 @@ export function CanvasChrome({
 }) {
   const { t } = useI18n();
   const operatorNotice = useBoardOperatorNotice();
+  const tour = useOpenTour();
+  const invitation = followInvite && (
+    <FollowInvite
+      from={followInvite.from}
+      name={followInvite.name}
+      onAccept={() => {
+        tour?.close();
+        onAcceptFollow(followInvite);
+      }}
+      onDismiss={onDismissFollow}
+    />
+  );
   return (
     <>
       <FollowPill follow={follow} dispatch={dispatchFollow} />
@@ -291,14 +305,7 @@ export function CanvasChrome({
           )}
         </div>
       )}
-      {followInvite && (
-        <FollowInvite
-          from={followInvite.from}
-          name={followInvite.name}
-          onAccept={() => onAcceptFollow(followInvite)}
-          onDismiss={onDismissFollow}
-        />
-      )}
+      {tour && invitation ? createPortal(invitation, tour.dialog) : invitation}
       <CanvasNotice message={notice} />
       {pendingDelete && (
         <DeleteConfirmation

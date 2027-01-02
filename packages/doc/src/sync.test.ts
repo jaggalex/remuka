@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CLOSE_MOVED, CLOSE_RATE_LIMITED, CLOSE_ROOM_FULL, limitBackoffMs, movedTarget } from "./sync";
+import { BoardDocument } from "./board";
+import { CLOSE_MOVED, CLOSE_RATE_LIMITED, CLOSE_ROOM_FULL, connectBoard, limitBackoffMs, movedTarget } from "./sync";
 
 describe("reconnect after a write budget close (ADR-173)", () => {
   it("waits, doubles and stops at a cap", () => {
@@ -31,5 +32,36 @@ describe("a retired address (ADR-254 §6)", () => {
     expect(movedTarget("https://app.remuka.com")).toBeNull();
     expect(movedTarget("moved:javascript:alert(1)")).toBeNull();
     expect(movedTarget("moved:not a url")).toBeNull();
+  });
+});
+
+describe("presence of one document over several connections (ADR-380)", () => {
+  // Nothing listens there: the clock is this side's business, before any server answers.
+  const join = (board: BoardDocument) => connectBoard(board, {
+    url: "ws://127.0.0.1:9", room: "test-clock", disableBroadcast: true, user: { name: "Vera", color: "#c93e0a" },
+  });
+  const clockOf = ({ awareness }: ReturnType<typeof join>) => awareness.meta.get(awareness.clientID)!.clock;
+
+  it("goes on counting, so the room takes the first word of the next connection", () => {
+    const board = new BoardDocument();
+    const first = join(board);
+    for (let x = 0; x < 40; x += 1) first.setCursor({ x, y: 0 });
+    const announced = clockOf(first);
+    first.disconnect();
+
+    const second = join(board);
+    expect(second.awareness.clientID).toBe(first.awareness.clientID);
+    expect(clockOf(second)).toBeGreaterThan(announced);
+    expect(second.awareness.getLocalState()).toEqual({ user: { name: "Vera", color: "#c93e0a" } });
+    second.disconnect();
+  });
+
+  it("starts from the beginning for another document", () => {
+    const first = join(new BoardDocument());
+    for (let x = 0; x < 40; x += 1) first.setCursor({ x, y: 0 });
+    first.disconnect();
+    const other = join(new BoardDocument());
+    expect(clockOf(other)).toBeLessThan(5);
+    other.disconnect();
   });
 });

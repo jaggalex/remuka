@@ -14,6 +14,7 @@ import { tourCamera, tourFrame, type Viewport } from "./geometry";
 import { sample, timeline } from "./timeline";
 import { accentGeometry, hiddenWithEdges } from "./accentGeometry";
 import { TourEffect } from "./TourEffect";
+import { openTour } from "./openTour";
 
 export type PlayerAction = (capture: () => { stepId: string; offsetMs: number; ended: boolean }) => React.ReactNode;
 
@@ -141,6 +142,12 @@ function Playback(props: PlayerProps) {
   const { t } = useI18n();
   const { viewport, camera, widgets, setCamera, startId, onClose } = props;
   const { dialog, controls, footer } = useTourDialog();
+  // A guest's page has no room behind the player and nobody to follow.
+  const inRoom = Boolean(props.board);
+  const closing = useRef(onClose);
+  closing.current = onClose;
+  useLayoutEffect(() => inRoom
+    ? openTour({ dialog: dialog.current!, close: () => closing.current() }) : undefined, [dialog, inRoom]);
   const progress = useRef<HTMLDivElement>(null);
   const clock = useRef<HTMLSpanElement>(null);
   const scrub = useRef<HTMLInputElement>(null);
@@ -253,6 +260,8 @@ function Playback(props: PlayerProps) {
       // Keep room shortcuts from editing an object behind the transparent player.
       event.stopPropagation();
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      // Space presses the button of an invitation drawn over the tour, as Enter does.
+      if (event.key === " " && (event.target as Element).closest?.(".follow-invite")) return;
       if (event.target === scrub.current && event.key !== "Escape" && event.key !== " ") return;
       switch (event.key) {
         case "Escape": onClose(); break;
