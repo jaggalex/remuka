@@ -36,7 +36,7 @@ Under **Room tags**, you can create a tag or select the objects with an existing
 | **Grid** | an even grid with no block frames |
 | **By meaning** | the only layout with an agent: the model names blocks, the engine computes the coordinates |
 
-A selected frame is laid out inside itself: its contents stand in even rows or columns, and the frame keeps its place and size. A frame inside it does not move either: select that one to lay out what it holds.
+A selected frame is laid out inside itself: its contents stand in even rows or columns, and the frame keeps its place and size. A frame inside it does not move either, and its own contents are laid out inside it.
 
 ## What goes to the model
 

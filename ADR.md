@@ -14169,8 +14169,8 @@ offered tags, which only notes and cards carry.
    in rows. Objects of different sizes may take rows of their own sizes. The layout is refused only
    when none of this fits, or when a fixed object leaves no room. What is fixed (a locked object, a
    frame inside, an object outside the selection) is passed around by its real box. The frame around
-   the selection is not in the way. A frame inside a chosen frame keeps its place and its contents;
-   it is laid out when it is chosen itself.
+   the selection is not in the way. A frame inside a chosen frame keeps its place and size,
+   and its contents are laid out inside it.
 3. **A marquee takes a frame, and a table, when it holds the whole drawn outline.** Touching a frame
    selects the objects inside that the marquee touches, as before, because a frame is a container.
 4. **A held frame stands for its contents.** They are not selected beside it, as after a

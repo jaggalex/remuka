@@ -35,7 +35,7 @@ Under **Room tags**, you can create a tag or select the objects with an existing
 | **Grid** | An even grid with no block frames. |
 | **By meaning** | The only layout with an agent. The model proposes block labels; the engine computes the coordinates. Without a model, or when the reply is unusable, the fallback layout by prefix and type is used with a warning. |
 
-A selected frame is laid out inside itself: its contents stand in even rows or columns, and the frame keeps its place and size. A frame inside it does not move either: select that one to lay out what it holds.
+A selected frame is laid out inside itself: its contents stand in even rows or columns, and the frame keeps its place and size. A frame inside it does not move either, and its own contents are laid out inside it.
 
 ## What the preview shows
 
