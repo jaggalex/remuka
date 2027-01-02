@@ -23,14 +23,17 @@ export function useSectionAnswers({ connected }: { connected: boolean }) {
   const [pending, setPending] = useState<AnswersRequest | null>(null);
   const [error, setError] = useState<AnswersRequest | null>(null);
   // The bar keeps focus while the server answers, so the button is not disabled during
-  // the request; this guard is what stops a second press instead.
-  const inFlight = useRef(false);
+  // the request; this guard is what stops a second press instead. Only the same press: the
+  // room can show the new side before the request is answered, and the button then offers the
+  // opposite one, which must not be lost.
+  const inFlight = useRef<AnswersRequest | null>(null);
 
   const run = useCallback(
     async (frameId: string, target: AnswersTarget) => {
-      if (!connected || inFlight.current) return;
-      inFlight.current = true;
+      const sent = inFlight.current;
+      if (!connected || (sent?.frameId === frameId && sent.target === target)) return;
       const request = { frameId, target };
+      inFlight.current = request;
       setError(null);
       setPending(request);
       try {
@@ -40,10 +43,12 @@ export function useSectionAnswers({ connected }: { connected: boolean }) {
           newIdempotencyKey(),
         );
       } catch {
-        setError(request);
+        if (inFlight.current === request) setError(request);
       } finally {
-        inFlight.current = false;
-        setPending(null);
+        if (inFlight.current === request) {
+          inFlight.current = null;
+          setPending(null);
+        }
       }
     },
     [connected],

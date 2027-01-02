@@ -125,6 +125,35 @@ test("a facilitator shows and hides a section's answers and edits the back", asy
     .toContain("Ответ!");
 });
 
+test("the answers can be hidden before the server has answered the request that showed them", async ({ page }) => {
+  const account = await freshBoard(page, "flip-early", { template: "empty" });
+  await seedSection(page, account.boardId);
+  await page.reload();
+  await waitForBoardEditor(page);
+  await fit(page);
+  await selectSection(page);
+  // The room hears of the change over its socket, and the reply to the request can be later.
+  let late = true;
+  await page.route("**/commands", async (route) => {
+    const response = await route.fetch();
+    if (late) {
+      late = false;
+      await new Promise((done) => setTimeout(done, 3000));
+    }
+    await route.fulfill({ response });
+  });
+  const bar = page.locator(".section-answers-bar");
+  const chip = bar.locator(".section-answers-chip");
+  await bar.getByRole("button", { name: /Show answers to everyone/ }).click();
+  await expect(chip).toBeVisible();
+  await bar.getByRole("button", { name: /Hide answers from everyone/ }).click();
+  await expect(chip).toHaveCount(0, { timeout: 2000 });
+  // The late reply changes nothing.
+  await page.waitForTimeout(2500);
+  await expect(chip).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: /Show answers to everyone/ })).not.toHaveAttribute("aria-busy", "true");
+});
+
 test("the section and sticker commands are bottom sheets at 390 px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const account = await freshBoard(page, "flip-mobile", { template: "empty" });
