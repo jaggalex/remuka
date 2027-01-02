@@ -5,9 +5,13 @@
  * `keyof typeof en` in i18n.tsx remains the single type (ADR-093).
  */
 export const enCollab = {
-  // What ⌘Z answers after a comment was deleted (ADR-361).
+  // What ⌘Z answers after work on a comment (ADR-361, ADR-381).
   "comments.deleteNoUndo": "A deleted comment cannot be brought back.",
   "comments.deleteNoUndoNext": "A deleted comment cannot be brought back. The next ⌘Z undoes your edit in the room.",
+  "comments.sentNoUndo": "The comment is already sent, and ⌘Z does not take it back. You can delete it in the Comments panel.",
+  "comments.sentNoUndoNext": "The comment is already sent, and ⌘Z does not take it back. You can delete it in the Comments panel. The next ⌘Z undoes your edit in the room.",
+  "comments.statusNoUndo": "⌘Z does not change the status of a discussion. You can resolve or reopen it in the Comments panel.",
+  "comments.statusNoUndoNext": "⌘Z does not change the status of a discussion. You can resolve or reopen it in the Comments panel. The next ⌘Z undoes your edit in the room.",
   "externalAgent.title": "External agent",
   "externalAgent.description": "Give an external MCP session temporary access to this room.",
   "externalAgent.collaborate": "Room collaboration",

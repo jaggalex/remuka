@@ -151,6 +151,22 @@ export function CommentsPanel({
     }
   };
 
+  /**
+   * A discussion is not a part of the document (ADR-104), and ⌘Z has to say so: without a
+   * step of its own the next press would take back an unrelated canvas edit behind the
+   * panel (ADR-361, ADR-381). The step is there from the click, not from the answer, and
+   * leaves if the server refused.
+   */
+  const answered = (act: "sent" | "status" | "delete", action: () => Promise<unknown>) => {
+    const step = recordOnce(board, () => notify("info", {
+      body: t(`comments.${act}NoUndo${board.canUndo ? "Next" : ""}`),
+    }), true);
+    return run(() => action().catch((failure) => {
+      step.drop();
+      throw failure;
+    }));
+  };
+
   const placeOf = (anchor: CommentAnchor) => commentPlace(anchor, widgets, t);
 
   /**
@@ -211,7 +227,7 @@ export function CommentsPanel({
 
   const submitComment = () => {
     if (!canComment || !pendingAnchor || !draft.trim() || !online) return;
-    void run(async () => {
+    void answered("sent", async () => {
       const created = await commentsApi.create(boardId, pendingAnchor, draft.trim());
       setActive(created.thread.id);
       setPendingAnchor(null);
@@ -222,7 +238,7 @@ export function CommentsPanel({
 
   const sendReply = () => {
     if (!canComment || !activeThread || !reply.trim() || !online) return;
-    void run(async () => {
+    void answered("sent", async () => {
       await commentsApi.reply(boardId, activeThread.id, reply.trim());
       setReply("");
     });
@@ -234,7 +250,7 @@ export function CommentsPanel({
    */
   const setResolved = (thread: CommentThread, resolved: boolean, button: HTMLButtonElement) => {
     if (document.activeElement === button) pressed.current = button;
-    void run(() => commentsApi.resolve(boardId, thread.id, resolved));
+    void answered("status", () => commentsApi.resolve(boardId, thread.id, resolved));
   };
 
   // The request switches the pressed button off, and the browser drops its focus. A thread
@@ -268,21 +284,8 @@ export function CommentsPanel({
 
   const remove = (comment: CommentMessage) => setPendingDelete(comment);
 
-  /**
-   * A deleted comment is gone for good (ADR-105), and ⌘Z has to say so: without a step of
-   * its own the next press would take back an unrelated canvas edit behind the panel
-   * (ADR-361). The step is there from the click, not from the answer, and leaves if the
-   * server refused.
-   */
-  const confirmRemove = (comment: CommentMessage) => {
-    const step = recordOnce(board, () => notify("info", {
-      body: t(board.canUndo ? "comments.deleteNoUndoNext" : "comments.deleteNoUndo"),
-    }));
-    void run(() => commentsApi.remove(boardId, comment.id).catch((failure) => {
-      step.drop();
-      throw failure;
-    }));
-  };
+  const confirmRemove = (comment: CommentMessage) =>
+    void answered("delete", () => commentsApi.remove(boardId, comment.id));
 
   /**
    * A pin is a person's mark, not a state of the room: its colour comes from the
