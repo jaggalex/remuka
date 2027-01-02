@@ -1,4 +1,5 @@
 import { replayOutside } from "./outsideHistory";
+import { isTypingTarget } from "./typingTarget";
 import { useEffect, useRef } from "react";
 import type { BoardDocument } from "@remo/doc";
 import { rigidWaypoints, type Widget } from "@remo/model";
@@ -96,12 +97,7 @@ useEffect(() => {
     const waitingForRoomKey = performance.now() < homeChordUntil.current;
     homeChordUntil.current = 0;
     const target = event.target as HTMLElement | null;
-    if (
-      target &&
-      (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-    ) {
-      return;
-    }
+    if (isTypingTarget(target)) return;
 
     // Native controls own activation even when a canvas object stays selected.
     if (!event.altKey && (event.key === "Enter" || event.key === " ") &&

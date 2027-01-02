@@ -14144,3 +14144,29 @@ same moment can still leave the object under it; any command of point 3 returns 
 panel of layers. Tests: `layerOrder.test.ts`,
 `layerOrder.random.test.ts` (point 2 in random rooms), `overlap.test.ts`, `commandsLayers.test.ts`,
 `e2e/layer-order.spec.ts`.
+
+## ADR-381: ⌘Z answers for every act on a comment, and a closed editor keeps its Escape (amends ADR-104, ADR-361)
+
+**Status:** proposed (2027-01-02), accepted when the package is merged. UX audit package PKG-19: UX-182, 188.
+
+**Context.** ADR-361 stopped ⌘Z after a deleted comment from taking back an unrelated edit,
+and only for the deletion. After a comment was written, answered, resolved or reopened the
+same press still removed the last object on the canvas, and nothing said so. In WebKit the
+Escape that closes a text editor also cleared the selection: React takes the editor off the
+page, and WebKit answers `isContentEditable = false` for a detached node, so the room read
+the key as its own. The panel of the object went away and ⌘D did nothing.
+
+**Decision.**
+1. **Writing, answering, resolving, reopening and deleting a comment take a place in the
+   order of steps.** ⌘Z there changes nothing, says what it does not do and where to do it;
+   the next press is the canvas again. The place appears with the click and leaves if the
+   server refuses. Discussions stay outside undo (ADR-104).
+2. **Several such acts in a row ask for one press.** The word promises that the next ⌘Z
+   undoes an edit, so the acts right before it, with no edit between them, go together. The
+   word is about the last act.
+3. **Whether a key belongs to text is read from the attribute as well** (`isTypingTarget`).
+   It survives the removal of the editor in every browser.
+
+**Consequences.** One extra press between a comment and the edit made before it. A pin move
+is still undone by ⌘Z. WebKit is not in the CI run, so the test sets the WebKit answer by hand
+in Chromium.

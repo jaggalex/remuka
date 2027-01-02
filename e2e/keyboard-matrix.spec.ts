@@ -52,3 +52,31 @@ for (const context of contexts) {
     await expect.poll(() => objectCount(page, "sticky_note")).toBe(1);
   });
 }
+
+/**
+ * WebKit says that an editor taken off the page is not editable, and the Escape that closed
+ * it reached the room as a second one (ADR-381). The answer is set by hand, so the case is
+ * checked in Chromium as well.
+ */
+test("the Escape that closes an editor keeps the object selected", async ({ page }) => {
+  await page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "isContentEditable")!;
+    Object.defineProperty(HTMLElement.prototype, "isContentEditable", {
+      ...own,
+      get(this: HTMLElement) { return this.isConnected && own.get!.call(this); },
+    });
+  });
+  await freshBoard(page, "escape-editor", { template: "empty" });
+  await page.getByRole("button", { name: "Sticky note", exact: true }).click();
+  await page.locator(".inline-editor").fill("Note");
+  const selected = () => page.evaluate(() =>
+    (window as unknown as { __remo: { selectedIds: string[] } }).__remo.selectedIds.length);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".inline-editor")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(() => objectCount(page)).toBe(2);
+  expect(await selected()).toBe(1);
+  // The next Escape is the room's own.
+  await page.keyboard.press("Escape");
+  await expect.poll(selected).toBe(0);
+});

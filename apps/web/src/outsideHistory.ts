@@ -1,10 +1,10 @@
 import type { BoardDocument } from "@remo/doc";
 
 /**
- * Steps of ⌘Z that live beside the document (ADR-285, ADR-361).
+ * Steps of ⌘Z that live beside the document (ADR-285, ADR-361, ADR-381).
  *
  * The Yjs stack knows only this person's document edits. A comment pin moves in SQL, a
- * comment is deleted there for good, and a picture on its way is not in the room yet.
+ * comment is written, resolved or deleted there, and a picture on its way is not in the room yet.
  * Without an entry for them ⌘Z would silently take back the canvas edit made before.
  * An entry is current while the Yjs step it was made after is still the latest one, so
  * the two histories keep the order in which the person worked.
@@ -15,6 +15,8 @@ interface Step {
   replay?: (reverse: boolean) => Promise<void>;
   /** Answers one ⌘Z and is gone: there is nothing to redo. */
   once?: () => void;
+  /** A word about a comment: several in a row are answered by one ⌘Z (ADR-381). */
+  comment?: boolean;
 }
 interface History { past: Step[]; future: Step[]; busy: boolean; version: number; listeners: Set<() => void> }
 const boards = new WeakMap<BoardDocument, History>();
@@ -54,10 +56,10 @@ export interface OnceStep {
 }
 
 /** Take the next ⌘Z for something the document's history cannot take back. */
-export function recordOnce(board: BoardDocument, once: () => void): OnceStep {
+export function recordOnce(board: BoardDocument, once: () => void, comment = false): OnceStep {
   const state = history(board);
   board.undo.stopCapturing();
-  const step: Step = { checkpoint: board.undo.undoStack.at(-1), once };
+  const step: Step = { checkpoint: board.undo.undoStack.at(-1), once, comment };
   const remove = () => {
     const at = state.past.indexOf(step);
     if (at >= 0) state.past.splice(at, 1);
@@ -89,6 +91,9 @@ export function replayOutside(board: BoardDocument, redo: boolean) {
   const entry = stack.pop()!;
   const replay = entry.replay;
   if (!replay) {
+    // The word promises that the next press is the canvas again, so the comments written
+    // right before this one do not ask for a press each.
+    if (entry.comment) while (stack.at(-1)?.comment && hasOutsideStep(board, redo)) stack.pop();
     entry.once?.();
     changed(state);
     return true;

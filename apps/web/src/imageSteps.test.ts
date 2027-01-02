@@ -305,6 +305,25 @@ describe("recordOnce", () => {
     expect(after).not.toBe(before);
   });
 
+  it("answers once for several comments in a row, and not across an edit", () => {
+    const board = new BoardDocument();
+    const first = createSticky(board, "n5", { x: 0, y: 0 });
+    const [early, middle, late] = [vi.fn(), vi.fn(), vi.fn()];
+    recordOnce(board, early, true);
+    createSticky(board, "n6", { x: 300, y: 0 });
+    recordOnce(board, middle, true);
+    recordOnce(board, late, true);
+    undo(board);
+    expect([early, middle, late].map((said) => said.mock.calls.length)).toEqual([0, 0, 1]);
+    undo(board);
+    expect(ids(board)).toEqual([first]);
+    undo(board);
+    expect(early).toHaveBeenCalledOnce();
+    expect(ids(board)).toEqual([first]);
+    undo(board);
+    expect(ids(board)).toEqual([]);
+  });
+
   it("is forgotten when it turns out nothing happened", () => {
     const board = new BoardDocument();
     recordOnce(board, vi.fn()).drop();

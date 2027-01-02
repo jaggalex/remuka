@@ -193,6 +193,75 @@ test("a refused comment deletion leaves undo to the canvas", async ({ page }) =>
   await expect.poll(() => texts(page)).not.toContain("First");
 });
 
+/* --------------------------- UX-188: a comment written, answered, resolved -- */
+
+const SENT = "The comment is already sent, and ⌘Z does not take it back. You can delete it in the Comments panel. The next ⌘Z undoes your edit in the room.";
+const STATUS = "⌘Z does not change the status of a discussion. You can resolve or reopen it in the Comments panel. The next ⌘Z undoes your edit in the room.";
+
+test("undo after writing, answering or resolving a comment leaves the canvas alone and says why", async ({ page }) => {
+  const account = await freshBoard(page, "undo-comment-sent", { template: "empty" });
+  await typeSticky(page, "First");
+  await openComments(page);
+  const panel = page.locator(".comments-panel");
+  const write = async (body: string) => {
+    await panel.getByRole("button", { name: "New comment" }).click();
+    const box = (await page.locator(".layer.overlay").boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3);
+    await page.getByRole("dialog").locator("textarea").fill(body);
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(panel).toContainText(body);
+  };
+  // The sticky note is selected, so its comment would go to it; the canvas is meant here.
+  await clickEmpty(page);
+
+  // The button and the keyboard are one path: the button answers for the first comment.
+  await write("One");
+  await undoButton(page).click();
+  await expect(page.getByText(SENT)).toBeVisible();
+  expect(await texts(page)).toEqual(["First"]);
+  await undoButton(page).click();
+  await expect.poll(() => texts(page)).not.toEqual(["First"]);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(() => texts(page)).toEqual(["First"]);
+
+  // A reply and a status in a row ask for one press, and the word is about the last of them.
+  await panel.locator(".comment-reply textarea").fill("Two");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.locator(".comment-reply textarea")).toHaveValue("");
+  await panel.getByRole("button", { name: "Resolve", exact: true }).click();
+  await expect(panel.getByRole("tab", { name: "Resolved · 1" })).toBeVisible();
+  await clickEmpty(page);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.getByText(STATUS)).toBeVisible();
+  expect(await texts(page)).toEqual(["First"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => texts(page)).not.toEqual(["First"]);
+
+  // The discussion is where it was.
+  const { threads } = (await (await page.request.get(`/api/boards/${account.boardId}/comments`)).json()) as {
+    threads: Array<{ resolvedAt: string | null; comments: Array<{ body: string }> }>;
+  };
+  expect(threads.map((thread) => [Boolean(thread.resolvedAt), thread.comments.map((comment) => comment.body)]))
+    .toEqual([[true, ["One", "Two"]]]);
+});
+
+test("a comment the server refused leaves undo to the canvas", async ({ page }) => {
+  const account = await freshBoard(page, "undo-comment-unsent", { template: "empty" });
+  await typeSticky(page, "First");
+  await page.request.post(`/api/boards/${account.boardId}/comments`, {
+    data: { anchor: { kind: "point", x: 0, y: -260 }, body: "Mine" },
+  });
+  await openComments(page);
+  await page.locator(".comments-thread").getByText("Mine").click();
+  await page.route("**/comments/*/replies", (route) => route.fulfill({ status: 500, json: { error: "nope" } }));
+  await page.locator(".comment-reply textarea").fill("Lost");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator(".comments-panel .auth-error")).toBeVisible();
+  await clickEmpty(page);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => texts(page)).not.toContain("First");
+});
+
 /* ------------------------------------------------------ UX-096: pictures -- */
 
 test("uploading and replacing a picture are ordinary steps of undo, for both people", async ({ page, browser }) => {

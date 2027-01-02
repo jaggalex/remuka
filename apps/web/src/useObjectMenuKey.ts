@@ -1,3 +1,4 @@
+import { isTypingTarget } from "./typingTarget";
 import { useEffect, type MutableRefObject } from "react";
 import type { Widget } from "@remo/model";
 import { cellsWithMenu } from "./tableCellPoint";
@@ -27,8 +28,7 @@ export function useObjectMenuKey({
       const target = event.target as HTMLElement | null;
       if (
         target &&
-        (target.isContentEditable ||
-          /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
+        (isTypingTarget(target) ||
           target.closest('button, a[href], [role="menu"], [role="dialog"], [role="alertdialog"]'))
       ) {
         return;
